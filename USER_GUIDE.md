@@ -456,6 +456,7 @@ first (only those two were verified).
 | `Quad4MindlinPlate` | `elements.plates` | 2-D | 3 | Out-of-plane bending plates |
 | `Quad4Laplace` | `elements.scalar` | 2-D | 1 | Scalar fields: membrane, steady heat conduction, Poisson; with the mass matrix the wave and heat equations (DOF name `"u"`; `assemble_stiffness(k)`, `assemble_mass(rho)`, a source by `M @ q` or `source_vector`) |
 | `Shell4MITC` | `elements.shells` | 2-D→3-D | 6 | Combined membrane + bending (curved shells) |
+| `Quad4Marguerre` | `elements.shells_marguerre` | 2-D→3-D | 5 | Experimental geometrically nonlinear shallow shells with MITC4 shear |
 | `Tet4Solid3D`, `Tet10Solid3D`, `Hex8Solid3D`, `Hex20Solid3D` | `elements.solids` | 3-D | 3 | General 3-D solids |
 | `Hex8PlasticJ2`, `Tet4NeoHookean` | `elements.nonlinear_solids` | 3-D | 3 | Elastoplastic / hyperelastic solids |
 | `Hex8SolidTL`, `Hex20SolidTL` | `elements.hex_tl` | 3-D | 3 | Large-displacement 3-D solids (St. Venant-Kirchhoff, Total Lagrangian), with batched kernels. `Hex8SolidTL` shear-locks in bending (tip deflection 0.28 to 0.80 of Timoshenko for a 30:1 strip); `Hex20SolidTL` does not (0.90 to 0.98) and reproduces the large-deflection cantilever (elastica) to 3e-4 (tip deflection) and 4e-4 (shortening). Keep the default 3x3x3 rule for `Hex20SolidTL`: `gauss_order=2` warns because a single row of elements has a singular tangent. Pass the total force to `add_nodal_force` |
@@ -466,6 +467,57 @@ Every registered element is also available by string name via
 `fea_engine.elements.ELEMENT_REGISTRY["quad8_plane_stress"]`, etc. —
 useful if you're picking an element type at runtime rather than
 importing the class directly.
+
+<a id="s-13-marguerre"></a>
+
+### Geometrically nonlinear shallow shells with Quad4Marguerre
+
+Use `Quad4Marguerre` for a shallow reference surface with small membrane
+strains, moderate rotations, and linear elasticity. The mesh nodes carry
+the initial rise in their global `z` coordinates. Use counterclockwise
+quads in the projected `x, y` plane. The DOF order is
+`ux, uy, w, betax, betay`, with `uz` accepted as an alias for `w`.
+Construct the element directly or look it up as
+`ELEMENT_REGISTRY["quad4_marguerre"]`.
+
+The following example assembles the initial stiffness and consistent
+mass of a panel with a shallow parabolic rise in the `x` direction.
+
+```python
+import numpy as np
+
+from fea_engine import D_mindlin_plate, D_plane_stress, FESystem, Material, Quad4Marguerre
+from fea_engine.mesh import Mesh, rectangle_mesh
+
+length, width, h, rise = 0.3, 0.2, 0.001, 0.004
+material = Material(E=70e9, nu=0.33, rho=2700.0)
+flat_mesh = rectangle_mesh(length, width, 6, 4)
+xy = flat_mesh.nodes
+x = xy[:, 0] / length
+mesh = Mesh(np.column_stack((xy, 4 * rise * x * (1 - x))), flat_mesh.elements, dim=3)
+
+element = Quad4Marguerre()
+system = FESystem(mesh, element, thickness=h)
+bending, shear = D_mindlin_plate(material, h)
+constitutive = (h * D_plane_stress(material), bending, shear)
+system.assemble_stiffness(constitutive)
+system.assemble_mass(np.diag([material.rho * h] * 3 + [material.rho * h**3 / 12] * 2))
+```
+
+The three constitutive matrices already include their thickness factors.
+For nonlinear statics, apply the supports and pass the same tuple to
+`solve_nonlinear_static`. To recover strain, call
+`element.surface_strain_points(coords, u_elem, h)` on an element state.
+Each result includes a quadrature weight based on projected area, top
+and bottom strain vectors `(exx, eyy, gxy)`, and a projected point
+coordinate. The top surface is on the positive-`w` side.
+
+The element has passed static element, curved-strip and distributed-load
+convergence checks. The point-load roof closely matched the reference
+load path, with one recorded miss on the limit-deflection criterion.
+Full panel transient qualification is pending. See the
+[API reference](API_REFERENCE.md#mod-elements-shells-marguerre-py) for
+the verification results and interface details.
 
 <a id="s-14"></a>
 

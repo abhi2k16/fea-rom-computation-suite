@@ -6,6 +6,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added (fea_engine, nonlinear shallow shells)
+- `Quad4Marguerre` is an experimental four-node Marguerre–von Kármán shallow-shell element with five DOFs per node and MITC4 transverse shear. It is exported from `fea_engine` and `fea_engine.elements` and registered as `quad4_marguerre`. It provides strain energy, analytic internal force and tangent, consistent mass, and top and bottom surface strain recovery. The static checks include curved-strip and cylindrical-roof benchmarks. The finest roof mesh gave 0.27% RMS load-path error. The original limit-deflection criterion missed by the recorded reference-marker convention. Package tests include a regression for checkerboard instability under compression. Full panel transient qualification is pending. See the [user guide](USER_GUIDE.md#s-13-marguerre).
+
 ### Fixed (fea_engine, hole_in_rectangle_mesh)
 - `hole_in_rectangle_mesh` and `hole_in_rectangle_mesh_graded` left stray boundary nodes on the shared rays (non-conforming mesh) when the hole centre gave the four quadrants unequal extents. All four quadrants now use one near-hole block of size `min(a_+, a_-, b_+, b_-)` and extend from it to their own edges, so shared rays carry identical nodes. Node and element counts for such positions change; the symmetric case is unchanged. Regression test in `fea_engine/tests/test_mesh_grading_generalized.py`.
 
