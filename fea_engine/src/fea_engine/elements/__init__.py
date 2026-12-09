@@ -47,6 +47,7 @@ from .nonlinear_solids import (Hex8PlasticJ2, Tet4NeoHookean, Tet10SolidTL,
 from .hex_tl import Hex8SolidTL, Hex20SolidTL
 from .shells import Shell4MITC, Shell4MITCCorotational
 from .shells_director import Shell4Director
+from .shells_marguerre import Quad4Marguerre
 
 ELEMENT_REGISTRY = {
     "quad4_plane_stress": Quad4PlaneStress,
@@ -76,6 +77,7 @@ ELEMENT_REGISTRY = {
     "shell4_mitc": Shell4MITC,
     "shell4_mitc_corotational": Shell4MITCCorotational,
     "shell4_director": Shell4Director,
+    "quad4_marguerre": Quad4Marguerre,
     "tri6_plane_stress": Tri6PlaneStress,
     "hex8_solid_bbar": Hex8SolidBbar,
     "quad4_plastic_j2_plane_stress": Quad4PlasticJ2PlaneStress,
@@ -99,7 +101,7 @@ __all__ = [
     "closest_point_on_segment_2d", "find_contact_pairs_2d",
     "Quad8PlaneStress", "Hex20Solid3D", "Tet10Solid3D",
     "Hex8PlasticJ2", "Tet4NeoHookean", "Tet10SolidTL", "Quad4PlaneStressTL", "Hex8SolidTL", "Hex20SolidTL",
-    "Shell4MITC", "Shell4MITCCorotational", "Shell4Director",
+    "Shell4MITC", "Shell4MITCCorotational", "Shell4Director", "Quad4Marguerre",
     "Tri6PlaneStress",
     "Hex8SolidBbar",
     "Quad4PlasticJ2PlaneStress",

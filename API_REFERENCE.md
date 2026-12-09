@@ -817,6 +817,41 @@ Shell elements with membrane-bending coupling (MITC family, corotational variant
 
 </details>
 
+<a id="mod-elements-shells-marguerre-py"></a>
+
+### `elements/shells_marguerre.py`
+
+**`Quad4Marguerre()`** is an experimental four-node geometrically nonlinear shallow shell.
+It uses Marguerre–von Kármán membrane kinematics, Reissner–Mindlin bending and MITC4 transverse shear.
+Use counterclockwise nodes in the projected `x, y` plane and store the stress-free initial rise in the node `z` coordinates.
+DOFs are `ux, uy, w, betax, betay` at each node. The formulation assumes shallow reference slopes,
+small membrane strains, moderate rotations and linear elasticity.
+
+```python
+from fea_engine import D_mindlin_plate, D_plane_stress, FESystem, Quad4Marguerre
+
+element = Quad4Marguerre()
+system = FESystem(mesh, element, thickness=h)
+bending, shear = D_mindlin_plate(material, h)
+constitutive = (h * D_plane_stress(material), bending, shear)
+system.assemble_stiffness(constitutive)
+```
+
+- `stiffness(coords, D)` gives the tangent at zero displacement. `strain_energy(coords, u, D)`,
+  `internal_force(coords, u, D)` and `tangent_stiffness(coords, u, D)` use the same shell kinematics.
+  All three constitutive matrices in `D` already include their thickness factors.
+- `mass(coords, rho_matrix)` uses a 5×5 inertia matrix per unit projected area. For a homogeneous shell,
+  the translational diagonal entries are `rho*h` and the rotary entries are `rho*h**3/12`.
+- `surface_strain_points(coords, u, h)` returns the projected-area weight, top and bottom strains
+  `(exx, eyy, gxy)`, and the projected position of each Gauss point. The top is the positive-`w` side.
+
+The static checks cover force and tangent consistency, patch equilibrium, surface strain recovery,
+and curved-strip refinement. The point-load roof comparison gave 0.27% RMS load-path error and a
+0.02% finest-mesh limit-load change. The original 5% limit-deflection criterion missed at 6.5%
+using the first tied reference marker. Using the midpoint of the two tied markers gives 1.8%.
+The fixed-patch roof check converged, and the package regression exercises checkerboard stiffness
+under compression. Full panel transient qualification is pending.
+
 <a id="mod-elements-shells-director-py"></a>
 
 ### 📦 `elements/shells_director.py`
