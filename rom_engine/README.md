@@ -121,6 +121,9 @@ background.
 | `dual_modes.py` | **Dual modes.** `dual_modes()` enriches a mode basis from a handful of nonlinear static solves of the full model (a plain `fom_solver(load)` callable, no stiffness derivatives needed). The ranking rule is reconstructed from a partly garbled source equation and is flagged as such in the docstring. |
 | `quadratic_manifold.py` | **Quadratic-manifold ROM.** `u = Phi q + 1/2 Omega(q,q)` with configuration-dependent reduced mass and convective force; `Omega` from snapshots (`fit_quadratic_manifold()`) or from modal derivatives (`manifold_from_derivatives()`); `ManifoldECSW` hyper-reduces it using only lifted training states (`lifted_training_states()`, no full-order simulation); `QuadraticManifoldROM` solves static and (explicit RK4) dynamic problems. |
 | `slow_fast.py` | **Slow-fast static condensation** of membrane against bending coordinates: `SlowFastROM` removes the fast coordinates with an inner Newton solve and a Schur-complement tangent. |
+| `membrane_condensation.py` | **Exact full-order membrane condensation** for von Kármán / Marguerre structures: `ExactMembraneCondensation` keeps only transverse coordinates and slaves the in-plane DOFs by one linear solve, `a* = -K_aa^-1 f_a(0, T eta)`; Schur-complement `K_red`, `M_red` with the linear in-plane inertia `Z^T M_aa Z`, exactly condensed `force(eta)`. |
+| `exact_step.py` | **Closed-form STEP** for an exactly cubic reduced force: `exact_cubic_step()` identifies the quadratic and cubic coefficients from one force evaluation per term (singles, pairs, triples of enforced displacements), no least squares, and returns a `PolynomialModalROM`; `heldout_error()` checks it. |
+| `output_mode_selection.py` | **Output-oriented mode selection** from static and linear information: `linear_output_gradient()`, `output_contributions()` (a load library's contribution of each mode to a prescribed output), `rank_modes()`, `missed_signal()` and `select_mode_count()` (smallest basis whose library statistic of the missed output signal meets a threshold). |
 | `subspace_nnm.py` | **NNM backbone in an augmented subspace**: `nnm_backbone_in_subspace()` diagonalises the basis, identifies the cubic force by `nonlinear_rom.enhanced_enforced_displacement_rom()` (tangent probes only) and runs `nnm.py`'s continuation. |
 | `parametric_modes.py` | **Mode sensitivities** (Nelson's method) to a parameter such as an imperfection amplitude: `mode_sensitivities()`, `updated_modes()`. |
 | `torch_system_bases.py` | **Opt-in PyTorch counterparts** (`torch_*`) of the modal-derivative, dual-mode, quadratic-manifold, slow-fast, free-interface-CMS and sensitivity code, side by side with the NumPy versions (not exported from the package; import the module directly). |
@@ -332,6 +335,9 @@ rom_engine/
 │   ├── dual_modes.py      # dual_modes()
 │   ├── quadratic_manifold.py  # QuadraticManifold, fit/derivative constructors, ManifoldECSW, QuadraticManifoldROM
 │   ├── slow_fast.py       # SlowFastROM
+│   ├── membrane_condensation.py  # ExactMembraneCondensation
+│   ├── exact_step.py      # exact_cubic_step(), heldout_error()
+│   ├── output_mode_selection.py  # linear_output_gradient(), output_contributions(), rank_modes(), missed_signal(), select_mode_count()
 │   ├── subspace_nnm.py    # nnm_backbone_in_subspace()
 │   ├── parametric_modes.py  # mode_sensitivities(), updated_modes()
 │   ├── torch_system_bases.py  # torch_* counterparts of the system-driven-basis code
@@ -378,6 +384,9 @@ rom_engine/
 │   ├── test_dual_modes_eed.py       # dual modes and enhanced enforced-displacement identification
 │   ├── test_quadratic_manifold.py   # tangent = derivative of the map, exact fit, beam error, simulation-free ECSW
 │   ├── test_slow_fast.py            # condensation equals the coupled Galerkin solve, tangent consistency
+│   ├── test_membrane_condensation.py  # curved Marguerre panel: one-solve equilibrium, K_red, exact cubic, in-plane inertia
+│   ├── test_exact_step.py           # closed-form STEP exact on a cubic model, scale independence, Jacobian
+│   ├── test_output_mode_selection.py  # exact output gradient, missed signal = simulated RMS, ranking, selection
 │   ├── test_subspace_nnm.py         # backbone vs a full-order Newmark free vibration
 │   ├── test_free_interface_cms.py   # Rubin/MacNeal, characteristic constraint modes
 │   ├── test_parametric_compare.py   # sensitivities vs finite differences, comparison harness
