@@ -512,6 +512,14 @@ Each result includes a quadrature weight based on projected area, top
 and bottom strain vectors `(exx, eyy, gxy)`, and a projected point
 coordinate. The top surface is on the positive-`w` side.
 
+The element supports the batched kernels (see
+[Batched nonlinear element kernels](#s-17) below): pass `vectorized=True`
+to `assemble_internal_force` and `assemble_tangent_stiffness`, or set
+`system.batched = True`. Its batched kernels compute their own shell
+geometry (`batch_uses_geometry = False`), so `FESystem` hands them only
+the DOF map. On a 24 x 24 curved panel the batched force agreed with the
+element loop to 7e-16 (tangent 2e-15) and was about 45 times faster.
+
 The element has passed static element, curved-strip and distributed-load
 convergence checks. The point-load roof closely matched the reference
 load path, with one recorded miss on the limit-deflection criterion.
@@ -1297,6 +1305,7 @@ On a small `Quad4PlaneStressTL` plate (24 × 8 elements) the batched force agree
 |---|---|
 | `Quad4PlaneStressTL`, `Tet10SolidTL` | yes (the loop code is untouched and is the reference) |
 | `Hex8SolidTL`, `Hex20SolidTL` | yes; new 3-D total-Lagrangian solids, each written twice (a plain per-Gauss-point reference and the batched kernel) so the two check each other |
+| `Quad4Marguerre` | yes; the shallow-shell kernels compute their own projected geometry (`batch_uses_geometry = False`), so `FESystem` passes only the DOF map |
 | other elements | not batched; the block stays on the loop |
 
 Blocks with path-dependent state (plasticity), contact elements added one by one with `add_contact_element`, and springs stay on the per-element loop, and the report says so per block. Large blocks are chunked automatically so that the working memory stays under a budget (256 MB default; set `chunk_size=` to override): a Hex20 3x3x3 strain-displacement array alone is 78 kB per element, so an unchunked 10⁵-element block would need gigabytes. Chunked and unchunked results agree to summation order, not bit for bit.
