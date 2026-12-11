@@ -310,9 +310,23 @@ class FESystem:
                 return "path-dependent element state in use"
         return None
 
+    def _batch_geometry_for(self, name, formulation, connectivity):
+        """Per-block data for the batched kernels: the cached reference geometry (shape gradients, JxW, DOF map), or,
+        for an element that declares ``batch_uses_geometry = False`` (its batched kernels compute their own geometry,
+        e.g. a shallow shell whose 2-D parametric element lives in 3-D), only the connectivity and DOF map with empty
+        geometry arrays, so the generic isoparametric precompute is not attempted."""
+        if getattr(formulation, "batch_uses_geometry", True):
+            return self._geometry_cache.get(name, self.mesh.nodes, formulation, connectivity)
+        from types import SimpleNamespace
+        from . import batched_kernels as bk
+        conn = np.asarray(connectivity, dtype=np.int64)
+        n_gauss = int(getattr(formulation, "gauss_order", 2)) ** int(getattr(formulation, "dim", 2))
+        return SimpleNamespace(connectivity=conn, dofs=bk.element_dof_map(conn, formulation.dofs_per_node),
+                               shape_grad=np.zeros((len(conn), 0)), JxW=np.zeros((len(conn), n_gauss)))
+
     def _batched_block_force(self, F_int, name, formulation, connectivity, u_global, block_mat, chunk_size, kwargs):
         from . import batched_kernels as bk
-        geo = self._geometry_cache.get(name, self.mesh.nodes, formulation, connectivity)
+        geo = self._batch_geometry_for(name, formulation, connectivity)
         bpe = bk.bytes_per_element(formulation, "force", n_gauss=geo.JxW.shape[1])
         nodes = np.asarray(self.mesh.nodes)
         for s in bk.chunk_slices(len(connectivity), chunk_size, bpe):
@@ -322,7 +336,7 @@ class FESystem:
 
     def _batched_block_tangent(self, K_T, name, formulation, connectivity, u_global, block_mat, chunk_size, kwargs):
         from . import batched_kernels as bk
-        geo = self._geometry_cache.get(name, self.mesh.nodes, formulation, connectivity)
+        geo = self._batch_geometry_for(name, formulation, connectivity)
         bpe = bk.bytes_per_element(formulation, "tangent", n_gauss=geo.JxW.shape[1])
         nodes = np.asarray(self.mesh.nodes)
         for s in bk.chunk_slices(len(connectivity), chunk_size, bpe):
@@ -400,7 +414,7 @@ class FESystem:
             block_iter_states = self.iter_state[name] if self.iter_state is not None else None
             why = self._batch_block_reason(name, formulation, use_batch, block_states, block_iter_states)
             if why is None:
-                geo = self._geometry_cache.get(name, self.mesh.nodes, formulation, connectivity)
+                geo = self._batch_geometry_for(name, formulation, connectivity)
                 bpe = bk.bytes_per_element(formulation, "force" if kind == "force" else "tangent",
                                            n_gauss=geo.JxW.shape[1])
                 fn = formulation.internal_force_batch if kind == "force" else formulation.tangent_stiffness_batch
@@ -457,7 +471,7 @@ class FESystem:
         """One block's tangent as a CSR matrix: batched kernels, cached pattern, bincount into the CSR data array."""
         import scipy.sparse as sps
         from . import batched_kernels as bk
-        geo = self._geometry_cache.get(name, self.mesh.nodes, formulation, connectivity)
+        geo = self._batch_geometry_for(name, formulation, connectivity)
         pat = self._pattern_cache.get(name, geo.dofs, self.n_dof)
         data = np.zeros(pat.nnz)
         bpe = bk.bytes_per_element(formulation, "tangent", n_gauss=geo.JxW.shape[1])

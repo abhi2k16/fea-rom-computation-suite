@@ -195,6 +195,78 @@ class Quad4Marguerre(Element):
             out.append((detJ * wgt, em - 0.5 * h * kap, em + 0.5 * h * kap, N @ xy))
         return out
 
+    # ---------------------------------------------------------------- batched kernels (batched_kernels.py protocol)
+    # Same formulas as internal_force / tangent_stiffness, evaluated for all elements of a block at once; the per-element
+    # methods stay the reference. The `geometry` argument FESystem passes is not used: the projected (x, y) gradients, the
+    # rise gradient g0 and the linear bending/shear block are computed from the 3-D node coordinates and cached per block.
+    supports_batch = True
+    batch_uses_geometry = False      # FESystem passes only the DOF map (see FESystem._batch_geometry_for)
+    _PLATE_DOFS = np.array([5 * a + c for a in range(4) for c in (W, BX, BY)])
+
+    def _batch_geometry(self, coords, Db, Ds):
+        coords = np.asarray(coords, float)
+        key = (coords.shape, hash(coords.tobytes()), np.asarray(Db).tobytes(), np.asarray(Ds).tobytes())
+        cache = self.__dict__.setdefault("_batch_cache", {})
+        if key in cache:
+            return cache[key]
+        xy = coords[:, :, :2]
+        w0 = coords[:, :, 2] if coords.shape[2] > 2 else np.zeros(coords.shape[:2])
+        dNs, dAs = [], []
+        for p, wgt in zip(*GP2):
+            _, dN_nat = _shape(*p)
+            J = np.einsum("ia,eaj->eij", dN_nat, xy)
+            dNs.append(np.linalg.solve(J, np.broadcast_to(dN_nat, (len(xy), 2, 4))))
+            dAs.append(np.linalg.det(J) * wgt)
+        dN, dA = np.stack(dNs, 1), np.stack(dAs, 1)                       # (E, G, 2, 4), (E, G)
+        g0 = np.einsum("egia,ea->egi", dN, w0)
+        kp = np.stack([self._bending_block(c, Db, Ds)[0] for c in coords])  # (E, 12, 12)
+        if len(cache) > 8:
+            cache.clear()
+        cache[key] = (dN, dA, g0, kp)
+        return cache[key]
+
+    def _batch_membrane(self, coords, u, D):
+        A, Db, Ds = D
+        dN, dA, g0, kp = self._batch_geometry(coords, Db, Ds)
+        u = np.asarray(u, float)
+        gu = np.einsum("egia,ea->egi", dN, u[:, U::5])
+        gv = np.einsum("egia,ea->egi", dN, u[:, V::5])
+        gw = np.einsum("egia,ea->egi", dN, u[:, W::5])
+        G = g0 + gw
+        eps = np.stack([gu[..., 0] + g0[..., 0] * gw[..., 0] + 0.5 * gw[..., 0] ** 2,
+                        gv[..., 1] + g0[..., 1] * gw[..., 1] + 0.5 * gw[..., 1] ** 2,
+                        gu[..., 1] + gv[..., 0] + g0[..., 0] * gw[..., 1] + g0[..., 1] * gw[..., 0] + gw[..., 0] * gw[..., 1]],
+                       -1)
+        n = eps @ np.asarray(A).T                                          # (E, G, 3)
+        E_, G_ = dA.shape
+        B = np.zeros((E_, G_, 3, 20))
+        B[:, :, 0, U::5] = dN[:, :, 0]
+        B[:, :, 1, V::5] = dN[:, :, 1]
+        B[:, :, 2, U::5] = dN[:, :, 1]
+        B[:, :, 2, V::5] = dN[:, :, 0]
+        B[:, :, 0, W::5] = G[..., 0, None] * dN[:, :, 0]
+        B[:, :, 1, W::5] = G[..., 1, None] * dN[:, :, 1]
+        B[:, :, 2, W::5] = G[..., 0, None] * dN[:, :, 1] + G[..., 1, None] * dN[:, :, 0]
+        return dN, dA, kp, n, B
+
+    def internal_force_batch(self, coords, u, mat, thickness=1.0, geometry=None, **kwargs):
+        """(E, 20) internal forces of a block of elements; coords (E, 4, 3), u (E, 20)."""
+        dN, dA, kp, n, B = self._batch_membrane(coords, u, mat)
+        f = np.einsum("egkj,egk,eg->ej", B, n, dA)
+        f[:, self._PLATE_DOFS] += np.einsum("eij,ej->ei", kp, np.asarray(u, float)[:, self._PLATE_DOFS])
+        return f
+
+    def tangent_stiffness_batch(self, coords, u, mat, thickness=1.0, geometry=None, **kwargs):
+        """(E, 20, 20) tangent stiffnesses (material + geometric membrane part + linear bending/shear)."""
+        A = np.asarray(mat[0])
+        dN, dA, kp, n, B = self._batch_membrane(coords, u, mat)
+        BA = np.einsum("egki,kl->egli", B, A) * dA[..., None, None]
+        k = np.einsum("egli,eglj->eij", BA, B)
+        S = np.stack([np.stack([n[..., 0], n[..., 2]], -1), np.stack([n[..., 2], n[..., 1]], -1)], -2)
+        k[:, W::5, W::5] += np.einsum("egia,egij,egjb,eg->eab", dN, S, dN, dA)
+        k[:, self._PLATE_DOFS[:, None], self._PLATE_DOFS[None, :]] += kp
+        return k
+
     # ---------------------------------------------------------------- mass (projected area)
     def mass(self, elem_coords, rho_matrix, thickness=1.0):
         xy = np.asarray(elem_coords)[:, :2]

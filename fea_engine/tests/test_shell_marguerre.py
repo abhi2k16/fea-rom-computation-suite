@@ -107,3 +107,40 @@ def test_mitc_shear_stabilizes_checkerboard_under_compression():
     old_resistance = old_checkerboard @ old_plate @ old_checkerboard + geometric_change
     assert geometric_change < 0
     assert old_resistance < 0 < mitc_resistance
+
+
+def _curved_panel(n=6, length=0.05):
+    plate = rectangle_mesh(length, length, n, n)
+    xy = plate.nodes
+    y = xy[:, 1] / length
+    coords = np.column_stack((xy, 4 * THICKNESS * 4 * y * (1 - y)))
+    return FESystem(Mesh(coords, plate.elements, dim=3), Quad4Marguerre(), thickness=THICKNESS), xy
+
+
+def test_batched_kernels_match_the_element_loop():
+    element = Quad4Marguerre()
+    system, _ = _curved_panel()
+    nodes = np.asarray(system.mesh.nodes)
+    conn = np.asarray(system.mesh.elements)
+    scale = np.tile([1e-6, 1e-6, 2e-4, 1e-2, 1e-2], 4)
+    u = np.random.default_rng(1).standard_normal((len(conn), 20)) * scale
+    f_batch = element.internal_force_batch(nodes[conn], u, CONSTITUTIVE)
+    k_batch = element.tangent_stiffness_batch(nodes[conn], u, CONSTITUTIVE)
+    for e in range(len(conn)):
+        f = element.internal_force(nodes[conn[e]], u[e], CONSTITUTIVE)
+        k = element.tangent_stiffness(nodes[conn[e]], u[e], CONSTITUTIVE)
+        np.testing.assert_allclose(f_batch[e], f, atol=1e-12 * np.abs(f).max())
+        np.testing.assert_allclose(k_batch[e], k, atol=1e-12 * np.abs(k).max())
+
+
+def test_fesystem_batched_assembly_of_the_shallow_shell():
+    system, xy = _curved_panel(n=8)
+    u = np.random.default_rng(2).standard_normal(system.n_dof) * np.tile([1e-6, 1e-6, 3e-4, 1e-2, 1e-2], len(xy))
+    f_loop = system.assemble_internal_force(u, CONSTITUTIVE, vectorized=False)
+    f_batch = system.assemble_internal_force(u, CONSTITUTIVE, vectorized=True)
+    assert set(system.last_assembly_modes.values()) == {"batched"}
+    np.testing.assert_allclose(f_batch, f_loop, atol=1e-13 * np.abs(f_loop).max())
+    dense = lambda K: K.toarray() if hasattr(K, "toarray") else np.asarray(K)
+    k_loop = dense(system.assemble_tangent_stiffness(u, CONSTITUTIVE, vectorized=False))
+    k_batch = dense(system.assemble_tangent_stiffness(u, CONSTITUTIVE, vectorized=True))
+    np.testing.assert_allclose(k_batch, k_loop, atol=1e-13 * np.abs(k_loop).max())
