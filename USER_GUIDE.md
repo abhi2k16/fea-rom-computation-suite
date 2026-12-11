@@ -513,7 +513,7 @@ and bottom strain vectors `(exx, eyy, gxy)`, and a projected point
 coordinate. The top surface is on the positive-`w` side.
 
 The element supports the batched kernels (see
-[Batched nonlinear element kernels](#s-17) below): pass `vectorized=True`
+[Batched nonlinear element kernels](#s-17b) below): pass `vectorized=True`
 to `assemble_internal_force` and `assemble_tangent_stiffness`, or set
 `system.batched = True`. Its batched kernels compute their own shell
 geometry (`batch_uses_geometry = False`), so `FESystem` hands them only
@@ -1854,6 +1854,60 @@ Both were validated against a real `fea_engine` clamped-clamped
 path, and a backbone measured independently via time-integration + FFT
 period for the NNM path (`test_nonlinear_dynamics_fea.py`,
 `test_nnm_fea.py`).
+
+<a id="s-24-thin"></a>
+
+### Thin shells: exact membrane condensation, closed-form STEP and output-oriented modes
+
+For a von Kármán or Marguerre structure (for example a `Quad4Marguerre` panel), three modules build a nonlinear
+reduced model from static and linear operations only, with no transient training:
+
+- **`ExactMembraneCondensation`** keeps only transverse coordinates `t = T eta`. The in-plane internal force of these
+  models is affine in the in-plane DOFs, so in-plane equilibrium is solved exactly by one linear solve,
+  `a*(eta) = -K_aa^-1 f_a(0, T eta)`. `force(eta)` is the exactly condensed reduced force, `K_red` the Schur
+  complement and `M_red` includes the kinetic energy of the linearly slaved in-plane field (`Z^T M_aa Z`), which
+  restores the linear frequencies that static condensation alone raises slightly.
+- **`exact_cubic_step`** identifies that reduced force, which is then exactly cubic, from enforced displacements in
+  closed form: one force evaluation per polynomial term (singles, pairs, triples), no sampling design and no least
+  squares. It returns a `PolynomialModalROM`, so the time integrators and backbone tools above accept it.
+- **`output_mode_selection`** chooses which vibration modes to keep for a LOCAL output such as a patch strain. A
+  library of local load shapes gives each mode's contribution to the output, `A_il = (g . phi_i)(phi_i^T M u_l)`;
+  modes are ranked by it and added in blocks until a library statistic of the missed output signal (the long-window
+  RMS of what the omitted modes carry, in percent) meets a threshold.
+
+```python
+import numpy as np
+from scipy.linalg import eigh
+from scipy.sparse.linalg import splu
+from rom_engine import (ExactMembraneCondensation, exact_cubic_step, heldout_error,
+                        linear_output_gradient, output_contributions, select_mode_count)
+
+# K (sparse), M, f_int(u) on the free DOFs of a clamped curved Quad4Marguerre panel (see "Geometrically nonlinear
+# shallow shells"); `free` holds the free global DOF numbers, h the thickness
+w2, phi = eigh(K.toarray(), M)
+
+# exact gradient of the output (e.g. top-surface e_yy averaged over a patch; e_yy(U) maps (m, n_free) -> (m,))
+g = linear_output_gradient(e_yy, len(free), batched=True)
+
+# library of local unit loads -> linear static shapes -> mode count for the output
+shapes = splu(K.tocsc()).solve(local_loads)                     # (n_free, n_library)
+A = output_contributions(phi[:, :120], M, g, shapes)
+size, keep, table = select_mode_count(A, n_base=20, threshold=2.0, statistic=90, block=4)
+
+# exact condensation of the in-plane DOFs and the closed-form cubic force
+cond = ExactMembraneCondensation(K, M, f_int, inplane=(free % 5) < 2, basis=phi[:, keep])
+scales = h / np.abs(cond.T).max(axis=0)
+force_model = exact_cubic_step(cond.force, cond.K_red, scales)  # PolynomialModalROM of F_nl = F - K_red eta
+print(heldout_error(force_model, cond.force, cond.K_red, scales))
+```
+
+On a 12 x 12 clamped cylindrical panel with nine local loads, this kept 32 modes (20 lowest plus 12 ranked) and the
+identified cubic reproduced the condensed force to 3.5e-13 on held-out states (6,512 force evaluations, about 15 s in
+all). The mode-selection measure is linear: it detects what part of a start shape's output a basis cannot carry, not
+nonlinear coupling, and its threshold is a modelling choice to calibrate on development cases and then fix. Residual
+load-dependent Ritz vectors are not a substitute for the ranked modes: they represent a local start shape but carry
+its dynamics at Ritz frequencies that mix many true modes. Tests: `rom_engine/tests/test_membrane_condensation.py`
+(5, on a curved `Quad4Marguerre` panel), `test_exact_step.py` (4), `test_output_mode_selection.py` (4).
 
 `rom_engine` also includes a family of newer, neural-operator-informed
 reduced-dynamics routes built the same way — trajectory-level,
