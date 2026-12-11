@@ -86,6 +86,9 @@ ensemble_uq                    : ensemble uncertainty quantification for trainab
                                  report the ensemble mean and standard deviation of its predictions, a cheap,
                                  well-understood epistemic-uncertainty proxy.
 
+exact_step                     : closed-form enforced-displacement (STEP) identification of an EXACTLY cubic reduced force: one
+                                 force evaluation per polynomial term, no least squares; returns a nonlinear_rom.PolynomialModalROM.
+
 forced_response_hbm            : forced, damped multi-harmonic response of a reduced model with a local
                                  nonlinearity, traced over excitation frequency by pseudo-arclength
                                  continuation.
@@ -133,6 +136,10 @@ linear_dynamics                : time-domain response of LINEAR (full or reduced
 
 loewner                        : non-intrusive modal parameter identification via the Loewner-pencil framework.
 
+membrane_condensation          : exact full-order static condensation of the in-plane DOFs of a thin structure against a
+                                 reduced transverse basis (one linear solve per state for von Karman / Marguerre models), with the
+                                 Schur-complement stiffness and the linear in-plane inertia correction of the reduced mass.
+
 membrane_expansion             : membrane-basis estimation and expansion for implicit condensation and expansion
                                  (ICE) ROMs (Hollkamp and Gordon 2008, Sec. 2.2, Eqs. 9-16, Table 1 steps 6-8),
                                  which `nonlinear_rom.py` does not provide (its module docstring flags: "(e.g.
@@ -169,6 +176,10 @@ nonlinear_rom                  : shared regression protocol for reduced nonlinea
 
 operator_inference             : second-order operator inference with Craig-Bampton structure, for contact
                                  dynamics.
+
+output_mode_selection          : output-oriented selection of vibration modes from static and linear information: rank modes by
+                                 what a library of start shapes puts into a prescribed output, and choose the basis size by a
+                                 library-only measure of the output signal the omitted modes carry.
 
 parameterized_latent_ode       : a parameterised latent-ODE model, `dz/dt = f(t, xi, z)`, trained across a SWEEP
                                  of a physical parameter `xi` held fixed per trajectory (a load amplitude, a
