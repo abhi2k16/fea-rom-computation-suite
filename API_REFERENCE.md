@@ -58,7 +58,7 @@ flowchart LR
 
 **🏗️ `fea_engine` modules:** [adaptivity.py](#mod-adaptivity-py) &#183; [autograd_tangent.py](#mod-autograd-tangent-py) &#183; [backend_dispatch.py](#mod-backend-dispatch-py) &#183; [batched_kernels.py](#mod-batched-kernels-py) &#183; [batched_solve.py](#mod-batched-solve-py) &#183; [batched_kernels_torch.py](#mod-batched-kernels-torch-py) &#183; [constraint_elimination.py](#mod-constraint-elimination-py) &#183; [contact_batch.py](#mod-contact-batch-py) &#183; [beam2d_reissner_vectorized.py](#mod-beam2d-reissner-vectorized-py) &#183; [beam2d_reissner_vectorized_torch.py](#mod-beam2d-reissner-vectorized-torch-py) &#183; [build_mesh.py](#mod-build-mesh-py) &#183; [damping.py](#mod-damping-py) &#183; [differentiable.py](#mod-differentiable-py) &#183; [elements/base.py](#mod-elements-base-py) &#183; [elements/beams.py](#mod-elements-beams-py) &#183; [elements/beams3d.py](#mod-elements-beams3d-py) &#183; [elements/contact.py](#mod-elements-contact-py) &#183; [elements/hex_tl.py](#mod-elements-hex-tl-py) &#183; [elements/nonlinear_solids.py](#mod-elements-nonlinear-solids-py) &#183; [elements/plates.py](#mod-elements-plates-py) &#183; [elements/scalar.py](#mod-elements-scalar-py) &#183; [elements/shells.py](#mod-elements-shells-py) &#183; [elements/shells_director.py](#mod-elements-shells-director-py) &#183; [elements/solids.py](#mod-elements-solids-py) &#183; [elements/trusses.py](#mod-elements-trusses-py) &#183; [facet_loads.py](#mod-facet-loads-py) &#183; [geometry/shapes.py](#mod-geometry-shapes-py) &#183; [grading.py](#mod-grading-py) &#183; [iterative_solvers.py](#mod-iterative-solvers-py) &#183; [loads.py](#mod-loads-py) &#183; [material.py](#mod-material-py) &#183; [mesh.py](#mod-mesh-py) &#183; [mesh_io.py](#mod-mesh-io-py) &#183; [mesh_transform.py](#mod-mesh-transform-py) &#183; [mixed_assembly.py](#mod-mixed-assembly-py) &#183; [nonlinear_solver.py](#mod-nonlinear-solver-py) &#183; [postprocess.py](#mod-postprocess-py) &#183; [solver.py](#mod-solver-py) &#183; [topopt.py](#mod-topopt-py) &#183; [torch_sparse_solver.py](#mod-torch-sparse-solver-py) &#183; [vectorized_assembly.py](#mod-vectorized-assembly-py) &#183; [visualization/pyvista_animation.py](#mod-visualization-pyvista-animation-py) &#183; [visualization/pyvista_comparison.py](#mod-visualization-pyvista-comparison-py) &#183; [visualization/pyvista_plot.py](#mod-visualization-pyvista-plot-py) &#183; [visualization/pyvista_sections.py](#mod-visualization-pyvista-sections-py)
 
-**📉 `rom_engine` modules:** [affine.py](#mod-affine-py) &#183; [attractor.py](#mod-attractor-py) &#183; [balanced_truncation.py](#mod-balanced-truncation-py) &#183; [cms.py](#mod-cms-py) &#183; [dataset_diagnostics.py](#mod-dataset-diagnostics-py) &#183; [differentiable_correction.py](#mod-differentiable-correction-py) &#183; [dual_modes.py](#mod-dual-modes-py) &#183; [ensemble_uq.py](#mod-ensemble-uq-py) &#183; [frequency.py](#mod-frequency-py) &#183; [galerkin.py](#mod-galerkin-py) &#183; [greedy.py](#mod-greedy-py) &#183; [hankel_norm.py](#mod-hankel-norm-py) &#183; [hyper_reduction.py](#mod-hyper-reduction-py) &#183; [intrusive_nonlinear_rom.py](#mod-intrusive-nonlinear-rom-py) &#183; [krylov.py](#mod-krylov-py) &#183; [linear_dynamics.py](#mod-linear-dynamics-py) &#183; [loewner.py](#mod-loewner-py) &#183; [membrane_expansion.py](#mod-membrane-expansion-py) &#183; [metrics.py](#mod-metrics-py) &#183; [modal_derivatives.py](#mod-modal-derivatives-py) &#183; [mode_correction.py](#mod-mode-correction-py) &#183; [neural_operator.py](#mod-neural-operator-py) &#183; [nnm.py](#mod-nnm-py) &#183; [nonlinear_dynamics.py](#mod-nonlinear-dynamics-py) &#183; [nonlinear_rom.py](#mod-nonlinear-rom-py) &#183; [parameterized_latent_ode.py](#mod-parameterized-latent-ode-py) &#183; [parametric_modes.py](#mod-parametric-modes-py) &#183; [passivity.py](#mod-passivity-py) &#183; [pod.py](#mod-pod-py) &#183; [quadratic_manifold.py](#mod-quadratic-manifold-py) &#183; [random_vibration.py](#mod-random-vibration-py) &#183; [reduced_basis_operator.py](#mod-reduced-basis-operator-py) &#183; [sampling.py](#mod-sampling-py) &#183; [scm.py](#mod-scm-py) &#183; [scm_lp.py](#mod-scm-lp-py) &#183; [screening.py](#mod-screening-py) &#183; [slow_fast.py](#mod-slow-fast-py) &#183; [soar.py](#mod-soar-py) &#183; [state_space.py](#mod-state-space-py) &#183; [subspace_nnm.py](#mod-subspace-nnm-py) &#183; [torch_linalg.py](#mod-torch-linalg-py) &#183; [torch_system_bases.py](#mod-torch-system-bases-py) &#183; [validation.py](#mod-validation-py) &#183; [cross_configuration_validation.py](#mod-cross-configuration-validation-py)
+**📉 `rom_engine` modules:** [affine.py](#mod-affine-py) &#183; [attractor.py](#mod-attractor-py) &#183; [balanced_truncation.py](#mod-balanced-truncation-py) &#183; [cms.py](#mod-cms-py) &#183; [dataset_diagnostics.py](#mod-dataset-diagnostics-py) &#183; [differentiable_correction.py](#mod-differentiable-correction-py) &#183; [dual_modes.py](#mod-dual-modes-py) &#183; [ensemble_uq.py](#mod-ensemble-uq-py) &#183; [exact_step.py](#mod-exact-step-py) &#183; [frequency.py](#mod-frequency-py) &#183; [galerkin.py](#mod-galerkin-py) &#183; [greedy.py](#mod-greedy-py) &#183; [hankel_norm.py](#mod-hankel-norm-py) &#183; [hyper_reduction.py](#mod-hyper-reduction-py) &#183; [intrusive_nonlinear_rom.py](#mod-intrusive-nonlinear-rom-py) &#183; [krylov.py](#mod-krylov-py) &#183; [linear_dynamics.py](#mod-linear-dynamics-py) &#183; [loewner.py](#mod-loewner-py) &#183; [membrane_condensation.py](#mod-membrane-condensation-py) &#183; [membrane_expansion.py](#mod-membrane-expansion-py) &#183; [metrics.py](#mod-metrics-py) &#183; [modal_derivatives.py](#mod-modal-derivatives-py) &#183; [mode_correction.py](#mod-mode-correction-py) &#183; [neural_operator.py](#mod-neural-operator-py) &#183; [nnm.py](#mod-nnm-py) &#183; [nonlinear_dynamics.py](#mod-nonlinear-dynamics-py) &#183; [nonlinear_rom.py](#mod-nonlinear-rom-py) &#183; [output_mode_selection.py](#mod-output-mode-selection-py) &#183; [parameterized_latent_ode.py](#mod-parameterized-latent-ode-py) &#183; [parametric_modes.py](#mod-parametric-modes-py) &#183; [passivity.py](#mod-passivity-py) &#183; [pod.py](#mod-pod-py) &#183; [quadratic_manifold.py](#mod-quadratic-manifold-py) &#183; [random_vibration.py](#mod-random-vibration-py) &#183; [reduced_basis_operator.py](#mod-reduced-basis-operator-py) &#183; [sampling.py](#mod-sampling-py) &#183; [scm.py](#mod-scm-py) &#183; [scm_lp.py](#mod-scm-lp-py) &#183; [screening.py](#mod-screening-py) &#183; [slow_fast.py](#mod-slow-fast-py) &#183; [soar.py](#mod-soar-py) &#183; [state_space.py](#mod-state-space-py) &#183; [subspace_nnm.py](#mod-subspace-nnm-py) &#183; [torch_linalg.py](#mod-torch-linalg-py) &#183; [torch_system_bases.py](#mod-torch-system-bases-py) &#183; [validation.py](#mod-validation-py) &#183; [cross_configuration_validation.py](#mod-cross-configuration-validation-py)
 
 ---
 
@@ -844,6 +844,10 @@ system.assemble_stiffness(constitutive)
   the translational diagonal entries are `rho*h` and the rotary entries are `rho*h**3/12`.
 - `surface_strain_points(coords, u, h)` returns the projected-area weight, top and bottom strains
   `(exx, eyy, gxy)`, and the projected position of each Gauss point. The top is the positive-`w` side.
+- `internal_force_batch(coords, u, D)` and `tangent_stiffness_batch(coords, u, D)` evaluate a whole block
+  (`coords` (E, 4, 3), `u` (E, 20)) with the per-element formulas; `supports_batch = True` and
+  `batch_uses_geometry = False`, so `FESystem(..., batched=True)` or `vectorized=True` assembles the shell
+  through them and passes only the DOF map. Agreement with the element loop: 7e-16 (force), 2e-15 (tangent).
 
 The static checks cover force and tangent consistency, patch equilibrium, surface strain recovery,
 and curved-strip refinement. The point-load roof comparison gave 0.27% RMS load-path error and a
@@ -1601,6 +1605,19 @@ Train a model many times from different seeds and report ensemble mean and sprea
 
 </details>
 
+<a id="mod-exact-step-py"></a>
+
+### 📦 `exact_step.py`
+
+Closed-form enforced-displacement (STEP) identification of an exactly cubic reduced force: one force evaluation per polynomial term, no least squares.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🔧 **`exact_cubic_step(force_fn, K_r, scales)`** ★ — Coefficients of `F_nl = F - K_r q` from `F` at unit enforced displacements in scaled coordinates `q = scales * xi` (singles +-e_i, pairs (+,+), (-,-), (+,-), triples (+,+,+)); returns a `PolynomialModalROM` with `coeffs` set and `n_evaluations` recorded. Exact for an exactly cubic force (von Kármán / Marguerre models, or the force of `ExactMembraneCondensation`).
+- 🔧 **`heldout_error(model, force_fn, K_r, scales, n_states=100, seed=101)`** — Largest relative force error over random states `q = scales * xi`, `xi` uniform in [-1, 1].
+
+</details>
+
 <a id="mod-frequency-py"></a>
 
 ### 📦 `frequency.py`
@@ -1782,6 +1799,23 @@ Non-intrusive identification of modal parameters from frequency-response data (L
 
 </details>
 
+<a id="mod-membrane-condensation-py"></a>
+
+### 📦 `membrane_condensation.py`
+
+Exact full-order static condensation of the in-plane DOFs of a thin structure against a reduced transverse basis (one linear solve per state for von Kármán / Marguerre models).
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
+
+- 🧱 **`class ExactMembraneCondensation(K, M, f_int, inplane, basis, keep_tol=1e-3, max_iter=1, tol=1e-10)`** ★ — `basis` (full free-DOF or transverse vectors) is M_tt-orthonormalised in order into `T`; attributes `T`, `kept`, `Z = K_aa^-1 K_at T`, `K_red` (Schur complement), `M_inplane = Z^T M_aa Z`, `M_red = T^T M_tt T + M_inplane`, `n_inplane_solves`.
+  - `.field(eta)` — Free-DOF field `(a*(eta), T eta)` with `a* = -K_aa^-1 f_a(0, T eta)` (exact for an in-plane force affine in the in-plane DOFs; `max_iter > 1` iterates otherwise).
+  - `.linear_field(eta)` — Linearly slaved field `(-Z eta, T eta)`.
+  - `.force(eta)` — Exactly condensed reduced force `T^T f_t(a*(eta), T eta)` (linear part included).
+  - `.project(u)` — Reduced coordinates `T^T M_tt u_t` of a free-DOF state.
+  - `.frequencies_hz(inertia=True)` — Linear natural frequencies of the condensed model, with or without the in-plane inertia term.
+
+</details>
+
 <a id="mod-membrane-expansion-py"></a>
 
 ### 📦 `membrane_expansion.py`
@@ -1934,6 +1968,22 @@ Surrogate nonlinear structural ROMs: RBF surrogate of the nonlinear force (MFS-N
 
 - 🔧 **`enhanced_enforced_displacement_rom(V, tangent_fn, amplitudes, max_distinct=2, K_r=None, mode_scales=None)`** ★ — Identify a `PolynomialModalROM` from reduced TANGENT stiffness probes instead of force probes (Perez, Wang and Mignolet 2014; Tiso, Karamooz Mahdiabadi and Marconi 2021, Section 4.5.5.2).
 - 🔧 **`EnhancedEnforcedDisplacementROM(V, tangent_fn, amplitudes, max_distinct=2, mode_scales=None)`** ★ — Name matching `ICEROM` / `EnforcedDisplacementROM`: a fitted `PolynomialModalROM` from tangent probes.
+
+</details>
+
+<a id="mod-output-mode-selection-py"></a>
+
+### 📦 `output_mode_selection.py`
+
+Output-oriented selection of vibration modes from static and linear information: ranking by a library's contribution to a prescribed output, and a library-only missed-signal stopping measure.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 5 functions</summary>
+
+- 🔧 **`linear_output_gradient(output_fn, n, dofs=None, batched=False)`** — Exact gradient at 0 of a linear-plus-quadratic output by central differences on unit vectors (the quadratic part cancels).
+- 🔧 **`output_contributions(phi, M, g, shapes)`** — `A_il = (g . phi_i)(phi_i^T M u_l)` for mass-normalised modes and a library of shapes.
+- 🔧 **`rank_modes(A, n_base)`** — Modes `n_base, n_base+1, ...` ordered by decreasing `sqrt(sum_l A_il^2)`.
+- 🔧 **`missed_signal(A, keep, floor=0.1)`** — Per shape, the long-window RMS of the output signal carried by the omitted modes relative to the full signal, in percent (denominator floored at `floor` x the library median).
+- 🔧 **`select_mode_count(A_rank, n_base, threshold, statistic="median", block=4, A_metric=None, floor=0.1)`** ★ — Smallest basis (lowest `n_base` modes plus ranked modes in blocks) whose library `statistic` ("median", "max" or a percentile number) of `missed_signal` is at most `threshold`; returns `(size or None, kept indices or None, table)`. Linear measure: span deficit, not nonlinear coupling.
 
 </details>
 
