@@ -74,7 +74,7 @@ def missed_signal(A, keep, floor=0.1):
     return 100 * np.sqrt((A[miss] ** 2).sum(axis=0)) / D
 
 
-def select_basis_size(A_rank, n_base, threshold, statistic="median", block=4, A_metric=None, floor=0.1):
+def select_mode_count(A_rank, n_base, threshold, statistic="median", block=4, A_metric=None, floor=0.1):
     """Smallest basis (the lowest n_base modes plus ranked modes in blocks) whose library statistic of `missed_signal`
     is at most `threshold` (percent).
 

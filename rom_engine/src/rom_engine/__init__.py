@@ -342,6 +342,11 @@ from .quadratic_manifold import (
     ManifoldECSW, QuadraticManifoldROM,
 )
 from .slow_fast import SlowFastROM
+from .membrane_condensation import ExactMembraneCondensation
+from .exact_step import exact_cubic_step, heldout_error
+from .output_mode_selection import (
+    linear_output_gradient, output_contributions, rank_modes, missed_signal, select_mode_count,
+)
 from .subspace_nnm import diagonalize_basis, nnm_backbone_in_subspace
 from .parametric_modes import mode_sensitivities, updated_modes
 
@@ -431,7 +436,8 @@ __all__ = [
     "augment_with_derivatives", "dual_modes", "amplitude_to_load_factor",
     "enhanced_enforced_displacement_rom", "EnhancedEnforcedDisplacementROM",
     "QuadraticManifold", "fit_quadratic_manifold", "manifold_from_derivatives", "lifted_training_states",
-    "ManifoldECSW", "QuadraticManifoldROM", "SlowFastROM", "diagonalize_basis", "nnm_backbone_in_subspace",
+    "ManifoldECSW", "QuadraticManifoldROM", "SlowFastROM", "ExactMembraneCondensation", "exact_cubic_step", "heldout_error",
+    "linear_output_gradient", "output_contributions", "rank_modes", "missed_signal", "select_mode_count", "diagonalize_basis", "nnm_backbone_in_subspace",
     "mode_sensitivities", "updated_modes",
     "lcp_lemke", "lcp_active_set", "solve_lcp", "solve_reduced_contact", "complementarity_violation", "nonneg_dual_basis", "svd_dual_basis", "active_snapshot_columns", "ContactROM", "ContactROMResult", "ContactROMDynamicResult", "NMFBasis", "sparse_dictionary_fit", "contact_condition_indicator", "GreedyContactHistory", "greedy_contact_sampling", "trajectory_indicator", "linear_basis_schedule", "ContactConditionIndicator", "ecsw_weights_with_required", "fit_contact_aware_ecsw", "complete_constraint_elements", "reconstruct_contact_forces", "rank_deficiency", "enrich_basis_for_constraints", "solve_reduced_contact_newton", "ReducedContactNewtonResult", "nonlinearity_indicator", "nonlinearity_indicator_batched", "select_nonlinear_elements", "PartitionedModel", "max_normalised_error", "contact_errors", "ContactErrors", "contact_set_agreement",
     "JenkinsContact", "jenkins_hysteresis_energy", "ForcedHBM", "PolynomialForce", "ForcedResponse", "forced_response_continuation", "equivalent_resonance", "equivalent_properties_vs_force", "DualCraigBamptonModel", "dual_craig_bampton", "couple_dual", "joint_interface_modes", "jim_craig_bampton", "gram_schmidt_interface_modes", "interface_reduced_craig_bampton", "fourier_interface_basis", "multistage_fourier_basis", "trial_vector_derivative_basis", "natural_frequency_errors", "mac_matrix", "mac_diagonal", "InterfaceReducedBasis", "legendre_interface_parametrisation", "component_snapshots", "ComponentBasis", "ReducedAssembly", "ReducedAssemblyResult", "static_coupling", "lstsq_coupling", "craig_bampton_transformation", "fit_spd_operators", "OperatorInferenceModel", "infer_contact_operators", "JointElementSet", "harmonic_training_matrix", "fit_harmonic_ecsw", "HyperReducedJointForce", "residual_error_indicator", "rubin_dual_basis", "select_by_representation_error", "physical_contact_basis", "PolynomialForceFit", "reidentify_polynomial_force", "compare_contact_models", "format_contact_comparison",
