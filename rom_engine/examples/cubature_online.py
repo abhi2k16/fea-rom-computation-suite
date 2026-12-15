@@ -54,7 +54,7 @@ def evaluator(method, data, K):
 
 
 def time_force(force, q):
-    """Median of five warm sweeps, rotating the input states."""
+    """Median of five warm sweeps at the supplied initial states."""
     force(q)
     repeats = max(1, 32//q.shape[1])
     times = []

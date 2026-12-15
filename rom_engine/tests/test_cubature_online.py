@@ -48,4 +48,3 @@ def test_polynomial_matches_monomial_order_and_integrates_free_oscillator():
                 refs=q.sum(axis=0)[:, None]*np.cos(.01*np.arange(101)))
     result = example["integrate"](data, evaluate("cubic", d, np.eye(2)), 100, [0, 1])
     assert max(result["error_pct"].values()) < 1e-7
-
