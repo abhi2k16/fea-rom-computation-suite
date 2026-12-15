@@ -31,6 +31,7 @@ __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from operator import index
 
 import numpy as np
+from scipy.linalg import qr_delete, solve_triangular
 from scipy.optimize import nnls
 
 from .hyper_reduction import ECSW, ecsw_training_matrix, ecsw_training_matrix_batched
@@ -58,6 +59,81 @@ def _integrand_modes(G, mass, block_size):
         if start + step < len(G):
             summary = s[:rank, None] * modes[:rank]
     return modes[:rank]
+
+
+def _select_points(J, tol, cap):
+    """Greedy positive moment fit with a thin QR and warm active set."""
+    rows, points = J.shape
+    limit = min(rows, cap)
+    Q = np.empty((rows, limit), order="F")
+    R = np.zeros((limit, limit), order="F")
+    rhs = np.zeros(rows)
+    rhs[-1] = 1.
+    norms = np.linalg.norm(J, axis=0)
+    eps = np.finfo(float).eps
+    active = []
+    alpha = np.empty(0)
+    residual = rhs
+
+    def drop(j):
+        # Givens rotations restore triangular form after deleting a column.
+        n = len(active)
+        if n > 1:
+            q, r = qr_delete(Q[:, :n], R[:n, :n], j, which="col", check_finite=False)
+            Q[:, :n-1], R[:n-1, :n-1] = q, r
+        active.pop(j)
+
+    for iteration in range(1, 5 * points + 1):
+        score = (J.T @ residual) / norms
+        score[active] = -np.inf
+        j = int(np.argmax(score))
+        n = len(active)
+        # Twice-projected Gram-Schmidt keeps the thin Q orthogonal even
+        # near the end of the rule. rhs is the last coordinate vector.
+        basis = Q[:, :n]
+        v = J[:, j].copy()
+        h = basis.T @ v
+        v -= basis @ h
+        correction = basis.T @ v
+        v -= basis @ correction
+        pivot = np.linalg.norm(v)
+        if pivot <= eps * rows * norms[j]:
+            raise RuntimeError("cubature selection encountered a dependent column")
+        Q[:, n] = v / pivot
+        R[:n, n] = h + correction
+        R[n, :n] = 0.
+        R[n, n] = pivot
+        active.append(j)
+        trial = active.copy()
+        current = np.append(alpha, 0.)
+        while True:
+            size = len(active)
+            alpha = solve_triangular(R[:size, :size], Q[-1, :size], check_finite=False)
+            bad = np.flatnonzero(alpha <= 0)
+            if not len(bad):
+                break
+            # Lawson-Hanson step to the first face of the positive orthant.
+            denom = current[bad] - alpha[bad]
+            ratios = np.divide(current[bad], denom, out=np.zeros_like(denom), where=denom > 0)
+            i = np.argmin(ratios)
+            current = np.delete(current + ratios[i] * (alpha - current), bad[i])
+            drop(bad[i])
+
+        residual = rhs - Q[:, :size] @ Q[-1, :size]
+        if len(trial) != size:
+            # A previously dropped column may need to re-enter. Check
+            # dual feasibility before accepting the warm-start solution.
+            removed = list(set(trial).difference(active))
+            if np.any(J[:, removed].T @ residual > 32 * eps * rows * norms[removed]):
+                weights, _ = nnls(J[:, trial], rhs)
+                active = [i for i, w in zip(trial, weights) if w > 0]
+                alpha = weights[weights > 0]
+                n = len(active)
+                Q[:, :n], R[:n, :n] = np.linalg.qr(J[:, active], mode="reduced")
+                residual = rhs - J[:, active] @ alpha
+        if len(active) >= limit or np.linalg.norm(residual) <= max(tol, 10 * eps):
+            return active, alpha, iteration
+    raise RuntimeError("cubature selection stalled")
 
 
 def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_points=None,
@@ -95,36 +171,13 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
     volume = W.sum()
     root = np.sqrt(W / volume)
     modes = _integrand_modes(G, W / volume, block_size)
-    eps = np.finfo(float).eps
     rank = len(modes)
     if n_modes is not None:
         rank = min(rank, index(n_modes))
         if rank < 0:
             raise ValueError("n_modes must be nonnegative")
     J = np.vstack((modes[:rank], root))
-    rhs = np.zeros(rank + 1)
-    rhs[-1] = 1.
-    norms = np.linalg.norm(J, axis=0)
-    active = []
-    r = rhs
-    # Normalized correlation, unrestricted least squares, then NNLS only
-    # when necessary. Removed points become eligible again.
-    for iteration in range(1, 5 * m + 1):
-        score = (J.T @ r) / norms
-        score[active] = -np.inf
-        active.append(int(np.argmax(score)))
-        A = J[:, active]
-        alpha = np.linalg.lstsq(A, rhs, rcond=None)[0]
-        if np.any(alpha < 0):
-            alpha, _ = nnls(A, rhs)
-        keep = alpha > 0
-        active = [i for i, ok in zip(active, keep) if ok]
-        alpha = alpha[keep]
-        r = rhs - J[:, active] @ alpha
-        if len(active) >= min(cap, rank + 1) or np.linalg.norm(r) <= max(tol, 10 * eps):
-            break
-    else:
-        raise RuntimeError("cubature selection stalled")
+    active, alpha, iteration = _select_points(J, tol, cap)
 
     # With an early stop the least-squares volume equation is approximate.
     # Rescale even in this case so constants are integrated exactly.

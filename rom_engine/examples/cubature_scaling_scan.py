@@ -1,5 +1,5 @@
 """Cubature scaling study on a clamped shallow Quad4Marguerre panel. Usage: python scan.py n r [r ...]"""
-import json, sys, time
+import json, os, sys, time
 import numpy as np, scipy.sparse as sp
 from scipy.sparse.linalg import eigsh
 from fea_engine import Quad4Marguerre
@@ -37,12 +37,16 @@ for r in rs:
     nl = np.linalg.norm(R - Hq @ (V.T @ (K @ V)).T) / np.linalg.norm(R)   # nonlinear share of the force
     Kr = np.einsum("eia,eij,ejb->ab", Ve, Kl, Ve)
     t0 = time.time(); G, _ = ecsw_training_matrix_batched(V, S, pdofs, f); tG = time.time() - t0
+    if os.environ.get('QR_BENCH'):
+        from cubature_qr_benchmark import benchmark
+        benchmark(G, W, r, R, Hq, V, pdofs, f, k, Kr)
+        continue
     m = W / W.sum(); X = (G - G[:, :1]); X = (X - (X @ m)[:, None]) * np.sqrt(m)
     s = np.linalg.svd(X, compute_uv=False); s = s / s[0]
     ranks = {f"{e:.0e}": int(np.sum(s > e)) for e in (1e-2, 1e-3, 1e-4, 1e-6)}
     row = dict(r=r, points_total=len(W), rows=G.shape[0], nonlinear_share=float(nl), integrand_rank=ranks, fits=[])
     budgets = sorted({b for b in (r, 4 * r, 16 * r) if b < G.shape[0]})
-    import os
+
     exact = [] if os.environ.get("NOEXACT") else [("exact", dict(tol=1e-12))]
     for label, kw in exact + [(f"n_modes={b}", dict(tol=1e-12, n_modes=b)) for b in budgets]:
         t0 = time.time()
@@ -56,4 +60,6 @@ for r in rs:
         row["ecsw"].append(dict(tol=tol, points=4 * int(ec.n_selected), error=float(erre)))
     out[r] = row
     print(json.dumps(row)); sys.stdout.flush()
-json.dump(out, open(f"/sessions/affectionate-epic-mccarthy/mnt/outputs/cubature_scaling/scan_n{n}_ns{NS}_r{'-'.join(map(str, rs))}.json", "w"), indent=1)
+if out:
+    with open(f"scan_n{n}_ns{NS}_r{'-'.join(map(str, rs))}.json", "w") as stream:
+        json.dump(out, stream, indent=1)
