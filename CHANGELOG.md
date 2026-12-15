@@ -6,6 +6,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Changed (rom_engine, empirical cubature)
+- Point selection now updates a thin QR factorization for additions and removals. The weight solver reports QR orthogonality and the smallest relative pivot. The scaling example includes a comparison against the previous full least-squares fit.
+
 ### Added (Wave 19, item 164)
 - Added positive empirical cubature for scalar and force integrands in `rom_engine.cubature`, including the `hyper_reduction_curve` solver interface and ECSW-compatible reduced force and tangent evaluation.
 - Added `Quad4Marguerre.cubature_data` for selected membrane points with separate exact bending/shear blocks. See `rom_engine/examples/cubature_panel.py` for a held-out comparison.

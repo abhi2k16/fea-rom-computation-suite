@@ -61,7 +61,7 @@ def _integrand_modes(G, mass, block_size):
     return modes[:rank]
 
 
-def _select_points(J, tol, cap):
+def _select_points(J, tol, cap, diagnostics=None):
     """Greedy positive moment fit with a thin QR and warm active set."""
     rows, points = J.shape
     limit = min(rows, cap)
@@ -74,6 +74,8 @@ def _select_points(J, tol, cap):
     active = []
     alpha = np.empty(0)
     residual = rhs
+
+    min_pivot = 1.
 
     def drop(j):
         # Givens rotations restore triangular form after deleting a column.
@@ -99,6 +101,7 @@ def _select_points(J, tol, cap):
         pivot = np.linalg.norm(v)
         if pivot <= eps * rows * norms[j]:
             raise RuntimeError("cubature selection encountered a dependent column")
+        min_pivot = min(min_pivot, pivot / norms[j])
         Q[:, n] = v / pivot
         R[:n, n] = h + correction
         R[n, :n] = 0.
@@ -132,6 +135,12 @@ def _select_points(J, tol, cap):
                 Q[:, :n], R[:n, :n] = np.linalg.qr(J[:, active], mode="reduced")
                 residual = rhs - J[:, active] @ alpha
         if len(active) >= limit or np.linalg.norm(residual) <= max(tol, 10 * eps):
+            if diagnostics is not None:
+                n = len(active)
+                gram = Q[:, :n].T @ Q[:, :n]
+                gram.flat[::n+1] -= 1.
+                diagnostics.update(qr_orthogonality=float(np.linalg.norm(gram, ord=np.inf)),
+                                   min_relative_pivot=float(min_pivot))
             return active, alpha, iteration
     raise RuntimeError("cubature selection stalled")
 
@@ -147,6 +156,9 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
     n_modes caps the weighted, mean-free SVD rank. block_size partitions
     the SVD by training rows (useful for tall low-rank G). The returned 'residual'
     measures the original training error after enforcing exact volume.
+    qr_orthogonality is the final infinity norm of Q.T @ Q - I, and
+    min_relative_pivot is the smallest added orthogonal component relative
+    to its column norm (a dependence warning, not a condition number).
     """
     G = np.asarray(G, float)
     if G.ndim != 2 or not G.size or not np.isfinite(G).all():
@@ -177,7 +189,10 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
         if rank < 0:
             raise ValueError("n_modes must be nonnegative")
     J = np.vstack((modes[:rank], root))
-    active, alpha, iteration = _select_points(J, tol, cap)
+    diagnostics = {}
+    active, alpha, iteration = _select_points(J, tol, cap, diagnostics)
+    rhs = np.zeros(rank + 1)
+    rhs[-1] = 1.
 
     # With an early stop the least-squares volume equation is approximate.
     # Rescale even in this case so constants are integrated exactly.
@@ -186,7 +201,7 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
     w *= volume / w.sum()
     error = np.linalg.norm(G @ w - target)
     scale = np.linalg.norm(target)
-    return w, dict(n_selected=len(active), n_modes=rank, iterations=iteration,
+    return w, dict(**diagnostics, n_selected=len(active), n_modes=rank, iterations=iteration,
                    residual=float(error / scale if scale else error),
                    moment_residual=float(np.linalg.norm(J @ (w / volume / root) - rhs)))
 

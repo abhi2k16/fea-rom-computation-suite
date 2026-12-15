@@ -2085,6 +2085,19 @@ augmented system before rescaling. Check `info["moment_residual"]` afterwards
 and `info["residual"]` for error on the original training samples.
 Truncating with `n_modes` or limiting `max_points` can leave training error.
 
+The selector updates a thin QR factorization as points enter and leave.
+It solves a triangular system after each change and falls back to a full
+nonnegative fit if a removed point violates the optimality condition.
+`info["qr_orthogonality"]` measures the final infinity norm of QᵀQ − I.
+`info["min_relative_pivot"]` tracks the smallest fraction of a new column
+orthogonal to the selected span. A small value warns of near dependence.
+
+To reproduce the 24 × 24 selector comparison, set `QR_BENCH=1` in the
+environment and run `python rom_engine/examples/cubature_scaling_scan.py 24 8 16`
+and `python rom_engine/examples/cubature_scaling_scan.py 24 6 32`. The
+benchmark uses identical moment matrices for incremental QR and the original
+full refit. Its timings exclude training, SVD, diagnostics and online evaluation.
+
 For a Marguerre panel use element coordinates `coords` of shape (E,4,3),
 the constitutive tuple `D`, an (E,20) global DOF map `dofs`, a full basis
 `V` and full displacement snapshots `S` in columns.

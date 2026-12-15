@@ -1,5 +1,6 @@
 """Benchmark both selectors on identical moment matrices from cubature_scaling_scan."""
 from time import perf_counter
+import tracemalloc
 import numpy as np
 from scipy.optimize import nnls
 
@@ -45,6 +46,18 @@ def benchmark(G, W, r, full, Hq, V, pdofs, f, k, Kr):
                                       linear_stiffness=Kr)
             err = np.linalg.norm([model.reduced_force(q) - y for q, y in zip(Hq, full)])/np.linalg.norm(full)
             print(r, budget, select.__name__, seconds, len(ids), it, err, flush=True)
+            if select is _select_points:
+                # Separate the memory/conditioning check from the timed run.
+                diag = {}
+                tracemalloc.start()
+                try:
+                    repeat_ids, _, _ = select(J, 1e-12, len(J), diag)
+                    peak = tracemalloc.get_traced_memory()[1]
+                finally:
+                    tracemalloc.stop()
+                assert ids == repeat_ids
+                print("QR diagnostics", diag, "condition", np.linalg.cond(J[:, ids]),
+                      "peak traced MiB", peak / 2**20, flush=True)
             if select is reference:
                 old = w
             elif budget < 896:

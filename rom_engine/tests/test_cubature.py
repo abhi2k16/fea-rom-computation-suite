@@ -106,3 +106,40 @@ def test_panel_held_out():
         np.testing.assert_allclose(model.reduced_force(q), ref, atol=1e-11)
         np.testing.assert_allclose(ecsw.reduced_force(q), ref, atol=1e-9)
         np.testing.assert_allclose(model.reduced_tangent(q), tangent, atol=1e-10)
+
+
+def test_incremental_qr_matches_refit_with_deletions():
+    from pathlib import Path
+    from runpy import run_path
+    from rom_engine.cubature import _integrand_modes, _select_points
+
+    reference = run_path(str(Path(__file__).parents[1] / "examples" / "cubature_qr_benchmark.py"))["reference"]
+    rng = np.random.default_rng(164)
+    drops = 0
+    for _ in range(10):
+        G = rng.normal(size=(64, 90))
+        mass = np.exp(2*rng.normal(size=90))
+        mass /= mass.sum()
+        J = np.vstack((_integrand_modes(G, mass, None), np.sqrt(mass)))
+        diagnostics = {}
+        ids, alpha, steps = _select_points(J, 1e-12, len(J), diagnostics)
+        old_ids, old_alpha, old_steps = reference(J, 1e-12, len(J))
+        assert ids == old_ids and steps == old_steps
+        np.testing.assert_allclose(alpha, old_alpha, atol=1e-12)
+        assert diagnostics["qr_orthogonality"] < 1e-12
+        assert diagnostics["min_relative_pivot"] > 0
+        assert np.all(alpha > 0)
+        drops += steps - len(ids)
+    assert drops > 0
+
+
+def test_qr_with_early_stop_and_repeated_integrands():
+    rng = np.random.default_rng(7)
+    G = np.repeat(rng.normal(size=(12, 34)), 2, axis=1)
+    w, info = cubature_weights(G, max_points=8, tol=0)
+    assert info["n_selected"] == 8
+    assert w.sum() == pytest.approx(G.shape[1])
+    assert info["qr_orthogonality"] < 1e-12
+    assert info["moment_residual"] > 0
+    w, info = cubature_weights(G, tol=0)
+    np.testing.assert_allclose(G @ w, G.sum(axis=1), atol=1e-11)
