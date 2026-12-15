@@ -118,3 +118,49 @@ with all points, the roughly 77 s extra setup was recovered within the first
 0.5 ms batch (about 130 s saved). These break-even estimates depend on
 hardware, batching and the chosen representation.
 
+### Alternating timing comparison
+
+Four rounds rotated and reversed the execution order over the first
+0.125 ms. Each value below is a median. The force columns time a single
+call on the initial state or the entire initial batch. The integration
+columns include every adaptive stage and output over the window.
+
+| Method | R14 force (ms) | R14 solve (s) | Batch force (ms) | Batch solve (s) |
+|---|---:|---:|---:|---:|
+| Full | 39.44 | 4.484 | 165.68 | 35.783 |
+| Direct 449 | 1.90 | 0.327 | 6.74 | 1.209 |
+| Direct 673 | 2.73 | 0.539 | 9.30 | 1.760 |
+| Direct 785 | 3.33 | 0.576 | 13.14 | 2.461 |
+| Direct 897 | 3.90 | 0.511 | 17.48 | 2.502 |
+| Cubic from 897 | 2.26 | 0.306 | 16.23 | 3.404 |
+
+Direct 897 took 26.5% less batch integration time than the cubic by ratio
+of medians. It won all four batch solves. The cubic won all four R14 solves.
+The isolated batch force calls varied more and did not consistently favor
+either approach. The 897-point implementations used identical evaluation
+counts within each group. Other budgets can change the adaptive step count.
+
+### Patch-strain errors by release
+
+RMS error as a percentage of each release's peak absolute FE reference.
+Full uses the saved full-integration reduced model. Values are rounded after
+scoring. R15 at 449 points is just under the threshold.
+
+| Release | Full | 449 | 673 | 785 | 897 |
+|---|---:|---:|---:|---:|---:|
+| R1 | 0.1080 | 0.4313 | 0.1621 | 0.1485 | 0.1222 |
+| R2 | 0.1561 | 0.4359 | 0.1996 | 0.1757 | 0.1783 |
+| R3 | 0.1674 | 0.5926 | 0.2380 | 0.1951 | 0.1760 |
+| R4 | 0.4078 | 0.6784 | 0.4657 | 0.4366 | 0.4244 |
+| R5 | 0.0743 | 0.8971 | 0.3833 | 0.1406 | 0.1548 |
+| R6 | 0.1358 | 1.1840 | 0.5557 | 0.1912 | 0.2014 |
+| R7 | 0.1316 | 0.7647 | 0.3111 | 0.1727 | 0.2340 |
+| R8 | 0.2330 | 0.9126 | 0.4385 | 0.2711 | 0.3133 |
+| R9 | 0.0810 | 1.2503 | 0.4491 | 0.1944 | 0.1889 |
+| R10 | 0.1512 | 1.1580 | 0.4964 | 0.2641 | 0.2065 |
+| R11 | 0.3068 | 0.5537 | 0.3335 | 0.3130 | 0.3146 |
+| R12 | 0.6316 | 0.7636 | 0.6460 | 0.6357 | 0.6395 |
+| R13 | 0.5886 | 0.8797 | 0.7329 | 0.6312 | 0.6230 |
+| R14 | 0.8488 | 1.2251 | 0.8798 | 0.8487 | 0.8388 |
+| R15 | 0.1018 | 0.9997 | 0.3078 | 0.1585 | 0.3095 |
+| R16 | 0.1111 | 0.6033 | 0.2856 | 0.1760 | 0.2059 |
