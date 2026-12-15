@@ -2098,6 +2098,18 @@ and `python rom_engine/examples/cubature_scaling_scan.py 24 6 32`. The
 benchmark uses identical moment matrices for incremental QR and the original
 full refit. Its timings exclude training, SVD, diagnostics and online evaluation.
 
+The 48 × 48 retrospective panel check is reproducible with the sibling study data.
+
+```powershell
+python rom_engine/examples/cubature_release_panel.py ../proposed-research/static-inertia-trajectory-allocation/panel-problem cubature_release_results.json
+```
+
+The ranked16 condensed basis has 56 coordinates. Sampling nonlinear transverse
+force densities at 897 of 9,216 points while retaining the exact linear part
+met the 1% patch-strain target on all 16 releases. The worst normalized RMS
+error was 0.839% on R14. The time integrator used the sampled rule's cubic
+polynomial, so this check establishes response accuracy only.
+
 For a Marguerre panel use element coordinates `coords` of shape (E,4,3),
 the constitutive tuple `D`, an (E,20) global DOF map `dofs`, a full basis
 `V` and full displacement snapshots `S` in columns.
