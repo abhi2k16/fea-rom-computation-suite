@@ -257,7 +257,9 @@ torch_system_bases             : opt-in PyTorch counterparts of the system-drive
                                  the free-interface part of `cms`, and `parametric_modes`), placed SIDE BY SIDE
                                  with the NumPy/SciPy originals rather than replacing them.
 
-validation                     : one standard way to check ANY reduced model against its full-order model.
+validation                     : one standard way to check ANY reduced model against its full-order model, and
+                                 model-design tools (a-priori projection error, time-integrated error, hyper-reduction
+                                 curve, error plateau, design abacus; Oliver et al. 2017, Section 5).
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from .pod import PodBasis, MultiFieldPOD, PartitionedPodBasis, assemble_field_weight_matrix, trapezoidal_field_gram

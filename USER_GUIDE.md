@@ -2026,6 +2026,32 @@ r = select_basis_size(study, 1e-3)     # smallest tested size meeting the tolera
 
 The report is only as meaningful as its test inputs: use inputs that were not used for training, and include a few outside the training range.
 
+**Designing a hyper-reduced model (`validation.py`, after Oliver et al. 2017, Section 5).** Before building a reduced
+model, `apriori_projection_error` gives the per-snapshot projection error of a basis against its size (maximum over
+the snapshots, optionally per row block), and `hyper_reduction_curve` the number of selected points and the training
+residual of ECSW (or any solver with the signature `solver(G, b, tol) -> (w, info)`) against the tolerance. After
+building it, `convergence_study(..., timing=True)` records error and speed-up against the mode count, or against the
+point count with the modes fixed; `norm="rel_time"` uses the time-integrated error
+`int ||y_rom - y_ref|| dt / int ||y_ref|| dt`. `plateau_size` finds the size from which the error stays within 10 % of
+its smallest tested value (the paper's "Optimal Quadrature Number"), and `design_abacus` chains the two: admissible
+error to mode count, then to point count and expected speed-up.
+
+```python
+from rom_engine import (apriori_projection_error, hyper_reduction_curve, convergence_study, design_abacus,
+                        ecsw_training_matrix)
+
+prior = apriori_projection_error(X, pod, sizes=[5, 10, 20, 40], rows={"band": band_dofs})
+G, b = ecsw_training_matrix(V, snapshots, elem_dofs, elem_force_fn)
+hr = hyper_reduction_curve(G, b, tolerances=[1e-2, 1e-3, 1e-4])            # n_points, residual per tolerance
+modes = convergence_study(build_rom, [10, 20, 40], fom_predict, tests, norm="rel_time")
+points = {40: convergence_study(lambda n: build_hrom(40, n), [50, 100, 200, 400], fom_predict, tests,
+                                norm="rel_time", timing=True)}
+design = design_abacus(modes, points, tol=0.02)    # n_modes, n_points, error, speedup, plateau
+```
+
+All selections come from the tested grids only (nothing is extrapolated), and the a-priori errors describe the
+training set, not unseen inputs. Tests: `rom_engine/tests/test_model_design.py` (6).
+
 <a id="s-24b"></a>
 
 ## 🧩 ROM: system-driven bases and quadratic manifolds

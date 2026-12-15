@@ -2327,7 +2327,7 @@ Opt-in PyTorch counterparts (`torch_*`) of the modal-derivative, dual-mode, quad
 
 ### 📦 `validation.py`
 
-One method-agnostic way to validate any reduced model against the full-order one: error report, timing and speed-up, convergence study and basis-size selection.
+One method-agnostic way to validate any reduced model against the full-order one: error report, timing and speed-up, convergence study and basis-size selection; model-design tools after Oliver et al. 2017, Section 5 (a-priori projection error, time-integrated error, hyper-reduction curve, error plateau, design abacus).
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 6 functions</summary>
 
@@ -2340,12 +2340,17 @@ One method-agnostic way to validate any reduced model against the full-order one
   - `.summary()`
   - `.as_table()`
 - 🔧 **`validate_rom(rom_predict, fom_predict, test_inputs, tol=None, norm='rel_l2', timing=True)`** ★ — Compare a reduced predictor with the full-order predictor over held-out inputs.
-- 🔧 **`convergence_study(build_rom, sizes, fom_predict, test_inputs, norm='rel_l2')`** ★ — Error versus reduced size.
+- 🔧 **`convergence_study(build_rom, sizes, fom_predict, test_inputs, norm='rel_l2', timing=False)`** ★ — Error versus reduced size (modes, or integration points with the modes fixed); with `timing=True` also the speed-up per size. `norm` also accepts `'rel_time'` (time-integrated error).
 - 🔧 **`select_basis_size(study, tol, use='max')`** ★ — Smallest size in a `convergence_study` whose error (`use` = 'max' or 'mean') is <= tol.
 
 - 🔧 **`effective_speedup(n_queries, t_online, t_offline, t_full)`** ★ — Effective speed-up SP_M = (M t_online + t_offline) -> M t_full / (M t_online + t_offline): the offline (training, basis and hyper-reduction) cost is charged against the M online queries, so a ROM that is fast per query but expensive to build is not credited with its raw per-query ratio.
 - 🔧 **`break_even_queries(t_online, t_offline, t_full)`** ★ — Smallest number of queries at which the ROM (online + offline) is cheaper than the full model; None if the ROM is not faster per query.
 - 🔧 **`compare_bases(bases, fom_predict, make_predictor, test_inputs, offline_times=None, norm='rel_l2', n_queries=None)`** ★ — Compare several reduced bases (or any reduced models) on the SAME held-out inputs.
+- 🔧 **`apriori_projection_error(snapshots, basis, sizes=None, weights=None, M=None, rows=None)`** ★ — Per-snapshot error of the orthogonal projection onto the first n basis vectors, maximum and mean over the snapshots (Oliver et al. 2017, Eqs. 69-70); inner product from `weights`, `M` or the basis itself; optional per-row-block errors.
+- 🔧 **`time_integrated_error(y_rom, y_ref, t=None)`** ★ — `int ||y_rom - y_ref|| dt / int ||y_ref|| dt` by the trapezoidal rule, axis 0 time (Eq. 71).
+- 🔧 **`hyper_reduction_curve(G, b, tolerances, solver=None)`** ★ — Selected points and training residual `||G w - b|| / ||b||` per tolerance; `solver(G, b, tol) -> (w, info)`, default `ecsw_weights`.
+- 🔧 **`plateau_size(study, use='max', rel_band=0.1, min_in_band=2)`** ★ — Smallest tested size from which the error stays within `(1 + rel_band)` of its minimum ("Optimal Quadrature Number"); `confirmed` when the plateau holds over at least `min_in_band` sizes.
+- 🔧 **`design_abacus(mode_study, point_studies, tol, use='max', rel_band=0.1)`** ★ — Admissible error -> smallest mode count -> point study at the smallest studied mode count above it -> smallest point count meeting `tol`, its speed-up and the plateau (Section 5.3). Never extrapolates.
 
 </details>
 
