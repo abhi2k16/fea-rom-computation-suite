@@ -1,9 +1,33 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Positive empirical cubature, Hernández, Caicedo & Ferrer (2017), §4.
-
-Columns are integration points. Supply densities, without Gauss weights or
-Jacobian determinants. The reference weights include both factors.
 """
+cubature.py -- empirical cubature (Hernandez, Caicedo and Ferrer 2017, Section 4): a reduced integration rule with
+few points and strictly positive weights that reproduces the reduced internal force integrated over the training
+states, with the domain volume integrated exactly (roadmap Wave 19, item 164).
+
+THE METHOD. The training matrix G (rows: reduced force components over the training states; columns: integration
+points) holds force DENSITIES, without Gauss weights or Jacobian determinants; the full rule's weights W carry both
+factors, so the full integral is G @ W. The weighted, mean-free integrand is compressed by an SVD (optionally
+partitioned over blocks of rows, for tall low-rank G), the constant function is appended so that the volume is
+integrated exactly, and points are added greedily by their normalised correlation with the residual of the moment
+equations, with an unconstrained least-squares fit and a non-negative one only when a weight turns negative. A
+point whose weight drops to zero is removed and may be selected again. The final weights are rescaled so the volume
+is exact even after an early stop.
+
+`EmpiricalCubature` has the fit / reduced_force / reduced_tangent interface of `hyper_reduction.ECSW`, with one DOF
+map per integration point, so the two can be swapped and compared (`validation.hyper_reduction_curve`). Terms that
+are integrated exactly elsewhere (for `Quad4Marguerre`, the linear bending and shear part) are passed as an already
+projected `linear_stiffness` and excluded from the point callbacks.
+
+LIMITS. Exactness for a polynomial integrand needs about as many points as the integrand has independent modes, and
+that number grows quickly with the basis size; for large bases the rule must be truncated (`n_modes`, `tol`), and its
+accuracy is then a property to measure, not a guarantee.
+
+References (methods in this module are adopted from):
+  - J. A. Hernandez, M. A. Caicedo, A. Ferrer (2017), "Dimensional hyper-reduction of nonlinear finite element
+    models via empirical cubature", Comput. Methods Appl. Mech. Engrg. 313, 687-722
+"""
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from operator import index
 
 import numpy as np
@@ -40,7 +64,9 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
                      block_size=None):
     """Return physical weights and diagnostics for scalar or stacked vector integrands.
 
-    G is (samples, points), b must equal G @ weights (default unit weights).
+    G is (samples, points). b, if given, is the target integral and must equal G @ weights (default unit weights)
+    to round-off; it is then used as the target of the reported training residual (a check that G and the weights
+    describe the integral the caller means).
     tol controls the relative residual in the augmented orthogonal system.
     n_modes caps the weighted, mean-free SVD rank. block_size partitions
     the SVD by training rows (useful for tall low-rank G). The returned 'residual'
@@ -62,6 +88,7 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
         if b.shape != target.shape or not np.allclose(b, target, rtol=1e-10,
                                                       atol=1e-13 * (np.abs(G) @ W)):
             raise ValueError("b must equal G @ weights")
+        target = b
 
     # Eqs. 51-58. Normalize the measure to unit mass so changing length
     # units does not change the relative scale of the constant row.
