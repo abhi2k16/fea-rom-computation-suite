@@ -1539,6 +1539,33 @@ defaults to full rank) would reproduce every training load to machine
 precision, the defining property of a Galerkin-projected basis at full
 rank.
 
+### Partitioned POD: separate bases per domain and per regime
+
+When one part of the model behaves differently from the rest (a damaged band against an elastic matrix, a contact
+zone against the bulk) or the response passes through distinct regimes (elastic, then inelastic), a single POD lets
+the dominant part crowd out the other. `PartitionedPodBasis` splits the snapshot matrix by rows into domains and by
+columns into regimes, as in Oliver et al. (2017), Section 3.2.2: for each domain, each regime's snapshots (in the
+given order) are first stripped of what the earlier regimes' basis already spans and then reduced by SVD. The result
+is one orthonormal basis, block-diagonal over the domains, usable wherever a `PodBasis` is.
+
+```python
+from rom_engine import PartitionedPodBasis, GalerkinROM
+
+pb = PartitionedPodBasis().fit(
+    X,                                                    # (n_rows, n_snapshots)
+    domains={"bulk": bulk_dofs, "band": band_dofs},       # disjoint row sets (indices or masks)
+    regimes={"elastic": elastic_cols, "inelastic": inelastic_cols},   # in this order
+    energy_threshold={"elastic": 1 - 1e-10, "inelastic": 0.9999},     # per block; keys (domain, regime), domain or regime
+    weights=None)                                         # optional positive per-row weights (e.g. Gauss volumes)
+print(pb.summary())                                       # modes, captured energy, projected fraction per block
+rom = GalerkinROM(pb)
+```
+
+A regime already spanned by earlier regimes adds no modes (its projected fraction is near zero). A full mass matrix
+would couple the domains and is not accepted (use `PodBasis(M=...)` instead); a diagonal weight vector is. The order of
+the regimes and the choice of partition are the user's: the class does not choose them. Tests:
+`rom_engine/tests/test_partitioned_pod.py` (6).
+
 ### The parametric case: affine decomposition for fast sweeps
 
 When the stiffness (or mass) matrix is a **linear combination of a

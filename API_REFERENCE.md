@@ -2038,9 +2038,9 @@ Passivity (positive-realness) diagnostics for a force-in / velocity-out structur
 ### 📦 `pod.py`
 
 
-Proper orthogonal decomposition: `PodBasis` from a snapshot matrix (optionally mass-weighted), energy capture, projection/expansion, and multi-field variants.
+Proper orthogonal decomposition: `PodBasis` from a snapshot matrix (optionally mass-weighted), energy capture, projection/expansion, multi-field variants, and partitioned POD over domains and regimes.
 
-<details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+<details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
 
 - 🧱 **`class PodBasis()`** ★ — A POD basis extracted from a snapshot matrix, with either a Euclidean or mass-weighted inner product.
   - `.fit(snapshots, n_modes=None, energy_threshold=None, M=None)` — Extract the POD basis from a snapshot matrix.
@@ -2054,6 +2054,10 @@ Proper orthogonal decomposition: `PodBasis` from a snapshot matrix (optionally m
 - 🧱 **`class MultiFieldPOD(field_slices, W, sign_reference_field=0)`** ★ — Multi-field POD diagnostics on top of `PodBasis`, for snapshots whose state vector interleaves several physically DISTINCT fields (Georgiou 2005, "Advanced Proper Orthogonal Decomposition Tools...
   - `.fit(snapshots, n_modes=None, energy_threshold=None, check_block_diagonal=True)` — Fit the underlying mass-weighted PodBasis (M=W) on RAW (not mean-subtracted) snapshots, then compute every multi-field diagnostic on top of it.
   - `.reconstruct_field(field_index, Q=None)` — Field-separated reconstruction: the time history of just ONE field, reconstructed from POD amplitudes -- e.g. pull out just the ...
+- 🧱 **`class PartitionedPodBasis()`** ★ — Separate POD bases for row blocks (domains) and column blocks (regimes, in order) of one snapshot matrix, combined into one orthonormal, domain-block-diagonal basis (Oliver et al. 2017, Section 3.2.2, Eqs. 36-47): per domain, each regime's snapshots are projected onto the orthogonal complement of the earlier regimes' basis, then reduced by SVD.
+  - `.fit(snapshots, domains=None, regimes=None, n_modes=None, energy_threshold=None, weights=None, rank_tol=1e-10, cover_rows=True)` — Truncation per block (number, or dict keyed by (domain, regime), domain, regime, "default"); optional positive per-row weights.
+  - `.project(x)`, `.expand(q)`, `.orthonormality_error()`, `.block(domain, regime)`, `.summary()` — Projection V^T W x, expansion, check, one block's columns, text summary.
+  - `.reconstruction_error(snapshots, relative=True, by=None)` — Weighted Frobenius error, overall or per domain / per regime.
 
 </details>
 

@@ -191,7 +191,8 @@ parametric_modes               : first-order sensitivity of vibration modes to a
 passivity                      : passivity (positive-realness) diagnostics for a collocated force-in/velocity-
                                  out structural port.
 
-pod                            : Proper Orthogonal Decomposition (POD) basis extraction.
+pod                            : Proper Orthogonal Decomposition (POD) basis extraction; `PartitionedPodBasis` builds
+                                 separate bases per domain (row block) and regime (column block) and combines them.
 
 quadratic_manifold             : a quadratic manifold for geometrically nonlinear reduced-order models, its
                                  hyper-reduction with ECSW, and simulation-free training.
@@ -259,7 +260,7 @@ torch_system_bases             : opt-in PyTorch counterparts of the system-drive
 validation                     : one standard way to check ANY reduced model against its full-order model.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
-from .pod import PodBasis, MultiFieldPOD, assemble_field_weight_matrix, trapezoidal_field_gram
+from .pod import PodBasis, MultiFieldPOD, PartitionedPodBasis, assemble_field_weight_matrix, trapezoidal_field_gram
 from .galerkin import GalerkinROM
 from .affine import AffineDecomposition
 from .frequency import FrequencyROM, build_pod_basis_from_frf_snapshots
@@ -387,7 +388,7 @@ from .rubin_dual_basis import (rubin_dual_basis, select_by_representation_error,
 from .contact_comparison import compare_contact_models, format_contact_comparison
 
 __all__ = [
-    "PodBasis", "MultiFieldPOD", "assemble_field_weight_matrix", "trapezoidal_field_gram",
+    "PodBasis", "MultiFieldPOD", "PartitionedPodBasis", "assemble_field_weight_matrix", "trapezoidal_field_gram",
     "GalerkinROM", "AffineDecomposition",
     "FrequencyROM", "build_pod_basis_from_frf_snapshots",
     "greedy_train_frequency_basis",

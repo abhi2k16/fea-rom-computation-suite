@@ -15,6 +15,9 @@ handful of times, extract the subspace it actually explores, then let
 galerkin.py project the full system onto that subspace for fast
 "online" queries.
 
+A further class, `PartitionedPodBasis` (end of this module), fits separate POD bases on row blocks (domains) and
+column blocks (regimes) of one snapshot matrix and combines them into one orthonormal basis.
+
 Two variants are implemented:
 
 STANDARD POD: plain economy SVD of X, X = U*Sigma*V^T, basis = the
@@ -42,6 +45,7 @@ References (methods in this module are adopted from):
   - I. T. Georgiou (2005), "Advanced proper orthogonal decomposition tools: using reduced order models to identify normal modes of vibration and slow invariant manifolds in the dynamics of planar nonlinear rods", Nonlinear Dyn. 41
   - A. Chatterjee (2000), "An introduction to the proper orthogonal decomposition", Current Science 78(7)
   - P. Holmes, J. L. Lumley, G. Berkooz (1996), "Turbulence, Coherent Structures, Dynamical Systems and Symmetry", Cambridge University Press
+  - J. Oliver, M. Caicedo, A. E. Huespe, J. A. Hernandez, E. Roubin (2017), "Reduced order modeling strategies for computational multiscale fracture", Comput. Methods Appl. Mech. Engrg. 313, 560-595 (Section 3.2.2, Eqs. 36-47: `PartitionedPodBasis`)
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
@@ -585,3 +589,206 @@ class MultiFieldPOD:
             Q = _as_array(Q)
         idx = self.field_slices[field_index]
         return self.basis.V[idx, :] @ Q
+
+
+class PartitionedPodBasis:
+    """Partitioned POD: separate POD bases for row blocks (spatial sub-domains, field groups) and column blocks
+    (response regimes) of one snapshot matrix, combined into a single orthonormal basis (Oliver, Caicedo, Huespe,
+    Hernandez and Roubin 2017, Section 3.2.2, Eqs. 36-47; Roadmap Wave 19, item 162).
+
+    THE CONSTRUCTION. Rows of the snapshot matrix X are split into disjoint DOMAINS (for example the regular and the
+    cohesive part of an RVE, or any named set of DOFs or quadrature points) and its columns into REGIMES taken in a
+    fixed ORDER (for example elastic snapshots first, then inelastic ones). For each domain d, separately:
+
+        B_d = []                                           (no basis yet)
+        for each regime r, in order:
+            Y      = X[rows_d, cols_r]
+            Y_perp = Y - B_d B_d^T Y                       (Eqs. 42-43: remove what earlier regimes already span)
+            B_d   <- [B_d, POD(Y_perp)]                     (Eqs. 44-45: truncated SVD of the remainder)
+
+    The combined basis is block-diagonal over the domains (zero outside each domain's rows) and is ordered regime by
+    regime, domain by domain, as in Eq. 47: [Psi^E_reg, Psi^E_coh, Psi^I_reg, Psi^I_coh]. By construction it is
+    orthonormal in the (optionally weighted) Euclidean inner product, so `project` is V^T W x and `expand` is V q.
+    With a single domain the construction is the sequential "earlier regimes first" basis; with a single regime it is
+    ordinary POD per domain.
+
+    WEIGHTS. `weights` is an optional positive (n_rows,) vector (for example Gauss-point volumes, or a lumped mass):
+    the POD is then optimal and orthonormal in <a, b> = sum_i w_i a_i b_i. A full (non-diagonal) mass matrix would
+    couple the domains and destroy the block structure, so it is not accepted here; use `PodBasis(M=...)` for that.
+
+    TRUNCATION. `n_modes` and `energy_threshold` act per block (domain, regime). Each may be None, a number (same for
+    every block), or a dict whose keys are tried in the order (domain, regime), domain, regime; a missing key falls
+    back to the dict's "default" entry, else to None. The energy fraction is that of the block's PROJECTED snapshots
+    Y_perp. Singular values below `rank_tol` times the largest singular value of the unprojected block Y are never
+    kept, so a regime already spanned by earlier regimes contributes no modes (a block may have zero modes).
+
+    The order of `regimes` matters (later regimes only add what earlier ones do not span), and so does the choice of
+    partition; neither is chosen by this class.
+    """
+
+    def __init__(self):
+        self.V = None
+        self.n_modes = None
+        self.domains = None
+        self.regimes = None
+        self.weights = None
+        self.blocks = None
+
+    @staticmethod
+    def _index_map(spec, n, what):
+        if spec is None:
+            return {"all": np.arange(n)}
+        out = {}
+        for name, idx in spec.items():
+            idx = np.asarray(idx)
+            if idx.dtype == bool:
+                if idx.shape != (n,):
+                    raise ValueError(f"{what} {name!r}: boolean mask must have length {n}")
+                idx = np.flatnonzero(idx)
+            idx = idx.astype(int).ravel()
+            if idx.size == 0:
+                raise ValueError(f"{what} {name!r} is empty")
+            if idx.min() < 0 or idx.max() >= n:
+                raise ValueError(f"{what} {name!r} has indices outside 0..{n - 1}")
+            out[name] = idx
+        allidx = np.concatenate(list(out.values()))
+        if np.unique(allidx).size != allidx.size:
+            raise ValueError(f"{what}s overlap")
+        return out
+
+    @staticmethod
+    def _lookup(spec, d, r):
+        if not isinstance(spec, dict):
+            return spec
+        for key in ((d, r), d, r):
+            if key in spec:
+                return spec[key]
+        return spec.get("default")
+
+    def fit(self, snapshots, domains=None, regimes=None, n_modes=None, energy_threshold=None, weights=None,
+            rank_tol=1e-10, cover_rows=True):
+        """Fit the partitioned basis.
+
+        Parameters
+        ----------
+        snapshots : (n_rows, n_snapshots) array.
+        domains : dict name -> row indices or boolean mask, optional (default: one domain "all"). Disjoint.
+        regimes : dict name -> column indices or boolean mask, optional (default: one regime "all"). Disjoint; the
+            dict order is the regime order. Columns in no regime are ignored.
+        n_modes, energy_threshold : see class docstring (TRUNCATION). At least one must resolve to a value for every
+            block.
+        weights : (n_rows,) positive array, optional.
+        rank_tol : float, relative floor for kept singular values (see class docstring).
+        cover_rows : bool, if True (default) every row must belong to a domain.
+
+        Returns
+        -------
+        self
+        """
+        X = _as_array(snapshots).astype(float)
+        if X.ndim != 2:
+            raise ValueError(f"snapshots must be 2-D (n_rows, n_snapshots), got shape {X.shape}")
+        n, m = X.shape
+        dom = self._index_map(domains, n, "domain")
+        reg = self._index_map(regimes, m, "regime")
+        if cover_rows and sum(v.size for v in dom.values()) != n:
+            raise ValueError("domains do not cover every row (pass cover_rows=False to allow this)")
+        if weights is None:
+            w = np.ones(n)
+        else:
+            w = _as_array(weights).astype(float).ravel()
+            if w.shape != (n,) or np.any(w <= 0):
+                raise ValueError("weights must be a positive (n_rows,) array")
+        sw = np.sqrt(w)
+
+        blocks = {}
+        bases = {d: np.zeros((idx.size, 0)) for d, idx in dom.items()}
+        for r, cols in reg.items():
+            for d, rows in dom.items():
+                Y = sw[rows, None] * X[np.ix_(rows, cols)]
+                B = bases[d]
+                Yp = Y - B @ (B.T @ Y)
+                Yp = Yp - B @ (B.T @ Yp)                       # second pass: re-orthogonalisation
+                U, S, _ = np.linalg.svd(Yp, full_matrices=False)
+                nm = self._lookup(n_modes, d, r)
+                et = self._lookup(energy_threshold, d, r)
+                if nm is None and et is None:
+                    raise ValueError(f"no n_modes or energy_threshold for block ({d!r}, {r!r})")
+                s_ref = np.linalg.norm(Y, 2) if Y.size else 0.0
+                n_sig = int(np.sum(S > rank_tol * s_ref)) if s_ref > 0 else 0
+                k = 0
+                if n_sig > 0:
+                    k = PodBasis._select_rank(S[:n_sig], nm, et)
+                    if nm is not None and int(nm) == 0:
+                        k = 0
+                energy = S ** 2
+                captured = float(np.sum(energy[:k]) / np.sum(energy)) if np.sum(energy) > 0 else 1.0
+                bases[d] = np.hstack([B, U[:, :k]])
+                blocks[(d, r)] = {"n_modes": k, "singular_values": S, "energy_captured": captured,
+                                  "projected_fraction": float(np.linalg.norm(Yp) / np.linalg.norm(Y))
+                                  if np.linalg.norm(Y) > 0 else 0.0}
+
+        cols_out, slices, start = [], {}, 0
+        counters = {d: 0 for d in dom}
+        for r in reg:
+            for d, rows in dom.items():
+                k = blocks[(d, r)]["n_modes"]
+                Vb = np.zeros((n, k))
+                Vb[rows, :] = bases[d][:, counters[d]:counters[d] + k] / sw[rows, None]
+                counters[d] += k
+                cols_out.append(Vb)
+                slices[(d, r)] = slice(start, start + k)
+                start += k
+        self.V = np.hstack(cols_out) if cols_out else np.zeros((n, 0))
+        if self.V.shape[1] == 0:
+            raise ValueError("no mode was kept in any block")
+        self.n_modes = self.V.shape[1]
+        self.domains, self.regimes, self.weights = dom, reg, w
+        self.blocks, self.slices = blocks, slices
+        return self
+
+    def orthonormality_error(self):
+        """max |V^T W V - I|."""
+        G = self.V.T @ (self.weights[:, None] * self.V)
+        return float(np.max(np.abs(G - np.eye(self.n_modes))))
+
+    def project(self, x):
+        """Full state(s) (n_rows,) or (n_rows, k) -> reduced coordinates, V^T W x."""
+        x = _as_array(x)
+        return self.V.T @ (self.weights[:, None] * x if x.ndim == 2 else self.weights * x)
+
+    def expand(self, q):
+        """Reduced coordinates -> full state(s), V q."""
+        return self.V @ _as_array(q)
+
+    def block(self, domain, regime):
+        """Columns of the combined basis that belong to one (domain, regime) block."""
+        return self.V[:, self.slices[(domain, regime)]]
+
+    def summary(self):
+        """Mode count, captured energy fraction and projected fraction of every (domain, regime) block."""
+        lines = [f"partitioned POD: {self.n_modes} modes"]
+        for (d, r), b in self.blocks.items():
+            lines.append(f"  domain {d!s:>12} regime {r!s:>12}: {b['n_modes']:3d} modes, energy "
+                         f"{b['energy_captured']:.6f}, projected fraction {b['projected_fraction']:.3e}")
+        return "\n".join(lines)
+
+    def reconstruction_error(self, snapshots, relative=True, by=None):
+        """Weighted Frobenius error of X - V V^T W X; `by="domain"` or `by="regime"` returns a dict per row or column
+        block of the fitted partition (regimes need the snapshot columns in the fitted layout)."""
+        X = _as_array(snapshots).astype(float)
+        E = X - self.expand(self.project(X))
+        sw = np.sqrt(self.weights)[:, None]
+
+        def err(Ep, Xp):
+            e = float(np.linalg.norm(Ep))
+            d = float(np.linalg.norm(Xp))
+            return e / d if (relative and d > 0) else e
+
+        if by is None:
+            return err(sw * E, sw * X)
+        if by == "domain":
+            return {d: err(sw[rows] * E[rows], sw[rows] * X[rows]) for d, rows in self.domains.items()}
+        if by == "regime":
+            return {r: err(sw * E[:, cols], sw * X[:, cols]) for r, cols in self.regimes.items()}
+        raise ValueError("by must be None, 'domain' or 'regime'")
