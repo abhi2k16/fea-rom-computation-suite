@@ -1909,6 +1909,37 @@ load-dependent Ritz vectors are not a substitute for the ranked modes: they repr
 its dynamics at Ritz frequencies that mix many true modes. Tests: `rom_engine/tests/test_membrane_condensation.py`
 (5, on a curved `Quad4Marguerre` panel), `test_exact_step.py` (4), `test_output_mode_selection.py` (4).
 
+<a id="s-24-diagnostics"></a>
+
+### Why is a nonlinear ROM inaccurate? Basis versus force error
+
+When a surrogate-force ROM (ICE, STEP, RBF, a fitted polynomial) misses a full-order trajectory, the cause can be the
+basis, the reduced dynamics, or the fitted force. `decompose_rom_error` separates them by running, from the same
+reduced initial state and with the same integrator, the exact projected-force ROM (`IntrusiveNonlinearROM`, force
+`V^T f_int(V q)`) and the surrogate ROM (`SurrogateForceROM`, force `K_r q + F_nl(q)`):
+
+    u_FE - u_S = (u_FE - V q_FE)   representability   (q_FE = mass-weighted projection of the reference)
+               + (V q_FE - u_G)    Galerkin dynamics
+               + (u_G - u_S)       force approximation
+
+```python
+from rom_engine import IntrusiveNonlinearROM, decompose_rom_error, exact_cubic_step
+
+g = IntrusiveNonlinearROM(V, M, C, f_int, load_fn, tangent_fn=tangent)        # exact projected force
+model = exact_cubic_step(g.reduced_internal_force, g.K_r, scales)           # or any fitted reduced force model
+dec = decompose_rom_error(g, model, u_fe, dt, integrator="newton_newmark")  # u_fe: (T, n_dof) at t = k dt
+print(dec.summary())             # relative RMS / max of each component, identity residual
+dec.modal_rms["force"]           # per-coordinate force error, normalised by max |q_FE,i|
+```
+
+If the force component is small compared with the others, a better force model cannot help and the basis has to
+change; if representability dominates, no reduced dynamics on that basis can help. The three parts add up exactly
+(also for any output passed as `output_fn`), but their norms do not: only the mass-norm relation
+`||total||^2 = ||representability||^2 + ||in-span||^2` holds, and the split of the in-span part into dynamics and force
+depends on the path (the force error is measured along the exact-force trajectory). The surrogate must use the reduced
+coordinates of the same basis `V`. One diagnostic run costs as much as the exact-force ROM. Tests:
+`rom_engine/tests/test_rom_diagnostics.py` (7).
+
 `rom_engine` also includes a family of newer, neural-operator-informed
 reduced-dynamics routes built the same way — trajectory-level,
 torch-gated, and generalizing across excitation shape, mesh resolution,
