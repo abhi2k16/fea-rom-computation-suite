@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: MIT
+"""Positive empirical cubature, Hernández, Caicedo & Ferrer (2017), §4.
+
+Columns are integration points. Supply densities, without Gauss weights or
+Jacobian determinants. The reference weights include both factors.
+"""
+from operator import index
+
+import numpy as np
+from scipy.optimize import nnls
+
+from .hyper_reduction import ECSW, ecsw_training_matrix, ecsw_training_matrix_batched
+
+
+def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_points=None):
+    """Return physical weights and diagnostics for scalar or stacked vector integrands.
+
+    G is (samples, points), b must equal G @ weights (default unit weights).
+    tol controls the relative residual in the augmented orthogonal system.
+    n_modes caps the weighted, mean-free SVD rank. The returned 'residual'
+    measures the original training error after enforcing exact volume.
+    """
+    G = np.asarray(G, float)
+    if G.ndim != 2 or not G.size or not np.isfinite(G).all():
+        raise ValueError("G must be a finite nonempty matrix")
+    m = G.shape[1]
+    W = np.ones(m) if weights is None else np.asarray(weights, float)
+    if W.shape != (m,) or not np.isfinite(W).all() or np.any(W <= 0):
+        raise ValueError("expected one finite positive weight per point")
+    cap = m if max_points is None else index(max_points)
+    if cap < 1 or not np.isfinite(tol) or tol < 0:
+        raise ValueError("max_points must be positive and tol finite and nonnegative")
+    target = G @ W
+    if b is not None:
+        b = np.asarray(b, float)
+        if b.shape != target.shape or not np.allclose(b, target, rtol=1e-10,
+                                                      atol=1e-13 * (np.abs(G) @ W)):
+            raise ValueError("b must equal G @ weights")
+
+    # Eqs. 51-58. Normalize the measure to unit mass so changing length
+    # units does not change the relative scale of the constant row.
+    volume = W.sum()
+    root = np.sqrt(W / volume)
+    X = (G - target[:, None] / volume) * root
+    _, s, modes = np.linalg.svd(X, full_matrices=False)
+    eps = np.finfo(float).eps
+    rank = int(np.count_nonzero(s > eps * max(G.shape) * np.linalg.norm(G * root)))
+    if n_modes is not None:
+        rank = min(rank, index(n_modes))
+        if rank < 0:
+            raise ValueError("n_modes must be nonnegative")
+    J = np.vstack((modes[:rank], root))
+    rhs = np.eye(1, rank + 1, rank).ravel()
+    norms = np.linalg.norm(J, axis=0)
+    active = []
+    r = rhs
+    # Normalized correlation, unrestricted least squares, then NNLS only
+    # when necessary. Removed points become eligible again.
+    for iteration in range(1, 5 * m + 1):
+        score = (J.T @ r) / norms
+        score[active] = -np.inf
+        active.append(int(np.argmax(score)))
+        A = J[:, active]
+        alpha = np.linalg.lstsq(A, rhs, rcond=None)[0]
+        if np.any(alpha < 0):
+            alpha, _ = nnls(A, rhs)
+        keep = alpha > 0
+        active = [i for i, ok in zip(active, keep) if ok]
+        alpha = alpha[keep]
+        r = rhs - J[:, active] @ alpha
+        if len(active) >= min(cap, rank + 1) or np.linalg.norm(r) <= max(tol, 10 * eps):
+            break
+    else:
+        raise RuntimeError("cubature selection stalled")
+
+    # With an early stop the least-squares volume equation is approximate.
+    # Rescale even in this case so constants are integrated exactly.
+    w = np.zeros(m)
+    w[active] = root[active] * alpha
+    w *= volume / w.sum()
+    error = np.linalg.norm(G @ w - target)
+    scale = np.linalg.norm(target)
+    return w, dict(n_selected=len(active), n_modes=rank, iterations=iteration,
+                   residual=float(error / scale if scale else error),
+                   moment_residual=float(np.linalg.norm(J @ (w / volume / root) - rhs)))
+
+
+class EmpiricalCubature(ECSW):
+    """ECSW-compatible projection with one DOF map per point (repeat as needed).
+
+    Force and tangent callbacks return unweighted densities. Optional
+    linear_stiffness is an already projected matrix for terms integrated
+    exactly, excluded from both callbacks. 'elements' indexes points here.
+    """
+
+    @classmethod
+    def fit(cls, V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None,
+            tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None):
+        G, _ = ecsw_training_matrix(V, snapshots, point_dofs, point_force_fn)
+        w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes, max_points=max_points)
+        model = cls(V, point_dofs, point_force_fn, w, point_tangent_fn, info)
+        return model._with_linear(linear_stiffness)
+
+    @classmethod
+    def fit_batched(cls, V, snapshots, point_dofs, point_forces_fn, point_tangents_fn=None,
+                    tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None):
+        G, _ = ecsw_training_matrix_batched(V, snapshots, point_dofs, point_forces_fn)
+        w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes, max_points=max_points)
+        model = cls(V, point_dofs, None, w, info=info, elem_forces_fn=point_forces_fn,
+                    elem_tangents_fn=point_tangents_fn)
+        return model._with_linear(linear_stiffness)
+
+    def _with_linear(self, K):
+        self.linear_stiffness = None if K is None else np.asarray(K, float)
+        if K is not None and self.linear_stiffness.shape != (self.V.shape[1],) * 2:
+            raise ValueError("linear_stiffness must be a reduced square matrix")
+        return self
+
+    def reduced_force(self, q):
+        f = super().reduced_force(q)
+        return f if self.linear_stiffness is None else f + self.linear_stiffness @ q
+
+    def reduced_tangent(self, q):
+        K = super().reduced_tangent(q)
+        return K if self.linear_stiffness is None else K + self.linear_stiffness

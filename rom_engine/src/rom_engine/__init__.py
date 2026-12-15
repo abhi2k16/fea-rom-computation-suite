@@ -332,6 +332,7 @@ from .attractor import (
 
 from .cms import (guyan, craig_bampton, couple, GuyanModel, CraigBamptonModel, CoupledModel,
                   free_interface_cms, reduce_interface, FreeInterfaceModel, InterfaceReducedModel)
+from .cubature import EmpiricalCubature, cubature_weights
 from .hyper_reduction import (
     deim_indices, qdeim_indices, DEIM, gappy_reconstruct, ecsw_weights,
     ecsw_training_matrix, ecsw_training_matrix_batched, ECSW, reduced_force_error, HyperReducedNonlinearROM,
@@ -437,6 +438,7 @@ __all__ = [
     "SweepPoint", "SweepResult", "frequency_sweep", "amplitude_sweep",
     "guyan", "craig_bampton", "couple", "GuyanModel", "CraigBamptonModel", "CoupledModel",
     "deim_indices", "qdeim_indices", "DEIM", "gappy_reconstruct", "ecsw_weights",
+    "EmpiricalCubature", "cubature_weights",
     "ecsw_training_matrix", "ecsw_training_matrix_batched", "ECSW", "reduced_force_error", "HyperReducedNonlinearROM",
     "newmark_linear", "modal_superposition", "piecewise_linear_exact", "galerkin_transient",
     "validate_rom", "convergence_study", "select_basis_size", "ValidationReport",

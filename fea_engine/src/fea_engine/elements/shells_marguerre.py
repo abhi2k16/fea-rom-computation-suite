@@ -228,6 +228,11 @@ class Quad4Marguerre(Element):
     def _batch_membrane(self, coords, u, D):
         A, Db, Ds = D
         dN, dA, g0, kp = self._batch_geometry(coords, Db, Ds)
+        n, B = self._membrane_response(dN, g0, u, A)
+        return dN, dA, kp, n, B
+
+    @staticmethod
+    def _membrane_response(dN, g0, u, A):
         u = np.asarray(u, float)
         gu = np.einsum("egia,ea->egi", dN, u[:, U::5])
         gv = np.einsum("egia,ea->egi", dN, u[:, V::5])
@@ -238,7 +243,7 @@ class Quad4Marguerre(Element):
                         gu[..., 1] + gv[..., 0] + g0[..., 0] * gw[..., 1] + g0[..., 1] * gw[..., 0] + gw[..., 0] * gw[..., 1]],
                        -1)
         n = eps @ np.asarray(A).T                                          # (E, G, 3)
-        E_, G_ = dA.shape
+        E_, G_ = dN.shape[:2]
         B = np.zeros((E_, G_, 3, 20))
         B[:, :, 0, U::5] = dN[:, :, 0]
         B[:, :, 1, V::5] = dN[:, :, 1]
@@ -247,7 +252,43 @@ class Quad4Marguerre(Element):
         B[:, :, 0, W::5] = G[..., 0, None] * dN[:, :, 0]
         B[:, :, 1, W::5] = G[..., 1, None] * dN[:, :, 1]
         B[:, :, 2, W::5] = G[..., 0, None] * dN[:, :, 1] + G[..., 1, None] * dN[:, :, 0]
-        return dN, dA, kp, n, B
+        return n, B
+
+    def cubature_data(self, coords, mat):
+        """Return (area weights, linear blocks, force callback, tangent callback).
+
+        Points are numbered 4*element + local Gauss index. Each callback
+        takes (point_ids, local_states) with one 20-DOF row per requested
+        point and returns membrane densities without area weights. The
+        (E,20,20) bending/shear blocks are integrated separately and exactly.
+        """
+        A, Db, Ds = mat
+        dN, dA, g0, kp = self._batch_geometry(coords, Db, Ds)
+        if np.any(dA <= 0):
+            raise ValueError("cubature requires positive projected areas")
+        gradients = dN.reshape(-1, 1, 2, 4)
+        rise = g0.reshape(-1, 1, 2)
+        linear = np.zeros((len(coords), 20, 20))
+        pd = self._PLATE_DOFS
+        linear[:, pd[:, None], pd] = kp
+
+        def response(ids, u):
+            grad = gradients[ids]
+            n, B = self._membrane_response(grad, rise[ids], u, A)
+            return grad[:, 0], n[:, 0], B[:, 0]
+
+        def forces(ids, u):
+            _, n, B = response(ids, u)
+            return np.einsum("pij,pi->pj", B, n)
+
+        def tangents(ids, u):
+            grad, n, B = response(ids, u)
+            K = B.transpose(0, 2, 1) @ A @ B
+            stress = n[:, [[0, 2], [2, 1]]]
+            K[:, W::5, W::5] += grad.transpose(0, 2, 1) @ stress @ grad
+            return K
+
+        return dA.flatten(), linear, forces, tangents
 
     def internal_force_batch(self, coords, u, mat, thickness=1.0, geometry=None, **kwargs):
         """(E, 20) internal forces of a block of elements; coords (E, 4, 3), u (E, 20)."""
