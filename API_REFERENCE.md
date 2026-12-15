@@ -827,6 +827,11 @@ Use counterclockwise nodes in the projected `x, y` plane and store the stress-fr
 DOFs are `ux, uy, w, betax, betay` at each node. The formulation assumes shallow reference slopes,
 small membrane strains, moderate rotations and linear elasticity.
 
+`Quad4Marguerre.cubature_data(coords, mat)` returns projected area weights
+(4E,), bending/shear blocks (E,20,20) and two membrane callbacks. Pass
+point IDs (4 times the element index plus local Gauss index) and one local
+state per ID to obtain unweighted force (P,20) or tangent (P,20,20) densities.
+
 ```python
 from fea_engine import D_mindlin_plate, D_plane_stress, FESystem, Quad4Marguerre
 
@@ -1703,6 +1708,8 @@ Hyper-reduction for nonlinear ROMs: ECSW (weighted element subset), DEIM/QDEIM a
   - `.approximate(f_at_indices)` — Approximate the full vector from its values at `self.indices`.
   - `.approximate_reduced(V, f_at_indices)` — V^T f without ever forming the full f: (V^T interp) @ f_P (precompute for speed).
 - 🔧 **`gappy_reconstruct(U, indices, f_at_indices)`** ★ — Least-squares gappy-POD reconstruction f ~= U argmin_c \|\| f_P - U_P c \|\| (len(indices) >= m).
+- **`cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_points=None)`** returns a dense weight vector with zeros at discarded points and a diagnostics dictionary. Columns contain unweighted integrands. The optional target must equal `G @ weights` with unit weights by default.
+- **`EmpiricalCubature.fit(V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None, tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None)`** fits point densities with one DOF map per candidate. `fit_batched` accepts callbacks on arrays of point IDs and local states. `linear_stiffness` is an optional exact reduced matrix. Use `reduced_force(q)`, `reduced_tangent(q)`, `n_selected` and `elements` (selected point indices).
 - 🔧 **`ecsw_weights(G, b, tol=1e-06, max_elements=None)`** ★ — Sparse non-negative weights w >= 0 with \|\| G w - b \|\| <= tol * \|\|b\|\| (Lawson-Hanson NNLS with an early stop at the tolerance, which is what keeps the selected set small).
 - 🔧 **`ecsw_training_matrix(V, snapshots, elem_dofs, elem_force_fn)`** ★ — Build (G, b) for `ecsw_weights`.
 - 🔧 **`ecsw_training_matrix_batched(V, snapshots, elem_dofs, elem_forces_fn)`** — Same (G, b) with one batched callback `elem_forces_fn(elements, U_local) -> (E, ndof)` per snapshot.

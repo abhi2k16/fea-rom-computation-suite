@@ -6,6 +6,10 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added (Wave 19, item 164)
+- Added positive empirical cubature for scalar and force integrands in `rom_engine.cubature`, including the `hyper_reduction_curve` solver interface and ECSW-compatible reduced force and tangent evaluation.
+- Added `Quad4Marguerre.cubature_data` for selected membrane points with separate exact bending/shear blocks. See `rom_engine/examples/cubature_panel.py` for a held-out comparison.
+
 ### Added (rom_engine, model-design tools; roadmap Wave 19, item 169)
 - In `validation.py`, after Oliver et al. 2017, Section 5: `apriori_projection_error(snapshots, basis, sizes, weights=None, M=None, rows=None)` (per-snapshot projection error against basis size, maximum and mean, Eqs. 69-70; inner product from a weight vector, a matrix or the basis itself; per-row-block errors with the diagonal block of `M`); `time_integrated_error(y_rom, y_ref, t=None)` (Eq. 71, trapezoidal, non-uniform `t` allowed), also as `norm="rel_time"` in `validate_rom` and `convergence_study`; `hyper_reduction_curve(G, b, tolerances, solver=None)` (points and training residual per tolerance for ECSW or any solver with the same signature); `plateau_size(study)` (the paper's "Optimal Quadrature Number": smallest tested size from which the error stays within 10 % of its minimum, with a `confirmed` flag); `design_abacus(mode_study, point_studies, tol)` (Section 5.3: admissible error to mode count to point count and speed-up, from tested grids only). `convergence_study` gained `timing=False` (records the speed-up per size when True; default behaviour unchanged). Tests: `rom_engine/tests/test_model_design.py` (6).
 

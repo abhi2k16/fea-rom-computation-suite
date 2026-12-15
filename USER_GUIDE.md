@@ -2052,6 +2052,60 @@ design = design_abacus(modes, points, tol=0.02)    # n_modes, n_points, error, s
 All selections come from the tested grids only (nothing is extrapolated), and the a-priori errors describe the
 training set, not unseen inputs. Tests: `rom_engine/tests/test_model_design.py` (6).
 
+### Empirical cubature at integration points
+
+Use `cubature_weights` to integrate scalar functionals or stacked force components.
+Each row of `G` contains a sampled integrand across the same candidate points.
+Supply the original positive integration weights `W` separately, including the
+Jacobian. For a panel the measure is projected area. The returned weights
+replace `W` and already include the measure.
+
+```python
+from functools import partial
+import numpy as np
+from rom_engine import cubature_weights, hyper_reduction_curve
+
+x, W = np.polynomial.legendre.leggauss(24)
+G = x[None, :] ** np.arange(6)[:, None]
+w, info = cubature_weights(G, weights=W, tol=1e-12)
+np.testing.assert_allclose(G @ w, G @ W, atol=1e-12)
+curve = hyper_reduction_curve(G, G @ W, [0.5, 0.1, 1e-12],
+                              solver=partial(cubature_weights, weights=W))
+```
+
+The solver follows [Hernández, Caicedo & Ferrer (2017), section 4](https://doi.org/10.1016/j.cma.2016.10.022).
+It computes a dense weighted SVD of centered samples, appends a constant
+constraint and selects points by normalized residual correlation. It switches
+to nonnegative least squares when an unrestricted fit gives a negative weight.
+With p independent centered modes, a full-rank positive rule at p+1 points
+integrates the retained space to roundoff. Symmetry can allow fewer points.
+The implementation normalizes the measure during selection and rescales the
+final rule to preserve volume even when stopped early. `tol` applies to the
+augmented system before rescaling. Check `info["moment_residual"]` afterwards
+and `info["residual"]` for error on the original training samples.
+Truncating with `n_modes` or limiting `max_points` can leave training error.
+
+For a Marguerre panel use element coordinates `coords` of shape (E,4,3),
+the constitutive tuple `D`, an (E,20) global DOF map `dofs`, a full basis
+`V` and full displacement snapshots `S` in columns.
+
+```python
+from fea_engine import Quad4Marguerre
+from rom_engine import EmpiricalCubature
+
+W, K, force, tangent = Quad4Marguerre().cubature_data(coords, D)
+Ve = V[dofs]
+Kr = np.einsum("eia,eij,ejb->ab", Ve, K, Ve)
+model = EmpiricalCubature.fit_batched(
+    V, S, dofs.repeat(4, axis=0), force, tangent, weights=W, linear_stiffness=Kr)
+fr, Kt = model.reduced_force(q), model.reduced_tangent(q)
+```
+
+Each selected point evaluates only membrane terms. The reduced bending and
+shear stiffness contributes exactly once. Run `rom_engine/examples/cubature_panel.py`
+to compare held-out forces and online cost against full integration and ECSW.
+The dense offline fit requires the training matrix and SVD to fit in memory.
+
 <a id="s-24b"></a>
 
 ## 🧩 ROM: system-driven bases and quadratic manifolds
