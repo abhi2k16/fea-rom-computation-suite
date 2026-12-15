@@ -205,6 +205,10 @@ reduced_basis_operator         : a discretisation-robust encoder/decoder pair in
                                  projection onto a CONTINUOUS basis, then decode that code to a field value at
                                  ANY OTHER set of points, including points never seen during fitting.
 
+rom_diagnostics                : error decomposition of a surrogate-force nonlinear ROM into representability (basis),
+                                 Galerkin dynamics and force-approximation components, using the exact projected-force
+                                 ROM on the same basis and integrator (`decompose_rom_error`, `SurrogateForceROM`).
+
 rubin_dual_basis               : Rubin free-interface basis enriched with dual modes, for structures with a
                                  (frictional) contact patch, and re-identification of the reduced polynomial
                                  force from a reduced time history (after Mashayekhi and Zucca, 2026).
@@ -309,6 +313,7 @@ from .intrusive_nonlinear_rom import (
     IntrusiveNonlinearROM, impulse_to_reduced_velocity,
     pod_rm_analysis, PodRMAnalysis, MatrixSPDReport,
 )
+from .rom_diagnostics import SurrogateForceROM, ErrorDecomposition, decompose_rom_error
 from .attractor import (
     stroboscopic_sample, steady_state_amplitude, midspan_transverse_probe,
     master_slave_data, dominant_frequency,
@@ -421,6 +426,7 @@ __all__ = [
     "run_cross_configuration_validation",
     "IntrusiveNonlinearROM", "impulse_to_reduced_velocity",
     "pod_rm_analysis", "PodRMAnalysis", "MatrixSPDReport",
+    "SurrogateForceROM", "ErrorDecomposition", "decompose_rom_error",
     "stroboscopic_sample", "steady_state_amplitude", "midspan_transverse_probe",
     "master_slave_data", "dominant_frequency",
     "SweepPoint", "SweepResult", "frequency_sweep", "amplitude_sweep",
