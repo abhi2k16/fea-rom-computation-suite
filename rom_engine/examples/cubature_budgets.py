@@ -1,6 +1,6 @@
 """Reselect rules using cached condensed operators from cubature_release_panel.py.
 
-Usage: python cubature_budgets.py CACHE SETUP_JSON PANEL_PROBLEM 449 673 785
+Usage: python cubature_budgets.py CACHE SETUP_JSON 449 673 785
 Each output subdirectory can be passed to cubature_online.py with method direct.
 """
 import argparse
@@ -15,7 +15,7 @@ from cubature_online import evaluator, load
 from rom_engine.cubature import _integrand_modes, _select_points
 
 
-def prepare(folder, setup, panel, budgets):
+def prepare(folder, setup, budgets):
     params = json.loads(setup.read_text())
     common = load(folder / "common.npz")
     data = load(folder / "full.npz")
@@ -23,7 +23,10 @@ def prepare(folder, setup, panel, budgets):
     root = np.sqrt(W/W.sum())
     K = common["K"]
     lam, modes = eigh(K, common["mass"])
-    energy = json.loads((panel / "results/panel/preflight.json").read_text())["E0_J"]
+    energy = params.get("energy_J")
+    if energy is None:  # Older caches predate the energy field.
+        from cubature_panel_model import release_energy
+        energy = release_energy()
     rng = np.random.default_rng(params["seed"])
     r = len(K)
     ii, jj = np.triu_indices(r)
@@ -91,6 +94,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("setup", type=Path)
-    parser.add_argument("panel", type=Path)
     parser.add_argument("budgets", type=int, nargs="+")
     prepare(**vars(parser.parse_args()))

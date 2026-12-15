@@ -1,8 +1,8 @@
 """Time condensed panel forces on the same release data and DOP853 grid.
 
-First use cubature_release_panel.py --prepare <directory>. Run this script
+First use cubature_release_panel.py setup.json --prepare <directory>. Run this script
 once per method so memory peaks are independent. Input files are numeric
-arrays and the external study is not imported by this process.
+arrays generated locally by the preparation step.
 """
 import argparse
 import json

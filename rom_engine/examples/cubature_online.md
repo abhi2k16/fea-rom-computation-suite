@@ -18,9 +18,9 @@ and cubic coefficients. It computes those monomials for each state at runtime.
 
 ## Reproduce
 
-From the suite root, with both packages installed and the sibling project's
-ranked16 basis data, R1–R16 start states and k=4 references available,
-run the following in PowerShell. Use a fresh cache directory when changing
+The [panel inputs](data/cubature_panel/README.md) and model routines are bundled
+with the examples. From the suite root, with both packages installed, run
+the following in PowerShell. Use a fresh cache directory when changing
 the mesh, basis, training sample, seed or reference files.
 
 ```powershell
@@ -29,11 +29,11 @@ $env:MKL_NUM_THREADS = '1'
 $env:OPENBLAS_NUM_THREADS = '1'
 $env:OMP_NUM_THREADS = '1'
 $ex = 'rom_engine/examples'
-$panel = '../proposed-research/static-inertia-trajectory-allocation/panel-problem'
 $cache = '.regress_tmp/cubature_online'
 $out = 'rom_engine/docs'
-python "$ex/cubature_release_panel.py" $panel "$out/cubature_setup.json" --prepare $cache
-python "$ex/cubature_budgets.py" $cache "$out/cubature_setup.json" $panel 449 673 785
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+python "$ex/cubature_release_panel.py" "$out/cubature_setup.json" --prepare $cache
+python "$ex/cubature_budgets.py" $cache "$out/cubature_setup.json" 449 673 785
 
 foreach ($method in 'full','direct','cubic') {
     python "$ex/cubature_online.py" $cache "$out/cubature_${method}_short.json" $method --steps 32

@@ -48,3 +48,22 @@ def test_polynomial_matches_monomial_order_and_integrates_free_oscillator():
                 refs=q.sum(axis=0)[:, None]*np.cos(.01*np.arange(101)))
     result = example["integrate"](data, evaluate("cubic", d, np.eye(2)), 100, [0, 1])
     assert max(result["error_pct"].values()) < 1e-7
+
+
+def test_bundled_panel_inputs_from_unrelated_working_directory(tmp_path, monkeypatch):
+    pytest.importorskip("fea_engine")
+    module = Path(__file__).resolve().parents[1] / "examples" / "cubature_panel_model.py"
+    monkeypatch.chdir(tmp_path)
+    panel = run_path(str(module))
+    with np.load(panel["DATA"] / "basis.npz", allow_pickle=False) as data:
+        assert data["basis"].shape == (11045, 40)
+        assert data["ranked"].shape == (6627, 16)
+    states = panel["start_states"]()
+    assert panel["release_energy"]() > 0
+    for number in range(1, 17):
+        key = f"R{number}"
+        assert states[key].shape == (49*49*5,)
+        reference = panel["reference"](key)
+        assert reference.shape == (1281,)
+        assert np.isfinite(reference).all()
+        assert np.isfinite(panel["baseline_error"](key))

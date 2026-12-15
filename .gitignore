@@ -25,6 +25,8 @@ Thumbs.db
 htmlcov/
 *.docx
 *.html
+*.json
+*.npz
 
 # Local-only docs, reviews and stray images
 fea_engine/docs/

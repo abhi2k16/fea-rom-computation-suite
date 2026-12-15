@@ -1,37 +1,31 @@
-"""Exploratory 48x48 release check. Pass the sibling panel-problem directory.
+"""Exploratory 48x48 release check. Uses bundled panel inputs.
 
 Use the existing ranked16 transverse basis and static in-plane condensation.
 Fit nonlinear transverse force densities only, retaining exact linear terms.
-No release or reference data enter the fit. Writes only the named report.
+No release or reference data enter the fit. Use --prepare to export a local operator cache.
 """
 import argparse
 import json
 from pathlib import Path
-import sys
 from time import perf_counter
 
 import numpy as np
 from scipy.linalg import eigh
 from scipy.integrate import solve_ivp
 
+import cubature_panel_model as panel
 from rom_engine.cubature import _integrand_modes, _select_points
 
 
-def run(folder, output, points, samples, seed, prepare=None):
-    sys.path.insert(0, str(folder.resolve() / "panel"))
-    import check_transient as ct
-    import explore_cubic as ec
-    import panel_cases as pc
-    import rule_panel as rp
-
+def run(output, points, samples, seed, prepare=None):
     start = perf_counter()
-    p, cm = ec.basis("ranked16")
+    p, cm = panel.ranked16_basis()
     asm = p.asm
     r = cm.T.shape[1]
     assert r == 56 and len(asm.coords) == 48**2
     mass = np.eye(r) + cm.M_inplane
     lam, modes = eigh(cm.K_red, mass)
-    grad, area, rise, _ = asm.el._batch_geometry(asm.coords, *ct.D[1:])
+    grad, area, rise, _ = asm.el._batch_geometry(asm.coords, *panel.D[1:])
     W = area.ravel()
     full = np.zeros((asm.n, r))
     full[p.f[cm.it]] = cm.T
@@ -42,15 +36,15 @@ def run(folder, output, points, samples, seed, prepare=None):
 
     X, Y = gradients(full[asm.dofs[:, 2::5]])
     gx, gy = rise.reshape(-1, 2).T
-    patch = np.repeat([ct.inside(c, p.s, ct.STR) for c in p.s.mesh.elements], 4)
+    patch = np.repeat([panel.inside(c, p.s, panel.STR) for c in p.s.mesh.elements], 4)
     avg = W[patch] / W[patch].sum()
     curvature = gradients(full[asm.dofs[:, 4::5]])[1]
     ux, uy = gradients(full[asm.dofs[:, 0::5]])
     vx, vy = gradients(full[asm.dofs[:, 1::5]])
     linear = np.stack((ux + gx[:, None]*X, vy + gy[:, None]*Y,
                        uy + vx + gx[:, None]*Y + gy[:, None]*X))
-    patch_linear = avg @ (linear[1, patch] - .5*ct.H*curvature[patch])
-    stress = np.einsum("ij,jpk->ipk", ct.D[0], linear)
+    patch_linear = avg @ (linear[1, patch] - .5*panel.H*curvature[patch])
+    stress = np.einsum("ij,jpk->ipk", panel.D[0], linear)
 
     def quadratic(q):
         # In-plane displacement is exactly quadratic plus linear in q.
@@ -60,7 +54,7 @@ def run(folder, output, points, samples, seed, prepare=None):
         return np.array([du[0] + .5*x*x, dv[1] + .5*y*y, du[1] + dv[0] + x*y])
 
     def density(q):
-        B = ct.D[0] @ quadratic(q)
+        B = panel.D[0] @ quadratic(q)
         N = B + stress @ q
         x, y = X @ q, Y @ q
         fx = gx*B[0] + gy*B[2] + x*N[0] + y*N[2]
@@ -68,9 +62,11 @@ def run(folder, output, points, samples, seed, prepare=None):
         return (X*fx[:, None] + Y*fy[:, None]).T
 
     rng = np.random.default_rng(seed)
+    energy_scale = panel.release_energy()
+
     def draw():
         z = rng.standard_normal(r)
-        return modes @ (z / np.linalg.norm(z) * np.sqrt(3*rp.e0()/lam))
+        return modes @ (z / np.linalg.norm(z) * np.sqrt(3*energy_scale/lam))
 
     print("training", r, len(W), samples, flush=True)
     training_start = perf_counter()
@@ -106,7 +102,7 @@ def run(folder, output, points, samples, seed, prepare=None):
     unit = np.eye(r)*1.e-5
     def coefficients(q):
         strain = quadratic(q)/1.e-10
-        return np.r_[(ct.D[0] @ strain[:, selected]).ravel(), avg @ strain[1, patch]]
+        return np.r_[(panel.D[0] @ strain[:, selected]).ravel(), avg @ strain[1, patch]]
 
     diag = np.array([coefficients(q) for q in unit])
     coeff = np.array([diag[i] if i == j else coefficients(unit[i]+unit[j])-diag[i]-diag[j]
@@ -150,26 +146,22 @@ def run(folder, output, points, samples, seed, prepare=None):
     if prepare is None:
         output.write_text(json.dumps(report, indent=2))
 
-    states, _ = pc.load("fresh")
+    states = panel.start_states()
     keys = [f"R{i}" for i in range(1, 17)]
     q0 = cm.T.T @ (cm.Mtt @ np.stack([states[key][p.f][cm.it] for key in keys], axis=1))
     if prepare is not None:
         # Save only numeric inputs. The timing process never needs to import
         # the external project, build the basis or evaluate a reference solve.
         prepare.mkdir(parents=True, exist_ok=True)
-        refs = []
-        for key in keys:
-            with np.load(ct.OUT / "fresh" / "reference" / f"ref_{key}_k4.npz") as ref:
-                np.testing.assert_allclose(ref["t"], np.arange(1281)*ct.OUTPUT_STEP, atol=1e-12)
-                refs.append(ref["strain"][:, 1])
+        refs = [panel.reference(key) for key in keys]
         np.savez(prepare / "common.npz", mass=mass, K=cm.K_red, lam=lam, q0=q0,
-                 proj=modes[:, :rp.M_RET].T @ mass, refs=refs, dt=ct.OUTPUT_STEP,
+                 proj=modes[:, :panel.M_RET].T @ mass, refs=refs, dt=panel.OUTPUT_STEP,
                  patch_linear=patch_linear, patch_quad=patch_quad, held=held,
                  truth=truth, sampled=sampled)
         np.savez(prepare / "direct.npz", x=x, y=y, gx=gx[selected], gy=gy[selected],
                  w=w, A=A, B=np.ascontiguousarray(B))
         np.savez(prepare / "cubic.npz", F2=F2, F3=F3)
-        report.update(shared_setup_s=training_start-start, fit_s=fit_end-training_start,
+        report.update(energy_J=energy_scale, shared_setup_s=training_start-start, fit_s=fit_end-training_start,
                       selected_stress_s=assembly_end-assembly_start,
                       polynomial_extra_s=poly_end-assembly_end)
         output.write_text(json.dumps(report, indent=2))
@@ -178,7 +170,7 @@ def run(folder, output, points, samples, seed, prepare=None):
         # Fill one column at a time to avoid a second full-size copy.
         t = perf_counter()
         def all_stress(q):
-            return ct.D[0] @ (quadratic(q)/1.e-10)
+            return panel.D[0] @ (quadratic(q)/1.e-10)
         all_diag = np.array([all_stress(q) for q in unit])
         all_B = np.empty((3, len(W), len(ii)), order="F")
         for col, (i, j) in enumerate(zip(ii, jj)):
@@ -196,10 +188,10 @@ def run(folder, output, points, samples, seed, prepare=None):
     acceleration = -np.linalg.inv(mass)
     L, P, C = (acceleration @ term for term in (cm.K_red, F2, F3))
     initial = np.vstack([q0, np.zeros_like(q0)])
-    proj = modes[:, :rp.M_RET].T @ mass
+    proj = modes[:, :panel.M_RET].T @ mass
     def energy(z):
         u, v = proj @ z[:r], proj @ z[r:]
-        return np.sum(v*v + lam[:rp.M_RET, None]*u*u, axis=0)
+        return np.sum(v*v + lam[:panel.M_RET, None]*u*u, axis=0)
 
     e0 = energy(initial)
     def guard(t, z):
@@ -211,7 +203,7 @@ def run(folder, output, points, samples, seed, prepare=None):
         f = L @ q + P @ (q[ii]*q[jj]) + C @ (q[i3]*q[j3]*q[k3])
         return np.concatenate([v.ravel(), f.ravel()])
 
-    times = np.arange(1281)*ct.OUTPUT_STEP
+    times = np.arange(1281)*panel.OUTPUT_STEP
     scales = np.maximum(np.linalg.norm(q0, axis=0), 1e-8)
     atol = np.repeat([scales, scales*np.sqrt(lam[0])], r, axis=0)*1.e-10
     print("integrating", len(keys), flush=True)
@@ -223,14 +215,11 @@ def run(folder, output, points, samples, seed, prepare=None):
     for col, key in enumerate(keys):
         q = sol.y[:q0.size].reshape(r, len(keys), -1)[:, col]
         eps = patch_linear @ q + patch_quad @ (q[ii]*q[jj])
-        check = asm.surface_strain(p.full(cm.field(q[:, 0])), patch[::4], ct.H)[1]
+        check = asm.surface_strain(p.full(cm.field(q[:, 0])), patch[::4], panel.H)[1]
         np.testing.assert_allclose(eps[0], check, atol=1e-13)
-        with np.load(ct.OUT / "fresh" / "reference" / f"ref_{key}_k4.npz") as ref:
-            er = ref["strain"][:, 1]
-            np.testing.assert_allclose(times, ref["t"], atol=1.e-12)
-        baseline = json.loads((ec.OUT / f"pred_ranked16_{key}.json").read_text())
+        er = panel.reference(key)
         pct = float(100*np.sqrt(np.mean((eps-er)**2))/np.max(np.abs(er)))
-        report["cases"][key] = dict(error_pct=pct, baseline_pct=baseline["error_pct"])
+        report["cases"][key] = dict(error_pct=pct, baseline_pct=panel.baseline_error(key))
         print(key, pct, flush=True)
     report["seconds"] = perf_counter()-start
     output.write_text(json.dumps(report, indent=2))
@@ -238,7 +227,6 @@ def run(folder, output, points, samples, seed, prepare=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--points", type=int, default=897)
     parser.add_argument("--samples", type=int, default=32)

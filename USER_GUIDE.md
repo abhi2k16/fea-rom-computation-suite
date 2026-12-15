@@ -2098,10 +2098,10 @@ and `python rom_engine/examples/cubature_scaling_scan.py 24 6 32`. The
 benchmark uses identical moment matrices for incremental QR and the original
 full refit. Its timings exclude training, SVD, diagnostics and online evaluation.
 
-The 48 × 48 retrospective panel check is reproducible with the sibling study data.
+The 48 × 48 retrospective panel check uses the [bundled model inputs](rom_engine/examples/data/cubature_panel/README.md). Run from the repository root with both packages installed.
 
 ```powershell
-python rom_engine/examples/cubature_release_panel.py ../proposed-research/static-inertia-trajectory-allocation/panel-problem cubature_release_results.json
+python rom_engine/examples/cubature_release_panel.py cubature_release_results.json
 ```
 
 The ranked16 condensed basis has 56 coordinates. Sampling nonlinear transverse
