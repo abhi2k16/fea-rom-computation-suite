@@ -29,6 +29,18 @@ def test_full_rank_and_curve():
         assert np.all(w >= 0)
 
 
+def test_partitioned_svd_matches_dense_on_low_rank_data():
+    rng = np.random.default_rng(127)
+    G = rng.normal(size=(103, 6)) @ rng.normal(size=(6, 35))
+    W = rng.uniform(.1, 2., 35)
+    for p in (3, 6):
+        dense, _ = cubature_weights(G, weights=W, n_modes=p)
+        blocked, info = cubature_weights(G, weights=W, n_modes=p, block_size=9)
+        assert info["n_modes"] == p
+        np.testing.assert_allclose(blocked, dense, atol=1e-11)
+    np.testing.assert_allclose(G @ blocked, G @ W, atol=1e-11)
+
+
 def test_truncation_and_constant():
     G = np.random.default_rng(8).normal(size=(8, 30))
     for options, cap in [({"n_modes": 2}, 3), ({"max_points": 2}, 2)]:

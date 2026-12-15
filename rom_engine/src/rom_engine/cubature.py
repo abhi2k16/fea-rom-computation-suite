@@ -12,12 +12,38 @@ from scipy.optimize import nnls
 from .hyper_reduction import ECSW, ecsw_training_matrix, ecsw_training_matrix_batched
 
 
-def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_points=None):
+def _integrand_modes(G, mass, block_size):
+    """Weighted partitioned SVD over snapshot rows, with a dense single-block default."""
+    step = len(G) if block_size is None else index(block_size)
+    if step < 1:
+        raise ValueError("block_size must be positive")
+    root = np.sqrt(mass)
+    summary = None
+    for start in range(0, len(G), step):
+        block = G[start:start + step]
+        # Remove an offset before centering to preserve small variations.
+        X = block - block[:, :1]
+        X -= (X @ mass)[:, None]
+        X *= root
+        if summary is not None:
+            X = np.vstack((summary, X))
+        _, s, modes = np.linalg.svd(X, full_matrices=False)
+        rank = np.count_nonzero(s > np.finfo(float).eps * max(X.shape) * s[0])
+        # diag(s) @ Vt has the same Gram matrix as all rows seen so far,
+        # up to roundoff. Delay user-requested truncation until the last block.
+        if start + step < len(G):
+            summary = s[:rank, None] * modes[:rank]
+    return modes[:rank]
+
+
+def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_points=None,
+                     block_size=None):
     """Return physical weights and diagnostics for scalar or stacked vector integrands.
 
     G is (samples, points), b must equal G @ weights (default unit weights).
     tol controls the relative residual in the augmented orthogonal system.
-    n_modes caps the weighted, mean-free SVD rank. The returned 'residual'
+    n_modes caps the weighted, mean-free SVD rank. block_size partitions
+    the SVD by training rows (useful for tall low-rank G). The returned 'residual'
     measures the original training error after enforcing exact volume.
     """
     G = np.asarray(G, float)
@@ -41,14 +67,9 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
     # units does not change the relative scale of the constant row.
     volume = W.sum()
     root = np.sqrt(W / volume)
-    # Subtract a reference value first so even a large constant offset
-    # cannot create a spurious mode or mask a small varying field.
-    centered = G - G[:, :1]
-    centered -= (centered @ (W / volume))[:, None]
-    X = centered * root
-    _, s, modes = np.linalg.svd(X, full_matrices=False)
+    modes = _integrand_modes(G, W / volume, block_size)
     eps = np.finfo(float).eps
-    rank = int(np.count_nonzero(s > eps * max(G.shape) * s[0]))
+    rank = len(modes)
     if n_modes is not None:
         rank = min(rank, index(n_modes))
         if rank < 0:
@@ -108,17 +129,21 @@ class EmpiricalCubature(ECSW):
 
     @classmethod
     def fit(cls, V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None,
-            tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None):
+            tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None,
+            block_size=None):
         G, _ = ecsw_training_matrix(V, snapshots, point_dofs, point_force_fn)
-        w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes, max_points=max_points)
+        w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes,
+                                   max_points=max_points, block_size=block_size)
         return cls(V, point_dofs, point_force_fn, w, point_tangent_fn, info,
                    linear_stiffness=linear_stiffness)
 
     @classmethod
     def fit_batched(cls, V, snapshots, point_dofs, point_forces_fn, point_tangents_fn=None,
-                    tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None):
+                    tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None,
+                    block_size=None):
         G, _ = ecsw_training_matrix_batched(V, snapshots, point_dofs, point_forces_fn)
-        w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes, max_points=max_points)
+        w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes,
+                                   max_points=max_points, block_size=block_size)
         return cls(V, point_dofs, None, w, info=info, elem_forces_fn=point_forces_fn,
                    elem_tangents_fn=point_tangents_fn, linear_stiffness=linear_stiffness)
 

@@ -2074,7 +2074,7 @@ curve = hyper_reduction_curve(G, G @ W, [0.5, 0.1, 1e-12],
 ```
 
 The solver follows [Hernández, Caicedo & Ferrer (2017), section 4](https://doi.org/10.1016/j.cma.2016.10.022).
-It computes a dense weighted SVD of centered samples, appends a constant
+It computes a weighted SVD of centered samples, appends a constant
 constraint and selects points by normalized residual correlation. It switches
 to nonnegative least squares when an unrestricted fit gives a negative weight.
 With p independent centered modes, a full-rank positive rule at p+1 points
@@ -2104,7 +2104,7 @@ fr, Kt = model.reduced_force(q), model.reduced_tangent(q)
 Each selected point evaluates only membrane terms. The reduced bending and
 shear stiffness contributes exactly once. Run `rom_engine/examples/cubature_panel.py`
 to compare held-out forces and online cost against full integration and ECSW.
-The dense offline fit requires the training matrix and SVD to fit in memory.
+For tall low-rank training matrices, set `block_size` to the number of rows per SVD block. Each block is combined with the previous singular values and right singular vectors before truncation to `n_modes`. The original training matrix still needs to fit in memory.
 
 <a id="s-24b"></a>
 
