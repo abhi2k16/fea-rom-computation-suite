@@ -336,7 +336,9 @@ from .hyper_reduction import (
 )
 from .linear_dynamics import newmark_linear, modal_superposition, piecewise_linear_exact, galerkin_transient
 from .validation import (validate_rom, convergence_study, select_basis_size, ValidationReport,
-                         effective_speedup, break_even_queries, compare_bases)
+                         effective_speedup, break_even_queries, compare_bases,
+                         apriori_projection_error, time_integrated_error, hyper_reduction_curve, plateau_size,
+                         design_abacus)
 from .modal_derivatives import (
     directional_stiffness_derivative, ModalDerivatives, static_modal_derivatives, dynamic_modal_derivatives,
     modal_coordinates, modal_interaction_weights, select_modal_derivatives, augment_with_derivatives,
@@ -437,6 +439,7 @@ __all__ = [
     "newmark_linear", "modal_superposition", "piecewise_linear_exact", "galerkin_transient",
     "validate_rom", "convergence_study", "select_basis_size", "ValidationReport",
     "effective_speedup", "break_even_queries", "compare_bases",
+    "apriori_projection_error", "time_integrated_error", "hyper_reduction_curve", "plateau_size", "design_abacus",
     "free_interface_cms", "reduce_interface", "FreeInterfaceModel", "InterfaceReducedModel",
     "directional_stiffness_derivative", "ModalDerivatives", "static_modal_derivatives",
     "dynamic_modal_derivatives", "modal_coordinates", "modal_interaction_weights", "select_modal_derivatives",
