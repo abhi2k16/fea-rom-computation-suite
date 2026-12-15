@@ -144,3 +144,20 @@ def test_fesystem_batched_assembly_of_the_shallow_shell():
     k_loop = dense(system.assemble_tangent_stiffness(u, CONSTITUTIVE, vectorized=False))
     k_batch = dense(system.assemble_tangent_stiffness(u, CONSTITUTIVE, vectorized=True))
     np.testing.assert_allclose(k_batch, k_loop, atol=1e-13 * np.abs(k_loop).max())
+
+
+def test_cubature_reconstructs_distorted_elements():
+    el = Quad4Marguerre()
+    xy = np.array([[0., 0., 0.], [1., 0., .03], [1.2, 1., .01], [0., 1., 0.]])
+    coords = np.stack([xy, xy * [2, 1, 1]])
+    u = np.random.default_rng(1).normal(size=(2, 20)) * .01
+    weights, linear, forces, tangents = el.cubature_data(coords, CONSTITUTIVE)
+    ids = np.arange(8)
+    states = u.repeat(4, axis=0)
+    f = (weights[:, None] * forces(ids, states)).reshape(2, 4, 20).sum(axis=1)
+    k = (weights[:, None, None] * tangents(ids, states)).reshape(2, 4, 20, 20).sum(axis=1)
+    for i in range(2):
+        np.testing.assert_allclose(f[i] + linear[i] @ u[i], el.internal_force(coords[i], u[i], CONSTITUTIVE),
+                                   rtol=1e-11, atol=1e-8)
+        np.testing.assert_allclose(k[i] + linear[i], el.tangent_stiffness(coords[i], u[i], CONSTITUTIVE),
+                                   rtol=1e-11, atol=1e-7)

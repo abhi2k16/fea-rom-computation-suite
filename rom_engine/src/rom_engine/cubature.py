@@ -41,16 +41,21 @@ def cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_poi
     # units does not change the relative scale of the constant row.
     volume = W.sum()
     root = np.sqrt(W / volume)
-    X = (G - target[:, None] / volume) * root
+    # Subtract a reference value first so even a large constant offset
+    # cannot create a spurious mode or mask a small varying field.
+    centered = G - G[:, :1]
+    centered -= (centered @ (W / volume))[:, None]
+    X = centered * root
     _, s, modes = np.linalg.svd(X, full_matrices=False)
     eps = np.finfo(float).eps
-    rank = int(np.count_nonzero(s > eps * max(G.shape) * np.linalg.norm(G * root)))
+    rank = int(np.count_nonzero(s > eps * max(G.shape) * s[0]))
     if n_modes is not None:
         rank = min(rank, index(n_modes))
         if rank < 0:
             raise ValueError("n_modes must be nonnegative")
     J = np.vstack((modes[:rank], root))
-    rhs = np.eye(1, rank + 1, rank).ravel()
+    rhs = np.zeros(rank + 1)
+    rhs[-1] = 1.
     norms = np.linalg.norm(J, axis=0)
     active = []
     r = rhs
@@ -93,28 +98,29 @@ class EmpiricalCubature(ECSW):
     exactly, excluded from both callbacks. 'elements' indexes points here.
     """
 
+    def __init__(self, *args, linear_stiffness=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.linear_stiffness = None
+        if linear_stiffness is not None:
+            self.linear_stiffness = np.asarray(linear_stiffness, float)
+            if self.linear_stiffness.shape != (self.V.shape[1],) * 2:
+                raise ValueError("linear_stiffness must be a reduced square matrix")
+
     @classmethod
     def fit(cls, V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None,
             tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None):
         G, _ = ecsw_training_matrix(V, snapshots, point_dofs, point_force_fn)
         w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes, max_points=max_points)
-        model = cls(V, point_dofs, point_force_fn, w, point_tangent_fn, info)
-        return model._with_linear(linear_stiffness)
+        return cls(V, point_dofs, point_force_fn, w, point_tangent_fn, info,
+                   linear_stiffness=linear_stiffness)
 
     @classmethod
     def fit_batched(cls, V, snapshots, point_dofs, point_forces_fn, point_tangents_fn=None,
                     tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None):
         G, _ = ecsw_training_matrix_batched(V, snapshots, point_dofs, point_forces_fn)
         w, info = cubature_weights(G, tol=tol, weights=weights, n_modes=n_modes, max_points=max_points)
-        model = cls(V, point_dofs, None, w, info=info, elem_forces_fn=point_forces_fn,
-                    elem_tangents_fn=point_tangents_fn)
-        return model._with_linear(linear_stiffness)
-
-    def _with_linear(self, K):
-        self.linear_stiffness = None if K is None else np.asarray(K, float)
-        if K is not None and self.linear_stiffness.shape != (self.V.shape[1],) * 2:
-            raise ValueError("linear_stiffness must be a reduced square matrix")
-        return self
+        return cls(V, point_dofs, None, w, info=info, elem_forces_fn=point_forces_fn,
+                   elem_tangents_fn=point_tangents_fn, linear_stiffness=linear_stiffness)
 
     def reduced_force(self, q):
         f = super().reduced_force(q)
