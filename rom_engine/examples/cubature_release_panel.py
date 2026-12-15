@@ -17,7 +17,7 @@ from scipy.integrate import solve_ivp
 from rom_engine.cubature import _integrand_modes, _select_points
 
 
-def run(folder, output, points, samples, seed):
+def run(folder, output, points, samples, seed, prepare=None):
     sys.path.insert(0, str(folder.resolve() / "panel"))
     import check_transient as ct
     import explore_cubic as ec
@@ -73,6 +73,7 @@ def run(folder, output, points, samples, seed):
         return modes @ (z / np.linalg.norm(z) * np.sqrt(3*rp.e0()/lam))
 
     print("training", r, len(W), samples, flush=True)
+    training_start = perf_counter()
     G = np.empty((r*samples, len(W)))
     for i in range(samples):
         G[i*r:(i+1)*r] = density(draw())
@@ -84,7 +85,8 @@ def run(folder, output, points, samples, seed):
     del basis, G
     t = perf_counter()
     selected, alpha, it = _select_points(J, 1e-12, points)
-    selection = perf_counter() - t
+    fit_end = perf_counter()
+    selection = fit_end - t
     w = root[selected]*alpha
     w *= W.sum()/w.sum()
     print("selection", len(w), it, selection, flush=True)
@@ -99,6 +101,7 @@ def run(folder, output, points, samples, seed):
 
     # Offline polynomial assembly. Recover quadratic stress coefficients by
     # polarization, then contract with the selected transverse test gradients.
+    assembly_start = perf_counter()
     ii, jj = np.triu_indices(r)
     unit = np.eye(r)*1.e-5
     def coefficients(q):
@@ -110,6 +113,7 @@ def run(folder, output, points, samples, seed):
                       for i, j in zip(ii, jj)])
     patch_quad = coeff[:, -1]
     B = coeff[:, :-1].reshape(len(ii), 3, -1).transpose(1, 2, 0)
+    assembly_end = perf_counter()
     x, y = X[selected], Y[selected]
     wx, wy = x.T*w, y.T*w
     A = stress[:, selected]
@@ -131,6 +135,8 @@ def run(folder, output, points, samples, seed):
         part += (wx*y[:, i] + wy*x[:, i]) @ B[2]
         F3[:, lookup[tuple(np.sort([np.full_like(ii, i), ii, jj], axis=0))]] += part
 
+    poly_end = perf_counter()
+
     def force(q):
         return cm.K_red @ q + F2 @ (q[ii]*q[jj]) + F3 @ (q[i3]*q[j3]*q[k3])
 
@@ -141,11 +147,50 @@ def run(folder, output, points, samples, seed):
                   force_error=relative(sampled, truth), nonlinear_error=relative(sampled-held@cm.K_red.T,
                   truth-held@cm.K_red.T), density_check=relative(exact, truth), poly_check=poly_error,
                   volume_error=float(abs(w.sum()/W.sum()-1)), cases={})
-    output.write_text(json.dumps(report, indent=2))
+    if prepare is None:
+        output.write_text(json.dumps(report, indent=2))
 
     states, _ = pc.load("fresh")
     keys = [f"R{i}" for i in range(1, 17)]
     q0 = cm.T.T @ (cm.Mtt @ np.stack([states[key][p.f][cm.it] for key in keys], axis=1))
+    if prepare is not None:
+        # Save only numeric inputs. The timing process never needs to import
+        # the external project, build the basis or evaluate a reference solve.
+        prepare.mkdir(parents=True, exist_ok=True)
+        refs = []
+        for key in keys:
+            with np.load(ct.OUT / "fresh" / "reference" / f"ref_{key}_k4.npz") as ref:
+                np.testing.assert_allclose(ref["t"], np.arange(1281)*ct.OUTPUT_STEP, atol=1e-12)
+                refs.append(ref["strain"][:, 1])
+        np.savez(prepare / "common.npz", mass=mass, K=cm.K_red, lam=lam, q0=q0,
+                 proj=modes[:, :rp.M_RET].T @ mass, refs=refs, dt=ct.OUTPUT_STEP,
+                 patch_linear=patch_linear, patch_quad=patch_quad, held=held,
+                 truth=truth, sampled=sampled)
+        np.savez(prepare / "direct.npz", x=x, y=y, gx=gx[selected], gy=gy[selected],
+                 w=w, A=A, B=np.ascontiguousarray(B))
+        np.savez(prepare / "cubic.npz", F2=F2, F3=F3)
+        report.update(shared_setup_s=training_start-start, fit_s=fit_end-training_start,
+                      selected_stress_s=assembly_end-assembly_start,
+                      polynomial_extra_s=poly_end-assembly_end)
+        output.write_text(json.dumps(report, indent=2))
+        print("prepared direct and cubic", report, flush=True)
+        # Build the same quadratic stress representation at all points.
+        # Fill one column at a time to avoid a second full-size copy.
+        t = perf_counter()
+        def all_stress(q):
+            return ct.D[0] @ (quadratic(q)/1.e-10)
+        all_diag = np.array([all_stress(q) for q in unit])
+        all_B = np.empty((3, len(W), len(ii)), order="F")
+        for col, (i, j) in enumerate(zip(ii, jj)):
+            all_B[:, :, col] = (all_diag[i] if i == j else
+                                all_stress(unit[i]+unit[j])-all_diag[i]-all_diag[j])
+        report["full_stress_s"] = perf_counter()-t
+        np.testing.assert_allclose(all_B[:, selected], B, rtol=1.e-10, atol=1.e-6)
+        np.savez(prepare / "full.npz", x=X, y=Y, gx=gx, gy=gy, w=W, A=stress, B=all_B)
+        output.write_text(json.dumps(report, indent=2))
+        print("prepared full", report["full_stress_s"], flush=True)
+        return
+
     # Integrate columns together on a common adaptive grid. Use separate
     # absolute scales for each release and test each retained-mode guard.
     acceleration = -np.linalg.inv(mass)
@@ -198,4 +243,5 @@ if __name__ == "__main__":
     parser.add_argument("--points", type=int, default=897)
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--seed", type=int, default=164)
+    parser.add_argument("--prepare", type=Path, help="Export inputs for cubature_online.py and skip integration")
     run(**vars(parser.parse_args()))

@@ -91,7 +91,7 @@ def test_spd_constraint_is_enforced_when_data_are_noisy(ctx):
     assert np.linalg.eigvalsh(Mc).min() > 0 and np.linalg.eigvalsh(Kc).min() > 0
 
 
-def test_static_coupling_is_more_accurate_than_the_data_fitted_coupling(ctx):
+def test_static_equilibrium_and_least_squares_coupling_objectives(ctx):
     U, A, F = training_data(ctx["K"], ctx["M"], ctx["Phi"])
     Psi_ls = lstsq_coupling(U[ctx["interior"]], U[BND], ctx["Phi"])
     err_static = np.linalg.norm(ctx["Psi"] - (-np.linalg.solve(ctx["Kii"], ctx["Kib"])))
@@ -101,7 +101,23 @@ def test_static_coupling_is_more_accurate_than_the_data_fitted_coupling(ctx):
     T_l = craig_bampton_transformation(BND, N, ctx["Phi"], Psi_ls)
     ps = lambda T: np.linalg.norm(U - T @ np.linalg.lstsq(T, U, rcond=None)[0]) / np.linalg.norm(U)
     assert ps(T_s) < 0.05 and ps(T_l) < 0.2
-    assert ps(T_s) <= ps(T_l) + 1e-12                                       # the data-fitted coupling is never better
+    # Static coupling solves equilibrium. Fitted coupling minimizes the
+    # interior residual with measured boundary motion held fixed. Neither
+    # objective orders the unconstrained projections onto the two spaces.
+    np.testing.assert_allclose(ctx["Kii"] @ ctx["Psi"] + ctx["Kib"], 0, atol=1e-11)
+    Phi = ctx["Phi"]
+    Ui, Ub = U[ctx["interior"]], U[BND]
+
+    def residual(coupling):
+        difference = Ui - coupling @ Ub
+        return difference - Phi @ (Phi.T @ difference)
+
+    fitted = residual(Psi_ls)
+    assert np.linalg.norm(fitted) <= np.linalg.norm(residual(ctx["Psi"])) + 1e-12
+    assert np.linalg.norm(fitted @ Ub.T) <= 1e-12 * np.linalg.norm(Ui) * np.linalg.norm(Ub)
+    # Independent minimum-norm solve, including the components along Phi.
+    expected = np.linalg.lstsq(Ub.T, residual(np.zeros_like(Psi_ls)).T, rcond=None)[0].T
+    np.testing.assert_allclose(Psi_ls, expected, rtol=1e-10, atol=1e-12)
 
 
 def test_contact_dynamics_is_as_accurate_as_the_intrusive_projection_with_the_same_basis(ctx):
