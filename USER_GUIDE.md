@@ -2108,7 +2108,12 @@ The ranked16 condensed basis has 56 coordinates. Sampling nonlinear transverse
 force densities at 897 of 9,216 points while retaining the exact linear part
 met the 1% patch-strain target on all 16 releases. The worst normalized RMS
 error was 0.839% on R14. The time integrator used the sampled rule's cubic
-polynomial, so this check establishes response accuracy only.
+polynomial. A separate [online comparison](rom_engine/examples/cubature_online.md)
+evaluated the selected points during integration. The polynomial was faster
+on R14 alone, and direct evaluation was faster when integrating 16 releases
+together. The smallest tested passing rule had 673 points. At 785 points
+the median error fell from 0.411% to 0.195%. These are retrospective results
+on the releases used to explore the basis.
 
 For a Marguerre panel use element coordinates `coords` of shape (E,4,3),
 the constitutive tuple `D`, an (E,20) global DOF map `dofs`, a full basis

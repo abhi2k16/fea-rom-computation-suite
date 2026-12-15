@@ -6,6 +6,10 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Panel timing and regression checks
+- Added direct point and cubic timing examples for the condensed panel, with a comparison of four point budgets.
+- Matched the ROM package license notice to the repository license. The operator-inference regression now checks static equilibrium and least-squares optimality independently while retaining both projection error bounds.
+
 ### Changed (rom_engine, empirical cubature)
 - Point selection now updates a thin QR factorization for additions and removals. The weight solver reports QR orthogonality and the smallest relative pivot. The scaling example includes a comparison against the previous full least-squares fit.
 
