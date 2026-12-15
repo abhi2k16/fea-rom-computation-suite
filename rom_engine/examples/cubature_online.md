@@ -65,4 +65,3 @@ Accuracy uses 1,281 samples over 20 ms and the RMS patch strain error divided
 by each release's peak absolute FE reference strain. The 56-coordinate basis
 was explored on R1–R16 previously. These results are retrospective. A short
 timing window cannot establish accuracy over the entire release.
-
