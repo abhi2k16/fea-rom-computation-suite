@@ -88,6 +88,8 @@ class BilinearCohesiveLaw(CohesiveLaw):
         independent damage by ``Dv_new = r D + (1 - r) Dv_old`` with ``r = 1/(1 + viscosity)`` per committed step
         (viscosity = mu / dt of the Gao-Bower model). 0 disables. It keeps the tangent positive near the onset
         and trades a small shift of the peak load and of the dissipation (which converges back as ``Dv`` relaxes).
+    smoothing : C1 rounding of the damage onset (0 disables; try 0.3-1): removes the tangent jump at the onset that
+        makes Newton cycle in softening interfaces, rate independent (item 228).
     tangent_mode : "consistent" (default; central difference of the traction, quadratic Newton convergence on the
         smooth branches), "secant" (the positive secant stiffness ``(1-D) K`` of the trial state: robust, linear
         convergence, never negative, so Newton cannot jump back and forth over the softening onset) or "adaptive"
@@ -100,7 +102,7 @@ class BilinearCohesiveLaw(CohesiveLaw):
     """
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
-                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01):
+                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01, smoothing=0.0):
         if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
             raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
         if onset not in ("quadratic", "max_stress"):
@@ -117,6 +119,9 @@ class BilinearCohesiveLaw(CohesiveLaw):
         self.residual_stiffness = float(residual_stiffness)
         if tangent_mode not in ("consistent", "secant", "adaptive", "clipped"):
             raise ValueError("tangent_mode must be 'consistent', 'secant', 'adaptive' or 'clipped'")
+        if not 0.0 <= smoothing < 1.0:
+            raise ValueError("smoothing must lie in [0, 1)")
+        self.smoothing = float(smoothing)
         self.tangent_mode = tangent_mode
         self.tangent_floor = float(tangent_floor)
         self.penalty_stiffness = self.K
@@ -156,6 +161,23 @@ class BilinearCohesiveLaw(CohesiveLaw):
         a = self.alpha
         return 2.0 * (1.0 + b2) / (self.K * d0) * ((1.0 / GI) ** a + (b2 / GII) ** a) ** (-1.0 / a)
 
+    def _smooth_damage(self, d_max, d0, df, D_lin):
+        """C1 rounding of the damage onset (item 228): a quadratic ``D = alpha (d - d_a)^2`` on
+        ``[d_a, d_b]``, ``d_b = d0 (1 + smoothing)``, joined with continuous value and slope to the linear-softening
+        damage and starting from zero damage and slope at ``d_a``. The traction-separation curve then has a
+        continuous tangent at the onset, so Newton cannot cycle over the kink; the peak traction drops by a few
+        per cent of the strength (O(smoothing^2)) and the dissipated energy by a fraction of ``d0 / df``."""
+        d_b = d0 * (1.0 + self.smoothing)
+        if d_max >= d_b:
+            return D_lin
+        Db = df * (d_b - d0) / (d_b * (df - d0))
+        dDb = df * d0 / (d_b ** 2 * (df - d0))
+        d_a = d_b - 2.0 * Db / dDb
+        if d_max <= d_a:
+            return 0.0
+        alpha = Db / (d_b - d_a) ** 2
+        return alpha * (d_max - d_a) ** 2
+
     def _beta(self, ds, dn):
         dn_pos = max(dn, 0.0)
         if dn_pos <= 0.0:
@@ -180,6 +202,8 @@ class BilinearCohesiveLaw(CohesiveLaw):
                 D = 1.0
             elif d_max > d0:
                 D = df * (d_max - d0) / (d_max * (df - d0))
+            if self.smoothing > 0.0 and d_max < df:
+                D = self._smooth_damage(d_max, d0, df, D)
             D = max(D, D_old)
         D = min(D, 1.0 - self.residual_stiffness)
         # viscous (Duvaut-Lions / Gao-Bower) regularisation per committed step: Dv relaxes toward D with the factor
