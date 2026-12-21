@@ -59,9 +59,10 @@ def enf_critical_load(G_c, a, E, h, B=1.0):
 
 
 # ----------------------------------------------------------------------------- models
-def _two_arm_mesh(length, h, a0, n_x, n_y):
+def _two_arm_mesh(length, h, a0, n_x, n_y, x_coords=None):
     """Nodes/elements of two stacked arms with duplicated nodes on y = 0. Returns (nodes, lo, up, interface)."""
-    xs = np.linspace(0.0, length, n_x + 1)
+    xs = np.linspace(0.0, length, n_x + 1) if x_coords is None else np.asarray(x_coords, dtype=float)
+    n_x = len(xs) - 1
     ys_lo = np.linspace(-h, 0.0, n_y + 1)
     ys_up = np.linspace(0.0, h, n_y + 1)
     nodes = []
@@ -82,7 +83,7 @@ def _two_arm_mesh(length, h, a0, n_x, n_y):
 
 
 def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G_Ic=0.28, t_n=60.0, K=1e6,
-              law=None, residual_stiffness=1e-8, viscosity=0.0, unit_load=False, robust=False):
+              law=None, residual_stiffness=1e-8, viscosity=0.0, unit_load=False, robust=False, x_coords=None):
     """DCB: arms clamped at x = length; the pre-crack-face nodes at x = 0 are the loaded nodes: ``unit_load=True`` applies equal and opposite unit
     loads there (arc-length / load control), otherwise use ``run_dcb`` (opening control). Returns ``(fes, mat, info)`` with
     ``robust=True`` selects the law preset of item 228: C1 onset rounding (``smoothing=0.5``), C1 closure
@@ -90,7 +91,7 @@ def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G
     small viscosity 0.05; without it the plain law's Newton iteration cycles at the damage onset. Returns
     ``info = {"top": node, "bottom": node, "law": law, "a0": a0, "h": h, "E": E}``."""
     from .materials.cohesive_laws import BilinearCohesiveLaw
-    nodes, lo, up, iface, idx_lo, idx_up = _two_arm_mesh(length, h, a0, n_x, n_y)
+    nodes, lo, up, iface, idx_lo, idx_up = _two_arm_mesh(length, h, a0, n_x, n_y, x_coords)
     if law is None:
         extra = {}
         if robust:                                   # the item-228 preset that completes the DCB (see run_dcb)
@@ -100,6 +101,7 @@ def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G
                                   viscosity=viscosity, **extra)
     mesh = MultiBlockMesh(nodes=nodes, blocks={"lo": lo, "up": up, "if": iface}, dim=2)
     fes = FESystem(mesh, {"lo": Quad4PlaneStressTL(), "up": Quad4PlaneStressTL(), "if": Cohesive2D()}, sparse=False)
+    n_x = len(np.unique(nodes[:, 0])) - 1 if x_coords is not None else n_x
     clamp = [idx_lo[n_x, j] for j in range(n_y + 1)] + [idx_up[n_x, j] for j in range(n_y + 1)]
     fes.fix_dofs(clamp, [0, 1])
     top, bot = idx_up[0, 0], idx_lo[0, n_y]
@@ -108,7 +110,20 @@ def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G
         fes.add_nodal_force([bot], 1, -1.0)
     fes.init_state()
     D = D_plane_stress(Material(E=E, nu=nu))
-    return fes, {"lo": D, "up": D, "if": law}, {"top": top, "bottom": bot, "law": law, "a0": a0, "h": h, "E": E}
+    l_cz = E * G_Ic / t_n ** 2          # cohesive-zone length estimate (E G_c / tau^2); the ligament should be several times longer
+    return fes, {"lo": D, "up": D, "if": law}, {"top": top, "bottom": bot, "law": law, "a0": a0, "h": h, "E": E,
+                                               "l_cz": l_cz, "ligament": length - a0}
+
+
+def graded_x(length, a0, h_fine, front=5.0, reach=35.0, n_coarse_left=4, h_coarse_right=3.0):
+    """x coordinates: coarse up to ``a0 - front``, uniform ``h_fine`` on ``[a0 - front, a0 + reach]`` (``a0`` is a node),
+    coarse again to ``length``. Use with ``dcb_model(x_coords=...)``."""
+    left = np.linspace(0.0, a0 - front, n_coarse_left + 1)[:-1]
+    n_f = int(round((reach + front) / h_fine))
+    fine = (a0 - front) + np.arange(n_f + 1) * ((reach + front) / n_f)
+    n_r = max(1, int(round((length - fine[-1]) / h_coarse_right)))
+    right = np.linspace(fine[-1], length, n_r + 1)[1:]
+    return np.concatenate([left, fine, right])
 
 
 def run_dcb(fes, mat, info, openings, tol=1e-6, max_iter=40, **kwargs):
