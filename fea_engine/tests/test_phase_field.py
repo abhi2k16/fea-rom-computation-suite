@@ -203,3 +203,28 @@ def test_staggered_and_monolithic_give_the_same_curve_on_sent():
     assert ia > 0 and ib > 0 and abs(ia - ib) <= 2
     # (the two solvers settle on different residual-force branches after failure)
     assert a["force"][-1] < 0.1 * pk and b["force"][-1] < 0.25 * pk
+
+
+def test_pfczm_notched_plate_is_strength_controlled_and_ell_insensitive():
+    """PF-CZM: the peak force of the SENT plate is set by the tensile strength
+    (ligament 0.5 mm x ft) to a few per cent and hardly changes with ell;
+    the staggered path is not available for it."""
+    ft = 0.5
+    peaks = []
+    for n, ell in ((16, 0.125), (16, 0.0833)):
+        nodes, el, _ = slit_rectangle_mesh(0, 1, 0, 1, n, n, (0, 0.5))
+        m = PhaseFieldFE(nodes, el, 210.0, 0.3, 2.7e-3, ell, model="PFCZM",
+                         split="spectral", irreversibility="bound", ft=ft)
+        bot = np.flatnonzero(nodes[:, 1] < 1e-12); top = np.flatnonzero(nodes[:, 1] > 1 - 1e-12)
+        amps = np.r_[np.linspace(0, 4e-3, 9)[1:], np.arange(4.4e-3, 4e-2, 4e-4)]
+        r = run_displacement_control(m, np.r_[2 * bot, 2 * bot + 1], 2 * top + 1,
+                                     np.ones(len(top)), amps, solver="monolithic")
+        assert not r["failed"]
+        peaks.append(r["force"].max())
+        assert r["force"][-1] < 0.05 * r["force"].max()
+        ratio = r["fracture"][-1] / (2.7e-3 * 0.5)       # dissipated / (Gc x crack length)
+        assert 1.0 < ratio < 2.0
+    assert peaks[0] == pytest.approx(ft * 0.5, rel=0.15)
+    assert peaks[1] == pytest.approx(peaks[0], rel=0.05)
+    with pytest.raises(NotImplementedError):
+        m.step(np.array([0]), np.array([0.0]), solver="staggered")
