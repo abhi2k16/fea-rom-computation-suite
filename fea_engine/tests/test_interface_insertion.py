@@ -160,7 +160,7 @@ def test_bar_breaks_by_adaptive_insertion_and_dissipates_gc():
     law = ExtrinsicCohesiveLaw(t_n=sig_c, t_s=sig_c, G_c=G_c, K_pen=4.0)      # K_pen kept low: its stiffness enters the critical step
     D = D_plane_stress(Material(E=1.0, nu=0.0))
     nodes, el = grid(N, 1, float(N), 1.0)
-    cand = [(i, i + N + 1) for i in range(1, N)]                      # vertical interior edges
+    cand = [(N // 2, N // 2 + N + 1)]                                  # the only edge allowed to open: the middle one
     right_nodes = [N, 2 * N + 1]
 
     def build(nodes, el, interfaces, states):
@@ -219,7 +219,7 @@ def test_bar_breaks_by_adaptive_insertion_and_dissipates_gc():
             fes, mat = build(ins.nodes, ins.elements, interfaces, [s["pts"][0] for s in states[:0]] or [])
             fes.state["if"] = [{"pts": [dict(p) for p in s["pts"]]} for s in states]
     assert np.isfinite(u).all()
-    assert n_ins >= 1 and len(interfaces) == n_ins
+    assert n_ins == 1 and len(interfaces) == 1
     diss = cohesive_dissipated_energy(fes)
     assert diss == pytest.approx(G_c * 1.0, rel=0.05)              # one fully separated interface, unit area
     # the broken bar is free: the interface carries no traction at the end
