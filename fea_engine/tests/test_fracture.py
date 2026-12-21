@@ -1,0 +1,153 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""Domain J-integral and interaction integral (roadmap item 225)."""
+import numpy as np
+import pytest
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
+
+from fea_engine.elements.solids import Quad4PlaneStress
+from fea_engine.fracture import (_aux_fields, _elastic_constants, fracture_parameters, fracture_rings, ring_spread,
+                                 slit_rectangle_mesh)
+
+E0, NU = 1000.0, 0.3
+
+
+def _williams(nodes, tip, angle, KI, KII, kappa, mu, upper):
+    """Nodal displacement of the exact near-tip field; `upper` marks nodes on the upper face of the crack line
+    (theta = +pi) as opposed to the lower (theta = -pi)."""
+    ca, sa = np.cos(angle), np.sin(angle)
+    d = nodes - tip
+    x, y = d @ [ca, sa], d @ [-sa, ca]
+    r, th = np.hypot(x, y), np.arctan2(y, x)
+    on_line = (np.abs(y) < 1e-12) & (x < -1e-12)
+    th = np.where(on_line, np.where(upper, np.pi, -np.pi), th)
+    c, s = np.cos(th / 2), np.sin(th / 2)
+    pre = np.sqrt(r / (2 * np.pi)) / (2 * mu)
+    u1 = KI * pre * c * (kappa - 1 + 2 * s ** 2) + KII * pre * s * (kappa + 1 + 2 * c ** 2)
+    u2 = KI * pre * s * (kappa + 1 - 2 * c ** 2) - KII * pre * c * (kappa - 1 - 2 * s ** 2)
+    return np.stack([ca * u1 - sa * u2, sa * u1 + ca * u2], axis=1).ravel()
+
+
+def _exact_case(n, KI, KII, plane_strain, angle=0.0):
+    nodes, elements, tips = slit_rectangle_mesh(-1, 1, -1, 1, n, n, (-1.0, 0.0))
+    nbase = (n + 1) ** 2
+    upper = np.ones(len(nodes), bool)
+    upper[nbase:] = False                                    # duplicated nodes are the lower face
+    Ep, kappa, D, mu = _elastic_constants(E0, NU, plane_strain)
+    tip = np.array(tips[0])
+    # rotate the whole configuration by `angle` about the tip
+    ca, sa = np.cos(angle), np.sin(angle)
+    Rm = np.array([[ca, -sa], [sa, ca]])
+    rot = (nodes - tip) @ Rm.T + tip
+    U = _williams(rot, tip, angle, KI, KII, kappa, mu, upper)
+    return rot, elements, U, tip, Ep
+
+
+def test_aux_displacement_gradients_match_aux_strains():
+    for plane_strain in (False, True):
+        Ep, kappa, D, mu = _elastic_constants(E0, NU, plane_strain)
+        rng = np.random.default_rng(0)
+        r, th = rng.uniform(.1, 2, 6), rng.uniform(-3, 3, 6)
+        for sig, du in _aux_fields(r, th, kappa, mu):
+            eps = np.linalg.solve(D, sig.T).T
+            np.testing.assert_allclose(du[:, 0], eps[:, 0], atol=1e-12)        # u1,1 = eps11
+
+
+def test_slit_mesh_structure():
+    nodes, elements, tips = slit_rectangle_mesh(-1, 1, -1, 1, 8, 8, (-1.0, 0.0))
+    assert tips == [(0.0, 0.0)]
+    assert len(nodes) == 81 + 4                              # x = -1, -0.75, -0.5, -0.25 duplicated; the tip is shared
+    assert len(set(elements.ravel())) == len(nodes)
+    area = 0.0
+    for el in elements:
+        c = nodes[el]
+        area += 0.5 * abs(np.dot(c[:, 0], np.roll(c[:, 1], -1)) - np.dot(c[:, 1], np.roll(c[:, 0], -1)))
+    assert area == pytest.approx(4.0)
+    with pytest.raises(ValueError):
+        slit_rectangle_mesh(-1, 1, -1, 1, 7, 7, (-1.0, 0.0))
+
+
+@pytest.mark.parametrize("plane_strain", [False, True])
+def test_exact_mixed_mode_field(plane_strain):
+    KI, KII = 3.0, 1.2
+    errs = []
+    for n in (20, 40):
+        nodes, elements, U, tip, Ep = _exact_case(n, KI, KII, plane_strain)
+        res = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, plane_strain=plane_strain,
+                                  r_inner=0.2, r_outer=0.6)
+        errs.append(max(abs(res.K_I - KI) / KI, abs(res.K_II - KII) / KII))
+        assert res.J == pytest.approx((KI ** 2 + KII ** 2) / Ep, rel=0.03)
+    assert errs[1] < errs[0] and errs[1] < 0.02
+
+
+def test_rotated_crack_direction():
+    KI, KII = 2.0, -0.8
+    for angle in (np.pi / 6, -0.9, 2.0):
+        nodes, elements, U, tip, Ep = _exact_case(40, KI, KII, False, angle=angle)
+        res = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle=angle, r_inner=0.2, r_outer=0.6)
+        assert res.K_I == pytest.approx(KI, rel=0.02)
+        assert res.K_II == pytest.approx(KII, rel=0.04)
+
+
+def test_ring_independence_and_tri3():
+    nodes, elements, U, tip, Ep = _exact_case(40, 3.0, 0.0, False)
+    rings = [(0.15, 0.4), (0.2, 0.6), (0.3, 0.8)]
+    res = fracture_rings(nodes, elements, U, tip, rings, E=E0, nu=NU)
+    assert ring_spread(res) < 0.02
+    tri = np.vstack([elements[:, [0, 1, 2]], elements[:, [0, 2, 3]]])
+    r2 = fracture_parameters(nodes, tri, U, tip, E=E0, nu=NU, r_inner=0.2, r_outer=0.6)
+    assert r2.K_I == pytest.approx(3.0, rel=0.03)
+
+
+def test_bad_inputs():
+    nodes, elements, U, tip, _ = _exact_case(8, 1.0, 0.0, False)
+    with pytest.raises(ValueError):
+        fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, r_inner=0.5, r_outer=0.2)
+    with pytest.raises(ValueError):
+        fracture_parameters(nodes, elements[:, :2], U, tip, E=E0, nu=NU, r_inner=0.1, r_outer=0.3)
+
+
+def _solve_plate(W, H, a, nx, ny, sigma, plane_strain=False):
+    """Centre-cracked plate x in [-W/2, W/2], y in [-H/2, H/2], crack length 2a, uniform end traction sigma."""
+    nodes, elements, tips = slit_rectangle_mesh(-W / 2, W / 2, -H / 2, H / 2, nx, ny, (-a, a))
+    Ep, kappa, D, mu = _elastic_constants(E0, NU, plane_strain)
+    el = Quad4PlaneStress()
+    n = len(nodes)
+    rows, cols, vals = [], [], []
+    for conn in elements:
+        ke = el.stiffness(nodes[conn], D, 1.0)
+        dofs = np.array([[2 * i, 2 * i + 1] for i in conn]).ravel()
+        rows.append(np.repeat(dofs, 8)); cols.append(np.tile(dofs, 8)); vals.append(ke.ravel())
+    K = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(2 * n, 2 * n))
+    f = np.zeros(2 * n)
+    top = np.flatnonzero(np.isclose(nodes[:, 1], H / 2))
+    bot = np.flatnonzero(np.isclose(nodes[:, 1], -H / 2))
+    for ids, sgn in ((top, 1.0), (bot, -1.0)):
+        ids = ids[np.argsort(nodes[ids, 0])]
+        for a_, b_ in zip(ids[:-1], ids[1:]):
+            le = abs(nodes[b_, 0] - nodes[a_, 0])
+            f[2 * a_ + 1] += sgn * sigma * le / 2
+            f[2 * b_ + 1] += sgn * sigma * le / 2
+    fixed = [2 * bot[np.argmin(nodes[bot, 0])], 2 * bot[np.argmin(nodes[bot, 0])] + 1, 2 * bot[np.argmax(nodes[bot, 0])] + 1]
+    free = np.setdiff1d(np.arange(2 * n), fixed)
+    U = np.zeros(2 * n)
+    U[free] = spla.spsolve(K[free][:, free].tocsc(), f[free])
+    return nodes, elements, U, tips
+
+
+def test_centre_cracked_plate_against_finite_width_correction():
+    W, H, a, sigma = 2.0, 6.0, 0.4, 1.0
+    nodes, elements, U, tips = _solve_plate(W, H, a, 40, 120, sigma)
+    lam = 2 * a / W                                           # Tada, Paris and Irwin finite-width factor (plate of large height)
+    handbook = sigma * np.sqrt(np.pi * a) * (1 - 0.025 * lam ** 2 + 0.06 * lam ** 4) * np.sqrt(1 / np.cos(np.pi * lam / 2))
+    results = []
+    for tip in tips:
+        results.append(fracture_rings(nodes, elements, U, np.array(tip),
+                                      [(0.1, 0.25), (0.15, 0.3), (0.2, 0.35)], E=E0, nu=NU,
+                                      angle=0.0 if tip[0] > 0 else np.pi))
+    for res in results:
+        assert ring_spread(res) < 0.03
+        assert np.mean([r.K_I for r in res]) == pytest.approx(handbook, rel=0.02)   # measured: -1.1 % (plate height 3 W, not infinite)
+        assert abs(np.mean([r.K_II for r in res])) < 0.03 * handbook
+        assert np.mean([r.consistency for r in res]) < 0.05

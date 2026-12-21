@@ -1,0 +1,251 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""
+fracture.py -- fracture parameters from a finite-element solution: the domain form of the J-integral and the
+interaction integral for the mode I and mode II stress intensity factors (roadmap item 225).
+
+SCOPE (first version). Two-dimensional, small-strain, linear elastic, isotropic; plane stress or plane strain;
+Quad4 and Tri3 meshes; straight crack near the tip; no body force, no thermal strain, traction-free crack faces.
+The crack must be MODELLED as a slit: nodes on the two faces are distinct (duplicated), otherwise the strain
+across the crack is smeared and the integral is meaningless. Not covered: 3-D fronts, curved cracks, graded or
+nonlinear materials, pressurised crack faces (they add a boundary term).
+
+METHOD. With the local frame (x1 along the crack, tip at the origin) and a weight function q equal to 1 on the
+inner ring and 0 on the outer ring,
+
+    J = integral over A of [ sigma_ij u_i,1 - W delta_1j ] q,j dA                       (domain form of the J-integral)
+
+    I(1,2) = integral over A of [ sigma_ij u^aux_i,1 + sigma^aux_ij u_i,1 - W(1,2) delta_1j ] q,j dA,
+    I(1,2) = (2 / E') ( K_I K_I^aux + K_II K_II^aux ),   W(1,2) = sigma_ij eps^aux_ij.
+
+Taking the auxiliary field as the unit mode I and the unit mode II Williams field gives K_I = E' I(1,2) / 2 and
+K_II likewise, and J = (K_I^2 + K_II^2) / E' is available as a consistency check. E' = E for plane stress and
+E / (1 - nu^2) for plane strain.
+
+LIMITS TO KNOW. The result depends weakly on the ring radii when the mesh is fine; the ring-to-ring spread
+(`fracture_rings`) is the practical error indicator. The domain must not touch the outer boundary, another crack
+tip, or a load application, and must not contain a crack-face load.
+
+References (methods in this module are adopted from):
+  - F. Z. Li, C. F. Shih, A. Needleman (1985), "A comparison of methods for calculating energy release rates", Engineering Fracture Mechanics 21(2)
+  - C. F. Shih, B. Moran, T. Nakamura (1986), "Energy release rate along a three-dimensional crack front in a thermally stressed body", International Journal of Fracture 30
+  - J. R. Rice (1968), "A path independent integral and the approximate analysis of strain concentration by notches and cracks", Journal of Applied Mechanics 35(2)
+  - T. L. Anderson (2017), "Fracture Mechanics: Fundamentals and Applications", 4th ed., CRC Press
+"""
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+from dataclasses import dataclass
+
+import numpy as np
+
+_GAUSS_2 = (np.array([-1.0, 1.0]) / np.sqrt(3.0), np.array([1.0, 1.0]))
+_TRI_PTS = np.array([[1 / 6, 1 / 6], [2 / 3, 1 / 6], [1 / 6, 2 / 3]])      # area coordinates (xi, eta); weights 1/6 each
+
+
+@dataclass
+class FractureResult:
+    """Fracture parameters from one ring pair. J, K_I and K_II are per unit thickness and in the units of the model."""
+    J: float
+    K_I: float
+    K_II: float
+    J_from_K: float          # (K_I^2 + K_II^2) / E', a consistency check on J
+    r_inner: float
+    r_outer: float
+    n_elements: int          # elements in the integration domain
+
+    @property
+    def consistency(self):
+        """Relative difference between J (domain integral) and J_from_K."""
+        return abs(self.J - self.J_from_K) / max(abs(self.J), 1e-300)
+
+
+def _elastic_constants(E, nu, plane_strain):
+    if plane_strain:
+        Ep, kappa = E / (1.0 - nu ** 2), 3.0 - 4.0 * nu
+        D = E / ((1 + nu) * (1 - 2 * nu)) * np.array([[1 - nu, nu, 0], [nu, 1 - nu, 0], [0, 0, (1 - 2 * nu) / 2]])
+    else:
+        Ep, kappa = E, (3.0 - nu) / (1.0 + nu)
+        D = E / (1 - nu ** 2) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+    return Ep, kappa, D, E / (2.0 * (1.0 + nu))
+
+
+def _aux_fields(r, theta, kappa, mu):
+    """Unit-K Williams fields (mode I, mode II) at polar points (r, theta) in the crack frame.
+
+    Returns [mode I, mode II]; each entry is (sigma, du_dx1) with sigma (n, 3) = (s11, s22, s12) and
+    du_dx1 (n, 2) = (u1,1, u2,1), the only displacement derivatives the interaction integral needs."""
+    c2, s2 = np.cos(theta / 2), np.sin(theta / 2)
+    c3, s3 = np.cos(1.5 * theta), np.sin(1.5 * theta)
+    ct, st, c5 = np.cos(theta), np.sin(theta), np.cos(2.5 * theta)
+    f = 1.0 / np.sqrt(2.0 * np.pi * r)
+    sig1 = np.stack([f * c2 * (1 - s2 * s3), f * c2 * (1 + s2 * s3), f * s2 * c2 * c3], axis=1)
+    sig2 = np.stack([-f * s2 * (2 + c2 * c3), f * s2 * c2 * c3, f * c2 * (1 - s2 * s3)], axis=1)
+    g = f / (2.0 * mu)
+    du1 = np.stack([g * (kappa * c2 / 2 - 3 * c2 / 4 + c5 / 4),
+                    g * ((kappa - ct) * s2 * ct / 2 - (kappa - 3 * ct + 2) * st * c2 / 2)], axis=1)
+    du2 = np.stack([g * (-(kappa + 3 * ct) * st * c2 / 2 + (kappa + ct + 2) * s2 * ct / 2),
+                    g * (-(kappa + 3 * ct) * s2 * st / 2 - (kappa + ct - 2) * c2 * ct / 2)], axis=1)
+    return [(sig1, du1), (sig2, du2)]
+
+
+def _element_data(nodes, element, U):
+    """(coords (n, 2), u (n, 2)) for one element."""
+    ids = np.asarray(element, dtype=int)
+    return nodes[ids], U.reshape(-1, 2)[ids]
+
+
+def _gauss_points(coords):
+    """Isoparametric Gauss points of a Quad4 or Tri3: (shape derivatives dN/dx (n_pt, 2, nn), N (n_pt, nn),
+    weights*detJ (n_pt,), physical points (n_pt, 2))."""
+    nn = len(coords)
+    out_dN, out_N, out_w, out_x = [], [], [], []
+    if nn == 4:
+        pts = [(a, b, wa * wb) for a, wa in zip(*_GAUSS_2) for b, wb in zip(*_GAUSS_2)]
+    elif nn == 3:
+        pts = [(p[0], p[1], 1.0 / 6.0) for p in _TRI_PTS]
+    else:
+        raise ValueError("only Quad4 and Tri3 elements are supported")
+    for xi, eta, w in pts:
+        if nn == 4:
+            N = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
+            dnat = 0.25 * np.array([[-(1 - eta), (1 - eta), (1 + eta), -(1 + eta)],
+                                    [-(1 - xi), -(1 + xi), (1 + xi), (1 - xi)]])
+        else:
+            N = np.array([1 - xi - eta, xi, eta])
+            dnat = np.array([[-1.0, 1.0, 0.0], [-1.0, 0.0, 1.0]])
+        J = dnat @ coords
+        detJ = np.linalg.det(J)
+        if detJ <= 0:
+            raise ValueError("element with non-positive Jacobian (check node order: counter-clockwise)")
+        out_dN.append(np.linalg.solve(J, dnat))
+        out_N.append(N)
+        out_w.append(w * detJ)
+        out_x.append(N @ coords)
+    return np.array(out_dN), np.array(out_N), np.array(out_w), np.array(out_x)
+
+
+def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_strain=False,
+                        r_inner, r_outer):
+    """J, K_I and K_II for one ring pair by the domain and interaction integrals.
+
+    Parameters
+    ----------
+    nodes : (n_nodes, 2) coordinates. The crack is a slit: nodes on its two faces are distinct.
+    elements : (n_elem, 3 or 4) connectivity, counter-clockwise (Tri3 or Quad4; one type per call).
+    U : (2 n_nodes,) displacements ordered (ux, uy) per node.
+    tip : (2,) crack-tip coordinates. angle : crack direction at the tip (radians from +x, pointing AHEAD of the tip).
+    E, nu, plane_strain : isotropic elastic constants and the plane condition used in the solve.
+    r_inner, r_outer : q = 1 for r <= r_inner, linear to 0 at r_outer (distance from the tip, nodal q).
+    """
+    nodes = np.asarray(nodes, float)
+    elements = np.asarray(elements, dtype=int)
+    U = np.asarray(U, float).ravel()
+    tip = np.asarray(tip, float)
+    if not 0 < r_inner < r_outer:
+        raise ValueError("need 0 < r_inner < r_outer")
+    Ep, kappa, D, mu = _elastic_constants(E, nu, plane_strain)
+    ca, sa = np.cos(angle), np.sin(angle)
+    R = np.array([[ca, -sa], [sa, ca]])                       # columns: local e1, e2 in global coordinates
+    dist = np.linalg.norm(nodes - tip, axis=1)
+    q = np.clip((r_outer - dist) / (r_outer - r_inner), 0.0, 1.0)
+    in_domain = (q[elements] > 0).any(axis=1) & (q[elements] < 1).any(axis=1)
+    Uxy = U.reshape(-1, 2)
+    J_dom, I_1, I_2, n_used = 0.0, 0.0, 0.0, 0
+    for e in np.flatnonzero(in_domain):
+        coords, u = nodes[elements[e]], Uxy[elements[e]]
+        dN, N, w, x = _gauss_points(coords)
+        qe = q[elements[e]]
+        for g in range(len(w)):
+            grad_u = u.T @ dN[g].T                              # (2, 2): d u_i / d x_j in global axes
+            gq = dN[g] @ qe                                     # global grad q
+            grad_u_l = R.T @ grad_u @ R                         # local axes
+            gq_l = R.T @ gq
+            eps = np.array([grad_u_l[0, 0], grad_u_l[1, 1], grad_u_l[0, 1] + grad_u_l[1, 0]])
+            sig_v = D @ eps
+            sig = np.array([[sig_v[0], sig_v[2]], [sig_v[2], sig_v[1]]])
+            W = 0.5 * float(sig_v @ eps)
+            # J
+            term = sig.T @ grad_u_l[:, 0]                       # sigma_ij u_i,1 -> index j
+            term = term - np.array([W, 0.0])
+            J_dom += float(term @ gq_l) * w[g]
+            # interaction integral for the two unit auxiliary modes
+            d = x[g] - tip
+            d_l = R.T @ d
+            r, th = np.hypot(*d_l), np.arctan2(d_l[1], d_l[0])
+            if r < 1e-12 * max(r_outer, 1.0):
+                raise ValueError("a Gauss point coincides with the tip inside the domain; increase r_inner")
+            aux = _aux_fields(np.array([r]), np.array([th]), kappa, mu)
+            for mode, (sa_v, du1) in enumerate(aux):
+                sa_v, du1 = sa_v[0], du1[0]
+                sig_aux = np.array([[sa_v[0], sa_v[2]], [sa_v[2], sa_v[1]]])
+                # aux strain from aux stress through the compliance of the same plane condition
+                eps_aux = np.linalg.solve(D, sa_v)
+                W12 = float(sig_v @ eps_aux)                     # sigma_ij eps^aux_ij (Voigt: engineering shear)
+                part = sig.T @ du1 + sig_aux.T @ grad_u_l[:, 0] - np.array([W12, 0.0])
+                val = float(part @ gq_l) * w[g]
+                if mode == 0:
+                    I_1 += val
+                else:
+                    I_2 += val
+        n_used += 1
+    K_I, K_II = Ep * I_1 / 2.0, Ep * I_2 / 2.0
+    return FractureResult(J=float(J_dom), K_I=float(K_I), K_II=float(K_II),
+                          J_from_K=float((K_I ** 2 + K_II ** 2) / Ep),
+                          r_inner=float(r_inner), r_outer=float(r_outer), n_elements=int(n_used))
+
+
+def fracture_rings(nodes, elements, U, tip, radii, **kwargs):
+    """`fracture_parameters` for several (r_inner, r_outer) pairs. Returns the list of results; the spread of K_I
+    over the rings is the practical indicator of integration error (small and flat when the mesh is adequate)."""
+    return [fracture_parameters(nodes, elements, U, tip, r_inner=ri, r_outer=ro, **kwargs) for ri, ro in radii]
+
+
+def ring_spread(results, name="K_I"):
+    """Relative range (max - min) / |mean| of a result field over a list of ring results."""
+    v = np.array([getattr(r, name) for r in results], float)
+    return float((v.max() - v.min()) / max(abs(v.mean()), 1e-300))
+
+
+def slit_rectangle_mesh(x0, x1, y0, y1, nx, ny, crack_x, crack_y=None):
+    """Quad4 mesh of the rectangle [x0, x1] x [y0, y1] with a straight horizontal crack modelled as a slit.
+
+    crack_x = (xa, xb): the crack lies on the grid line y = crack_y (default: the middle line, ny must be even) from
+    xa to xb. Nodes strictly inside the crack are duplicated (upper face keeps the original id, lower face gets a new
+    id). An end that lies inside the plate is a crack tip and its node is shared; an end on the plate boundary
+    (edge crack) is duplicated too. xa and xb must be grid lines. Returns (nodes, elements, tips) with tips the list
+    of interior crack-tip coordinates. Elements are counter-clockwise."""
+    xs = np.linspace(x0, x1, nx + 1)
+    ys = np.linspace(y0, y1, ny + 1)
+    jc = ny // 2 if crack_y is None else int(np.argmin(np.abs(ys - crack_y)))
+    if crack_y is None and ny % 2:
+        raise ValueError("ny must be even for a crack on the middle line")
+    tol = 1e-9 * max(x1 - x0, y1 - y0)
+    xa, xb = crack_x
+    for xv in (xa, xb):
+        if np.min(np.abs(xs - xv)) > tol:
+            raise ValueError("crack ends must lie on grid lines")
+
+    def nid(i, j):
+        return i * (ny + 1) + j
+
+    nodes = [[xs[i], ys[j]] for i in range(nx + 1) for j in range(ny + 1)]
+    dup = {}
+    tips = []
+    for i, xv in enumerate(xs):
+        if xv < xa - tol or xv > xb + tol:
+            continue
+        end_a, end_b = abs(xv - xa) <= tol, abs(xv - xb) <= tol
+        interior_tip = (end_a and xa > x0 + tol) or (end_b and xb < x1 - tol)
+        if interior_tip:
+            tips.append((xv, ys[jc]))
+            continue
+        dup[nid(i, jc)] = len(nodes)
+        nodes.append([xv, ys[jc]])
+    elements = []
+    for i in range(nx):
+        for j in range(ny):
+            quad = [nid(i, j), nid(i + 1, j), nid(i + 1, j + 1), nid(i, j + 1)]
+            if j == jc - 1:                                   # element below the crack line: top nodes on the lower face
+                quad[2] = dup.get(quad[2], quad[2])
+                quad[3] = dup.get(quad[3], quad[3])
+            elements.append(quad)
+    return np.array(nodes), np.array(elements, dtype=int), tips
