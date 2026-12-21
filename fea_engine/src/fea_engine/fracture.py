@@ -28,6 +28,17 @@ x1 and n_1 = 0:  J = J_A - integral over the faces of q t_i u_i,1 ds, and I(1,2)
 q t_i u^aux_i,1 ds (the auxiliary field is traction free). J_A and I_A are the domain integrals above. E' = E for plane stress and
 E / (1 - nu^2) for plane strain.
 
+T-STRESS. A third auxiliary field, the field of a unit point force along the crack at the tip (a Flamant-type radial
+stress field that is traction free on the crack faces), gives the T-stress: with f = 1 the interaction integral of a
+field whose tip stress parallel to the crack is T equals T / E', so T = E' I (derived symbolically; the circle
+integral for a uniform sigma_11 = T returns T f / E' exactly). The same circle integral for a uniform sigma_22 = s
+returns -s f / E', so the extracted quantity is sigma_11 - sigma_22 of the regular tip field. With traction-free faces
+the regular sigma_22 is zero and the extraction is T. With a pressure p on the faces the regular sigma_22 at the tip is
+-p(0), so T = E' I - p(0); `fracture_parameters` applies this. (The face boundary term itself vanishes for T: the
+auxiliary u_2,1 is zero on theta = +-pi and the pressure has no tangential component.) A plate with free ends and
+pressure sigma on the faces then gives the same T as remote tension sigma with free faces, which the tests check.
+`FractureResult.biaxiality(a)` returns T sqrt(pi a) / K_I.
+
 LIMITS TO KNOW. The result depends weakly on the ring radii when the mesh is fine; the ring-to-ring spread
 (`fracture_rings`) is the practical error indicator. The domain must not touch the outer boundary, another crack
 tip, or a load application, and must not contain a crack-face load unless `face_pressure` is given.
@@ -35,6 +46,8 @@ tip, or a load application, and must not contain a crack-face load unless `face_
 References (methods in this module are adopted from):
   - F. Z. Li, C. F. Shih, A. Needleman (1985), "A comparison of methods for calculating energy release rates", Engineering Fracture Mechanics 21(2)
   - C. F. Shih, B. Moran, T. Nakamura (1986), "Energy release rate along a three-dimensional crack front in a thermally stressed body", International Journal of Fracture 30
+  - M. Kfouri (1986), "Some evaluations of the elastic T-term using Eshelby's method", International Journal of Fracture 30
+  - M. Ayatollahi, M. Pavier, D. Smith (1998), "Determination of T-stress from finite element analysis for mode I and mixed mode I/II loading", International Journal of Fracture 91
   - J. R. Rice (1968), "A path independent integral and the approximate analysis of strain concentration by notches and cracks", Journal of Applied Mechanics 35(2)
   - T. L. Anderson (2017), "Fracture Mechanics: Fundamentals and Applications", 4th ed., CRC Press
 """
@@ -57,6 +70,11 @@ class FractureResult:
     r_inner: float
     r_outer: float
     n_elements: int          # elements in the integration domain
+    T: float = float("nan")  # T-stress (stress parallel to the crack at the tip), from the interaction integral
+
+    def biaxiality(self, a):
+        """Biaxiality ratio beta = T sqrt(pi a) / K_I for a crack length (or half-length) `a`."""
+        return self.T * np.sqrt(np.pi * a) / self.K_I
 
     @property
     def consistency(self):
@@ -91,6 +109,19 @@ def _aux_fields(r, theta, kappa, mu):
     du2 = np.stack([g * (-(kappa + 3 * ct) * st * c2 / 2 + (kappa + ct + 2) * s2 * ct / 2),
                     g * (-(kappa + 3 * ct) * s2 * st / 2 - (kappa + ct - 2) * c2 * ct / 2)], axis=1)
     return [(sig1, du1), (sig2, du2)]
+
+
+def _aux_T_fields(r, theta, nu_eff, Ep):
+    """Auxiliary field of a unit point force f = 1 along the crack direction at the tip of a semi-infinite crack
+    (Flamant-type radial field, traction free on the faces). Returns (sigma (n, 3), du_dx1 (n, 2)).
+    nu_eff is nu for plane stress and nu / (1 - nu) for plane strain; Ep as in `_elastic_constants`.
+    Derived symbolically; the displacement is compatible, the radial, hoop and shear strains were checked to vanish
+    in their residuals. With f = 1 the interaction integral of a field with T equals T / Ep, so T = Ep * I."""
+    c, s_ = np.cos(theta), np.sin(theta)
+    f = 1.0 / (np.pi * r)
+    sig = np.stack([-f * c ** 3, -f * c * s_ ** 2, -f * c ** 2 * s_], axis=1)
+    du = np.stack([f / Ep * (nu_eff * s_ ** 2 - c ** 2) * c, f / Ep * (s_ ** 2 - nu_eff * c ** 2) * s_], axis=1)
+    return sig, du
 
 
 def _element_data(nodes, element, U):
@@ -261,7 +292,8 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     q = np.clip((r_outer - dist) / (r_outer - r_inner), 0.0, 1.0)
     in_domain = (q[elements] > 0).any(axis=1) & (q[elements] < 1).any(axis=1)
     Uxy = U.reshape(-1, 2)
-    J_dom, I_1, I_2, n_used = 0.0, 0.0, 0.0, 0
+    nu_eff = nu / (1.0 - nu) if plane_strain else nu
+    J_dom, I_1, I_2, I_T, n_used = 0.0, 0.0, 0.0, 0.0, 0
     for e in np.flatnonzero(in_domain):
         coords, u = nodes[elements[e]], Uxy[elements[e]]
         dN, N, w, x = _gauss_points(coords)
@@ -286,6 +318,8 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
             if r < 1e-12 * max(r_outer, 1.0):
                 raise ValueError("a Gauss point coincides with the tip inside the domain; increase r_inner")
             aux = _aux_fields(np.array([r]), np.array([th]), kappa, mu)
+            sT, duT = _aux_T_fields(np.array([r]), np.array([th]), nu_eff, Ep)
+            aux = aux + [(sT, duT)]
             for mode, (sa_v, du1) in enumerate(aux):
                 sa_v, du1 = sa_v[0], du1[0]
                 sig_aux = np.array([[sa_v[0], sa_v[2]], [sa_v[2], sa_v[1]]])
@@ -296,16 +330,22 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
                 val = float(part @ gq_l) * w[g]
                 if mode == 0:
                     I_1 += val
-                else:
+                elif mode == 1:
                     I_2 += val
+                else:
+                    I_T += val
         n_used += 1
     if face_pressure is not None:
         J_f, I1_f, I2_f = _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, face_pressure)
         J_dom, I_1, I_2 = J_dom - J_f, I_1 - I1_f, I_2 - I2_f
+    T_corr = 0.0
+    if face_pressure is not None:
+        T_corr = float(_face_pressure_value(face_pressure, np.array([0.0]))[0])    # regular sigma_22 at the tip is -p(0)
     K_I, K_II = Ep * I_1 / 2.0, Ep * I_2 / 2.0
     return FractureResult(J=float(J_dom), K_I=float(K_I), K_II=float(K_II),
                           J_from_K=float((K_I ** 2 + K_II ** 2) / Ep),
-                          r_inner=float(r_inner), r_outer=float(r_outer), n_elements=int(n_used))
+                          r_inner=float(r_inner), r_outer=float(r_outer), n_elements=int(n_used),
+                          T=float(Ep * I_T - T_corr))
 
 
 def fracture_rings(nodes, elements, U, tip, radii, **kwargs):

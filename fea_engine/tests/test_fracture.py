@@ -212,3 +212,56 @@ def test_exact_field_plus_uniform_stress_needs_the_face_term(plane_strain):
     assert with_term.K_I == pytest.approx(KI, rel=2e-3)
     assert with_term.J == pytest.approx(KI ** 2 / Ep, rel=2e-3)
     assert abs(without.K_I - KI) > 0.3 * KI
+
+
+@pytest.mark.parametrize("plane_strain", [False, True])
+def test_t_stress_of_an_exact_field(plane_strain):
+    """Williams field (K_I = 3, K_II = 1) plus a uniform sigma_11 = T: T is recovered, K is not disturbed."""
+    KI, KII, Tv = 3.0, 1.0, 5.0
+    Ep, _, _, _ = _elastic_constants(E0, NU, plane_strain)
+    nu_eff = NU / (1 - NU) if plane_strain else NU
+    errs = []
+    for n in (20, 40):
+        nodes, elements, U, tip, _ = _exact_case(n, KI, KII, plane_strain)
+        uni = np.stack([Tv / Ep * nodes[:, 0], -nu_eff * Tv / Ep * nodes[:, 1]], axis=1).ravel()
+        res = fracture_parameters(nodes, elements, U + uni, tip, E=E0, nu=NU, plane_strain=plane_strain,
+                                  r_inner=0.2, r_outer=0.6)
+        errs.append(abs(res.T - Tv) / Tv)
+        assert res.K_I == pytest.approx(KI, rel=1e-3) and res.K_II == pytest.approx(KII, rel=1e-3)
+    assert errs[1] < errs[0] and errs[1] < 5e-3
+
+
+def test_t_stress_rotated_crack_and_biaxiality():
+    KI, Tv, angle = 2.0, -4.0, 0.7
+    nodes, elements, U, tip, Ep = _exact_case(40, KI, 0.0, False, angle=angle)
+    rot = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    # sigma_11 = T along the crack direction (local x1): u = (T/E x1_loc, -nu T/E x2_loc) rotated to global axes
+    loc = (nodes - tip) @ rot
+    uni_loc = np.stack([Tv / Ep * loc[:, 0], -NU * Tv / Ep * loc[:, 1]], axis=1)
+    uni = (uni_loc @ rot.T).ravel()
+    res = fracture_parameters(nodes, elements, U + uni, tip, E=E0, nu=NU, angle=angle, r_inner=0.2, r_outer=0.6)
+    assert res.T == pytest.approx(Tv, rel=6e-3)
+    assert res.biaxiality(0.5) == pytest.approx(Tv * np.sqrt(np.pi * 0.5) / KI, rel=6e-3)
+
+
+def test_t_stress_centre_cracked_plate_and_pressure_identity():
+    W, H, a, sigma = 2.0, 6.0, 0.4, 1.0
+    n1, e1, u1, t1 = _solve_plate(W, H, a, 40, 120, sigma)
+    n2, e2, u2, t2 = _solve_plate(W, H, a, 40, 120, 0.0, face_pressure=sigma)
+    tip = np.array(max(t1))
+    rings = [(0.1, 0.25), (0.15, 0.3), (0.2, 0.35)]
+    remote = fracture_rings(n1, e1, u1, tip, rings, E=E0, nu=NU)
+    assert ring_spread(remote, "T") < 0.01
+    T_over_sigma = np.mean([r.T for r in remote]) / sigma
+    assert -1.25 < T_over_sigma < -1.0                                   # infinite-plate value is -1; measured -1.13
+    press = fracture_rings(n2, e2, u2, tip, rings, E=E0, nu=NU, face_pressure=sigma)
+    for a_, b_ in zip(remote, press):                                     # exact identity of the two loadings
+        assert b_.T == pytest.approx(a_.T, rel=1e-4)
+
+
+def test_t_stress_small_crack_approaches_infinite_plate_value():
+    W, H, a = 2.0, 6.0, 0.2
+    nodes, elements, U, tips = _solve_plate(W, H, a, 80, 240, 1.0)
+    h = W / 80
+    res = fracture_rings(nodes, elements, U, np.array(max(tips)), [(2 * h, 5 * h), (3 * h, 7 * h)], E=E0, nu=NU)
+    assert -1.08 < np.mean([r.T for r in res]) < -0.98                   # measured -1.028 (2a/W = 0.2)
