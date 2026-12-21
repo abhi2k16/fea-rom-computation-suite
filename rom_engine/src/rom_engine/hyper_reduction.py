@@ -348,7 +348,7 @@ class ECSW:
     """
 
     def __init__(self, V, elem_dofs, elem_force_fn, weights, elem_tangent_fn=None, info=None, *,
-                 elem_forces_fn=None, elem_tangents_fn=None, state_batched=False):
+                 elem_forces_fn=None, elem_tangents_fn=None, state_batched=False, reduced_forces_fn=None):
         """elem_forces_fn / elem_tangents_fn (keyword-only, optional): batched callbacks
         ``fn(elements, U_local) -> (E, ndof)`` / ``(E, ndof, ndof)``. When given, `reduced_force` /
         `reduced_tangent` evaluate all selected elements in one call (elem_force_fn / elem_tangent_fn may then be
@@ -356,7 +356,15 @@ class ECSW:
 
         state_batched (keyword-only): if True the batched callbacks take U_local (E, ndof, b) and return
         (E, ndof, b) / (E, ndof, ndof, b), one call for b reduced states. Default False: callbacks are
-        unchanged and a (r, B) batch of states is evaluated column by column."""
+        unchanged and a (r, B) batch of states is evaluated column by column.
+
+        reduced_forces_fn (keyword-only, optional): ``fn(elements, weights, Q) -> (r, B)`` returning the
+        weighted reduced force of the selected elements/points for a column batch ``Q`` (r, B) directly, for
+        problems whose element dependence on the reduced state has structure the generic element-DOF path
+        cannot use (for example every point depending on all r coordinates). It takes precedence in
+        `reduced_force`; the tangent is unaffected. ``elements`` are the selected indices and ``weights`` their
+        positive weights, in the same order."""
+        self.reduced_forces_fn = reduced_forces_fn
         self.state_batched = bool(state_batched)
         self.V = _as_array(V)
         self.weights = _as_array(weights)
@@ -410,6 +418,15 @@ class ECSW:
         With ``state_batched=True`` the batched element callback is called once per chunk with
         U_local (E, ndof, b) and must return (E, ndof, b); otherwise a batch is a loop over columns."""
         q = _as_array(q)
+        if self.reduced_forces_fn is not None:
+            Q = q if q.ndim == 2 else q[:, None]
+            out = np.zeros((self.V.shape[1], Q.shape[1]))
+            for s in self._chunks(Q.shape[1], chunk):
+                F = _as_array(self.reduced_forces_fn(self.elements, self._w, Q[:, s]))
+                if F.shape != (self.V.shape[1], Q[:, s].shape[1]):
+                    raise ValueError(f"reduced_forces_fn returned {F.shape}, expected {(self.V.shape[1], Q[:, s].shape[1])}")
+                out[:, s] = F
+            return out if q.ndim == 2 else out[:, 0]
         if q.ndim == 2:
             out = np.zeros((self.V.shape[1], q.shape[1]))
             for s in self._chunks(q.shape[1], chunk):

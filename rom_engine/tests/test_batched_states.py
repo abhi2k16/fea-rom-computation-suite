@@ -107,3 +107,32 @@ def test_empty_selection_batch():
              elem_tangents_fn=lambda i, U: kstate(A, i, U), state_batched=True)
     Q = np.ones((R, 3))
     assert not m.reduced_force(Q).any() and not m.reduced_tangent(Q).any()
+
+
+def test_reduced_forces_fn_direct_contraction_matches_generic_path():
+    """`reduced_forces_fn` replaces the element-DOF path; same answer for 1-D, batch and chunked input."""
+    from rom_engine.hyper_reduction import ECSW
+    rng = np.random.default_rng(5)
+    n_el, nd, r = 12, 4, 3
+    V = rng.standard_normal((n_el * nd, r))
+    dofs = [np.arange(e * nd, (e + 1) * nd) for e in range(n_el)]
+    w = np.where(rng.random(n_el) > 0.4, rng.random(n_el) + 0.5, 0.0)
+    f_el = lambda e, u: np.sin(u) + 0.1 * u ** 3 + e
+    generic = ECSW(V, dofs, f_el, w)
+
+    def direct(points, weights, Q):
+        out = np.zeros((r, Q.shape[1]))
+        for e, wv in zip(points, weights):
+            Ve = V[dofs[e]]
+            out += wv * (Ve.T @ (np.sin(Ve @ Q) + 0.1 * (Ve @ Q) ** 3 + e))
+        return out
+
+    fast = ECSW(V, dofs, None, w, reduced_forces_fn=direct)
+    Q = rng.standard_normal((r, 7))
+    assert np.allclose(fast.reduced_force(Q), generic.reduced_force(Q), atol=1e-12)
+    assert np.allclose(fast.reduced_force(Q, chunk=3), generic.reduced_force(Q), atol=1e-12)
+    assert np.allclose(fast.reduced_force(Q[:, 0]), generic.reduced_force(Q[:, 0]), atol=1e-12)
+    assert fast.reduced_force(Q[:, 0]).shape == (r,)
+    bad = ECSW(V, dofs, None, w, reduced_forces_fn=lambda p, wt, Qb: np.zeros((r + 1, Qb.shape[1])))
+    with pytest.raises(ValueError):
+        bad.reduced_force(Q)

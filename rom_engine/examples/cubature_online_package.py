@@ -16,28 +16,35 @@ from rom_engine.cubature import EmpiricalCubature
 
 
 def package_force(data, K):
+    """EmpiricalCubature whose reduced force is a direct contraction (``reduced_forces_fn``): every point
+    depends on all r coordinates, so the generic element-DOF path (an (points, r, batch) density and a dense
+    DOF stack) is bypassed."""
     r = len(K)
     ii, jj = np.triu_indices(r)
-    X, Y, w = data["x"], data["y"], data["w"]
-    gx, gy = data["gx"], data["gy"]
-    A, B = data["A"], data["B"]
-    npts = len(w)
-    # Point callback: unweighted density (points, r, b); each point's local DOFs are all r coordinates.
+    X, Y, w0 = data["x"], data["y"], data["w"]
+    gx, gy, A, B = data["gx"], data["gy"], data["A"], data["B"]
+    npts = len(w0)
+    full = len(w0)
     Af, Bf = A.reshape(3 * npts, -1), B.reshape(3 * npts, -1)
+    order = "F" if B.flags.f_contiguous else "C"
+    Bf = B.reshape(3 * npts, -1, order=order)
 
-    def forces(points, U):
-        q = U[0]                                          # (r, b): every point sees the same state
-        x, y = X @ q, Y @ q
-        s2 = (Bf @ (q[ii] * q[jj])).reshape(3, npts, -1)
-        n = s2 + (Af @ q).reshape(s2.shape)
-        fx = gx[:, None] * s2[0] + gy[:, None] * s2[2] + x * n[0] + y * n[2]
-        fy = gy[:, None] * s2[1] + gx[:, None] * s2[2] + y * n[1] + x * n[2]
-        return (X[:, :, None] * fx[:, None, :] + Y[:, :, None] * fy[:, None, :])   # (npts, r, b)
+    def reduced(points, weights, Q):
+        if len(points) != full:                       # general selection: restrict the operators
+            sel = np.concatenate([points + k * npts for k in range(3)])
+            Bs, As = Bf[sel], Af[sel]
+        else:
+            Bs, As = Bf, Af
+        Xs, Ys, gxs, gys, w = X[points], Y[points], gx[points][:, None], gy[points][:, None], weights[:, None]
+        x, y = Xs @ Q, Ys @ Q
+        s2 = (Bs @ (Q[ii] * Q[jj])).reshape(3, len(points), -1, order=order)
+        n = s2 + (As @ Q).reshape(s2.shape)
+        fx = gxs * s2[0] + gys * s2[2] + x * n[0] + y * n[2]
+        fy = gys * s2[1] + gxs * s2[2] + y * n[1] + x * n[2]
+        return Xs.T @ (w * fx) + Ys.T @ (w * fy)
 
-    dofs = [np.arange(r)] * npts
-    cub = EmpiricalCubature(np.eye(r), dofs, None, w, elem_forces_fn=forces, state_batched=True,
-                            linear_stiffness=K)
-    return cub
+    return EmpiricalCubature(np.eye(r), [np.arange(r)] * npts, None, w0, reduced_forces_fn=reduced,
+                             linear_stiffness=K)
 
 
 def run(folder, output):
