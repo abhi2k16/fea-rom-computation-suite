@@ -1,0 +1,645 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""Phase-field fracture: coupled displacement / damage-field finite element
+for 2-D plane strain (and plane stress with the unsplit energy), on Tri3 or
+Quad4 meshes, with AT1 / AT2 / PF-CZM (Wu) local energies, history-field or
+bound-constrained irreversibility, and three energy splits.
+
+Total energy::
+
+    Psi(u, d) = int  g(d) psi_plus(eps) + psi_minus(eps)
+                   + (Gc / c_w) ( w(d)/l + l |grad d|^2 )  dV
+
+``AT2``: w = d^2, c_w = 2.   ``AT1``: w = d, c_w = 8/3 (elastic threshold
+``H >= 3 Gc / (16 l)``).   ``PFCZM``: w = 2d - d^2, c_w = pi and the rational
+degradation g = (1-d)^2 / ((1-d)^2 + a1 d (1 + a2 d)) (Wu 2017), whose
+softening law is set by the tensile strength ``ft`` (``a1 = 4 E l / (pi Gc)
+* Gc/(...)`` -- see :class:`PhaseFieldFE`).
+
+Solvers (``PhaseFieldFE.step``): ``"staggered"`` alternate minimisation with an
+energy-based stopping rule, and ``"monolithic"`` Newton on (u, d) with an
+active-set treatment of the bound ``d >= d_prev`` and an energy line search.
+
+References (methods in this module are adopted from)
+----------------------------------------------------
+- Bourdin, Francfort & Marigo (2000) J. Mech. Phys. Solids 48:797 (AT2).
+- Pham, Amor, Marigo & Maurini (2011) Int. J. Damage Mech. 20:618 (AT1).
+- Miehe, Hofacker & Welschinger (2010) CMAME 199:2765 (history field,
+  spectral split).  Miehe, Welschinger & Hofacker (2010) IJNME 83:1273.
+- Amor, Marigo & Maurini (2009) J. Mech. Phys. Solids 57:1209 (vol-dev split).
+- Wu (2017) J. Mech. Phys. Solids 103:72 (PF-CZM).
+- Gerasimov & Lorenzis (2016) CMAME 312:276 (monolithic Newton, bounds).
+- Hintermueller, Ito & Kunisch (2002) SIAM J. Optim. 13:865 (primal-dual
+  active set).
+"""
+from __future__ import annotations
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+
+__all__ = ["PhaseFieldFE", "solve_bounded_spd", "run_displacement_control",
+           "analytic_homogeneous_response"]
+
+
+# --------------------------------------------------------------------------
+# bound-constrained SPD solve (primal-dual active set)
+# --------------------------------------------------------------------------
+def solve_bounded_spd(A, b, lb, x0=None, fixed=None, fixed_vals=None,
+                      max_iter=60):
+    """Minimise ``0.5 x'Ax - b'x`` subject to ``x >= lb`` (A sparse SPD).
+
+    Primal-dual active set (Hintermueller-Ito-Kunisch 2002).  ``fixed``
+    (index array) pins entries to ``fixed_vals``.  Returns ``(x, n_iter)``.
+    The dense LCP routines in ``contact_solvers`` were not reused: they are
+    O(n^3) and the damage system is large and sparse.
+    """
+    A = sp.csr_matrix(A)
+    n = len(b)
+    lb = np.asarray(lb, float).copy()
+    pin = np.zeros(n, bool)
+    if fixed is not None and len(fixed):
+        pin[np.asarray(fixed)] = True
+        lb[pin] = np.asarray(fixed_vals, float)
+    x = np.maximum(np.zeros(n) if x0 is None else np.asarray(x0, float), lb)
+    c = float(A.diagonal().mean()) or 1.0
+    prev = None
+    for it in range(max_iter):
+        lam = A @ x - b
+        act = (lam + c * (lb - x) > 0) | pin
+        if prev is not None and np.array_equal(act, prev):
+            return x, it
+        xn = x.copy()
+        xn[act] = lb[act]
+        I = np.flatnonzero(~act)
+        if I.size:
+            A_II = A[I][:, I]
+            rhs = b[I] - A[I][:, np.flatnonzero(act)] @ lb[act]
+            xn[I] = spsolve(A_II.tocsc(), rhs)
+        x, prev = xn, act
+    return np.maximum(x, lb), max_iter
+
+
+# --------------------------------------------------------------------------
+class PhaseFieldFE:
+    """Coupled displacement / damage finite-element model.
+
+    Parameters
+    ----------
+    nodes (N,2), elements (E,3|4) -- Tri3 or Quad4 (counter-clockwise).
+    E, nu, Gc, ell : material and internal length.
+    model : ``"AT1" | "AT2" | "PFCZM"``.
+    split : ``"none" | "amor" | "spectral"`` (the two splits need plane strain).
+    plane : ``"strain" | "stress"`` (stress only with ``split="none"``).
+    irreversibility : ``"history"`` (H = max psi_plus) or ``"bound"``
+        (``d >= d_prev`` as a bound constraint).
+    k : residual stiffness ``g = (1-d)^2 + k``.
+    ft : tensile strength (PF-CZM only; ``a1`` follows from Wu 2017 eq. for
+        the linear softening law, ``a2 = -0.5`` , ``p = 2``).
+    """
+
+    def __init__(self, nodes, elements, E, nu, Gc, ell, model="AT2",
+                 split="spectral", plane="strain", irreversibility="history",
+                 k=1e-8, thickness=1.0, ft=None):
+        self.nodes = np.asarray(nodes, float)
+        self.elems = np.asarray(elements, int)
+        self.nn = len(self.nodes)
+        self.ne, self.npe = self.elems.shape
+        if self.npe not in (3, 4):
+            raise ValueError("elements must be Tri3 or Quad4")
+        self.E, self.nu, self.Gc, self.ell = float(E), float(nu), float(Gc), float(ell)
+        self.model = model.upper()
+        if self.model not in ("AT1", "AT2", "PFCZM"):
+            raise ValueError("model must be AT1, AT2 or PFCZM")
+        self.split = split
+        self.plane = plane
+        if split not in ("none", "amor", "spectral"):
+            raise ValueError("split must be none, amor or spectral")
+        if plane not in ("strain", "stress"):
+            raise ValueError("plane must be 'strain' or 'stress'")
+        if plane == "stress" and split != "none":
+            raise NotImplementedError(
+                "energy splits are implemented for plane strain only; "
+                "use split='none' for plane stress")
+        if irreversibility not in ("history", "bound"):
+            raise ValueError("irreversibility must be 'history' or 'bound'")
+        self.irrev = irreversibility
+        self.k = float(k)
+        self.t = float(thickness)
+        self.lam = E * nu / ((1 + nu) * (1 - 2 * nu))
+        self.mu = E / (2 * (1 + nu))
+        if plane == "strain":
+            l, m = self.lam, self.mu
+            self.C = np.array([[l + 2 * m, l, 0], [l, l + 2 * m, 0], [0, 0, m]])
+        else:
+            f = E / (1 - nu ** 2)
+            self.C = f * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+        # local energy parameters
+        if self.model == "AT2":
+            self.cw = 2.0
+        elif self.model == "AT1":
+            self.cw = 8.0 / 3.0
+        else:
+            self.cw = np.pi
+            if ft is None:
+                raise ValueError("PFCZM requires the tensile strength ft")
+            self.ft = float(ft)
+            Ep = self.C[0, 0] if plane == "strain" else E
+            # Wu (2017): a1 = 4 E Gc /(pi l ft^2); linear softening a2=-1/2
+            self.a1 = 4.0 * Ep * Gc / (np.pi * ell * self.ft ** 2)
+            self.a2 = -0.5
+        self._precompute()
+        self.U = np.zeros(2 * self.nn)
+        self.d = np.zeros(self.nn)
+        self.d_prev = np.zeros(self.nn)
+        self.H = np.zeros((self.ne, self.ng))
+
+    # ------------------------------------------------------------------
+    def _precompute(self):
+        if self.npe == 4:
+            g = 1 / np.sqrt(3)
+            gp = np.array([[-g, -g], [g, -g], [g, g], [-g, g]])
+            wq = np.ones(4)
+            sx = np.array([-1, 1, 1, -1.0]); sy = np.array([-1, -1, 1, 1.0])
+            Nq = 0.25 * (1 + np.outer(gp[:, 0], sx)) * (1 + np.outer(gp[:, 1], sy))
+            dN = np.zeros((4, 2, 4))
+            dN[:, 0, :] = 0.25 * sx * (1 + np.outer(gp[:, 1], sy))
+            dN[:, 1, :] = 0.25 * sy * (1 + np.outer(gp[:, 0], sx))
+        else:
+            gp = np.array([[1 / 3, 1 / 3]]); wq = np.array([0.5])
+            Nq = np.array([[1 / 3, 1 / 3, 1 / 3]])
+            dN = np.zeros((1, 2, 3))
+            dN[0] = np.array([[-1, 1, 0], [-1, 0, 1.0]])
+        self.ng = len(wq)
+        self.Nq = Nq
+        X = self.nodes[self.elems]                      # (E,npe,2)
+        J = np.einsum("qkn,enj->eqkj", dN, X)           # (E,q,2,2)
+        detJ = J[..., 0, 0] * J[..., 1, 1] - J[..., 0, 1] * J[..., 1, 0]
+        if np.any(detJ <= 0):
+            raise ValueError("non-positive element Jacobian (check ordering)")
+        Jinv = np.empty_like(J)
+        Jinv[..., 0, 0] = J[..., 1, 1] / detJ[..., None, None][..., 0, 0]
+        Jinv[..., 1, 1] = J[..., 0, 0] / detJ[..., None, None][..., 0, 0]
+        Jinv[..., 0, 1] = -J[..., 0, 1] / detJ[..., None, None][..., 0, 0]
+        Jinv[..., 1, 0] = -J[..., 1, 0] / detJ[..., None, None][..., 0, 0]
+        self.G = np.einsum("eqkj,qjn->eqkn", Jinv, dN)  # (E,q,2,npe) dN/dx
+        self.detw = detJ * wq[None, :] * self.t
+        npe = self.npe
+        B = np.zeros((self.ne, self.ng, 3, 2 * npe))
+        B[:, :, 0, 0::2] = self.G[:, :, 0, :]
+        B[:, :, 1, 1::2] = self.G[:, :, 1, :]
+        B[:, :, 2, 0::2] = self.G[:, :, 1, :]
+        B[:, :, 2, 1::2] = self.G[:, :, 0, :]
+        self.B = B
+        self.edofs_u = np.stack([2 * self.elems, 2 * self.elems + 1],
+                                axis=2).reshape(self.ne, 2 * npe)
+        I = self.edofs_u[:, :, None] * np.ones((1, 1, 2 * npe), int)
+        J_ = self.edofs_u[:, None, :] * np.ones((1, 2 * npe, 1), int)
+        self._Iu, self._Ju = I.ravel(), J_.ravel()
+        In = self.elems[:, :, None] * np.ones((1, 1, npe), int)
+        Jn = self.elems[:, None, :] * np.ones((1, npe, 1), int)
+        self._Id, self._Jd = In.ravel(), Jn.ravel()
+
+    # ------------------------------------------------------------------
+    # energy splits
+    # ------------------------------------------------------------------
+    def split_state(self, eps):
+        """eps (n,3) engineering strain -> (psi+, psi-, sig+, sig-, C+, C-)."""
+        C = self.C
+        n = eps.shape[0]
+        sig = eps @ C.T
+        psi = 0.5 * np.einsum("ni,ni->n", eps, sig)
+        if self.split == "none":
+            z = np.zeros(n)
+            return psi, z, sig, np.zeros_like(sig), np.broadcast_to(C, (n, 3, 3)), \
+                np.zeros((n, 3, 3))
+        lam, mu = self.lam, self.mu
+        tr = eps[:, 0] + eps[:, 1]
+        m = np.array([1.0, 1.0, 0.0])
+        mm = np.outer(m, m)
+        if self.split == "amor":
+            kap = lam + 2 * mu / 3
+            trp, trm = np.maximum(tr, 0), np.minimum(tr, 0)
+            Q = np.diag([1.0, 1.0, 0.5]) - mm / 3
+            Qe = eps @ Q.T
+            psip = 0.5 * kap * trp ** 2 + mu * np.einsum("ni,ni->n", eps, Qe)
+            sigp = kap * trp[:, None] * m + 2 * mu * Qe
+            Hp = (tr > 0).astype(float)
+            Cp = kap * Hp[:, None, None] * mm + 2 * mu * Q
+            Cm = kap * (1 - Hp)[:, None, None] * mm
+            return psip, psi - psip, sigp, sig - sigp, Cp, Cm
+        # spectral (Miehe), plane strain with eps_zz = 0
+        a = 0.5 * (eps[:, 0] + eps[:, 1])
+        dd = 0.5 * (eps[:, 0] - eps[:, 1])
+        ex = 0.5 * eps[:, 2]
+        r = np.hypot(dd, ex)
+        e1, e2 = a + r, a - r
+        phi = 0.5 * np.arctan2(ex, dd)
+        c, s = np.cos(phi), np.sin(phi)
+        e1p, e2p = np.maximum(e1, 0), np.maximum(e2, 0)
+        trp = np.maximum(tr, 0)
+        psip = 0.5 * lam * trp ** 2 + mu * (e1p ** 2 + e2p ** 2)
+        epv = np.stack([e1p * c * c + e2p * s * s, e1p * s * s + e2p * c * c,
+                        (e1p - e2p) * c * s], axis=1)
+        sigp = lam * trp[:, None] * m + 2 * mu * epv
+        H1, H2 = (e1 > 0).astype(float), (e2 > 0).astype(float)
+        gap = e1 - e2
+        small = np.abs(gap) < 1e-12 * (1 + np.abs(a))
+        theta = np.where(small, (a > 0).astype(float),
+                         (e1p - e2p) / np.where(small, 1.0, gap))
+        v1 = np.stack([c * c, s * s, c * s], axis=1)
+        v2 = np.stack([s * s, c * c, -c * s], axis=1)
+        v12 = np.stack([-2 * c * s, 2 * c * s, c * c - s * s], axis=1)
+        r12 = np.stack([-c * s, c * s, 0.5 * (c * c - s * s)], axis=1)
+        P =(H1[:, None, None] * v1[:, :, None] * v1[:, None, :]
+             + H2[:, None, None] * v2[:, :, None] * v2[:, None, :]
+             + theta[:, None, None] * v12[:, :, None] * r12[:, None, :])
+        Hp = (tr > 0).astype(float)
+        Cp = lam * Hp[:, None, None] * mm + 2 * mu * P
+        return psip, psi - psip, sigp, sig - sigp, Cp, C - Cp
+
+    # ------------------------------------------------------------------
+    # degradation / local energy
+    # ------------------------------------------------------------------
+    def _g(self, d):
+        if self.model == "PFCZM":
+            q = (1 - d) ** 2
+            return q / (q + self.a1 * d * (1 + self.a2 * d)) + self.k
+        return (1 - d) ** 2 + self.k
+
+    def _dg(self, d):
+        if self.model == "PFCZM":
+            q = (1 - d) ** 2
+            P = self.a1 * d * (1 + self.a2 * d)
+            dq = -2 * (1 - d)
+            dP = self.a1 * (1 + 2 * self.a2 * d)
+            return (dq * (q + P) - q * (dq + dP)) / (q + P) ** 2
+        return -2 * (1 - d)
+
+    def _ddg(self, d, h=1e-6):
+        if self.model == "PFCZM":
+            return (self._dg(d + h) - self._dg(d - h)) / (2 * h)
+        return 2.0 * np.ones_like(d)
+
+    def _w(self, d):
+        if self.model == "AT1":
+            return d
+        if self.model == "AT2":
+            return d * d
+        return 2 * d - d * d
+
+    def _dw(self, d):
+        if self.model == "AT1":
+            return np.ones_like(d)
+        if self.model == "AT2":
+            return 2 * d
+        return 2 - 2 * d
+
+    def _ddw(self, d):
+        if self.model == "PFCZM":
+            return -2.0 * np.ones_like(d)
+        if self.model == "AT2":
+            return 2.0 * np.ones_like(d)
+        return np.zeros_like(d)
+
+    # ------------------------------------------------------------------
+    # fields at Gauss points
+    # ------------------------------------------------------------------
+    def _eps(self, U):
+        ue = U[self.edofs_u]
+        return np.einsum("eqki,ei->eqk", self.B, ue).reshape(-1, 3)
+
+    def _dgp(self, d):
+        return np.einsum("qn,en->eq", self.Nq, d[self.elems])
+
+    def _gradd(self, d):
+        return np.einsum("eqkn,en->eqk", self.G, d[self.elems])
+
+    def psi_plus(self, U):
+        return self.split_state(self._eps(U))[0].reshape(self.ne, self.ng)
+
+    # ------------------------------------------------------------------
+    # assembly: displacement
+    # ------------------------------------------------------------------
+    def assemble_u(self, U, d, want_K=True):
+        eps = self._eps(U)
+        psip, psim, sigp, sigm, Cp, Cm = self.split_state(eps)
+        dg = self._dgp(d).reshape(-1)
+        g = self._g(dg)
+        sig = g[:, None] * sigp + sigm
+        sig = sig.reshape(self.ne, self.ng, 3)
+        fe = np.einsum("eqki,eqk,eq->ei", self.B, sig, self.detw)
+        f = np.bincount(self.edofs_u.ravel(), fe.ravel(), 2 * self.nn)
+        if not want_K:
+            return f
+        C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
+        Ke = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
+        K = sp.coo_matrix((Ke.ravel(), (self._Iu, self._Ju)),
+                          shape=(2 * self.nn, 2 * self.nn)).tocsr()
+        return f, K
+
+    # ------------------------------------------------------------------
+    # energies
+    # ------------------------------------------------------------------
+    def elastic_energy(self, U, d):
+        psip, psim = self.split_state(self._eps(U))[:2]
+        g = self._g(self._dgp(d).reshape(-1))
+        return float(np.sum((g * psip + psim).reshape(self.ne, self.ng) * self.detw))
+
+    def fracture_energy(self, d):
+        dg = self._dgp(d)
+        gd = self._gradd(d)
+        dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
+        return float(np.sum(self.Gc / self.cw * dens * self.detw))
+
+    def total_energy(self, U, d):
+        return self.elastic_energy(U, d) + self.fracture_energy(d)
+
+    # ------------------------------------------------------------------
+    # damage subproblem (staggered): H given at Gauss points
+    # ------------------------------------------------------------------
+    def damage_system(self, Hgp):
+        Gc, l = self.Gc, self.ell
+        if self.model == "PFCZM":
+            raise NotImplementedError(
+                "PF-CZM damage equation is nonlinear in d; use solver='monolithic' "
+                "or the staggered Newton path (step handles it)")
+        N = self.Nq
+        if self.model == "AT2":
+            react = 2 * Hgp + Gc / l
+            lap = Gc * l
+            src = 2 * Hgp
+        else:
+            react = 2 * Hgp
+            lap = 0.75 * Gc * l
+            src = 2 * Hgp - 3 * Gc / (8 * l)
+        Me = np.einsum("eq,qi,qj,eq->eij", react, N, N, self.detw)
+        Le = lap * np.einsum("eqki,eqkj,eq->eij", self.G, self.G, self.detw)
+        A = sp.coo_matrix(((Me + Le).ravel(), (self._Id, self._Jd)),
+                          shape=(self.nn, self.nn)).tocsr()
+        be = np.einsum("eq,qi,eq->ei", src, N, self.detw)
+        b = np.bincount(self.elems.ravel(), be.ravel(), self.nn)
+        return A, b
+
+    def solve_damage(self, Hgp, lb=None, fixed=None, fixed_vals=None, d0=None):
+        """Solve the (bound-constrained) damage equation for a given history
+        field.  Returns ``(d, n_active_set_iterations)``."""
+        A, b = self.damage_system(Hgp)
+        if lb is None:
+            lb = np.zeros(self.nn)
+        x0 = self.d if d0 is None else d0
+        d, it = solve_bounded_spd(A, b, lb, x0=x0, fixed=fixed,
+                                  fixed_vals=fixed_vals)
+        return np.minimum(d, 1.0), it
+
+    # ------------------------------------------------------------------
+    # monolithic residual / Hessian blocks
+    # ------------------------------------------------------------------
+    def _assemble_full(self, U, d):
+        eps = self._eps(U)
+        psip, psim, sigp, sigm, Cp, Cm = self.split_state(eps)
+        dg = self._dgp(d).reshape(-1)
+        g, dgp_, ddg_ = self._g(dg), self._dg(dg), self._ddg(dg)
+        sig = (g[:, None] * sigp + sigm).reshape(self.ne, self.ng, 3)
+        fe = np.einsum("eqki,eqk,eq->ei", self.B, sig, self.detw)
+        Ru = np.bincount(self.edofs_u.ravel(), fe.ravel(), 2 * self.nn)
+        C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
+        Kuu_e = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
+        Kuu = sp.coo_matrix((Kuu_e.ravel(), (self._Iu, self._Ju)),
+                            shape=(2 * self.nn,) * 2).tocsr()
+        # damage residual
+        N = self.Nq
+        Gc, l, cw = self.Gc, self.ell, self.cw
+        gd = self._gradd(d)
+        dg2 = dg.reshape(self.ne, self.ng)
+        psip2 = psip.reshape(self.ne, self.ng)
+        coef = (dgp_.reshape(self.ne, self.ng) * psip2
+                + Gc / cw * self._dw(dg2) / l)
+        Rd_e = np.einsum("eq,qi,eq->ei", coef, N, self.detw) \
+            + 2 * Gc * l / cw * np.einsum("eqkn,eqk,eq->en", self.G, gd, self.detw)
+        Rd = np.bincount(self.elems.ravel(), Rd_e.ravel(), self.nn)
+        # K_dd
+        cdd = (ddg_.reshape(self.ne, self.ng) * psip2
+               + Gc / cw * self._ddw(dg2) / l)
+        Kdd_e = np.einsum("eq,qi,qj,eq->eij", cdd, N, N, self.detw) \
+            + 2 * Gc * l / cw * np.einsum("eqki,eqkj,eq->eij", self.G, self.G, self.detw)
+        Kdd = sp.coo_matrix((Kdd_e.ravel(), (self._Id, self._Jd)),
+                            shape=(self.nn,) * 2).tocsr()
+        # K_ud  (ndof_u x nn)
+        dsig = (dgp_[:, None] * sigp).reshape(self.ne, self.ng, 3)
+        Kud_e = np.einsum("eqki,eqk,qj,eq->eij", self.B, dsig, N, self.detw)
+        rows = (self.edofs_u[:, :, None] * np.ones((1, 1, self.npe), int)).ravel()
+        cols = (self.elems[:, None, :] * np.ones((1, 2 * self.npe, 1), int)).ravel()
+        Kud = sp.coo_matrix((Kud_e.ravel(), (rows, cols)),
+                            shape=(2 * self.nn, self.nn)).tocsr()
+        return Ru, Rd, Kuu, Kud, Kdd
+
+    # ------------------------------------------------------------------
+    # load step
+    # ------------------------------------------------------------------
+    def _free(self, pdofs):
+        m = np.ones(2 * self.nn, bool)
+        m[pdofs] = False
+        return np.flatnonzero(m)
+
+    def _newton_u(self, U, d, pdofs, free, rtol, maxit):
+        for it in range(maxit):
+            f, K = self.assemble_u(U, d)
+            r = f[free]
+            if np.linalg.norm(r) <= rtol * max(np.linalg.norm(f), 1e-300) + 1e-14:
+                return U, it, True
+            K_ff = K[free][:, free].tocsc()
+            U[free] += spsolve(K_ff, -r)
+        return U, maxit, False
+
+    def step(self, pdofs, pvals, solver="staggered", tol_energy=1e-6,
+             tol_d=1e-4, tol_res=1e-8, max_iter=None, commit=True):
+        """Advance one load step with prescribed displacements ``pvals`` on
+        ``pdofs``.  Returns an info dict ``{converged, iterations, energy,
+        reaction (f_int), newton_u, ...}``; the model state is committed on
+        convergence (``commit=True``)."""
+        pdofs = np.asarray(pdofs, int)
+        pvals = np.asarray(pvals, float)
+        if solver == "staggered":
+            info = self._step_staggered(pdofs, pvals, tol_energy, tol_d, tol_res,
+                                        max_iter or 500)
+        elif solver == "monolithic":
+            info = self._step_monolithic(pdofs, pvals, tol_res, max_iter or 60)
+        else:
+            raise ValueError("solver must be 'staggered' or 'monolithic'")
+        if info["converged"] and commit:
+            self.U, self.d = info.pop("_U"), info.pop("_d")
+            self.H = np.maximum(self.H, self.psi_plus(self.U))
+            self.d_prev = self.d.copy()
+        else:
+            info.pop("_U", None); info.pop("_d", None)
+        return info
+
+    def _lower_bound(self):
+        if self.irrev == "bound":
+            return np.maximum(self.d_prev, 0.0)
+        return np.zeros(self.nn)
+
+    def _step_staggered(self, pdofs, pvals, tol_E, tol_d, tol_res, maxit):
+        if self.model == "PFCZM":
+            raise NotImplementedError("PF-CZM requires solver='monolithic'")
+        U = self.U.copy(); d = self.d.copy()
+        U[pdofs] = pvals
+        free = self._free(pdofs)
+        lb = self._lower_bound()
+        Eprev = None
+        n_newton = 0
+        n_as = 0
+        for k in range(maxit):
+            U, nn_, ok = self._newton_u(U, d, pdofs, free, tol_res, 30)
+            n_newton += nn_
+            if not ok:
+                return {"converged": False, "iterations": k + 1, "newton_u": n_newton}
+            psi_p = self.psi_plus(U)
+            Hgp = np.maximum(self.H, psi_p) if self.irrev == "history" else psi_p
+            dn, nas = self.solve_damage(Hgp, lb=lb, d0=d)
+            n_as += nas
+            ddmax = float(np.max(np.abs(dn - d)))
+            d = dn
+            if k == 0 and ddmax < 1e-13:
+                Etot = self.total_energy(U, d)
+                return self._finish(U, d, k + 1, n_newton, n_as, Etot)
+            Etot = self.total_energy(U, d)
+            if Eprev is not None and abs(Etot - Eprev) <= tol_E * max(abs(Etot), 1e-300) \
+                    and ddmax <= tol_d:
+                return self._finish(U, d, k + 1, n_newton, n_as, Etot)
+            Eprev = Etot
+        return {"converged": False, "iterations": maxit, "newton_u": n_newton}
+
+    def _finish(self, U, d, it, nn_, nas, Etot):
+        f = self.assemble_u(U, d, want_K=False)
+        return {"converged": True, "iterations": it, "newton_u": nn_,
+                "active_set_iterations": nas, "energy": Etot,
+                "elastic": self.elastic_energy(U, d),
+                "fracture": self.fracture_energy(d), "reaction": f,
+                "_U": U, "_d": d}
+
+    def _step_monolithic(self, pdofs, pvals, rtol, maxit):
+        U = self.U.copy(); d = self.d.copy()
+        U[pdofs] = pvals
+        free_u = self._free(pdofs)
+        nu_, nd = len(free_u), self.nn
+        lb = self._lower_bound()
+        d = np.maximum(d, lb)
+        nls_total = 0
+        ref = None
+        for it in range(maxit + 1):
+            Ru, Rd, Kuu, Kud, Kdd = self._assemble_full(U, d)
+            act = (d <= lb + 1e-12) & (Rd > 0)
+            act |= (d >= 1 - 1e-12) & (Rd < 0)
+            fd = np.flatnonzero(~act)
+            r = np.concatenate([Ru[free_u], Rd[fd]])
+            nr = np.linalg.norm(r)
+            if ref is None:
+                ref = max(np.linalg.norm(Ru), np.linalg.norm(Rd), 1e-300)
+            if nr <= rtol * ref + 1e-13:
+                return self._finish(U, d, it, 0, nls_total, self.total_energy(U, d)) \
+                    | {"newton_u": 0, "line_search_steps": nls_total}
+            if it == maxit:
+                break
+            Kff = Kuu[free_u][:, free_u]
+            Kfd = Kud[free_u][:, fd]
+            Kdf = Kfd.T
+            Kdd_ = Kdd[fd][:, fd]
+            Kmat = sp.bmat([[Kff, Kfd], [Kdf, Kdd_]], format="csc")
+            scale = float(abs(Kmat.diagonal()).mean())
+            shift = 0.0
+            for _ in range(12):
+                try:
+                    dx = spsolve(Kmat + shift * sp.identity(Kmat.shape[0], format="csc"), -r)
+                except Exception:
+                    dx = None
+                if dx is not None and np.all(np.isfinite(dx)) and float(r @ dx) < 0:
+                    break
+                shift = scale * 1e-4 if shift == 0 else shift * 4
+            else:
+                dx = -r / scale
+            dU, dD = dx[:nu_], dx[nu_:]
+            E0 = self.total_energy(U, d)
+            slope = float(r @ dx)
+            alpha = 1.0
+            for ls in range(14):
+                Un = U.copy(); Un[free_u] += alpha * dU
+                dn = d.copy(); dn[fd] = np.minimum(np.maximum(d[fd] + alpha * dD, lb[fd]), 1.0)
+                if self.total_energy(Un, dn) <= E0 + 1e-4 * alpha * slope + 1e-14 * abs(E0):
+                    break
+                alpha *= 0.5
+            else:
+                return {"converged": False, "iterations": it, "reason": "line search"}
+            nls_total += ls
+            U, d = Un, dn
+        return {"converged": False, "iterations": maxit, "reason": "max iterations"}
+
+
+# --------------------------------------------------------------------------
+def run_displacement_control(model, fixed_dofs, load_dofs, load_pattern, amplitudes,
+                             solver="staggered", fixed_vals=None, callback=None,
+                             max_cutbacks=6, **step_kw):
+    """Drive ``model`` through prescribed amplitudes of a displacement pattern.
+
+    ``load_dofs``/``load_pattern`` define the loaded dofs and their unit
+    displacement pattern; each step prescribes ``amp * load_pattern`` there and
+    ``fixed_vals`` (default 0) on ``fixed_dofs``.  A failed step is retried
+    with the increment halved (up to ``max_cutbacks``).  Returns dict of arrays
+    ``amp, force (sum of reactions on load_dofs along the pattern), elastic,
+    fracture, iters`` plus ``failed`` flag.
+    """
+    fixed_dofs = np.asarray(fixed_dofs, int)
+    load_dofs = np.asarray(load_dofs, int)
+    pat = np.asarray(load_pattern, float)
+    fv = np.zeros(len(fixed_dofs)) if fixed_vals is None else np.asarray(fixed_vals, float)
+    pdofs = np.concatenate([fixed_dofs, load_dofs])
+    out = {k: [] for k in ("amp", "force", "elastic", "fracture", "iters", "newton_u")}
+    out["failed"] = False
+    a_cur = 0.0
+    for a_t in amplitudes:
+        todo = [(a_t - a_cur)]
+        while todo:
+            inc = todo.pop()
+            a_try = a_cur + inc
+            info = model.step(pdofs, np.concatenate([fv, a_try * pat]),
+                              solver=solver, **step_kw)
+            if info["converged"]:
+                a_cur = a_try
+                out["amp"].append(a_cur)
+                out["force"].append(float(info["reaction"][load_dofs] @ pat))
+                out["elastic"].append(info["elastic"])
+                out["fracture"].append(info["fracture"])
+                out["iters"].append(info["iterations"])
+                out["newton_u"].append(info.get("newton_u", 0))
+                if callback:
+                    callback(model, a_cur, info)
+            else:
+                depth = len([1 for _ in todo])
+                if len(todo) >= max_cutbacks:
+                    out["failed"] = True
+                    return {k: (np.array(v) if isinstance(v, list) else v)
+                            for k, v in out.items()}
+                todo.append(inc / 2); todo.append(inc / 2)
+    return {k: (np.array(v) if isinstance(v, list) else v) for k, v in out.items()}
+
+
+def analytic_homogeneous_response(eps, Ep, Gc, ell, model="AT2"):
+    """Closed-form 1-D homogeneous response (stress, damage) for a bar with
+    unsplit energy and effective modulus ``Ep`` (monotonic loading).
+
+    AT2: d = Ep e^2 / (Ep e^2 + Gc/l).   AT1: d = 0 below
+    e_c = sqrt(3 Gc / (8 l Ep)), then d = 1 - 3 Gc / (8 l Ep e^2).
+    Returns ``(sigma, d)`` with sigma = (1-d)^2 Ep e.
+    """
+    e = np.asarray(eps, float)
+    if model.upper() == "AT2":
+        d = Ep * e ** 2 / (Ep * e ** 2 + Gc / ell)
+    elif model.upper() == "AT1":
+        ec2 = 3 * Gc / (8 * ell * Ep)
+        d = np.where(e ** 2 > ec2, 1 - ec2 / np.maximum(e ** 2, 1e-300), 0.0)
+    else:
+        raise ValueError("model must be AT1 or AT2")
+    return (1 - d) ** 2 * Ep * e, d
