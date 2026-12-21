@@ -466,7 +466,7 @@ class PhaseFieldFE:
             info = self._step_staggered(pdofs, pvals, tol_energy, tol_d, tol_res,
                                         max_iter or 500)
         elif solver == "monolithic":
-            info = self._step_monolithic(pdofs, pvals, tol_res, max_iter or 60)
+            info = self._step_monolithic(pdofs, pvals, tol_res, max_iter or 100)
         else:
             raise ValueError("solver must be 'staggered' or 'monolithic'")
         if info["converged"] and commit:
@@ -527,13 +527,13 @@ class PhaseFieldFE:
         free_u = self._free(pdofs)
         nu_, nd = len(free_u), self.nn
         lb = self._lower_bound()
-        d = np.maximum(d, lb)
+        d = np.minimum(np.maximum(d, lb), 1.0)
         nls_total = 0
+        n_sweeps = 0
         ref = None
         for it in range(maxit + 1):
             Ru, Rd, Kuu, Kud, Kdd = self._assemble_full(U, d)
-            act = (d <= lb + 1e-12) & (Rd > 0)
-            act |= (d >= 1 - 1e-12) & (Rd < 0)
+            act = ((d <= lb + 1e-12) & (Rd > 0)) | ((d >= 1 - 1e-12) & (Rd < 0))
             fd = np.flatnonzero(~act)
             r = np.concatenate([Ru[free_u], Rd[fd]])
             nr = np.linalg.norm(r)
@@ -541,9 +541,12 @@ class PhaseFieldFE:
                 ref = max(np.linalg.norm(Ru), np.linalg.norm(Rd), 1e-300)
             if nr <= rtol * ref + 1e-13:
                 return self._finish(U, d, it, 0, nls_total, self.total_energy(U, d)) \
-                    | {"newton_u": 0, "line_search_steps": nls_total}
+                    | {"newton_u": 0, "line_search_steps": nls_total, "safeguard_sweeps": n_sweeps}
             if it == maxit:
                 break
+            # (a Newton-decrement test below also accepts the state: once the
+            # specimen has separated, force residuals fall below any scale
+            # fixed by the first iterate)
             Kff = Kuu[free_u][:, free_u]
             Kfd = Kud[free_u][:, fd]
             Kdf = Kfd.T
@@ -564,6 +567,9 @@ class PhaseFieldFE:
             dU, dD = dx[:nu_], dx[nu_:]
             E0 = self.total_energy(U, d)
             slope = float(r @ dx)
+            if shift == 0.0 and abs(slope) <= 1e-13 * max(abs(E0), 1e-300):
+                return self._finish(U, d, it, 0, nls_total, E0) \
+                    | {"newton_u": 0, "line_search_steps": nls_total, "safeguard_sweeps": n_sweeps}
             alpha = 1.0
             for ls in range(14):
                 Un = U.copy(); Un[free_u] += alpha * dU
@@ -575,6 +581,15 @@ class PhaseFieldFE:
                 return {"converged": False, "iterations": it, "reason": "line search"}
             nls_total += ls
             U, d = Un, dn
+            # safeguard (indefinite Hessian / tiny accepted step): one
+            # alternate-minimisation sweep, which is energy-decreasing by
+            # construction (each half-step is an exact minimisation).
+            if (alpha < 0.1 or shift > 0.0) and self.model != "PFCZM":
+                U, _, okU = self._newton_u(U, d, pdofs, free_u, rtol, 30)
+                if okU:
+                    dn2, _ = self.solve_damage(self.psi_plus(U), lb=lb, d0=d)
+                    d = dn2
+                    n_sweeps += 1
         return {"converged": False, "iterations": maxit, "reason": "max iterations"}
 
 
@@ -600,9 +615,9 @@ def run_displacement_control(model, fixed_dofs, load_dofs, load_pattern, amplitu
     out["failed"] = False
     a_cur = 0.0
     for a_t in amplitudes:
-        todo = [(a_t - a_cur)]
+        todo = [(a_t - a_cur, 0)]
         while todo:
-            inc = todo.pop()
+            inc, depth = todo.pop()
             a_try = a_cur + inc
             info = model.step(pdofs, np.concatenate([fv, a_try * pat]),
                               solver=solver, **step_kw)
@@ -617,12 +632,13 @@ def run_displacement_control(model, fixed_dofs, load_dofs, load_pattern, amplitu
                 if callback:
                     callback(model, a_cur, info)
             else:
-                depth = len([1 for _ in todo])
-                if len(todo) >= max_cutbacks:
+                if depth >= max_cutbacks:
                     out["failed"] = True
+                    out["fail_reason"] = info.get("reason", "no convergence")
+                    out["fail_amp"] = a_try
                     return {k: (np.array(v) if isinstance(v, list) else v)
                             for k, v in out.items()}
-                todo.append(inc / 2); todo.append(inc / 2)
+                todo.append((inc / 2, depth + 1)); todo.append((inc / 2, depth + 1))
     return {k: (np.array(v) if isinstance(v, list) else v) for k, v in out.items()}
 
 
