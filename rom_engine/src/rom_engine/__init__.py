@@ -336,6 +336,8 @@ from .cubature import EmpiricalCubature, cubature_weights
 from .hyper_reduction import (
     deim_indices, qdeim_indices, DEIM, gappy_reconstruct, ecsw_weights,
     ecsw_training_matrix, ecsw_training_matrix_batched, ECSW, reduced_force_error, HyperReducedNonlinearROM,
+    polynomial_ops, hyper_reduced_ops, lepage_quadratic_ops, lepage_crossover, panel_cubic_products,
+    crossover_points, time_evaluation, compare_evaluation_cost,
 )
 from .linear_dynamics import newmark_linear, modal_superposition, piecewise_linear_exact, galerkin_transient
 from .validation import (validate_rom, convergence_study, select_basis_size, ValidationReport,
@@ -393,6 +395,8 @@ from .rubin_dual_basis import (rubin_dual_basis, select_by_representation_error,
 from .contact_comparison import compare_contact_models, format_contact_comparison
 
 __all__ = [
+    "polynomial_ops", "hyper_reduced_ops", "lepage_quadratic_ops", "lepage_crossover", "panel_cubic_products",
+    "crossover_points", "time_evaluation", "compare_evaluation_cost",
     "PodBasis", "MultiFieldPOD", "PartitionedPodBasis", "assemble_field_weight_matrix", "trapezoidal_field_gram",
     "GalerkinROM", "AffineDecomposition",
     "FrequencyROM", "build_pod_basis_from_frf_snapshots",

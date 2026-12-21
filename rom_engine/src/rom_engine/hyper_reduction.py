@@ -512,3 +512,130 @@ class HyperReducedNonlinearROM(IntrusiveNonlinearROM):
 
     def reduced_tangent(self, q):
         return self.ecsw.reduced_tangent(q)
+
+
+# ----------------------------------------------------------------------------- cost estimate (first estimate only)
+def _ncr(n, k):
+    from math import comb
+    return comb(n, k)
+
+
+def polynomial_ops(r, degree=3, batch=1, form="unique"):
+    """Arithmetic operations (multiplications + additions, no fused multiply-add credit) for one evaluation of a
+    polynomial reduced force of the given degree at `batch` reduced states.
+
+    form="tensor": the dense r^(d+1) tensor contracted one index at a time, as in Lepage et al. (2026) §4.1.1.
+        For degree 2 this is exactly 2 b r^3 + b r^2 - b r.
+    form="unique": one dense coefficient block per degree k = 1..d with C(r+k-1, k) columns (unique monomials),
+        applied to the monomial vector; the monomials are built by one multiplication each (k >= 2). This is the
+        form timed in `examples/cubature_online.py` (degree 3).
+
+    These are OPERATION counts, not timings."""
+    r, d, b = int(r), int(degree), int(batch)
+    if r < 1 or d < 1 or b < 1:
+        raise ValueError("r, degree and batch must be positive")
+    if form == "tensor":
+        mults = sum(r ** k for k in range(2, d + 2))
+        outputs = sum(r ** k for k in range(1, d + 1))
+        return b * (2 * mults - outputs)
+    if form == "unique":
+        ops = 0
+        for k in range(1, d + 1):
+            n_k = _ncr(r + k - 1, k)
+            ops += 2 * r * n_k - r + (n_k if k >= 2 else 0)
+        return b * ops
+    raise ValueError("form must be 'tensor' or 'unique'")
+
+
+def hyper_reduced_ops(r, m, batch=1, products=None, pointwise=0.0):
+    """Operation count for one hyper-reduced evaluation at `batch` states: a sum of dense products plus
+    pointwise work at the m retained points.
+
+    products : list of (rows, cols) dense matrices applied to a vector per state (2 rows cols - rows operations
+        each). Default: the six (m, r) and two (r, m) products of Lepage et al. (2026), §4.1.2.
+    pointwise : operations per retained point per state (element-wise products and sums).
+
+    This is a component count. The paper's closed form 16 b r m - b r (`lepage_quadratic_ops`) has different
+    low-order terms; use that one to reproduce the paper."""
+    r, m, b = int(r), int(m), int(batch)
+    if products is None:
+        products = [(m, r)] * 6 + [(r, m)] * 2
+        pointwise = 2.0 if pointwise == 0.0 else pointwise
+    return b * (sum(2 * a * c - a for a, c in products) + pointwise * m)
+
+
+def lepage_quadratic_ops(r, m, batch=1):
+    """The paper's closed forms (Table 1): (tensor ROM, hyper-reduction) = (2 b r^3 + b r^2 - b r, 16 b r m - b r)."""
+    b = int(batch)
+    return 2 * b * r ** 3 + b * r ** 2 - b * r, 16 * b * r * m - b * r
+
+
+def lepage_crossover(r):
+    """Largest m for which the paper's hyper-reduction count does not exceed the quadratic tensor count:
+    floor(r (2 r + 1) / 16). The batch size cancels."""
+    return (int(r) * (2 * int(r) + 1)) // 16
+
+
+def panel_cubic_products(r, m):
+    """Dense products and pointwise count of the retained-point force of `examples/cubature_online.py`
+    (Marguerre panel: two (m, r) displacement gathers, the (3m, r(r+1)/2) quadratic stress block, the (3m, r)
+    linear stress block, the (r, r) linear stiffness and two (r, m) projections). About 20 pointwise operations
+    per point is an estimate by inspection of that routine, not a measurement."""
+    n2 = r * (r + 1) // 2
+    return [(m, r)] * 2 + [(3 * m, n2), (3 * m, r), (r, r)] + [(r, m)] * 2, 20.0
+
+
+def crossover_points(polynomial, hyper_fn, m_max=10 ** 7):
+    """Largest integer m with hyper_fn(m) <= polynomial (0 if even m = 1 is dearer). hyper_fn is increasing in m."""
+    lo, hi = 0, int(m_max)
+    if hyper_fn(1) > polynomial:
+        return 0
+    if hyper_fn(hi) <= polynomial:
+        return hi
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if hyper_fn(mid) <= polynomial:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def time_evaluation(fn, Q, repeats=7, min_seconds=0.05):
+    """Median wall time (seconds) of `fn(Q)` over `repeats` blocks, after one warm-up call. Each block repeats the
+    call until `min_seconds` has elapsed and reports the mean per call. Returns (seconds per call, seconds per
+    state), where the number of states is Q.shape[1] for a 2-D Q and 1 for a 1-D Q. One machine, one moment."""
+    import time
+    Q = np.asarray(Q)
+    n_states = Q.shape[1] if Q.ndim == 2 else 1
+    fn(Q)
+    blocks = []
+    for _ in range(int(repeats)):
+        n, t0 = 0, time.perf_counter()
+        while True:
+            fn(Q)
+            n += 1
+            elapsed = time.perf_counter() - t0
+            if elapsed >= min_seconds:
+                break
+        blocks.append(elapsed / n)
+    t = float(np.median(blocks))
+    return t, t / n_states
+
+
+def compare_evaluation_cost(polynomial_ops_count, hyper_ops_count, polynomial_seconds=None, hyper_seconds=None,
+                            tie=0.10):
+    """Predicted against measured winner for polynomial/tensor and hyper-reduced evaluation.
+
+    Returns a dict: `ops_ratio` (hyper / polynomial operations), `predicted` ('polynomial' or 'hyper-reduced'),
+    and, when both times are given, `time_ratio`, `measured` ('polynomial', 'hyper-reduced' or 'tie' when the
+    times are within `tie` of each other) and `agreement` ('agree', 'tie' or 'MISMATCH'). Operation counts are a
+    first estimate; the measured result decides."""
+    ratio = hyper_ops_count / polynomial_ops_count
+    out = dict(ops_ratio=float(ratio), predicted="polynomial" if ratio > 1 else "hyper-reduced")
+    if polynomial_seconds is not None and hyper_seconds is not None:
+        tr = hyper_seconds / polynomial_seconds
+        measured = "tie" if abs(tr - 1) <= tie else ("polynomial" if tr > 1 else "hyper-reduced")
+        out.update(time_ratio=float(tr), measured=measured,
+                   agreement="tie" if measured == "tie" else ("agree" if measured == out["predicted"] else "MISMATCH"))
+    return out
