@@ -91,13 +91,16 @@ class BilinearCohesiveLaw(CohesiveLaw):
     tangent_mode : "consistent" (default; central difference of the traction, quadratic Newton convergence on the
         smooth branches), "secant" (the positive secant stiffness ``(1-D) K`` of the trial state: robust, linear
         convergence, never negative, so Newton cannot jump back and forth over the softening onset) or "adaptive"
-        (consistent unless it is not positive definite, then secant; item 228).
+        (consistent unless it is not positive definite, then secant), or "clipped" (the symmetric part of the
+        consistent tangent with its eigenvalues raised to at least ``tangent_floor * K``: a positive-definite
+        modified Newton matrix that cannot cycle over the softening onset while the bulk stiffness dominates the
+        softening slope; item 228). The secant mode is not a contraction in softening and is kept for comparison.
     The state also tracks the dissipated energy per unit area ``G`` (work minus recoverable energy, trapezoid rule
     per increment), used by ``cohesive_dissipated_energy``.
     """
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
-                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent"):
+                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01):
         if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
             raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
         if onset not in ("quadratic", "max_stress"):
@@ -112,9 +115,10 @@ class BilinearCohesiveLaw(CohesiveLaw):
         if not 0.0 <= residual_stiffness < 1.0:
             raise ValueError("residual_stiffness must lie in [0, 1)")
         self.residual_stiffness = float(residual_stiffness)
-        if tangent_mode not in ("consistent", "secant", "adaptive"):
-            raise ValueError("tangent_mode must be 'consistent', 'secant' or 'adaptive'")
+        if tangent_mode not in ("consistent", "secant", "adaptive", "clipped"):
+            raise ValueError("tangent_mode must be 'consistent', 'secant', 'adaptive' or 'clipped'")
         self.tangent_mode = tangent_mode
+        self.tangent_floor = float(tangent_floor)
         self.penalty_stiffness = self.K
         self.d_n0 = self.t_n / self.K
         self.d_s0 = self.t_s / self.K
@@ -203,6 +207,10 @@ class BilinearCohesiveLaw(CohesiveLaw):
             if self.tangent_mode == "secant":
                 return Ks
         Kc = _fd_tangent(lambda d: self.traction(d, state)[0], delta)
+        if self.tangent_mode == "clipped":
+            sym = 0.5 * (Kc + Kc.T)
+            w, V = np.linalg.eigh(sym)
+            return (V * np.maximum(w, self.tangent_floor * self.K)) @ V.T
         if self.tangent_mode == "adaptive":
             sym = 0.5 * (Kc + Kc.T)
             if np.linalg.eigvalsh(sym)[0] <= 0.0:
