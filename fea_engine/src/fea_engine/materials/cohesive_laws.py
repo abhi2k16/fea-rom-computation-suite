@@ -18,6 +18,8 @@ Laws provided
     spring with the same stiffness (no damage in closure).
   * ``ExponentialCohesiveLaw`` -- Xu-Needleman-type exponential law written for decoupled modes with a single
     effective separation (smooth, no penalty stiffness needed in the softening branch).
+  * ``ExtrinsicCohesiveLaw`` -- linear softening for interfaces inserted during a run: traction at zero opening equals
+    the bulk traction at insertion (``interface_insertion.AdaptiveInterfaceInserter``).
   * ``UserCohesiveLaw`` -- wraps a user callable ``f(delta, state) -> (T, state)``; the tangent is a central
     difference.
 
@@ -315,6 +317,64 @@ class ExponentialCohesiveLaw(CohesiveLaw):
             Tn = self.penalty_stiffness * dn
         D = 1.0 - k_sec / self.K_init
         return np.array([Tt, Tn]), {"d_max": d_max, "D": max(state["D"], D)}
+
+
+class ExtrinsicCohesiveLaw(CohesiveLaw):
+    """Linear-softening law for interfaces INSERTED during a run (item 151, part 2): there is no initial elastic
+    branch, the traction at zero opening equals the bulk traction at insertion (no force jump).
+
+    ``t_n``, ``t_s``: normal and shear strengths (the insertion criterion), ``G_c``: fracture energy per area,
+    ``K_pen``: compressive penalty stiffness. Effective opening ``d = sqrt(<dn>^2 + beta^2 ds^2)`` with
+    ``beta = t_s / t_n``; effective traction ``T_eff = t_n (1 - d_max / d_c)``, ``d_c = 2 G_c / t_n``; the traction vector
+    is ``T_eff (beta^2 ds, <dn>) / d`` once the opening exceeds ``blend * d_c`` and ``T_eff * V0`` (``V0`` the
+    direction of the insertion traction, scaled to the criterion ``beta_crit = 1``) at zero opening, blended linearly
+    in between. Unloading is secant to the origin; the state ``G`` accumulates the dissipated energy.
+    Create the state of a new interface with ``state_from_traction(T_n, T_s)``."""
+    supports_commit = False
+
+    def __init__(self, t_n, t_s, G_c, K_pen, blend=0.02):
+        if min(t_n, t_s, G_c, K_pen) <= 0.0:
+            raise ValueError("ExtrinsicCohesiveLaw: strengths, G_c and K_pen must be positive")
+        self.t_n, self.t_s, self.G_c = float(t_n), float(t_s), float(G_c)
+        self.K_pen = float(K_pen)
+        self.beta = self.t_s / self.t_n            # shear weight: shear strength = beta * normal strength
+        self.d_c = 2.0 * self.G_c / self.t_n
+        self.blend = float(blend)
+        self.penalty_stiffness = self.K_pen
+
+    def init_state(self):
+        return self.state_from_traction(self.t_n, 0.0)
+
+    def state_from_traction(self, T_n, T_s):
+        """State of an interface inserted where the bulk traction is (``T_n``, ``T_s``)."""
+        crit = np.hypot(max(T_n, 0.0) / self.t_n, T_s / self.t_s)      # insertion criterion beta_crit
+        if crit <= 0.0:
+            v0 = np.array([0.0, 1.0])
+        else:
+            v0 = np.array([T_s / crit, max(T_n, 0.0) / crit]) / self.t_n    # criterion-1 traction / t_n
+        return {"d_max": 0.0, "G": 0.0, "T": self.t_n * v0.copy(), "delta": np.zeros(2), "V0": v0}
+
+    def traction(self, delta, state):
+        ds, dn = float(delta[0]), float(delta[1])
+        dnp = max(dn, 0.0)
+        d = np.hypot(dnp, self.beta * ds)
+        d_max = max(state["d_max"], d)
+        T_max = self.t_n * (1.0 - d_max / self.d_c) if d_max < self.d_c else 0.0
+        T_eff = T_max if d >= d_max - 1e-300 else (T_max * d / d_max if d_max > 0.0 else T_max)
+        w = min(1.0, d / (self.blend * self.d_c)) if self.blend > 0.0 else 1.0
+        if d > 0.0:
+            Vd = np.array([self.beta ** 2 * ds, dnp]) / d            # sqrt(Vn^2 + Vs^2 / beta^2) = 1
+        else:
+            Vd = state["V0"]
+        V = (1.0 - w) * state["V0"] + w * Vd
+        Tv = T_eff * V
+        T = np.array([Tv[0], Tv[1]])
+        if dn < 0.0:
+            T[1] = self.K_pen * dn
+        dl = np.array([ds, dn])
+        work = 0.5 * float((state["T"] + T) @ (dl - state["delta"]))
+        rec = 0.5 * float(T @ dl) - 0.5 * float(state["T"] @ state["delta"])
+        return T, {"d_max": d_max, "G": state["G"] + (work - rec), "T": T, "delta": dl, "V0": state["V0"]}
 
 
 class UserCohesiveLaw(CohesiveLaw):
