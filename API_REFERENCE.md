@@ -1701,6 +1701,7 @@ Hyper-reduction for nonlinear ROMs: ECSW (weighted element subset), DEIM/QDEIM a
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 6 functions</summary>
 
+- **`ecsw_weights(G, b, tol=1e-6, max_elements=None, *, method="lh", max_iterations=None, w0=None, snapshot_stride=1, block=None)`** selection options: `method` `"lh"` (default), `"greedy"` (greedy plus small NNLS) or `"qr"` (incremental QR, faster, may select a different support); `max_iterations`; `w0` warm-start support (`lh`, `greedy`); `snapshot_stride` with `block=r`. `info` has `residual` (all rows), `n_selected`, `iterations`, `method`, `seconds`. `ECSW.fit` / `fit_batched` forward these as keyword options.
 - 🔧 **`deim_indices(U)`** ★ — Greedy DEIM point selection for a force basis U (n x m, orthonormal columns preferred).
 - 🔧 **`qdeim_indices(U)`** ★ — QDEIM point selection (Drmac & Gugercin 2016): column-pivoted QR of U^T.
 - 🧱 **`class DEIM(U, method='deim')`** ★ — Discrete empirical interpolation of a force vector from its values at a few DOFs.
