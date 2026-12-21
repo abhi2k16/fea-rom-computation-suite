@@ -1,0 +1,98 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""
+delamination.py -- delamination benchmark models and analytical references for the cohesive interface element
+(item 159): double cantilever beam (DCB, mode I), and end-notched flexure (ENF, mode II).
+
+``dcb_model`` / ``enf_model`` build a plane-stress ``FESystem`` (two stacked arms of ``Quad4PlaneStressTL`` plus a
+``Cohesive2D`` interface block) with the pre-crack as unbonded duplicated nodes. The analytical references are
+simple beam theory (Euler-Bernoulli arms, no shear, no crack-tip rotation correction):
+
+  DCB, two arms of thickness ``h``, width ``B``, crack length ``a`` measured from the load line:
+      C = 8 a^3 / (E B h^3),   G = 12 P^2 a^2 / (E B^2 h^3),   P_c = sqrt(G_Ic E B^2 h^3 / (12 a^2))
+  ENF, total thickness ``2h``, half span ``L``, central load P:
+      C = (3 a^3 + 2 L^3) / (8 E B h^3),   G = 9 P^2 a^2 / (16 E B^2 h^3),   P_c = (4 a / 3) ... see enf_critical_load
+
+References (methods in this module are adopted from):
+  - A. Turon, C. G. Davila, P. P. Camanho, J. Costa (2007), Eng. Fract. Mech. 74:1665-1682
+  - ASTM D5528 (DCB), ASTM D7905 (ENF); beam-theory formulas as in the standard text on fracture of composites
+"""
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import numpy as np
+
+from .elements.cohesive import Cohesive2D
+from .elements.nonlinear_solids import Quad4PlaneStressTL
+from .material import D_plane_stress, Material
+from .mesh import MultiBlockMesh
+from .solver import FESystem
+
+
+# ----------------------------------------------------------------------------- analytical references
+def dcb_compliance(a, E, h, B=1.0):
+    """Opening-displacement compliance (total opening / load) of a DCB with arm thickness h."""
+    return 8.0 * a ** 3 / (E * B * h ** 3)
+
+
+def dcb_energy_release_rate(P, a, E, h, B=1.0):
+    return 12.0 * P ** 2 * a ** 2 / (E * B ** 2 * h ** 3)
+
+
+def dcb_critical_load(G_c, a, E, h, B=1.0):
+    return float(np.sqrt(G_c * E * B ** 2 * h ** 3 / (12.0 * a ** 2)))
+
+
+def enf_compliance(a, L, E, h, B=1.0):
+    """Mid-span deflection / load of an ENF specimen (total thickness 2h, half span L, crack length a)."""
+    return (3.0 * a ** 3 + 2.0 * L ** 3) / (8.0 * E * B * h ** 3)
+
+
+def enf_energy_release_rate(P, a, E, h, B=1.0):
+    return 9.0 * P ** 2 * a ** 2 / (16.0 * E * B ** 2 * h ** 3)
+
+
+def enf_critical_load(G_c, a, E, h, B=1.0):
+    return float(np.sqrt(16.0 * G_c * E * B ** 2 * h ** 3 / (9.0 * a ** 2)))
+
+
+# ----------------------------------------------------------------------------- models
+def _two_arm_mesh(length, h, a0, n_x, n_y):
+    """Nodes/elements of two stacked arms with duplicated nodes on y = 0. Returns (nodes, lo, up, interface)."""
+    xs = np.linspace(0.0, length, n_x + 1)
+    ys_lo = np.linspace(-h, 0.0, n_y + 1)
+    ys_up = np.linspace(0.0, h, n_y + 1)
+    nodes = []
+    idx_lo, idx_up = {}, {}
+    for j, y in enumerate(ys_lo):
+        for i, x in enumerate(xs):
+            idx_lo[i, j] = len(nodes); nodes.append((x, y))
+    for j, y in enumerate(ys_up):
+        for i, x in enumerate(xs):
+            idx_up[i, j] = len(nodes); nodes.append((x, y))
+    quad = lambda idx, i, j: [idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]]
+    lo = np.array([quad(idx_lo, i, j) for j in range(n_y) for i in range(n_x)])
+    up = np.array([quad(idx_up, i, j) for j in range(n_y) for i in range(n_x)])
+    xm = 0.5 * (xs[:-1] + xs[1:])
+    iface = np.array([[idx_lo[i, n_y], idx_lo[i + 1, n_y], idx_up[i, 0], idx_up[i + 1, 0]]
+                      for i in range(n_x) if xm[i] > a0])
+    return np.array(nodes), lo, up, iface, idx_lo, idx_up
+
+
+def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G_Ic=0.28, t_n=60.0, K=1e6,
+              law=None, residual_stiffness=1e-8):
+    """DCB: arms clamped at x = length; equal and opposite unit loads on the pre-crack-face nodes at x = 0 (the
+    load factor of the arc-length driver is the load P per unit width). Returns ``(fes, mat, info)`` with
+    ``info = {"top": node, "bottom": node, "law": law, "a0": a0, "h": h, "E": E}``."""
+    from .materials.cohesive_laws import BilinearCohesiveLaw
+    nodes, lo, up, iface, idx_lo, idx_up = _two_arm_mesh(length, h, a0, n_x, n_y)
+    if law is None:
+        law = BilinearCohesiveLaw(K=K, t_n=t_n, t_s=t_n, G_Ic=G_Ic, G_IIc=G_Ic, residual_stiffness=residual_stiffness)
+    mesh = MultiBlockMesh(nodes=nodes, blocks={"lo": lo, "up": up, "if": iface}, dim=2)
+    fes = FESystem(mesh, {"lo": Quad4PlaneStressTL(), "up": Quad4PlaneStressTL(), "if": Cohesive2D()}, sparse=False)
+    clamp = [idx_lo[n_x, j] for j in range(n_y + 1)] + [idx_up[n_x, j] for j in range(n_y + 1)]
+    fes.fix_dofs(clamp, [0, 1])
+    top, bot = idx_up[0, 0], idx_lo[0, n_y]
+    fes.add_nodal_force([top], 1, 1.0)
+    fes.add_nodal_force([bot], 1, -1.0)
+    fes.init_state()
+    D = D_plane_stress(Material(E=E, nu=nu))
+    return fes, {"lo": D, "up": D, "if": law}, {"top": top, "bottom": bot, "law": law, "a0": a0, "h": h, "E": E}

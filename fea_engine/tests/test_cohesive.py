@@ -275,3 +275,59 @@ def test_assembled_single_element_dissipates_gc(mode, comp, Gc):
     area = np.trapezoid(np.concatenate([[0.0], R]), np.concatenate([[0.0], targets]))
     assert area == pytest.approx(Gc, rel=0.03)
     assert R[-1] < 1e-6 * R.max()                    # fully separated, no residual traction
+
+
+# ----------------------------------------------------------------------------- explicit hooks and energy ledger (item 152)
+from fea_engine.elements.cohesive import cohesive_dissipated_energy
+from fea_engine.loads import LoadPattern, TimeHistoryLoad
+
+
+def _dynamic_stack(E=1e6, rho=1.0):
+    fes, nodes, mat = _stack(E=E)
+    fes.fix_dofs([0, 1], [0, 1])
+    mat_m = {"lo": rho * np.eye(2), "up": rho * np.eye(2), "if": rho * np.eye(2)}
+    fes.assemble_lumped_mass(mat_m)
+    pattern = LoadPattern(node_ids=np.array([6, 7]), dof_index=1)
+    load = TimeHistoryLoad(pattern=pattern, time_fn=lambda t: 80.0 * min(t / 0.05, 1.0))
+    return fes, mat, load
+
+
+def test_explicit_energy_ledger_balances_and_dissipates_gc():
+    fes, mat, load = _dynamic_stack()
+    t, U, led = nls.solve_transient_explicit_nonlinear(fes, mat, load, 0.12, 2e-4, ledger=True,
+                                                       dissipation=cohesive_dissipated_energy)
+    assert set(led) >= {"t", "kinetic", "internal", "external", "dissipated", "strain", "balance"}
+    assert len(led["t"]) == len(t) - 1
+    assert led["dissipated"][-1] == pytest.approx(0.5, rel=0.03)       # G_Ic * unit area
+    assert np.all(np.diff(led["dissipated"]) >= -1e-12)                 # never decreases
+    assert np.abs(led["balance"]).max() < 0.02 * led["external"][-1]
+    assert led["kinetic"][-1] > 0.0                                     # the freed block carries the rest
+
+
+def test_explicit_callback_stops_early_and_ledger_rejects_damping():
+    fes, mat, load = _dynamic_stack()
+    seen = []
+
+    def cb(step, tt, u, v, f):
+        seen.append(step)
+        return step >= 25
+
+    t, U = nls.solve_transient_explicit_nonlinear(fes, mat, load, 0.12, 2e-4, callback=cb)
+    assert seen[-1] == 25 and len(t) == 26 and U.shape[0] == 26
+    from fea_engine.damping import RayleighDamping
+    fes2, mat2, load2 = _dynamic_stack()
+    fes2.assemble_mass({k: np.eye(2) for k in ('lo', 'up', 'if')})
+    fes2.assemble_damping(RayleighDamping(alpha=1.0, beta=0.0))
+    with pytest.raises(ValueError):
+        nls.solve_transient_explicit_nonlinear(fes2, mat2, load2, 0.01, 2e-4, ledger=True)
+
+
+def test_residual_stiffness_keeps_failed_interface_nonsingular():
+    law = BilinearCohesiveLaw(**KW, residual_stiffness=1e-6)
+    st = law.init_state()
+    _, st = law.traction(np.array([0.0, 1.0]), st)
+    assert st["D"] == pytest.approx(1.0 - 1e-6)
+    K = law.tangent(np.array([0.0, 1.0]), st)
+    assert K[1, 1] > 0.0
+    with pytest.raises(ValueError):
+        BilinearCohesiveLaw(**KW, residual_stiffness=1.0)

@@ -81,12 +81,15 @@ class BilinearCohesiveLaw(CohesiveLaw):
     onset : "quadratic" (default) or "max_stress"
     propagation : "bk" (Benzeggagh-Kenane, default) or "power"
     eta : B-K exponent; alpha : power-law exponent (both default 1 / 1)
-    viscosity : optional Duvaut-Lions-type regularisation time ``mu`` (0 disables): D_visc advances toward D with
-        rate (D - D_v)/mu; requires the element to pass ``dt``. Not used unless ``dt`` is given to ``traction``.
+    residual_stiffness : fraction of K kept in the opening direction after complete failure (default 0). A small
+        value such as 1e-6 keeps the tangent non-singular for a free block behind the crack front (item 228) at
+        the price of a tiny spurious traction ``residual_stiffness * K * delta``.
+    The state also tracks the dissipated energy per unit area ``G`` (work minus recoverable energy, trapezoid rule
+    per increment), used by ``cohesive_dissipated_energy``.
     """
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
-                 viscosity=0.0):
+                 viscosity=0.0, residual_stiffness=0.0):
         if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
             raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
         if onset not in ("quadratic", "max_stress"):
@@ -98,6 +101,9 @@ class BilinearCohesiveLaw(CohesiveLaw):
         self.onset = onset; self.propagation = propagation
         self.eta = float(eta); self.alpha = float(alpha)
         self.viscosity = float(viscosity)
+        if not 0.0 <= residual_stiffness < 1.0:
+            raise ValueError("residual_stiffness must lie in [0, 1)")
+        self.residual_stiffness = float(residual_stiffness)
         self.penalty_stiffness = self.K
         self.d_n0 = self.t_n / self.K
         self.d_s0 = self.t_s / self.K
@@ -106,7 +112,7 @@ class BilinearCohesiveLaw(CohesiveLaw):
                              "(snap-back at the interface; reduce the strength or K)")
 
     def init_state(self):
-        return {"d_max": 0.0, "D": 0.0, "G": 0.0}
+        return {"d_max": 0.0, "D": 0.0, "G": 0.0, "T": np.zeros(2), "delta": np.zeros(2)}
 
     # ---- mode-dependent separations -------------------------------------------------------------------------
     def _onset_sep(self, beta):
@@ -160,16 +166,17 @@ class BilinearCohesiveLaw(CohesiveLaw):
             elif d_max > d0:
                 D = df * (d_max - d0) / (d_max * (df - d0))
             D = max(D, D_old)
-        D = min(D, 1.0)
+        D = min(D, 1.0 - self.residual_stiffness)
         Tt = (1.0 - D) * self.K * ds
         Tn = (1.0 - D) * self.K * dn if dn > 0.0 else self.K * dn
-        new = {"d_max": d_max, "D": D, "G": state["G"]}
-        return np.array([Tt, Tn]), new
+        T = np.array([Tt, Tn])
+        dl = np.array([ds, dn])
+        # dissipated energy: work increment minus change of recoverable (secant) energy
+        work = 0.5 * float((state["T"] + T) @ (dl - state["delta"]))
+        rec = 0.5 * float(T @ dl) - 0.5 * float(state["T"] @ state["delta"])
+        new = {"d_max": d_max, "D": D, "G": state["G"] + (work - rec), "T": T, "delta": dl}
+        return T, new
 
-    def energy_increment(self, delta_old, delta_new, T_old, T_new):
-        """Trapezoid work increment (total, not only the dissipated part); the element accumulates dissipation
-        as W_total - W_elastic_recoverable with W_recoverable = 0.5*T.delta."""
-        return 0.5 * float(np.dot(T_old + T_new, np.asarray(delta_new) - np.asarray(delta_old)))
 
 
 class ExponentialCohesiveLaw(CohesiveLaw):

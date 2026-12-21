@@ -157,6 +157,15 @@ class Cohesive2D(Element):
         K = self.stiffness(elem_coords, mat, thickness)
         return float(np.linalg.eigvalsh(K).max())
 
+    def dissipated_energy(self, elem_coords, state, thickness=1.0):
+        """Energy dissipated so far in this element (sum over points of ``G w L thickness``); needs a law that
+        tracks ``G`` in its state (``BilinearCohesiveLaw``). Zero for a fresh state or a law without ``G``."""
+        if state is None or state.get("pts") is None:
+            return 0.0
+        _, L = self._frame(elem_coords, np.zeros(8))
+        _, w = self._points()
+        return float(sum(st.get("G", 0.0) * wi for st, wi in zip(state["pts"], w)) * L * thickness)
+
     # ---- post-processing --------------------------------------------------------------------------------------
     def damage(self, state):
         """Mean damage over the integration points (0 intact, 1 failed); 0 for a fresh state."""
@@ -170,3 +179,18 @@ class Cohesive2D(Element):
         s_pts, _ = self._points()
         u_elem = np.asarray(u_elem, dtype=float)
         return np.array([R @ (self._jump_operator(s) @ u_elem) for s in s_pts])
+
+
+def cohesive_dissipated_energy(fesystem, thickness=1.0):
+    """Total energy dissipated by every ``Cohesive2D`` block of an ``FESystem`` (from the committed state), for the
+    explicit driver's energy ledger: ``solve_transient_explicit_nonlinear(..., ledger=True,
+    dissipation=cohesive_dissipated_energy)``. Zero if the system has no state (``init_state`` not called)."""
+    if fesystem.state is None:
+        return 0.0
+    total = 0.0
+    for name, formulation, connectivity in fesystem._blocks:
+        if not isinstance(formulation, Cohesive2D):
+            continue
+        for conn, st in zip(connectivity, fesystem.state[name]):
+            total += formulation.dissipated_energy(fesystem.mesh.nodes[conn], st, thickness)
+    return total
