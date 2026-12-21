@@ -143,111 +143,26 @@ def run_dcb(fes, mat, info, openings, tol=1e-6, max_iter=40, **kwargs):
     return es, es.expand(Uq), 0.5 * np.asarray(R)
 
 
-DEBUG = False
-
-
-def run_dcb_dissipation(fes, mat, info, du0, d_gamma, max_dissipation, onset=1e-3, tol=1e-6, max_iter=40,
-                        max_steps=2000):
-    """DCB (or any single-load-point interface problem) followed with dissipation-based path following.
-
-    Displacement control with half-opening steps ``du0`` until the dissipated energy exceeds ``onset * d_gamma``,
-    then steps of prescribed dissipated energy ``d_gamma`` (Gutierrez 2004; Verhoosel, Remmers, Gutierrez, de Borst
-    2009): the controlled opening becomes an unknown and the constraint is ``Gamma(u) - Gamma_committed = d_gamma``,
-    solved with Newton on the bordered system. The path can pass limit points and snap-backs of the load-point
-    displacement that displacement control (and the global arc-length norm) cannot. Stops when the dissipated
-    energy reaches ``max_dissipation``. Returns ``(es, U, P, gamma)``: eliminated system, full displacement history,
-    load P per unit width and cumulative dissipated energy per step (including a leading zero state)."""
-    from .elements.cohesive import dissipation_and_gradient
-    fes.add_constraint([(info["top"], 1, 1.0), (info["bottom"], 1, 1.0)])
-    es = fes.eliminate_constraints()
-    q = int(np.flatnonzero(es.independent_dofs == 2 * info["top"] + 1)[0])
-    free = np.array([d for d in range(es.n_dof) if d != q])
-    x = np.zeros(es.n_dof)
-    Us, Ps, Gs = [es.expand(x)], [0.0], [0.0]
-    gamma_tot = 0.0
-    T = es.T.tocsr()
-
-    def residual(xx):
-        F = es.assemble_internal_force(xx, mat)
-        return -F[free], F
-
-    d_cur = d_gamma
-    lam_step = du0
-    n_cut = 0
-
-    def disp_step(x0):
-        xs = x0.copy(); xs[q] += du0
-        for it in range(max_iter):
-            Rr, F = residual(xs)
-            if np.linalg.norm(Rr) < tol:
-                return xs
-            K = es.assemble_tangent_stiffness(xs, mat)
-            xs[free] += np.linalg.solve(K[np.ix_(free, free)], Rr)
-        return None
-
-    def diss_step(x0, dg, lam0):
-        """One dissipation-controlled step from the committed state; None if Newton fails."""
-        xs = x0.copy(); xs[q] += lam0
-        K = es.assemble_tangent_stiffness(xs, mat)
-        try:
-            vq = np.linalg.solve(K[np.ix_(free, free)], -K[free, q])
-        except np.linalg.LinAlgError:
-            return None
-        xs[free] += vq * lam0
-        r0 = None
-        for it in range(max_iter):
-            Rr, F = residual(xs)
-            gam, gfull = dissipation_and_gradient(es.fes, es.expand(xs), mat)
-            gred = T.T @ gfull
-            g = gam - dg
-            rn = np.linalg.norm(Rr)
-            r0 = rn if r0 is None else r0
-            if DEBUG and dg < 2e-3:
-                print('     dg %.2e it %d |R| %.3g g %.3g |gred| %.3g lam %.5f' % (dg, it, rn, g, np.linalg.norm(gred), xs[q]))
-            if not np.isfinite(rn) or rn > 1e4 * max(r0, 1.0) or abs(g) > 1e3 * dg:
-                return None
-            if rn < tol and abs(g) < 1e-8 * dg:
-                return xs
-            K = es.assemble_tangent_stiffness(xs, mat)
-            n = len(free)
-            A = np.zeros((n + 1, n + 1))
-            A[:n, :n] = K[np.ix_(free, free)]
-            A[:n, n] = K[free, q]
-            A[n, :n] = gred[free]
-            A[n, n] = gred[q]
-            try:
-                sol = np.linalg.solve(A, np.concatenate([Rr, [-g]]))
-            except np.linalg.LinAlgError:
-                return None
-            xs[free] += sol[:n]
-            xs[q] += sol[n]
-        return None
-
-    for _ in range(max_steps):
-        if gamma_tot >= max_dissipation:
-            break
-        if gamma_tot < onset * d_gamma:
-            xs = disp_step(x)
-            if xs is None:
-                raise RuntimeError("run_dcb_dissipation: displacement-controlled phase did not converge")
-        else:
-            xs = None
-            while xs is None:
-                xs = diss_step(x, d_cur, lam_step)
-                if xs is None:
-                    d_cur *= 0.5
-                    n_cut += 1
-                    if d_cur < 1e-4 * d_gamma:
-                        raise RuntimeError(f"run_dcb_dissipation: step cut back below 1e-4 d_gamma at Gamma={gamma_tot:.4g}")
-            d_cur = min(d_gamma, d_cur * 1.5)
-        lam_step = xs[q] - x[q]
-        gam, _ = dissipation_and_gradient(es.fes, es.expand(xs), mat)
-        es.commit_all_states(xs, mat)
-        gamma_tot += gam
-        x = xs
-        _, F = residual(x)
-        Us.append(es.expand(x)); Ps.append(0.5 * F[q]); Gs.append(gamma_tot)
-        if DEBUG:
-            print('  step', len(Ps) - 1, 'Gamma %.4f lam %.5f P %.4f d_cur %.4g' % (gamma_tot, x[q], 0.5 * F[q], d_cur))
-    run_dcb_dissipation.n_cutbacks = n_cut
-    return es, np.array(Us), np.array(Ps), np.array(Gs)
+def cohesive_zone_report(fes, block="if", d_lo=0.01, d_hi=0.99):
+    """Measured size of the cohesive (process) zone from the committed states: the interface points with damage in
+    ``(d_lo, d_hi)``. Returns ``{"n_points", "length", "n_elements", "mean_element_length"}`` where ``n_elements`` is
+    the zone length over the mean length of the elements that contain such points (0 if there is no softening
+    point). Turon et al. (2007) recommend at least 3 elements in the zone; the DCB that could not be followed
+    with 2 or fewer elements in the zone was a genuine limit point of the discrete path (see ``dcb_model``)."""
+    xs, lens = [], []
+    for name, formulation, connectivity in fes._blocks:
+        if name != block:
+            continue
+        for conn, st in zip(connectivity, fes.state[name]):
+            if st is None or st.get("pts") is None:
+                continue
+            c = fes.mesh.nodes[conn]
+            le = float(np.linalg.norm(0.5 * (c[1] + c[3]) - 0.5 * (c[0] + c[2])))
+            for i, pst in enumerate(st["pts"]):
+                if d_lo < pst.get("D", 0.0) < d_hi:
+                    xs.append(float(c[i][0])); lens.append(le)
+    if not xs:
+        return {"n_points": 0, "length": 0.0, "n_elements": 0.0, "mean_element_length": 0.0}
+    le = float(np.mean(lens))
+    length = max(xs) - min(xs) + le
+    return {"n_points": len(xs), "length": length, "n_elements": length / le, "mean_element_length": le}
