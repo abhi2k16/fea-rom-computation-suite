@@ -1002,11 +1002,12 @@ Parametric shapes (plates with holes, notches, fillets, L-shapes, ...) producing
 
 ### 📦 `fracture.py`
 
-Fracture parameters from a 2-D linear-elastic finite-element solution (Quad4 or Tri3, plane stress or strain, crack modelled as a slit with distinct face nodes, traction-free faces). Not for 3-D fronts, curved cracks, graded or nonlinear materials or pressurised faces.
+Fracture parameters from a 2-D linear-elastic finite-element solution (Quad4, Quad8, Tri3 or Tri6, plane stress or strain, crack modelled as a slit with distinct face nodes, traction-free faces). Not for 3-D fronts, curved cracks, graded or nonlinear materials or pressurised faces.
 
 - **`fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_strain=False, r_inner, r_outer, face_pressure=None)`** returns a `FractureResult` with `J` (domain J-integral), `K_I` and `K_II` (interaction integral with the unit mode I and mode II Williams fields), `T` (T-stress, interaction integral with the unit point-force field; `biaxiality(a)` gives `T sqrt(pi a) / K_I`), `J_from_K = (K_I^2 + K_II^2)/E'`, `consistency` (relative difference between `J` and `J_from_K`), the ring radii and the number of elements in the domain. `U` is ordered `(ux, uy)` per node; `angle` is the crack direction ahead of the tip; the weight function is 1 inside `r_inner` and falls linearly to 0 at `r_outer`. `face_pressure` (a number or a callable of the local `x1 <= 0`) adds the boundary term for a pressure that opens straight crack faces in the solve that produced `U`.
 - **`crack_face_edges(nodes, elements, tip, angle=0.0)`** returns the free boundary edges lying on the straight crack faces behind the tip and a side flag (+1 upper face, -1 lower); **`crack_face_pressure_load(nodes, elements, tip, pressure, angle=0.0)`** returns the consistent nodal force vector for that pressure. A crack with two tips: load it once (the faces behind either tip are the whole crack).
 - **`fracture_rings(nodes, elements, U, tip, radii, **kwargs)`** evaluates several `(r_inner, r_outer)` pairs; **`ring_spread(results, name="K_I")`** is the relative range over the rings, the practical error indicator.
+- **`to_quadratic_mesh(nodes, elements)`** adds mid-edge nodes to a Quad4 or Tri3 mesh (result: Quad8 or Tri6) and keeps a slit open. `crack_face_edges` then returns `(m, 3)` edges `(a, b, mid)`.
 - **`slit_rectangle_mesh(x0, x1, y0, y1, nx, ny, crack_x, crack_y=None)`** builds a Quad4 rectangle with a straight horizontal slit crack from `crack_x[0]` to `crack_x[1]` (edge crack if an end is on the boundary) and returns `(nodes, elements, tips)`.
 
 <a id="mod-grading-py"></a>

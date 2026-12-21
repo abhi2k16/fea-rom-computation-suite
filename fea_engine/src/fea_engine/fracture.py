@@ -5,7 +5,7 @@ fracture.py -- fracture parameters from a finite-element solution: the domain fo
 interaction integral for the mode I and mode II stress intensity factors (roadmap item 225).
 
 SCOPE (first version). Two-dimensional, small-strain, linear elastic, isotropic; plane stress or plane strain;
-Quad4 and Tri3 meshes; straight crack near the tip; no body force, no thermal strain, traction-free crack faces.
+Quad4, Quad8, Tri3 and Tri6 meshes (`to_quadratic_mesh` adds mid-edge nodes); straight crack near the tip; no body force, no thermal strain, traction-free crack faces.
 The crack must be MODELLED as a slit: nodes on the two faces are distinct (duplicated), otherwise the strain
 across the crack is smeared and the integral is meaningless. Not covered: 3-D fronts, curved cracks, graded or
 nonlinear materials. Pressure on straight crack faces is supported through `face_pressure` (item 239); other
@@ -124,31 +124,82 @@ def _aux_T_fields(r, theta, nu_eff, Ep):
     return sig, du
 
 
-def _element_data(nodes, element, U):
-    """(coords (n, 2), u (n, 2)) for one element."""
-    ids = np.asarray(element, dtype=int)
-    return nodes[ids], U.reshape(-1, 2)[ids]
+_QUAD_EDGES = {4: [(0, 1), (1, 2), (2, 3), (3, 0)], 8: [(0, 1, 4), (1, 2, 5), (2, 3, 6), (3, 0, 7)]}
+_TRI_EDGES = {3: [(0, 1), (1, 2), (2, 0)], 6: [(0, 1, 3), (1, 2, 4), (2, 0, 5)]}
+# six-point rule of degree 4 on the reference triangle (Strang and Fix), weights sum to 1/2
+_A1, _A2 = 0.091576213509771, 0.445948490915965
+_TRI6_PTS = [(_A1, _A1, 0.109951743655322 / 2), (1 - 2 * _A1, _A1, 0.109951743655322 / 2),
+             (_A1, 1 - 2 * _A1, 0.109951743655322 / 2), (_A2, _A2, 0.223381589678011 / 2),
+             (1 - 2 * _A2, _A2, 0.223381589678011 / 2), (_A2, 1 - 2 * _A2, 0.223381589678011 / 2)]
+
+
+def _quad8_shape(xi, eta):
+    """Serendipity 8-node shape functions and natural derivatives (corner nodes 0-3, mid-edge nodes 4-7, the
+    ordering of `Quad8PlaneStress`)."""
+    xs = np.array([-1.0, 1.0, 1.0, -1.0, 0.0, 1.0, 0.0, -1.0])
+    es = np.array([-1.0, -1.0, 1.0, 1.0, -1.0, 0.0, 1.0, 0.0])
+    N, dxi, deta = np.zeros(8), np.zeros(8), np.zeros(8)
+    for i in range(8):
+        xii, etai = xs[i], es[i]
+        if xii != 0.0 and etai != 0.0:
+            a, b = xi * xii, eta * etai
+            N[i] = 0.25 * (1 + a) * (1 + b) * (a + b - 1)
+            dxi[i] = 0.25 * xii * (1 + b) * (2 * a + b)
+            deta[i] = 0.25 * etai * (1 + a) * (a + 2 * b)
+        elif xii == 0.0:
+            N[i] = 0.5 * (1 - xi ** 2) * (1 + eta * etai)
+            dxi[i] = -xi * (1 + eta * etai)
+            deta[i] = 0.5 * (1 - xi ** 2) * etai
+        else:
+            N[i] = 0.5 * (1 + xi * xii) * (1 - eta ** 2)
+            dxi[i] = 0.5 * xii * (1 - eta ** 2)
+            deta[i] = -eta * (1 + xi * xii)
+    return N, np.vstack([dxi, deta])
+
+
+def _tri6_shape(xi, eta):
+    """Quadratic triangle shape functions: corners 0-2, mid-edge nodes 3 (0-1), 4 (1-2), 5 (2-0)."""
+    L = np.array([1 - xi - eta, xi, eta])
+    dL = np.array([[-1.0, 1.0, 0.0], [-1.0, 0.0, 1.0]])
+    N = np.zeros(6)
+    dN = np.zeros((2, 6))
+    for i in range(3):
+        N[i] = L[i] * (2 * L[i] - 1)
+        dN[:, i] = (4 * L[i] - 1) * dL[:, i]
+    for k, (a, b) in enumerate([(0, 1), (1, 2), (2, 0)]):
+        N[3 + k] = 4 * L[a] * L[b]
+        dN[:, 3 + k] = 4 * (dL[:, a] * L[b] + L[a] * dL[:, b])
+    return N, dN
 
 
 def _gauss_points(coords):
-    """Isoparametric Gauss points of a Quad4 or Tri3: (shape derivatives dN/dx (n_pt, 2, nn), N (n_pt, nn),
-    weights*detJ (n_pt,), physical points (n_pt, 2))."""
+    """Isoparametric Gauss points of a Quad4, Quad8, Tri3 or Tri6: (shape derivatives dN/dx (n_pt, 2, nn),
+    N (n_pt, nn), weights*detJ (n_pt,), physical points (n_pt, 2))."""
     nn = len(coords)
     out_dN, out_N, out_w, out_x = [], [], [], []
     if nn == 4:
         pts = [(a, b, wa * wb) for a, wa in zip(*_GAUSS_2) for b, wb in zip(*_GAUSS_2)]
+    elif nn == 8:
+        g3, w3 = np.polynomial.legendre.leggauss(3)
+        pts = [(a, b, wa * wb) for a, wa in zip(g3, w3) for b, wb in zip(g3, w3)]
     elif nn == 3:
         pts = [(p[0], p[1], 1.0 / 6.0) for p in _TRI_PTS]
+    elif nn == 6:
+        pts = list(_TRI6_PTS)
     else:
-        raise ValueError("only Quad4 and Tri3 elements are supported")
+        raise ValueError("only Quad4, Quad8, Tri3 and Tri6 elements are supported")
     for xi, eta, w in pts:
         if nn == 4:
             N = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
             dnat = 0.25 * np.array([[-(1 - eta), (1 - eta), (1 + eta), -(1 + eta)],
                                     [-(1 - xi), -(1 + xi), (1 + xi), (1 - xi)]])
-        else:
+        elif nn == 8:
+            N, dnat = _quad8_shape(xi, eta)
+        elif nn == 3:
             N = np.array([1 - xi - eta, xi, eta])
             dnat = np.array([[-1.0, 1.0, 0.0], [-1.0, 0.0, 1.0]])
+        else:
+            N, dnat = _tri6_shape(xi, eta)
         J = dnat @ coords
         detJ = np.linalg.det(J)
         if detJ <= 0:
@@ -160,24 +211,51 @@ def _gauss_points(coords):
     return np.array(out_dN), np.array(out_N), np.array(out_w), np.array(out_x)
 
 
-def _boundary_edges(elements):
-    """Edges that belong to exactly one element, as (n, 2) node pairs."""
+def to_quadratic_mesh(nodes, elements):
+    """Add mid-edge nodes to a Quad4 or Tri3 mesh: returns (nodes, elements) of Quad8 or Tri6 elements. Edges are
+    keyed by their end nodes, so a slit stays open (the two faces keep distinct nodes and distinct mid nodes)."""
+    nodes = np.asarray(nodes, float)
     elements = np.asarray(elements, dtype=int)
-    local = [(0, 1), (1, 2), (2, 0)] if elements.shape[1] == 3 else [(0, 1), (1, 2), (2, 3), (3, 0)]
-    count = {}
+    local = _QUAD_EDGES[4] if elements.shape[1] == 4 else _TRI_EDGES[3]
+    new_nodes, mid, out = [nodes], {}, []
+    count = len(nodes)
     for el in elements:
+        row = list(el)
         for a, b in local:
             key = (min(el[a], el[b]), max(el[a], el[b]))
+            if key not in mid:
+                mid[key] = count
+                new_nodes.append(0.5 * (nodes[el[a]] + nodes[el[b]])[None, :])
+                count += 1
+            row.append(mid[key])
+        out.append(row)
+    return np.vstack(new_nodes), np.array(out, dtype=int)
+
+
+def _boundary_edges(elements):
+    """Free edges (belonging to exactly one element): (n, 2) corner pairs for linear elements, (n, 3) = (a, b, mid)
+    for quadratic ones."""
+    elements = np.asarray(elements, dtype=int)
+    nn = elements.shape[1]
+    local = (_QUAD_EDGES if nn in (4, 8) else _TRI_EDGES)[nn]
+    count, store = {}, {}
+    for el in elements:
+        for edge in local:
+            a, b = el[edge[0]], el[edge[1]]
+            key = (min(a, b), max(a, b))
             count[key] = count.get(key, 0) + 1
-    return np.array([k for k, v in count.items() if v == 1], dtype=int).reshape(-1, 2)
+            store[key] = [a, b] + ([el[edge[2]]] if len(edge) == 3 else [])
+    rows = [store[k] for k, v in count.items() if v == 1]
+    return np.array(rows, dtype=int).reshape(-1, 3 if nn in (6, 8) else 2)
 
 
 def crack_face_edges(nodes, elements, tip, angle=0.0, tol=None):
     """Element edges lying on the (straight) crack faces behind the tip.
 
-    An edge qualifies if it is a free boundary edge and both its nodes lie on the crack line through `tip` with
-    direction `angle`, behind the tip. Returns (edges (m, 2), side (m,)): side = +1 when the body lies on the local
-    +x2 side of the edge (upper face, polar angle +pi), -1 for the lower face."""
+    An edge qualifies if it is a free boundary edge and both its end nodes lie on the crack line through `tip` with
+    direction `angle`, behind the tip. Returns (edges, side): edges is (m, 2) for linear elements and (m, 3) =
+    (a, b, mid) for quadratic ones; side = +1 when the body lies on the local +x2 side of the edge (upper face,
+    polar angle +pi), -1 for the lower face."""
     nodes = np.asarray(nodes, float)
     tip = np.asarray(tip, float)
     ca, sa = np.cos(angle), np.sin(angle)
@@ -188,57 +266,73 @@ def crack_face_edges(nodes, elements, tip, angle=0.0, tol=None):
     edges = _boundary_edges(elements)
     elements = np.asarray(elements, dtype=int)
     keep, side = [], []
-    for a, b in edges:
+    for row in edges:
+        a, b = row[0], row[1]
         if abs(x2[a]) <= tol and abs(x2[b]) <= tol and x1[a] <= tol and x1[b] <= tol and abs(x1[a] - x1[b]) > tol:
+            if len(row) == 3 and abs(x1[row[2]] - 0.5 * (x1[a] + x1[b])) > 1e-6 * abs(x1[a] - x1[b]):
+                raise ValueError("crack-face edge with a mid node away from the middle (quarter-point or curved) "
+                                 "is not supported")
             owner = elements[(elements == a).any(axis=1) & (elements == b).any(axis=1)][0]
-            keep.append((a, b))
+            keep.append(row)
             side.append(1.0 if (x2[owner].mean() > 0) else -1.0)
-    return np.array(keep, dtype=int).reshape(-1, 2), np.array(side)
+    return np.array(keep, dtype=int).reshape(-1, edges.shape[1]), np.array(side)
 
 
 def _face_pressure_value(pressure, x1):
     return pressure(x1) if callable(pressure) else pressure * np.ones_like(x1)
 
 
+def _edge_shape(n_nodes, xi):
+    """Shape functions and d/dxi on the edge (xi = -1 at node a, +1 at node b, mid node last)."""
+    if n_nodes == 2:
+        return np.array([(1 - xi) / 2, (1 + xi) / 2]), np.array([-0.5, 0.5])
+    return (np.array([xi * (xi - 1) / 2, xi * (xi + 1) / 2, 1 - xi ** 2]),
+            np.array([xi - 0.5, xi + 0.5, -2 * xi]))
+
+
 def crack_face_pressure_load(nodes, elements, tip, pressure, angle=0.0, tol=None):
     """Consistent nodal force vector (2 n_nodes) for a pressure that opens the crack faces behind `tip`.
 
     `pressure` is a number or a callable of the local coordinate x1 (<= 0 behind the tip). Use it as the load of the
-    solve whose result is passed to `fracture_parameters(..., face_pressure=...)`."""
+    solve whose result is passed to `fracture_parameters(..., face_pressure=...)`. Works for linear and quadratic
+    elements (the mid node of a quadratic edge takes its consistent share)."""
     nodes = np.asarray(nodes, float)
+    tip = np.asarray(tip, float)
     ca, sa = np.cos(angle), np.sin(angle)
     edges, side = crack_face_edges(nodes, elements, tip, angle, tol)
     f = np.zeros(2 * len(nodes))
     e2 = np.array([-sa, ca])
-    gp, gw = _GAUSS_2
-    for (a, b), sd in zip(edges, side):
+    gp, gw = np.polynomial.legendre.leggauss(4)
+    for row, sd in zip(edges, side):
+        a, b = row[0], row[1]
         length = np.linalg.norm(nodes[b] - nodes[a])
         for g, w in zip(gp, gw):
-            xi = 0.5 * (1 + g)
-            x1 = ((1 - xi) * (nodes[a] - tip) + xi * (nodes[b] - tip)) @ [ca, sa]
+            N, _ = _edge_shape(len(row), g)
+            x1 = float((N[0] * (nodes[a] - tip) + N[1] * (nodes[b] - tip) + (N[2] * (nodes[row[2]] - tip) if len(row) == 3 else 0.0)) @ [ca, sa])
             p = float(_face_pressure_value(pressure, np.array([x1]))[0])
             force = p * sd * e2 * (w * length / 2.0)           # traction on the body: +p e2 on the upper face
-            f[2 * a:2 * a + 2] += (1 - xi) * force
-            f[2 * b:2 * b + 2] += xi * force
+            for k, node in enumerate(row):
+                f[2 * node:2 * node + 2] += N[k] * force
     return f
 
 
 def _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, pressure, tol=None):
     """Boundary terms (J_face, I_face_mode_I, I_face_mode_II) for a pressure on straight crack faces.
 
-    The FE displacement is linear along an edge, so the J term has a constant integrand derivative and needs a
-    low-order rule. The auxiliary term behaves like r^(-1/2) at the tip: on the edge that touches the tip it is
-    integrated after the substitution r = r_far tau^2, which removes the singularity; other edges use 8 Gauss points."""
+    The displacement is polynomial along an edge (linear or quadratic), so the J term needs only a low-order rule.
+    The auxiliary term behaves like r^(-1/2) at the tip: on the edge that touches the tip it is integrated after the
+    substitution r = r_far tau^2, which removes the singularity; other edges use 8 Gauss points."""
     edges, side = crack_face_edges(nodes, elements, tip, angle, tol)
     J_f, I1_f, I2_f = 0.0, 0.0, 0.0
     gp, gw = np.polynomial.legendre.leggauss(8)
     scale = float(np.ptp(nodes, axis=0).max())
-    for (a, b), sd in zip(edges, side):
-        if q[a] <= 0 and q[b] <= 0:
+    for row, sd in zip(edges, side):
+        a, b = row[0], row[1]
+        if all(q[k] <= 0 for k in row):
             continue
         xa, xb = (nodes[a] - tip) @ R[:, 0], (nodes[b] - tip) @ R[:, 0]
-        ua, ub = R.T @ Uxy[a], R.T @ Uxy[b]
-        du1 = (ub - ua) / (xb - xa)                             # (u1,1, u2,1) along the face
+        ul = np.array([R.T @ Uxy[k] for k in row])             # local displacements of the edge nodes
+        ql = np.array([q[k] for k in row])
         t2 = sd                                                 # t = -p n_out = (0, p * side)
         at_tip = min(abs(xa), abs(xb)) <= 1e-9 * scale
         for g, w in zip(gp, gw):
@@ -247,14 +341,14 @@ def _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, pressure, tol
                 far_is_a = abs(xa) > abs(xb)
                 x_far = xa if far_is_a else xb
                 x1 = x_far * tau ** 2                           # r = r_far tau^2, tip at tau = 0
-                dx = abs(x_far) * 2.0 * tau * 0.5 * w           # |dx1| = 2 r_far tau dtau
-                t_ratio = x1 / (xa if far_is_a else xb)
-                q_near, q_far = (q[b], q[a]) if far_is_a else (q[a], q[b])
-                qg = q_near + (q_far - q_near) * t_ratio
+                dx = abs(x_far) * 2.0 * tau * 0.5 * w
             else:
                 x1 = (1 - tau) * xa + tau * xb
                 dx = abs(xb - xa) * 0.5 * w
-                qg = (1 - tau) * q[a] + tau * q[b]
+            xi = (2.0 * x1 - (xa + xb)) / (xb - xa)             # affine edge: xi = -1 at a, +1 at b
+            N, dN = _edge_shape(len(row), xi)
+            qg = float(N @ ql)
+            du1 = (dN @ ul) / ((xb - xa) / 2.0)                 # (u1,1, u2,1) along the face
             p = float(_face_pressure_value(pressure, np.array([x1]))[0])
             J_f += dx * qg * p * t2 * du1[1]
             aux = _aux_fields(np.array([max(-x1, 1e-300)]), np.array([sd * np.pi]), kappa, mu)
@@ -270,7 +364,7 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     Parameters
     ----------
     nodes : (n_nodes, 2) coordinates. The crack is a slit: nodes on its two faces are distinct.
-    elements : (n_elem, 3 or 4) connectivity, counter-clockwise (Tri3 or Quad4; one type per call).
+    elements : (n_elem, 3 or 4) connectivity, counter-clockwise (Tri3, Tri6, Quad4 or Quad8; one type per call; mid-edge nodes last, as in the package's own elements).
     U : (2 n_nodes,) displacements ordered (ux, uy) per node.
     tip : (2,) crack-tip coordinates. angle : crack direction at the tip (radians from +x, pointing AHEAD of the tip).
     E, nu, plane_strain : isotropic elastic constants and the plane condition used in the solve.

@@ -6,9 +6,9 @@ import pytest
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
-from fea_engine.elements.solids import Quad4PlaneStress
+from fea_engine.elements.solids import Quad4PlaneStress, Quad8PlaneStress, Tri6PlaneStress
 from fea_engine.fracture import (_aux_fields, _elastic_constants, crack_face_edges, crack_face_pressure_load,
-                                 fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh)
+                                 fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, to_quadratic_mesh)
 
 E0, NU = 1000.0, 0.3
 
@@ -108,27 +108,40 @@ def test_bad_inputs():
         fracture_parameters(nodes, elements[:, :2], U, tip, E=E0, nu=NU, r_inner=0.1, r_outer=0.3)
 
 
-def _solve_plate(W, H, a, nx, ny, sigma, plane_strain=False, face_pressure=0.0):
-    """Centre-cracked plate x in [-W/2, W/2], y in [-H/2, H/2], crack length 2a, uniform end traction sigma."""
+def _solve_plate(W, H, a, nx, ny, sigma, plane_strain=False, face_pressure=0.0, kind="quad4"):
+    """Centre-cracked plate x in [-W/2, W/2], y in [-H/2, H/2], crack length 2a, uniform end traction sigma.
+    kind: "quad4", "quad8" or "tri6" (the last two use `to_quadratic_mesh`)."""
     nodes, elements, tips = slit_rectangle_mesh(-W / 2, W / 2, -H / 2, H / 2, nx, ny, (-a, a))
+    if kind == "tri6":
+        elements = np.vstack([elements[:, [0, 1, 2]], elements[:, [0, 2, 3]]])
+    if kind in ("quad8", "tri6"):
+        nodes, elements = to_quadratic_mesh(nodes, elements)
+    el = {"quad4": Quad4PlaneStress, "quad8": Quad8PlaneStress, "tri6": Tri6PlaneStress}[kind]()
     Ep, kappa, D, mu = _elastic_constants(E0, NU, plane_strain)
-    el = Quad4PlaneStress()
     n = len(nodes)
+    nn = elements.shape[1]
     rows, cols, vals = [], [], []
     for conn in elements:
         ke = el.stiffness(nodes[conn], D, 1.0)
         dofs = np.array([[2 * i, 2 * i + 1] for i in conn]).ravel()
-        rows.append(np.repeat(dofs, 8)); cols.append(np.tile(dofs, 8)); vals.append(ke.ravel())
+        rows.append(np.repeat(dofs, 2 * nn)); cols.append(np.tile(dofs, 2 * nn)); vals.append(ke.ravel())
     K = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(2 * n, 2 * n))
     f = np.zeros(2 * n)
     top = np.flatnonzero(np.isclose(nodes[:, 1], H / 2))
     bot = np.flatnonzero(np.isclose(nodes[:, 1], -H / 2))
     for ids, sgn in ((top, 1.0), (bot, -1.0)):
         ids = ids[np.argsort(nodes[ids, 0])]
-        for a_, b_ in zip(ids[:-1], ids[1:]):
-            le = abs(nodes[b_, 0] - nodes[a_, 0])
-            f[2 * a_ + 1] += sgn * sigma * le / 2
-            f[2 * b_ + 1] += sgn * sigma * le / 2
+        if nn in (3, 4):
+            for a_, b_ in zip(ids[:-1], ids[1:]):
+                le = abs(nodes[b_, 0] - nodes[a_, 0])
+                f[2 * a_ + 1] += sgn * sigma * le / 2
+                f[2 * b_ + 1] += sgn * sigma * le / 2
+        else:                                                 # corner, mid, corner triplets: L/6, 4L/6, L/6
+            for k in range(0, len(ids) - 2, 2):
+                a_, m_, b_ = ids[k:k + 3]
+                le = abs(nodes[b_, 0] - nodes[a_, 0])
+                for node, wgt in ((a_, 1 / 6), (m_, 4 / 6), (b_, 1 / 6)):
+                    f[2 * node + 1] += sgn * sigma * le * wgt
     if face_pressure:        # the faces behind the right tip (angle 0) are the whole crack: load them once
         f += crack_face_pressure_load(nodes, elements, max(tips), face_pressure, angle=0.0)
     fixed = [2 * bot[np.argmin(nodes[bot, 0])], 2 * bot[np.argmin(nodes[bot, 0])] + 1, 2 * bot[np.argmax(nodes[bot, 0])] + 1]
@@ -265,3 +278,72 @@ def test_t_stress_small_crack_approaches_infinite_plate_value():
     h = W / 80
     res = fracture_rings(nodes, elements, U, np.array(max(tips)), [(2 * h, 5 * h), (3 * h, 7 * h)], E=E0, nu=NU)
     assert -1.08 < np.mean([r.T for r in res]) < -0.98                   # measured -1.028 (2a/W = 0.2)
+
+
+def _side_flags(nodes, elements):
+    upper = np.ones(len(nodes), bool)
+    for e in elements:
+        cy = nodes[e, 1].mean()
+        for k in e:
+            if abs(nodes[k, 1]) < 1e-12 and nodes[k, 0] < -1e-12:
+                upper[k] = cy > 0
+    return upper
+
+
+@pytest.mark.parametrize("kind", ["quad8", "tri6"])
+def test_quadratic_elements_exact_field_with_t(kind):
+    KI, KII, Tv = 3.0, 1.0, 5.0
+    nodes, elements, tips = slit_rectangle_mesh(-1, 1, -1, 1, 20, 20, (-1.0, 0.0))
+    if kind == "tri6":
+        elements = np.vstack([elements[:, [0, 1, 2]], elements[:, [0, 2, 3]]])
+    nodes, elements = to_quadratic_mesh(nodes, elements)
+    Ep, kappa, D, mu = _elastic_constants(E0, NU, False)
+    tip = np.array(tips[0])
+    U = _williams(nodes, tip, 0.0, KI, KII, kappa, mu, _side_flags(nodes, elements))
+    uni = np.stack([Tv / Ep * nodes[:, 0], -NU * Tv / Ep * nodes[:, 1]], axis=1).ravel()
+    res = fracture_parameters(nodes, elements, U + uni, tip, E=E0, nu=NU, r_inner=0.2, r_outer=0.6)
+    assert res.K_I == pytest.approx(KI, rel=1e-3) and res.K_II == pytest.approx(KII, rel=1e-3)
+    assert res.T == pytest.approx(Tv, rel=1e-3)
+    assert res.consistency < 5e-3
+
+
+def test_to_quadratic_mesh_keeps_the_slit_open_and_counts_nodes():
+    nodes, elements, tips = slit_rectangle_mesh(-1, 1, -1, 1, 6, 6, (-1.0, 0.0))
+    qn, qe = to_quadratic_mesh(nodes, elements)
+    assert qe.shape == (36, 8)
+    n_edges = 2 * 6 * 7 + 4 * 6                                # shared edges once; the open slit adds its own edges
+    assert len(qn) == len(nodes) + (36 * 4 + n_edges_free(qe[:, :4])) // 2
+    tn, te = to_quadratic_mesh(nodes, np.vstack([elements[:, [0, 1, 2]], elements[:, [0, 2, 3]]]))
+    assert te.shape[1] == 6
+    up, lo = crack_face_edges(qn, qe, np.array(tips[0]))[0], None
+    assert up.shape[1] == 3
+
+
+def n_edges_free(quads):
+    """Number of free (boundary) edges of a Quad4 connectivity, used to count the quadratic mesh's mid nodes."""
+    from fea_engine.fracture import _boundary_edges
+    return len(_boundary_edges(quads))
+
+
+def test_quad8_centre_cracked_plate_is_accurate_on_a_coarser_mesh():
+    W, H, a = 2.0, 6.0, 0.4
+    nodes, elements, U, tips = _solve_plate(W, H, a, 20, 60, 1.0, kind="quad8")
+    res = fracture_rings(nodes, elements, U, np.array(max(tips)), [(0.1, 0.3), (0.15, 0.4)], E=E0, nu=NU)
+    reference = 1.2300                                         # Quad4, 40 x 120 (measured above)
+    assert np.mean([r.K_I for r in res]) == pytest.approx(reference, rel=0.005)
+    assert ring_spread(res) < 0.01
+    assert np.mean([r.T for r in res]) == pytest.approx(-1.133, abs=0.02)
+
+
+@pytest.mark.parametrize("kind", ["quad8", "tri6"])
+def test_quadratic_face_pressure_identity(kind):
+    W, H, a, sigma = 2.0, 6.0, 0.4, 1.0
+    n1, e1, u1, t1 = _solve_plate(W, H, a, 20, 60, sigma, kind=kind)
+    n2, e2, u2, t2 = _solve_plate(W, H, a, 20, 60, 0.0, face_pressure=sigma, kind=kind)
+    tip = np.array(max(t1))
+    kw = dict(E=E0, nu=NU, r_inner=0.1, r_outer=0.3)
+    remote = fracture_parameters(n1, e1, u1, tip, **kw)
+    press = fracture_parameters(n2, e2, u2, tip, face_pressure=sigma, **kw)
+    assert press.K_I == pytest.approx(remote.K_I, rel=1e-3)
+    assert press.J == pytest.approx(remote.J, rel=1e-3)
+    assert press.T == pytest.approx(remote.T, rel=3e-3)       # the 1/r auxiliary field needs a finer mesh than K does
