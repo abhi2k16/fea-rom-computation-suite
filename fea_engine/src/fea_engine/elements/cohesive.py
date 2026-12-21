@@ -94,7 +94,7 @@ class Cohesive2D(Element):
         return state["pts"]
 
     # ---- response ---------------------------------------------------------------------------------------------
-    def _traction_points(self, elem_coords, u_elem, mat, state):
+    def _traction_points(self, elem_coords, u_elem, mat, state, commit=False):
         law = self._law(mat)
         pstate = self._point_states(law, state)
         R, L = self._frame(elem_coords, u_elem)
@@ -103,7 +103,10 @@ class Cohesive2D(Element):
         for i, (s, w) in enumerate(zip(s_pts, w_pts)):
             J = self._jump_operator(s)
             delta = R @ (J @ np.asarray(u_elem, dtype=float))
-            T, st = law.traction(delta, pstate[i])
+            if commit and getattr(law, "supports_commit", False):
+                T, st = law.traction(delta, pstate[i], commit=True)
+            else:
+                T, st = law.traction(delta, pstate[i])
             out.append((s, w, J, delta, T, st))
         return R, L, out
 
@@ -139,7 +142,7 @@ class Cohesive2D(Element):
         return K
 
     def commit_state(self, elem_coords, u_elem, mat, state, thickness=1.0):
-        _, _, pts = self._traction_points(elem_coords, u_elem, mat, state)
+        _, _, pts = self._traction_points(elem_coords, u_elem, mat, state, commit=True)
         return {"pts": [p[5] for p in pts]}
 
     def stiffness(self, elem_coords, mat, thickness=1.0, **kwargs):

@@ -90,6 +90,10 @@ class BilinearCohesiveLaw(CohesiveLaw):
         and trades a small shift of the peak load and of the dissipation (which converges back as ``Dv`` relaxes).
     smoothing : C1 rounding of the damage onset (0 disables; try 0.3-1): removes the tangent jump at the onset that
         makes Newton cycle in softening interfaces, rate independent (item 228).
+    irreversibility_smoothing : width ``eps`` of a C1 smooth maximum (in units of the pure-normal onset separation) for
+        the loading/unloading switch inside the equilibrium iterations; the committed state keeps the sharp
+        maximum, so there is no creep. Removes the tangent jump between the stiff unloading branch and the
+        softening branch that the committed opening sits on at the start of every step (item 228).
     closure_width : width ``w`` of a C1 smoothing of the unilateral closure kink at ``delta_n = 0`` (0 = the sharp
         switch). Damaged points keep a penalty in compression (``K D p(dn)``, ``p`` the ramp); without it the
         tangent jumps from ~0 to K when a failed point closes and Newton can cycle (item 228).
@@ -105,7 +109,7 @@ class BilinearCohesiveLaw(CohesiveLaw):
     """
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
-                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01, smoothing=0.0, closure_width=0.0):
+                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01, smoothing=0.0, closure_width=0.0, irreversibility_smoothing=0.0):
         if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
             raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
         if onset not in ("quadratic", "max_stress"):
@@ -128,6 +132,9 @@ class BilinearCohesiveLaw(CohesiveLaw):
         if closure_width < 0.0:
             raise ValueError("closure_width must be non-negative")
         self.closure_width = float(closure_width)
+        if irreversibility_smoothing < 0.0:
+            raise ValueError("irreversibility_smoothing must be non-negative")
+        self.irr_eps = float(irreversibility_smoothing) * self.t_n / self.K
         self.tangent_mode = tangent_mode
         self.tangent_floor = float(tangent_floor)
         self.penalty_stiffness = self.K
@@ -199,12 +206,20 @@ class BilinearCohesiveLaw(CohesiveLaw):
             return np.inf if abs(ds) > 0.0 else 0.0
         return abs(ds) / dn_pos
 
-    def traction(self, delta, state):
+    supports_commit = True
+
+    def traction(self, delta, state, commit=False):
         ds, dn = float(delta[0]), float(delta[1])
         dn_pos = max(dn, 0.0)
         d_m = np.hypot(ds, dn_pos)
         d_max_old = state["d_max"]
         d_max = max(d_max_old, d_m)
+        d_track = d_max
+        if self.irr_eps > 0.0 and not commit and d_max_old > 0.0:
+            # smooth maximum (C1 loading/unloading switch): d_max_old + g(d_m - d_max_old),
+            # g(x) = (x + sqrt(x^2 + eps^2)) / 2; the committed state keeps the sharp maximum
+            x = d_m - d_max_old
+            d_max = d_max_old + 0.5 * (x + np.sqrt(x * x + self.irr_eps ** 2))
         D_old = state["D"]
         D = D_old
         if d_max > 0.0:
@@ -235,7 +250,7 @@ class BilinearCohesiveLaw(CohesiveLaw):
         # dissipated energy: work increment minus change of recoverable (secant) energy
         work = 0.5 * float((state["T"] + T) @ (dl - state["delta"]))
         rec = 0.5 * float(T @ dl) - 0.5 * float(state["T"] @ state["delta"])
-        new = {"d_max": d_max, "D": D, "Dv": Dv, "G": state["G"] + (work - rec), "T": T, "delta": dl}
+        new = {"d_max": d_track if commit else d_max, "D": D, "Dv": Dv, "G": state["G"] + (work - rec), "T": T, "delta": dl}
         return T, new
 
 
