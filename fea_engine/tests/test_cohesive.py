@@ -366,10 +366,40 @@ def test_dcb_peak_load_against_fe_compliance_method():
     assert C0 == pytest.approx(dl.dcb_compliance(25.0, 135000.0, 1.5), rel=0.06)      # FE vs beam theory
     P_lefm = np.sqrt(2.0 * 0.28 / ((Cp - Cm) / (2.0 * he)))
     assert P_lefm == pytest.approx(dl.dcb_critical_load(0.28, 25.0, 135000.0, 1.5), rel=0.06)
-    fes, mat, info = dl.dcb_model(n_x=nx, n_y=2, viscosity=0.3)
-    es, U, P = dl.run_dcb(fes, mat, info, np.linspace(0.0, 1.8, 91)[1:])
-    assert 0.95 * P_lefm < P.max() < 1.2 * P_lefm          # measured: +12 % (6 elements per cohesive zone, viscous lag)
-    assert P[-1] > 0.85 * P_lefm                           # the crack propagates at nearly constant load
+    fes, mat, info = dl.dcb_model(n_x=nx, n_y=2, robust=True)
+    es, U, P = dl.run_dcb(fes, mat, info, np.linspace(0.0, 1.6, 81)[1:], max_iter=150)
+    assert 0.95 * P_lefm < P.max() < 1.12 * P_lefm        # measured +5.9 % (six elements per cohesive zone)
+    assert P[-1] > 0.8 * P_lefm                           # the crack propagates at nearly constant, slowly falling load
+
+
+def test_smoothed_law_properties():
+    """The item-228 smoothings keep G_c, make the traction curve C1 at the onset and the closure, and do not
+    creep (the committed state keeps the sharp maximum)."""
+    base = BilinearCohesiveLaw(**KW)
+    law = BilinearCohesiveLaw(**KW, smoothing=0.5, closure_width=3e-4, irreversibility_smoothing=0.05)
+    assert energy_check(law, "I", n_steps=20000)[0] == pytest.approx(0.5, rel=2e-3)
+    _, c0 = energy_check(base, "I")
+    _, c1 = energy_check(law, "I")
+    assert 0.97 * c0[:, 1].max() < c1[:, 1].max() <= c0[:, 1].max()           # peak lowered by a few per cent
+    d0 = 30.0 / 1e5
+    slopes = []
+    for h in (1e-3 * d0, -1e-3 * d0):                                           # tangent continuous across the old kink
+        st = law.init_state()
+        slopes.append(law.tangent(np.array([0.0, d0 + h]), st)[1, 1])
+    assert slopes[0] == pytest.approx(slopes[1], rel=0.02)
+    st = law.init_state()
+    _, st = law.traction(np.array([0.0, 1e-3]), st, commit=True)
+    dm = st["d_max"]
+    for _ in range(5):                                                         # hold the opening: no creep
+        _, st = law.traction(np.array([0.0, 1e-3]), st, commit=True)
+    assert st["d_max"] == dm
+    # closure: continuous slope through delta_n = 0 on a damaged point
+    _, sd = law.traction(np.array([0.0, 3e-3]), law.init_state(), commit=True)
+    k = [law.tangent(np.array([0.0, x]), sd)[1, 1] for x in (1e-9, -1e-9)]
+    assert k[0] == pytest.approx(k[1], rel=1e-3, abs=1e-2)
+    for kw in ({"smoothing": 1.0}, {"closure_width": -1.0}, {"irreversibility_smoothing": -1.0}):
+        with pytest.raises(ValueError):
+            BilinearCohesiveLaw(**KW, **kw)
 
 
 def test_viscosity_and_tangent_mode_options():

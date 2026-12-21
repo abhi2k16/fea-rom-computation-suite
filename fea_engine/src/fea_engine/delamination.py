@@ -82,14 +82,22 @@ def _two_arm_mesh(length, h, a0, n_x, n_y):
 
 
 def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G_Ic=0.28, t_n=60.0, K=1e6,
-              law=None, residual_stiffness=1e-8, viscosity=0.0, unit_load=False):
+              law=None, residual_stiffness=1e-8, viscosity=0.0, unit_load=False, robust=False):
     """DCB: arms clamped at x = length; the pre-crack-face nodes at x = 0 are the loaded nodes: ``unit_load=True`` applies equal and opposite unit
     loads there (arc-length / load control), otherwise use ``run_dcb`` (opening control). Returns ``(fes, mat, info)`` with
+    ``robust=True`` selects the law preset of item 228: C1 onset rounding (``smoothing=0.5``), C1 closure
+    (``closure_width = 3 t_n / K``), smooth loading/unloading switch (``irreversibility_smoothing=0.05``) and a
+    small viscosity 0.05; without it the plain law's Newton iteration cycles at the damage onset. Returns
     ``info = {"top": node, "bottom": node, "law": law, "a0": a0, "h": h, "E": E}``."""
     from .materials.cohesive_laws import BilinearCohesiveLaw
     nodes, lo, up, iface, idx_lo, idx_up = _two_arm_mesh(length, h, a0, n_x, n_y)
     if law is None:
-        law = BilinearCohesiveLaw(K=K, t_n=t_n, t_s=t_n, G_Ic=G_Ic, G_IIc=G_Ic, residual_stiffness=residual_stiffness, viscosity=viscosity)
+        extra = {}
+        if robust:                                   # the item-228 preset that completes the DCB (see run_dcb)
+            extra = dict(smoothing=0.5, closure_width=3.0 * t_n / K, irreversibility_smoothing=0.05)
+            viscosity = viscosity if viscosity > 0.0 else 0.05
+        law = BilinearCohesiveLaw(K=K, t_n=t_n, t_s=t_n, G_Ic=G_Ic, G_IIc=G_Ic, residual_stiffness=residual_stiffness,
+                                  viscosity=viscosity, **extra)
     mesh = MultiBlockMesh(nodes=nodes, blocks={"lo": lo, "up": up, "if": iface}, dim=2)
     fes = FESystem(mesh, {"lo": Quad4PlaneStressTL(), "up": Quad4PlaneStressTL(), "if": Cohesive2D()}, sparse=False)
     clamp = [idx_lo[n_x, j] for j in range(n_y + 1)] + [idx_up[n_x, j] for j in range(n_y + 1)]

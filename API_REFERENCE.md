@@ -672,7 +672,7 @@ Traction-separation laws `traction(delta, state) -> (T, trial_state)`, `tangent(
 
 - **`BilinearCohesiveLaw(K, t_n, t_s, G_Ic, G_IIc, onset="quadratic"|"max_stress", propagation="bk"|"power", eta=1, alpha=1)`**: linear softening, `D = d_f (d_max - d_0) / (d_max (d_f - d_0))`, irreversible, penalty spring in compression. Raises when `t^2/(2K) >= G_c` (snap-back).
 - **`ExponentialCohesiveLaw(t_max, d_c, beta=1, K_c=None)`**: `T = t_max (d/d_c) exp(1 - d/d_c)`, secant unloading, `G_c = e t_max d_c`.
-- `BilinearCohesiveLaw` also takes `residual_stiffness` (fraction of K kept after failure), `viscosity` (damage relaxes toward the rate-independent value, `r = 1/(1+viscosity)` per committed step; it made the DCB converge but shifts the peak load) and `tangent_mode` (`consistent`, `secant`, `adaptive`, `clipped` with `tangent_floor`). Its state tracks dissipated energy `G`.
+- `BilinearCohesiveLaw` also takes `residual_stiffness` (fraction of K kept after failure), `viscosity` (damage relaxes toward the rate-independent value, `r = 1/(1+viscosity)` per committed step; it made the DCB converge but shifts the peak load) and `tangent_mode` (`consistent`, `secant`, `adaptive`, `clipped` with `tangent_floor`). Its state tracks dissipated energy `G`. Newton robustness options (item 228): `smoothing` (C1 onset rounding), `closure_width` (C1 closure ramp), `irreversibility_smoothing` (smooth loading/unloading switch inside iterations; `traction(..., commit=True)` keeps the sharp maximum). `dcb_model(robust=True)` selects a tested combination.
 - **`UserCohesiveLaw(fun, init=None, penalty_stiffness=1)`**; **`energy_check(law, mode="I"|"II")`** returns the area under the single-mode curve and the curve.
 
 <a id="mod-elements-contact-py"></a>
