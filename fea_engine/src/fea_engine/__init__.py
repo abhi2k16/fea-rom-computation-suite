@@ -142,6 +142,8 @@ from .adaptivity import (
 from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, FractureResult,
                        crack_face_edges, crack_face_pressure_load, to_quadratic_mesh, crack_direction,
                        KinkResult, crack_tip_geometry, TipGeometry, thermal_initial_strain)
+from .materials.cohesive_laws import (CohesiveLaw, BilinearCohesiveLaw, ExponentialCohesiveLaw, UserCohesiveLaw,
+                                      energy_check as cohesive_energy_check)
 from .contact_batch import ContactSet2D, candidate_pairs_2d, ContactSet3D, candidate_pairs_3d
 from .contact_solvers import (lcp_lemke, lcp_active_set, lcp_projected_gauss_seidel, solve_lcp,
                               contact_complementarity_residual, solve_contact_static, solve_contact_dynamics,
@@ -154,6 +156,7 @@ __all__ = [
     "loads", "solver", "postprocess", "nonlinear_solver", "iterative_solvers", "adaptivity", "fracture",
     "fracture_parameters", "fracture_rings", "ring_spread", "slit_rectangle_mesh", "FractureResult",
     "crack_face_edges", "crack_face_pressure_load", "to_quadratic_mesh", "crack_direction", "KinkResult", "crack_tip_geometry", "TipGeometry", "thermal_initial_strain",
+    "CohesiveLaw", "BilinearCohesiveLaw", "ExponentialCohesiveLaw", "UserCohesiveLaw", "cohesive_energy_check",
     "Material", "Section", "Section3D", "PlasticMaterial1D", "D_plane_stress", "D_plane_strain",
     "D_solid3d", "D_mindlin_plate", "EI_beam", "beam3d_rigidities", "beam3d_mass_props",
     "PlasticMaterialJ2", "NeoHookeanMaterial", "j2_radial_return_3d",

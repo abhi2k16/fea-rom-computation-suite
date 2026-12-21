@@ -44,6 +44,7 @@ from .contact import (GapContactPenalty, GapContactCurvedFriction,
                        closest_point_on_segment_2d, find_contact_pairs_2d)
 from .nonlinear_solids import (Hex8PlasticJ2, Tet4NeoHookean, Tet10SolidTL,
                                 Quad4PlasticJ2PlaneStress, Hex8PlasticJ2Kinematic, Quad4PlaneStressTL)
+from .cohesive import Cohesive2D
 from .hex_tl import Hex8SolidTL, Hex20SolidTL
 from .shells import Shell4MITC, Shell4MITCCorotational
 from .shells_director import Shell4Director
@@ -85,6 +86,7 @@ ELEMENT_REGISTRY = {
     "node_to_segment_contact_2d": NodeToSegmentContact2D,
     "node_to_segment_contact_2d_friction": NodeToSegmentContact2DFriction,
     "node_to_surface_contact_3d": NodeToSurfaceContact3D,
+    "cohesive_2d": Cohesive2D,
 }
 
 __all__ = [
@@ -98,7 +100,7 @@ __all__ = [
     "GapContactPenalty", "GapContactCurvedFriction",
     "NodeToSegmentContact2D", "NodeToSegmentContact2DFriction",
     "NodeToSurfaceContact3D", "closest_point_on_triangle_3d", "find_contact_pairs_3d",
-    "closest_point_on_segment_2d", "find_contact_pairs_2d",
+    "closest_point_on_segment_2d", "find_contact_pairs_2d", "Cohesive2D",
     "Quad8PlaneStress", "Hex20Solid3D", "Tet10Solid3D",
     "Hex8PlasticJ2", "Tet4NeoHookean", "Tet10SolidTL", "Quad4PlaneStressTL", "Hex8SolidTL", "Hex20SolidTL",
     "Shell4MITC", "Shell4MITCCorotational", "Shell4Director", "Quad4Marguerre",

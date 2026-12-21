@@ -1,0 +1,256 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""
+cohesive_laws.py -- traction-separation laws for zero-thickness cohesive interface elements (item 150).
+
+Every law maps the local separation vector ``delta = (delta_t, delta_n)`` (tangential, normal; normal positive in
+opening) and the last committed state to the traction ``T = (T_t, T_n)``:
+
+    traction(delta, state) -> (T, state_trial)      # state_trial is NOT committed; the element commits it
+    tangent(delta, state)  -> (2, 2) array dT/d delta (consistent with traction() at fixed committed state)
+    init_state()           -> dict (fresh, undamaged)
+    dissipated_increment   -> see ``energy`` helpers below
+
+Laws provided
+  * ``BilinearCohesiveLaw``  -- mixed-mode linear-softening damage law (Camanho-Davila style). Onset by the quadratic
+    or maximum-stress criterion; propagation by the power law or Benzeggagh-Kenane (B-K) criterion; damage
+    ``D = d_f (d_max - d_0) / (d_max (d_f - d_0))``; irreversible (D never decreases); compression is a penalty
+    spring with the same stiffness (no damage in closure).
+  * ``ExponentialCohesiveLaw`` -- Xu-Needleman-type exponential law written for decoupled modes with a single
+    effective separation (smooth, no penalty stiffness needed in the softening branch).
+  * ``UserCohesiveLaw`` -- wraps a user callable ``f(delta, state) -> (T, state)``; the tangent is a central
+    difference.
+
+The tangent of the built-in laws is a central difference of ``traction`` at the frozen committed state. This is
+exact to about 1e-7 relative away from the kinks (onset, full failure, unloading switch) and keeps Newton's
+convergence on the smooth branches; the kinks are where a softening interface is hard for any Newton solver
+(see item 228).
+
+``energy_check(law, mode)`` integrates the single-mode response and returns the dissipated energy per unit area,
+which must equal ``G_c`` of that mode.
+
+References (methods in this module are adopted from):
+  - P. P. Camanho, C. G. Davila (2002), "Mixed-mode decohesion finite elements for the simulation of delamination
+    in composite materials", NASA/TM-2002-211737
+  - M. L. Benzeggagh, M. Kenane (1996), "Measurement of mixed-mode delamination fracture toughness of
+    unidirectional glass/epoxy composites with mixed-mode bending apparatus", Compos. Sci. Technol. 56:439-449
+  - X.-P. Xu, A. Needleman (1994), "Numerical simulations of fast crack growth in brittle solids", J. Mech. Phys.
+    Solids 42:1397-1434
+"""
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import numpy as np
+
+
+def _fd_tangent(fun, delta, h=None):
+    """Central-difference Jacobian of fun(delta)->(2,) at delta (2,)."""
+    delta = np.asarray(delta, dtype=float)
+    K = np.zeros((2, 2))
+    for j in range(2):
+        hj = h if h is not None else 1e-7 * max(1.0, abs(delta[j]))
+        dp = delta.copy(); dp[j] += hj
+        dm = delta.copy(); dm[j] -= hj
+        K[:, j] = (fun(dp) - fun(dm)) / (2.0 * hj)
+    return K
+
+
+class CohesiveLaw:
+    """Base class: subclasses implement ``traction``; ``tangent`` defaults to a central difference."""
+    penalty_stiffness = 0.0     # elastic (undamaged) stiffness, used for the critical time step
+
+    def init_state(self):
+        raise NotImplementedError
+
+    def traction(self, delta, state):
+        raise NotImplementedError
+
+    def tangent(self, delta, state):
+        return _fd_tangent(lambda d: self.traction(d, state)[0], delta)
+
+    def damage(self, state):
+        return float(state.get("D", 0.0))
+
+
+class BilinearCohesiveLaw(CohesiveLaw):
+    """Mixed-mode bilinear (linear softening) damage law.
+
+    Parameters
+    ----------
+    K : initial (penalty) stiffness, traction per unit separation (same for both modes and for closure)
+    t_n, t_s : normal and shear strengths
+    G_Ic, G_IIc : mode I and mode II fracture energies per unit area
+    onset : "quadratic" (default) or "max_stress"
+    propagation : "bk" (Benzeggagh-Kenane, default) or "power"
+    eta : B-K exponent; alpha : power-law exponent (both default 1 / 1)
+    viscosity : optional Duvaut-Lions-type regularisation time ``mu`` (0 disables): D_visc advances toward D with
+        rate (D - D_v)/mu; requires the element to pass ``dt``. Not used unless ``dt`` is given to ``traction``.
+    """
+
+    def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
+                 viscosity=0.0):
+        if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
+            raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
+        if onset not in ("quadratic", "max_stress"):
+            raise ValueError("onset must be 'quadratic' or 'max_stress'")
+        if propagation not in ("bk", "power"):
+            raise ValueError("propagation must be 'bk' or 'power'")
+        self.K = float(K); self.t_n = float(t_n); self.t_s = float(t_s)
+        self.G_Ic = float(G_Ic); self.G_IIc = float(G_IIc)
+        self.onset = onset; self.propagation = propagation
+        self.eta = float(eta); self.alpha = float(alpha)
+        self.viscosity = float(viscosity)
+        self.penalty_stiffness = self.K
+        self.d_n0 = self.t_n / self.K
+        self.d_s0 = self.t_s / self.K
+        if self.d_n0 * self.K * self.d_n0 / 2.0 >= self.G_Ic or self.d_s0 * self.K * self.d_s0 / 2.0 >= self.G_IIc:
+            raise ValueError("BilinearCohesiveLaw: strength^2/(2K) must be below the fracture energy "
+                             "(snap-back at the interface; reduce the strength or K)")
+
+    def init_state(self):
+        return {"d_max": 0.0, "D": 0.0, "G": 0.0}
+
+    # ---- mode-dependent separations -------------------------------------------------------------------------
+    def _onset_sep(self, beta):
+        """Mixed-mode onset effective separation d0 for mode ratio beta = |ds| / <dn>."""
+        dn0, ds0 = self.d_n0, self.d_s0
+        if np.isinf(beta):
+            return ds0
+        if self.onset == "quadratic":
+            return dn0 * ds0 * np.sqrt((1.0 + beta ** 2) / (ds0 ** 2 + (beta * dn0) ** 2))
+        # max stress: first of the two stresses to reach its strength
+        if beta == 0.0:
+            return dn0
+        d_from_n = dn0 * np.sqrt(1.0 + beta ** 2)
+        d_from_s = ds0 * np.sqrt(1.0 + beta ** 2) / beta
+        return min(d_from_n, d_from_s)
+
+    def _final_sep(self, beta, d0):
+        """Mixed-mode failure separation df."""
+        GI, GII = self.G_Ic, self.G_IIc
+        if np.isinf(beta):
+            return 2.0 * GII / (self.K * d0)
+        b2 = beta ** 2
+        if self.propagation == "bk":
+            Gc = GI + (GII - GI) * (b2 / (1.0 + b2)) ** self.eta
+            return 2.0 * Gc / (self.K * d0)
+        a = self.alpha
+        return 2.0 * (1.0 + b2) / (self.K * d0) * ((1.0 / GI) ** a + (b2 / GII) ** a) ** (-1.0 / a)
+
+    def _beta(self, ds, dn):
+        dn_pos = max(dn, 0.0)
+        if dn_pos <= 0.0:
+            return np.inf if abs(ds) > 0.0 else 0.0
+        return abs(ds) / dn_pos
+
+    def traction(self, delta, state):
+        ds, dn = float(delta[0]), float(delta[1])
+        dn_pos = max(dn, 0.0)
+        d_m = np.hypot(ds, dn_pos)
+        d_max_old = state["d_max"]
+        d_max = max(d_max_old, d_m)
+        D_old = state["D"]
+        D = D_old
+        if d_max > 0.0:
+            beta = self._beta(ds, dn)
+            if beta == 0.0 and d_m == 0.0:
+                beta = 0.0
+            d0 = self._onset_sep(beta)
+            df = self._final_sep(beta, d0)
+            if d_max >= df:
+                D = 1.0
+            elif d_max > d0:
+                D = df * (d_max - d0) / (d_max * (df - d0))
+            D = max(D, D_old)
+        D = min(D, 1.0)
+        Tt = (1.0 - D) * self.K * ds
+        Tn = (1.0 - D) * self.K * dn if dn > 0.0 else self.K * dn
+        new = {"d_max": d_max, "D": D, "G": state["G"]}
+        return np.array([Tt, Tn]), new
+
+    def energy_increment(self, delta_old, delta_new, T_old, T_new):
+        """Trapezoid work increment (total, not only the dissipated part); the element accumulates dissipation
+        as W_total - W_elastic_recoverable with W_recoverable = 0.5*T.delta."""
+        return 0.5 * float(np.dot(T_old + T_new, np.asarray(delta_new) - np.asarray(delta_old)))
+
+
+class ExponentialCohesiveLaw(CohesiveLaw):
+    """Decoupled exponential law (Xu-Needleman / Camacho-Ortiz style, irreversible).
+
+    Effective separation ``d = sqrt(<dn>^2 + beta^2 ds^2)``; loading branch ``T = t_max (d/d_c) exp(1 - d/d_c)``
+    in the direction of the separation (normal T and shear T_t scaled by beta^2); unloading is linear to the
+    origin with the secant stiffness at ``d_max``. Closure uses a penalty spring ``K_c``. ``G_c = e * t_max * d_c``
+    (area under the loading curve of mode I).
+    """
+
+    def __init__(self, t_max, d_c, beta=1.0, K_c=None):
+        if t_max <= 0.0 or d_c <= 0.0 or beta <= 0.0:
+            raise ValueError("ExponentialCohesiveLaw: t_max, d_c and beta must be positive")
+        self.t_max = float(t_max); self.d_c = float(d_c); self.beta = float(beta)
+        self.K_init = np.e * self.t_max / self.d_c   # slope at the origin of t_max (d/d_c) exp(1 - d/d_c)
+        self.penalty_stiffness = float(K_c) if K_c is not None else self.K_init
+        self.G_c = np.e * self.t_max * self.d_c
+
+    def init_state(self):
+        return {"d_max": 0.0, "D": 0.0}
+
+    def _t_eff(self, d):
+        return self.t_max * (d / self.d_c) * np.exp(1.0 - d / self.d_c)
+
+    def traction(self, delta, state):
+        ds, dn = float(delta[0]), float(delta[1])
+        dn_pos = max(dn, 0.0)
+        d = np.sqrt(dn_pos ** 2 + (self.beta * ds) ** 2)
+        d_max = max(state["d_max"], d)
+        # secant stiffness per unit effective separation; on the loading branch d == d_max
+        k_sec = self._t_eff(d_max) / d_max if d_max > 0.0 else self.K_init
+        Te = k_sec * d
+        if d > 0.0:
+            Tn = Te * dn_pos / d
+            Tt = Te * self.beta ** 2 * ds / d
+        else:
+            Tn = Tt = 0.0
+        if dn < 0.0:
+            Tn = self.penalty_stiffness * dn
+        D = 1.0 - k_sec / self.K_init
+        return np.array([Tt, Tn]), {"d_max": d_max, "D": max(state["D"], D)}
+
+
+class UserCohesiveLaw(CohesiveLaw):
+    """Wrap ``fun(delta, state) -> (T, state)`` (state is a dict, ``init`` its initial value)."""
+
+    def __init__(self, fun, init=None, penalty_stiffness=1.0):
+        self._fun = fun
+        self._init = {} if init is None else dict(init)
+        self.penalty_stiffness = float(penalty_stiffness)
+
+    def init_state(self):
+        return dict(self._init)
+
+    def traction(self, delta, state):
+        T, st = self._fun(np.asarray(delta, dtype=float), dict(state))
+        return np.asarray(T, dtype=float), st
+
+
+def energy_check(law, mode="I", n_steps=4000, d_end=None):
+    """Dissipated energy per unit area of a monotonic single-mode loading to complete failure: the area under the
+    traction-separation curve (mode "I" normal opening, "II" shear). Equals ``G_c`` of the mode for the
+    built-in laws. Returns ``(area, curve)`` with ``curve`` of shape (n_steps+1, 3) = (separation, T, 0)."""
+    state = law.init_state()
+    if d_end is None:
+        base = getattr(law, "d_c", None)
+        if base is not None:
+            d_end = 12.0 * base
+        else:
+            Gc = law.G_Ic if mode == "I" else law.G_IIc
+            tmax = law.t_n if mode == "I" else law.t_s
+            d_end = 1.05 * 2.0 * Gc / tmax
+    area = 0.0
+    prev_d, prev_T = 0.0, 0.0
+    curve = [(0.0, 0.0)]
+    for d in np.linspace(0.0, d_end, n_steps + 1)[1:]:
+        delta = np.array([0.0, d]) if mode == "I" else np.array([d, 0.0])
+        T, state = law.traction(delta, state)
+        Tk = T[1] if mode == "I" else T[0]
+        area += 0.5 * (prev_T + Tk) * (d - prev_d)
+        prev_d, prev_T = d, Tk
+        curve.append((d, Tk))
+    return area, np.array(curve)
