@@ -171,45 +171,75 @@ def run_dcb_dissipation(fes, mat, info, du0, d_gamma, max_dissipation, onset=1e-
         F = es.assemble_internal_force(xx, mat)
         return -F[free], F
 
+    d_cur = d_gamma
+    lam_step = du0
+    n_cut = 0
+
+    def disp_step(x0):
+        xs = x0.copy(); xs[q] += du0
+        for it in range(max_iter):
+            Rr, F = residual(xs)
+            if np.linalg.norm(Rr) < tol:
+                return xs
+            K = es.assemble_tangent_stiffness(xs, mat)
+            xs[free] += np.linalg.solve(K[np.ix_(free, free)], Rr)
+        return None
+
+    def diss_step(x0, dg, lam0):
+        """One dissipation-controlled step from the committed state; None if Newton fails."""
+        xs = x0.copy(); xs[q] += lam0
+        K = es.assemble_tangent_stiffness(xs, mat)
+        try:
+            vq = np.linalg.solve(K[np.ix_(free, free)], -K[free, q])
+        except np.linalg.LinAlgError:
+            return None
+        xs[free] += vq * lam0
+        r0 = None
+        for it in range(max_iter):
+            Rr, F = residual(xs)
+            gam, gfull = dissipation_and_gradient(es.fes, es.expand(xs), mat)
+            gred = T.T @ gfull
+            g = gam - dg
+            rn = np.linalg.norm(Rr)
+            r0 = rn if r0 is None else r0
+            if DEBUG and dg < 2e-3:
+                print('     dg %.2e it %d |R| %.3g g %.3g |gred| %.3g lam %.5f' % (dg, it, rn, g, np.linalg.norm(gred), xs[q]))
+            if not np.isfinite(rn) or rn > 1e4 * max(r0, 1.0) or abs(g) > 1e3 * dg:
+                return None
+            if rn < tol and abs(g) < 1e-8 * dg:
+                return xs
+            K = es.assemble_tangent_stiffness(xs, mat)
+            n = len(free)
+            A = np.zeros((n + 1, n + 1))
+            A[:n, :n] = K[np.ix_(free, free)]
+            A[:n, n] = K[free, q]
+            A[n, :n] = gred[free]
+            A[n, n] = gred[q]
+            try:
+                sol = np.linalg.solve(A, np.concatenate([Rr, [-g]]))
+            except np.linalg.LinAlgError:
+                return None
+            xs[free] += sol[:n]
+            xs[q] += sol[n]
+        return None
+
     for _ in range(max_steps):
         if gamma_tot >= max_dissipation:
             break
-        if gamma_tot < onset * d_gamma:                       # displacement-controlled phase
-            xs = x.copy(); xs[q] += du0
-            for it in range(max_iter):
-                Rr, F = residual(xs)
-                if np.linalg.norm(Rr) < tol:
-                    break
-                K = es.assemble_tangent_stiffness(xs, mat)
-                xs[free] += np.linalg.solve(K[np.ix_(free, free)], Rr)
-            else:
+        if gamma_tot < onset * d_gamma:
+            xs = disp_step(x)
+            if xs is None:
                 raise RuntimeError("run_dcb_dissipation: displacement-controlled phase did not converge")
-        else:                                                  # dissipation-controlled phase
-            xs = x.copy(); xs[q] += lam_step
-            K = es.assemble_tangent_stiffness(xs, mat)
-            # predictor along the tangent for the step in the controlled coordinate
-            vq = np.linalg.solve(K[np.ix_(free, free)], -K[free, q])
-            xs[free] += vq * lam_step
-            for it in range(max_iter):
-                Rr, F = residual(xs)
-                gam, gfull = dissipation_and_gradient(es.fes, es.expand(xs), mat)
-                gred = T.T @ gfull
-                g = gam - d_gamma
-                if np.linalg.norm(Rr) < tol and abs(g) < 1e-8 * d_gamma:
-                    break
-                K = es.assemble_tangent_stiffness(xs, mat)
-                n = len(free)
-                A = np.zeros((n + 1, n + 1))
-                A[:n, :n] = K[np.ix_(free, free)]
-                A[:n, n] = K[free, q]
-                A[n, :n] = gred[free]
-                A[n, n] = gred[q]
-                if DEBUG: print('  it',it,'|R|',np.linalg.norm(Rr),'g',g,'|gred|',np.linalg.norm(gred),'gq',gred[q],'gam',gam,'lam',xs[q])
-                sol = np.linalg.solve(A, np.concatenate([Rr, [-g]]))
-                xs[free] += sol[:n]
-                xs[q] += sol[n]
-            else:
-                raise RuntimeError(f"run_dcb_dissipation: dissipation step did not converge at Gamma={gamma_tot:.4g}")
+        else:
+            xs = None
+            while xs is None:
+                xs = diss_step(x, d_cur, lam_step)
+                if xs is None:
+                    d_cur *= 0.5
+                    n_cut += 1
+                    if d_cur < 1e-4 * d_gamma:
+                        raise RuntimeError(f"run_dcb_dissipation: step cut back below 1e-4 d_gamma at Gamma={gamma_tot:.4g}")
+            d_cur = min(d_gamma, d_cur * 1.5)
         lam_step = xs[q] - x[q]
         gam, _ = dissipation_and_gradient(es.fes, es.expand(xs), mat)
         es.commit_all_states(xs, mat)
@@ -217,4 +247,7 @@ def run_dcb_dissipation(fes, mat, info, du0, d_gamma, max_dissipation, onset=1e-
         x = xs
         _, F = residual(x)
         Us.append(es.expand(x)); Ps.append(0.5 * F[q]); Gs.append(gamma_tot)
+        if DEBUG:
+            print('  step', len(Ps) - 1, 'Gamma %.4f lam %.5f P %.4f d_cur %.4g' % (gamma_tot, x[q], 0.5 * F[q], d_cur))
+    run_dcb_dissipation.n_cutbacks = n_cut
     return es, np.array(Us), np.array(Ps), np.array(Gs)
