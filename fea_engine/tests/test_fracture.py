@@ -389,3 +389,91 @@ def test_crack_direction_from_a_fracture_result_and_errors():
         crack_direction(1.0, 0.5, "k2zero")
     with pytest.raises(ValueError):
         crack_direction(1.0, 0.5, "nope")
+
+
+# ---- curved cracks (item 241) ------------------------------------------------------------------------------------
+from functools import lru_cache
+
+
+@lru_cache(maxsize=None)
+def _curved_plate(c, xb, nx=40, ny=120, W=2.0, H=6.0, xa=-0.4, sigma=1.0):
+    """Plate with a parabolic slit y = c x^2 (a sheared slit mesh) from x = xa to x = xb, uniform vertical tension."""
+    nodes, elements, tips = slit_rectangle_mesh(-W / 2, W / 2, -H / 2, H / 2, nx, ny, (xa, xb))
+    nodes = nodes.copy()
+    nodes[:, 1] += c * nodes[:, 0] ** 2
+    Ep, kappa, D, mu = _elastic_constants(E0, NU, False)
+    el = Quad4PlaneStress()
+    n = len(nodes)
+    rows, cols, vals = [], [], []
+    for conn in elements:
+        ke = el.stiffness(nodes[conn], D, 1.0)
+        dofs = np.array([[2 * i, 2 * i + 1] for i in conn]).ravel()
+        rows.append(np.repeat(dofs, 8)); cols.append(np.tile(dofs, 8)); vals.append(ke.ravel())
+    K = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(2 * n, 2 * n))
+    f = np.zeros(2 * n)
+    top = [i * (ny + 1) + ny for i in range(nx + 1)]
+    bot = [i * (ny + 1) for i in range(nx + 1)]
+    for ids, sgn in ((top, 1.0), (bot, -1.0)):
+        for a_, b_ in zip(ids[:-1], ids[1:]):
+            dx = abs(nodes[b_, 0] - nodes[a_, 0])
+            f[2 * a_ + 1] += sgn * sigma * dx / 2
+            f[2 * b_ + 1] += sgn * sigma * dx / 2
+    fixed = [2 * bot[0], 2 * bot[0] + 1, 2 * bot[-1] + 1]
+    free = np.setdiff1d(np.arange(2 * n), fixed)
+    U = np.zeros(2 * n)
+    U[free] = spla.spsolve(K[free][:, free].tocsc(), f[free])
+    return nodes, elements, U, f
+
+
+def _compliance_G(c, xt, h):
+    """Energy release rate at the tip x = xt of the parabolic crack from the change of f.u under fixed load."""
+    _, _, up, fp = _curved_plate(c, xt + h)
+    _, _, um, fm = _curved_plate(c, xt - h)
+    xs = np.linspace(xt - h, xt + h, 4001)
+    length = np.trapezoid(np.sqrt(1 + (2 * c * xs) ** 2), xs) if hasattr(np, "trapezoid") else np.trapz(np.sqrt(1 + (2 * c * xs) ** 2), xs)
+    return 0.5 * (fp @ up - fm @ um) / length
+
+
+def test_crack_tip_geometry_of_a_parabolic_crack():
+    from fea_engine.fracture import crack_tip_geometry
+    c, xt = 0.25, 0.4
+    nodes, elements, U, f = _curved_plate(c, xt)
+    tip = np.array([xt, c * xt ** 2])
+    geo = crack_tip_geometry(nodes, elements, tip, 0.3)
+    assert np.degrees(geo.angle) == pytest.approx(np.degrees(np.arctan(2 * c * xt)), abs=0.7)
+    assert geo.curvature == pytest.approx(2 * c / (1 + (2 * c * xt) ** 2) ** 1.5, rel=0.15)
+    straight = _curved_plate(0.0, 0.4)
+    g0 = crack_tip_geometry(straight[0], straight[1], np.array([0.4, 0.0]), 0.3)
+    assert g0.angle == pytest.approx(0.0, abs=1e-6) and abs(g0.curvature) < 1e-6
+    with pytest.raises(ValueError):
+        crack_tip_geometry(straight[0], straight[1], np.array([0.4, 0.0]), 0.02)
+
+
+def test_curved_crack_matches_energy_release_rate_from_compliance():
+    c, xt, h = 0.25, 0.4, 0.05
+    nodes, elements, U, f = _curved_plate(c, xt)
+    tip = np.array([xt, c * xt ** 2])
+    G = _compliance_G(c, xt, h)
+    res = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle="auto", r_inner=0.1, r_outer=0.3)
+    assert res.curvature_ratio == pytest.approx(0.14, abs=0.03)
+    assert res.J == pytest.approx(G, rel=0.025)                 # measured 0.3 % on the finer mesh of the exploration
+    assert res.J_from_K == pytest.approx(G, rel=0.04)
+    assert abs(res.K_II) > 0.1 * res.K_I * 0.2                    # a curved crack under this load is mixed mode
+    exact = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle=np.arctan(2 * c * xt),
+                                r_inner=0.1, r_outer=0.3)
+    assert res.K_I == pytest.approx(exact.K_I, rel=0.01)        # the measured tangent is as good as the analytic one
+
+
+def test_straight_crack_energy_release_rate_check_and_curvature_warning():
+    G0 = _compliance_G(0.0, 0.4, 0.05)
+    n, e, U, f = _curved_plate(0.0, 0.4)
+    res = fracture_parameters(n, e, U, np.array([0.4, 0.0]), E=E0, nu=NU, angle="auto", r_inner=0.1, r_outer=0.3)
+    assert res.J == pytest.approx(G0, rel=0.02) and res.curvature_ratio < 1e-3
+    c, xt = 0.5, 0.4
+    nodes, elements, U2, f2 = _curved_plate(c, xt)
+    with pytest.warns(RuntimeWarning, match="curvature"):
+        fracture_parameters(nodes, elements, U2, np.array([xt, c * xt ** 2]), E=E0, nu=NU, angle="auto",
+                            r_inner=0.1, r_outer=0.3)
+    with pytest.raises(ValueError):
+        fracture_parameters(nodes, elements, U2, np.array([xt, c * xt ** 2]), E=E0, nu=NU, angle="bad",
+                            r_inner=0.1, r_outer=0.3)

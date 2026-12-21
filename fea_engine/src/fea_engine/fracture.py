@@ -43,6 +43,15 @@ LIMITS TO KNOW. The result depends weakly on the ring radii when the mesh is fin
 (`fracture_rings`) is the practical error indicator. The domain must not touch the outer boundary, another crack
 tip, or a load application, and must not contain a crack-face load unless `face_pressure` is given.
 
+CURVED CRACKS. The straight-crack auxiliary fields are used with the local tip tangent. On a curved crack the
+auxiliary field is not traction free on the faces and the J integrand has a face term -integral q W n_1 ds that the
+domain form omits; both are O(|kappa| r_outer). Measured (parabolic slit in a 2 x 6 plate, 80 x 240 elements, the
+domain J against the energy release rate from the compliance change under fixed load): J within 0.15 % for
+|kappa| r_outer up to 0.14 and within 0.7 to 1.0 % at 0.16 to 0.24; K_II changes by 4 % between rings at
+|kappa| r_outer = 0.16 and 0.24. Gosz, Dolbow and Moran report for curved interface cracks that the neglected residual terms are not
+singular enough to matter at the tip (as cited in a search result; the paper was not read). The curvature correction terms were not implemented because these errors are small;
+`fracture_parameters` warns when |kappa| r_outer exceeds `max_curvature_ratio` (default 0.15).
+
 CRACK DIRECTION. `crack_direction` (and `FractureResult.kink`) turn K_I and K_II into a kink angle by the maximum
 hoop stress criterion or the maximum energy release rate criterion (items 226).
 
@@ -76,6 +85,7 @@ class FractureResult:
     r_outer: float
     n_elements: int          # elements in the integration domain
     T: float = float("nan")  # T-stress (stress parallel to the crack at the tip), from the interaction integral
+    curvature_ratio: float = float("nan")   # |kappa| r_outer when the crack geometry was measured (angle="auto")
 
     def kink(self, criterion="mts"):
         """Predicted kink angle and equivalent K for this result's K_I and K_II (see `crack_direction`)."""
@@ -366,8 +376,51 @@ def _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, pressure, tol
     return J_f, I1_f, I2_f
 
 
+@dataclass
+class TipGeometry:
+    """Local crack geometry at a tip: `angle` (radians, direction ahead of the tip), signed `curvature`
+    (1 / length; positive when the crack bends counter-clockwise going towards the tip) and the number of face
+    points used."""
+    angle: float
+    curvature: float
+    n_points: int
+
+
+def crack_tip_geometry(nodes, elements, tip, radius, angle0=None):
+    """Tangent direction and curvature of the crack at `tip` from the free (crack-face) edges within `radius`.
+
+    The free element edges whose nodes all lie within `radius` of the tip are the crack faces (the domain must not
+    reach the plate boundary). A parabola y' = a x'^2 + b x' through the tip is fitted in a frame that is rotated
+    until b vanishes; the angle is the tangent ahead of the tip and the curvature is 2a / (1 + b^2)^(3/2).
+    `angle0` is an optional starting direction; by default the direction away from the mean of the face points."""
+    nodes = np.asarray(nodes, float)
+    tip = np.asarray(tip, float)
+    edges = _boundary_edges(elements)
+    dist = np.linalg.norm(nodes - tip, axis=1)
+    pts = sorted({int(k) for row in edges if all(dist[j] <= radius for j in row) for k in row})
+    pts = [k for k in pts if dist[k] > 1e-12 * max(radius, 1e-300)]
+    if len(pts) < 3:
+        raise ValueError("fewer than 3 crack-face nodes within the radius: increase it or check the mesh")
+    rel = nodes[pts] - tip
+    if angle0 is None:
+        back = rel.mean(axis=0)
+        angle0 = float(np.arctan2(-back[1], -back[0]))
+    ang = angle0
+    a = 0.0
+    for _ in range(6):
+        ca, sa = np.cos(ang), np.sin(ang)
+        x = rel @ [ca, sa]
+        y = rel @ [-sa, ca]
+        A = np.column_stack([x ** 2, x])
+        (a, b), *_ = np.linalg.lstsq(A, y, rcond=None)
+        ang += float(np.arctan(b))
+    b = 0.0
+    curvature = float(2.0 * a / (1.0 + b ** 2) ** 1.5)
+    return TipGeometry(angle=float(ang), curvature=curvature, n_points=len(pts))
+
+
 def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_strain=False,
-                        r_inner, r_outer, face_pressure=None):
+                        r_inner, r_outer, face_pressure=None, max_curvature_ratio=0.15):
     """J, K_I and K_II for one ring pair by the domain and interaction integrals.
 
     Parameters
@@ -375,7 +428,10 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     nodes : (n_nodes, 2) coordinates. The crack is a slit: nodes on its two faces are distinct.
     elements : (n_elem, 3 or 4) connectivity, counter-clockwise (Tri3, Tri6, Quad4 or Quad8; one type per call; mid-edge nodes last, as in the package's own elements).
     U : (2 n_nodes,) displacements ordered (ux, uy) per node.
-    tip : (2,) crack-tip coordinates. angle : crack direction at the tip (radians from +x, pointing AHEAD of the tip).
+    tip : (2,) crack-tip coordinates. angle : crack direction at the tip (radians from +x, pointing AHEAD of the tip),
+        or "auto" to measure it (and the curvature) from the crack-face edges within r_outer (`crack_tip_geometry`).
+        Curved cracks are handled by using the tip tangent with straight-crack auxiliary fields; the error grows with
+        the curvature ratio |kappa| r_outer (see the module notes) and a warning is issued above `max_curvature_ratio`.
     E, nu, plane_strain : isotropic elastic constants and the plane condition used in the solve.
     r_inner, r_outer : q = 1 for r <= r_inner, linear to 0 at r_outer (distance from the tip, nodal q).
     face_pressure : None (traction-free faces), a number, or a callable of the local x1 (<= 0 behind the tip): the
@@ -389,6 +445,17 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     if not 0 < r_inner < r_outer:
         raise ValueError("need 0 < r_inner < r_outer")
     Ep, kappa, D, mu = _elastic_constants(E, nu, plane_strain)
+    curvature_ratio = float("nan")
+    if isinstance(angle, str):
+        if angle != "auto":
+            raise ValueError("angle must be a number or 'auto'")
+        geo = crack_tip_geometry(nodes, elements, tip, r_outer)
+        angle, curvature_ratio = geo.angle, abs(geo.curvature) * r_outer
+        if curvature_ratio > max_curvature_ratio:
+            import warnings
+            warnings.warn(f"crack curvature ratio |kappa| r_outer = {curvature_ratio:.3f} exceeds {max_curvature_ratio}: "
+                          "K_II and the ring independence degrade for strongly curved cracks; use a smaller r_outer",
+                          RuntimeWarning, stacklevel=2)
     ca, sa = np.cos(angle), np.sin(angle)
     R = np.array([[ca, -sa], [sa, ca]])                       # columns: local e1, e2 in global coordinates
     dist = np.linalg.norm(nodes - tip, axis=1)
@@ -448,7 +515,7 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     return FractureResult(J=float(J_dom), K_I=float(K_I), K_II=float(K_II),
                           J_from_K=float((K_I ** 2 + K_II ** 2) / Ep),
                           r_inner=float(r_inner), r_outer=float(r_outer), n_elements=int(n_used),
-                          T=float(Ep * I_T - T_corr))
+                          T=float(Ep * I_T - T_corr), curvature_ratio=float(curvature_ratio))
 
 
 @dataclass
