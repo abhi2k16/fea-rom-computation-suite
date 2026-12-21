@@ -43,7 +43,12 @@ LIMITS TO KNOW. The result depends weakly on the ring radii when the mesh is fin
 (`fracture_rings`) is the practical error indicator. The domain must not touch the outer boundary, another crack
 tip, or a load application, and must not contain a crack-face load unless `face_pressure` is given.
 
+CRACK DIRECTION. `crack_direction` (and `FractureResult.kink`) turn K_I and K_II into a kink angle by the maximum
+hoop stress criterion or the maximum energy release rate criterion (items 226).
+
 References (methods in this module are adopted from):
+  - F. Erdogan, G. C. Sih (1963), "On the crack extension in plates under plane loading and transverse shear", Journal of Basic Engineering 85
+  - M. A. Hussain, S. L. Pinkus, S. Rubinstein (1974), "Strain energy release rate for a crack under combined mode I and mode II", ASTM STP 560
   - F. Z. Li, C. F. Shih, A. Needleman (1985), "A comparison of methods for calculating energy release rates", Engineering Fracture Mechanics 21(2)
   - C. F. Shih, B. Moran, T. Nakamura (1986), "Energy release rate along a three-dimensional crack front in a thermally stressed body", International Journal of Fracture 30
   - M. Kfouri (1986), "Some evaluations of the elastic T-term using Eshelby's method", International Journal of Fracture 30
@@ -71,6 +76,10 @@ class FractureResult:
     r_outer: float
     n_elements: int          # elements in the integration domain
     T: float = float("nan")  # T-stress (stress parallel to the crack at the tip), from the interaction integral
+
+    def kink(self, criterion="mts"):
+        """Predicted kink angle and equivalent K for this result's K_I and K_II (see `crack_direction`)."""
+        return crack_direction(self.K_I, self.K_II, criterion)
 
     def biaxiality(self, a):
         """Biaxiality ratio beta = T sqrt(pi a) / K_I for a crack length (or half-length) `a`."""
@@ -440,6 +449,69 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
                           J_from_K=float((K_I ** 2 + K_II ** 2) / Ep),
                           r_inner=float(r_inner), r_outer=float(r_outer), n_elements=int(n_used),
                           T=float(Ep * I_T - T_corr))
+
+
+@dataclass
+class KinkResult:
+    """Predicted crack kink: `angle` in radians, counter-clockwise from the current crack direction (negative for a
+    positive K_II), and `K_eq`, the equivalent stress intensity factor that is compared with the mode I toughness."""
+    angle: float
+    K_eq: float
+    criterion: str
+
+    @property
+    def degrees(self):
+        return float(np.degrees(self.angle))
+
+    def global_direction(self, crack_angle):
+        """Direction of the new crack segment in the global frame (radians), given the current crack direction."""
+        return float(crack_angle + self.angle)
+
+
+def _hpr_energy(theta, K_I, K_II):
+    """Energy release rate (times E') of an infinitesimal straight kink at angle theta (Hussain, Pinkus and
+    Rubinstein 1974), in the convention where positive K_II turns the crack to negative theta."""
+    a = theta / np.pi
+    c, s = np.cos(theta), np.sin(theta)
+    return (4.0 / (3.0 + c ** 2) ** 2 * ((1.0 - a) / (1.0 + a)) ** a *
+            ((1.0 + 3.0 * c ** 2) * K_I ** 2 - 8.0 * s * c * K_I * K_II + (9.0 - 5.0 * c ** 2) * K_II ** 2))
+
+
+def crack_direction(K_I, K_II, criterion="mts"):
+    """Kink angle of a growing crack from the stress intensity factors at its tip.
+
+    criterion = "mts": maximum circumferential (hoop) stress, Erdogan and Sih 1963, closed form
+        theta = 2 atan[(K_I - sqrt(K_I^2 + 8 K_II^2)) / (4 K_II)]; K_eq = max over theta of
+        cos(theta/2) [K_I cos^2(theta/2) - 1.5 K_II sin(theta)].
+    criterion = "gmax": maximum energy release rate of an infinitesimal kink, with the closed form of Hussain, Pinkus
+        and Rubinstein 1974; K_eq = sqrt(E' G_max) (same units as K).
+    "k2zero" (K_II = 0 at the new tip, Cotterell and Rice 1980) is not available: it needs the kink functions of
+    Amestoy and Leblond (1992), which this module does not carry.
+
+    Angle convention: radians, counter-clockwise from the current crack direction, so a positive K_II gives a negative
+    angle. Valid for K_I > 0 (an opening crack); mode III is not included."""
+    K_I, K_II = float(K_I), float(K_II)
+    if criterion == "k2zero":
+        raise NotImplementedError("the K_II = 0 criterion needs the Amestoy-Leblond kink functions; not implemented")
+    if criterion not in ("mts", "gmax"):
+        raise ValueError("criterion must be 'mts' or 'gmax'")
+    if criterion == "mts":
+        theta = 0.0 if K_II == 0.0 else 2.0 * np.arctan((K_I - np.sqrt(K_I ** 2 + 8.0 * K_II ** 2)) / (4.0 * K_II))
+        if K_I == 0.0 and K_II != 0.0:
+            theta = -np.sign(K_II) * np.arccos(1.0 / 3.0)
+        K_eq = np.cos(theta / 2) * (K_I * np.cos(theta / 2) ** 2 - 1.5 * K_II * np.sin(theta))
+        return KinkResult(angle=float(theta), K_eq=float(K_eq), criterion="mts")
+    # gmax: a pure mode II tie between +/- angles is broken as the limit K_I -> 0+ (negative angle for K_II > 0)
+    K_I_eff = K_I if K_I != 0.0 else 1e-12 * max(abs(K_II), 1e-300)
+    grid = np.linspace(-0.98 * np.pi, 0.98 * np.pi, 4001)
+    g = _hpr_energy(grid, K_I_eff, K_II)
+    i = int(np.argmax(g))
+    lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)]
+    from scipy.optimize import minimize_scalar
+    res = minimize_scalar(lambda t: -_hpr_energy(t, K_I_eff, K_II), bounds=(lo, hi), method="bounded",
+                          options={"xatol": 1e-12})
+    theta = float(res.x)
+    return KinkResult(angle=theta, K_eq=float(np.sqrt(max(-res.fun, 0.0))), criterion="gmax")
 
 
 def fracture_rings(nodes, elements, U, tip, radii, **kwargs):

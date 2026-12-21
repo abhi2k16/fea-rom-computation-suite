@@ -347,3 +347,45 @@ def test_quadratic_face_pressure_identity(kind):
     assert press.K_I == pytest.approx(remote.K_I, rel=1e-3)
     assert press.J == pytest.approx(remote.J, rel=1e-3)
     assert press.T == pytest.approx(remote.T, rel=3e-3)       # the 1/r auxiliary field needs a finer mesh than K does
+
+
+def test_crack_direction_pure_modes_and_known_values():
+    from fea_engine.fracture import crack_direction
+    for crit in ("mts", "gmax"):
+        r = crack_direction(2.0, 0.0, crit)
+        assert r.angle == pytest.approx(0.0, abs=1e-6) and r.K_eq == pytest.approx(2.0, rel=1e-6)
+    r = crack_direction(0.0, 1.0, "mts")                        # classical: arccos(1/3) = 70.53 degrees, K_eq = 2/sqrt(3)
+    assert r.degrees == pytest.approx(-70.5288, abs=1e-3) and r.K_eq == pytest.approx(2 / np.sqrt(3), rel=1e-9)
+    r = crack_direction(0.0, 1.0, "gmax")                       # Hussain et al.: 75.2 degrees for pure mode II
+    assert r.degrees == pytest.approx(-75.236, abs=0.01)
+    assert crack_direction(0.0, -1.0, "gmax").degrees == pytest.approx(75.236, abs=0.01)
+
+
+def test_crack_direction_consistency():
+    from fea_engine.fracture import _hpr_energy, crack_direction
+    for KI, KII in ((1.0, 0.05), (1.0, 0.5), (1.0, 1.0), (0.3, -0.8)):
+        m, g = crack_direction(KI, KII, "mts"), crack_direction(KI, KII, "gmax")
+        assert np.sign(m.angle) == np.sign(g.angle) == -np.sign(KII)
+        assert g.K_eq ** 2 >= KI ** 2 + KII ** 2 - 1e-12         # the best kink releases at least the straight G
+        assert g.K_eq ** 2 == pytest.approx(_hpr_energy(g.angle, KI, KII), rel=1e-9)
+        mirror = crack_direction(KI, -KII, "mts")
+        assert mirror.angle == pytest.approx(-m.angle) and mirror.K_eq == pytest.approx(m.K_eq)
+    # the two criteria agree to about a degree at small K_II / K_I
+    assert abs(crack_direction(1.0, 0.05, "mts").degrees - crack_direction(1.0, 0.05, "gmax").degrees) < 1.0
+    # numerical maximisation of the hoop stress agrees with the closed form
+    th = np.linspace(-np.pi * 0.99, np.pi * 0.99, 200001)
+    hoop = np.cos(th / 2) * (1.0 * np.cos(th / 2) ** 2 - 1.5 * 0.5 * np.sin(th))
+    assert np.degrees(th[np.argmax(hoop)]) == pytest.approx(crack_direction(1.0, 0.5, "mts").degrees, abs=2e-3)
+
+
+def test_crack_direction_from_a_fracture_result_and_errors():
+    from fea_engine.fracture import crack_direction
+    nodes, elements, U, tip, Ep = _exact_case(40, 2.0, 0.8, False, angle=0.4)
+    res = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle=0.4, r_inner=0.2, r_outer=0.6)
+    kink = res.kink("mts")
+    assert kink.degrees == pytest.approx(crack_direction(2.0, 0.8, "mts").degrees, abs=0.3)
+    assert kink.global_direction(0.4) == pytest.approx(0.4 + kink.angle)
+    with pytest.raises(NotImplementedError):
+        crack_direction(1.0, 0.5, "k2zero")
+    with pytest.raises(ValueError):
+        crack_direction(1.0, 0.5, "nope")
