@@ -259,11 +259,16 @@ class ECSW:
     """
 
     def __init__(self, V, elem_dofs, elem_force_fn, weights, elem_tangent_fn=None, info=None, *,
-                 elem_forces_fn=None, elem_tangents_fn=None):
+                 elem_forces_fn=None, elem_tangents_fn=None, state_batched=False):
         """elem_forces_fn / elem_tangents_fn (keyword-only, optional): batched callbacks
         ``fn(elements, U_local) -> (E, ndof)`` / ``(E, ndof, ndof)``. When given, `reduced_force` /
         `reduced_tangent` evaluate all selected elements in one call (elem_force_fn / elem_tangent_fn may then be
-        None). The per-element callbacks keep working and take precedence only when no batched one is given."""
+        None). The per-element callbacks keep working and take precedence only when no batched one is given.
+
+        state_batched (keyword-only): if True the batched callbacks take U_local (E, ndof, b) and return
+        (E, ndof, b) / (E, ndof, ndof, b), one call for b reduced states. Default False: callbacks are
+        unchanged and a (r, B) batch of states is evaluated column by column."""
+        self.state_batched = bool(state_batched)
         self.V = _as_array(V)
         self.weights = _as_array(weights)
         self.elements = np.flatnonzero(self.weights > 0)
@@ -300,11 +305,38 @@ class ECSW:
     def n_selected(self):
         return len(self.elements)
 
-    def reduced_force(self, q):
+    def _chunks(self, B, chunk):
+        step = B if not chunk else max(1, int(chunk))
+        return [slice(i, min(i + step, B)) for i in range(0, B, step)]
+
+    def reduced_force(self, q, chunk=None):
+        """Reduced force. A 1-D `q` (r,) returns (r,). A column batch `q` (r, B) returns (r, B), column k
+        equal to ``reduced_force(q[:, k])``. `chunk` bounds how many columns are evaluated at once.
+
+        With ``state_batched=True`` the batched element callback is called once per chunk with
+        U_local (E, ndof, b) and must return (E, ndof, b); otherwise a batch is a loop over columns."""
         q = _as_array(q)
+        if q.ndim == 2:
+            out = np.zeros((self.V.shape[1], q.shape[1]))
+            for s in self._chunks(q.shape[1], chunk):
+                if self.state_batched and self.elem_forces_fn is not None and len(self.elements):
+                    U = np.einsum("enr,rb->enb", self._Vstack, q[:, s])
+                    F = _as_array(self.elem_forces_fn(self.elements, U))
+                    if F.shape != U.shape:
+                        raise ValueError(f"state-batched elem_forces_fn returned {F.shape}, expected {U.shape}")
+                    out[:, s] = np.einsum("e,enr,enb->rb", self._w, self._Vstack, F, optimize=True)
+                else:
+                    for k in range(s.start, s.stop):
+                        out[:, k] = self._force_one(q[:, k])
+            return out
+        return self._force_one(q)
+
+    def _force_one(self, q):
         if self.elem_forces_fn is not None:
             if len(self.elements) == 0:
                 return np.zeros(self.V.shape[1])
+            if self.state_batched:
+                return ECSW.reduced_force(self, q[:, None])[:, 0]
             F = _as_array(self.elem_forces_fn(self.elements, self._Vstack @ q))
             return np.einsum("e,enr,en->r", self._w, self._Vstack, F)
         f = np.zeros(self.V.shape[1])
@@ -312,11 +344,32 @@ class ECSW:
             f += wv * (Ve.T @ _as_array(self.elem_force_fn(int(e), Ve @ q)))
         return f
 
-    def reduced_tangent(self, q):
+    def reduced_tangent(self, q, chunk=None):
+        """Reduced tangent. 1-D `q` returns (r, r); a column batch (r, B) returns (B, r, r). Storage is
+        B r^2 numbers, so use `chunk` to bound the element-level intermediate (E ndof^2 chunk)."""
+        q = _as_array(q)
+        if q.ndim == 2:
+            r, B = q.shape
+            out = np.zeros((B, r, r))
+            for s in self._chunks(B, chunk):
+                if self.state_batched and self.elem_tangents_fn is not None and len(self.elements):
+                    U = np.einsum("enr,rb->enb", self._Vstack, q[:, s])
+                    Ke = _as_array(self.elem_tangents_fn(self.elements, U))
+                    out[s] = np.einsum("e,enr,enmb,ems->brs", self._w, self._Vstack, Ke, self._Vstack,
+                                       optimize=True)
+                else:
+                    for k in range(s.start, s.stop):
+                        out[k] = self._tangent_one(q[:, k])
+            return out
+        return self._tangent_one(q)
+
+    def _tangent_one(self, q):
         if self.elem_tangents_fn is not None:
             q = _as_array(q)
             if len(self.elements) == 0:
                 return np.zeros((self.V.shape[1],) * 2)
+            if self.state_batched:
+                return ECSW.reduced_tangent(self, q[:, None])[0]
             Ke = _as_array(self.elem_tangents_fn(self.elements, self._Vstack @ q))
             return np.einsum("e,enr,enm,ems->rs", self._w, self._Vstack, Ke, self._Vstack, optimize=True)
         if self.elem_tangent_fn is None:

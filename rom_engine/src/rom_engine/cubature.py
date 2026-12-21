@@ -242,10 +242,11 @@ class EmpiricalCubature(ECSW):
         return cls(V, point_dofs, None, w, info=info, elem_forces_fn=point_forces_fn,
                    elem_tangents_fn=point_tangents_fn, linear_stiffness=linear_stiffness)
 
-    def reduced_force(self, q):
-        f = super().reduced_force(q)
+    def reduced_force(self, q, chunk=None):
+        q = np.asarray(q, float)
+        f = super().reduced_force(q, chunk)
         return f if self.linear_stiffness is None else f + self.linear_stiffness @ q
 
-    def reduced_tangent(self, q):
-        K = super().reduced_tangent(q)
+    def reduced_tangent(self, q, chunk=None):
+        K = super().reduced_tangent(q, chunk)
         return K if self.linear_stiffness is None else K + self.linear_stiffness
