@@ -53,18 +53,17 @@ def lumped_mass(model, rho):
     return np.repeat(m, 2)
 
 
-def stable_dt(model, rho, safety=0.9, iters=80, seed=0):
-    """CFL step ``safety * 2 / omega_max`` from power iteration on ``M^-1 K``
-    (undamaged stiffness, which bounds the damaged one)."""
+def stable_dt(model, rho, safety=0.9):
+    """CFL step ``safety * 2 / omega_max`` with ``omega_max^2`` the largest
+    eigenvalue of ``M^-1/2 K M^-1/2`` (lumped mass, undamaged stiffness, which
+    bounds the damaged one), from a Lanczos solve."""
+    from scipy.sparse.linalg import eigsh
     M = lumped_mass(model, rho)
     _, K = model.assemble_u(np.zeros(2 * model.nn), np.zeros(model.nn))
-    x = np.random.default_rng(seed).standard_normal(2 * model.nn)
-    lam = 0.0
-    for _ in range(iters):
-        y = (K @ x) / M
-        lam = np.linalg.norm(y) / np.linalg.norm(x)
-        x = y / np.linalg.norm(y)
-    return safety * 2.0 / np.sqrt(lam * 1.02)      # 2 % margin on the power-iteration estimate
+    s = 1.0 / np.sqrt(M)
+    A = sp.diags(s) @ K @ sp.diags(s)
+    lam = float(eigsh(A.tocsr(), k=1, which="LA", return_eigenvectors=False)[0])
+    return safety * 2.0 / np.sqrt(lam)
 
 
 def _fast_damage(model, Hgp, lb):
@@ -208,7 +207,7 @@ def kalthoff_winkler(h=1.0, ell=None, E=190e3, nu=0.3, rho=8e-9, Gc=22.2, v0=16.
     return m, bc, vel, info
 
 
-def kw_crack_angles(model, info, threshold=0.9):
+def kw_crack_angles(model, info, threshold=0.5):
     """Crack angles (deg from +x) of the upper and lower branches measured from
     the notch tips to the farthest damaged node (d > threshold) that lies on the
     far side of the respective notch line and ahead of the tip."""
