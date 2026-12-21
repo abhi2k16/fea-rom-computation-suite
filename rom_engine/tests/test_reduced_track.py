@@ -16,7 +16,7 @@ from rom_engine.adaptive_rom import (AdaptiveROMController, FixedInterval, Indic
                                      pod_ecsw_builder)
 from rom_engine.history_recovery import GappyRecovery, CatchUpRecovery, RefreshRecovery, recovery_error
 
-N, BETA, DT = 60, 0.5, 0.1
+N, BETA, DT = 60, 200.0, 0.1
 ELEM_DOFS = [np.array([0])] + [np.array([e - 1, e]) for e in range(1, N)]
 
 
@@ -36,10 +36,12 @@ def f_int(u):
     return out
 
 
+SHAPE = np.sin(np.pi * (np.arange(N) + 1) / (2 * N + 1))
+SHAPE = SHAPE / np.abs(SHAPE).max()
+
+
 def f_ext(t):
-    f = np.zeros(N)
-    f[-1] = 2.0 * np.sin(0.03 * t)     # slow load: the response is a smooth, low-rank standing field
-    return f
+    return 0.02 * np.sin(0.012 * t) * SHAPE      # slow body load with the first mode's shape: smooth, low-rank response
 
 
 def run_full(n_steps, dt=DT, amp=1.0):
@@ -134,7 +136,7 @@ def test_stable_step_larger_for_reduced_model_and_operations():
 
 
 # ----------------------------------------------------------------------------- 156
-def make_controller(policy=None, xi=None, train_steps=60, tol=1e-8):
+def make_controller(policy=None, xi=None, train_steps=100, tol=1e-8):
     def full_step(s):
         u, up, k = s
         un = 2 * u - up + DT ** 2 * (f_ext(k * DT) - f_int(u))
@@ -156,23 +158,26 @@ def make_controller(policy=None, xi=None, train_steps=60, tol=1e-8):
 
 def test_controller_trains_switches_and_matches_full_order():
     ctl = make_controller()
-    s = ctl.run((np.zeros(N), np.zeros(N), 0), 200)
-    ref = run_full(200)
-    assert ctl.n_full == 60 and ctl.n_reduced == 140 and ctl.n_builds == 1
+    s = ctl.run((np.zeros(N), np.zeros(N), 0), 300)
+    ref = run_full(300)
+    assert ctl.n_full == 100 and ctl.n_reduced == 200 and ctl.n_builds == 1
     assert [e["event"] for e in ctl.log] == ["full-order training", "build"]
-    assert np.linalg.norm(s[0] - ref[200]) / np.linalg.norm(ref[200]) < 0.03
-    assert ctl.parameters["train_steps"] == 60 and ctl.parameters["xi"] is None
+    err_none = np.linalg.norm(s[0] - ref[300]) / np.linalg.norm(ref[300])
+    assert err_none < 5e-3                                     # measured 6e-4
+    assert ctl.parameters["train_steps"] == 100 and ctl.parameters["xi"] is None
 
 
 def test_fixed_interval_refresh_and_xi_participation():
-    ctl = make_controller(policy=FixedInterval(50))
-    ctl.run((np.zeros(N), np.zeros(N), 0), 260)
-    assert ctl.n_builds >= 2
+    ctl = make_controller(policy=FixedInterval(60))
+    s = ctl.run((np.zeros(N), np.zeros(N), 0), 300)
+    ref = run_full(300)
+    assert ctl.n_builds >= 3
     assert any(e["event"] == "refresh requested" for e in ctl.log)
-    assert ctl.n_full + ctl.n_reduced == 260
+    assert ctl.n_full + ctl.n_reduced == 300
+    assert np.linalg.norm(s[0] - ref[300]) / np.linalg.norm(ref[300]) < 5e-3
     ctl2 = make_controller(xi=0.75)                      # every 4th increment is full-order after the switch
-    ctl2.run((np.zeros(N), np.zeros(N), 0), 100)
-    assert ctl2.n_full == 60 + 10 and ctl2.n_reduced == 30
+    ctl2.run((np.zeros(N), np.zeros(N), 0), 200)
+    assert ctl2.n_full == 100 + 25 and ctl2.n_reduced == 75
 
 
 def test_indicator_and_callable_policies():
@@ -195,7 +200,7 @@ def history(U):
 
 
 def test_catch_up_recovery_error_falls_with_rate_and_is_exact_at_rate_one():
-    U = run_full(150)
+    U = run_full(148)                                   # the history peaks at the end; 148 is not a multiple of 3 or 10
     h_ref = history(U)
     left = np.arange(1, N, 2)
     errs = {}

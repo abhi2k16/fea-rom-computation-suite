@@ -75,6 +75,15 @@ differentiable_correction      : a design note and prototype (not a full reimple
                                  applied to rom_engine's own reduced equilibrium equation instead of a full
                                  finite-element residual.
 
+domain_split                   : split elements into a reduced and a full-order domain (interface DOFs stay full-order).
+
+explicit_reduced_dynamics      : central-difference stepping with the reduced acceleration Phi [Phi^T M Phi]^-1 Phi^T (f_ext - f_int),
+                                 stable-step and operation counts.
+
+adaptive_rom                   : training-free adaptive POD-ECSW controller with pluggable refresh policies.
+
+history_recovery               : gappy, catch-up and refresh recovery of the history variables of left-out elements.
+
 domain_partition               : linear / nonlinear domain partitioning with static condensation of the linear
                                  zone.
 
@@ -374,6 +383,11 @@ from .contact_rid import (pod_by_information_rate, rid_elements, rid_dofs, conta
 from .contact_hyper_reduction import (ecsw_weights_with_required, fit_contact_aware_ecsw, complete_constraint_elements,
                                       reconstruct_contact_forces, rank_deficiency, enrich_basis_for_constraints,
                                       solve_reduced_contact_newton, ReducedContactNewtonResult)
+from .domain_split import DomainSplit, split_elements
+from .explicit_reduced_dynamics import ReducedExplicitIntegrator, stable_step, step_operations
+from .adaptive_rom import (AdaptiveROMController, RefreshPolicy, FixedInterval, IndicatorPolicy, CallablePolicy,
+                           pod_ecsw_builder)
+from .history_recovery import GappyRecovery, CatchUpRecovery, RefreshRecovery, recovery_error
 from .domain_partition import nonlinearity_indicator, nonlinearity_indicator_batched, select_nonlinear_elements, PartitionedModel
 from .contact_validation import max_normalised_error, contact_errors, ContactErrors, contact_set_agreement
 
@@ -443,6 +457,9 @@ __all__ = [
     "guyan", "craig_bampton", "couple", "GuyanModel", "CraigBamptonModel", "CoupledModel",
     "deim_indices", "qdeim_indices", "DEIM", "gappy_reconstruct", "ecsw_weights",
     "EmpiricalCubature", "cubature_weights",
+    "DomainSplit", "split_elements", "ReducedExplicitIntegrator", "stable_step", "step_operations",
+    "AdaptiveROMController", "RefreshPolicy", "FixedInterval", "IndicatorPolicy", "CallablePolicy", "pod_ecsw_builder",
+    "GappyRecovery", "CatchUpRecovery", "RefreshRecovery", "recovery_error",
     "ecsw_training_matrix", "ecsw_training_matrix_batched", "ECSW", "reduced_force_error", "HyperReducedNonlinearROM",
     "newmark_linear", "modal_superposition", "piecewise_linear_exact", "galerkin_transient",
     "validate_rom", "convergence_study", "select_basis_size", "ValidationReport",
