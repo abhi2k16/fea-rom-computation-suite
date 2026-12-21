@@ -103,6 +103,9 @@ class PhaseFieldFE:
     def __init__(self, nodes, elements, E, nu, Gc, ell, model="AT2",
                  split="spectral", plane="strain", irreversibility="history",
                  k=1e-8, thickness=1.0, ft=None):
+        self._ctor = dict(E=E, nu=nu, Gc=Gc, ell=ell, model=model, split=split,
+                          plane=plane, irreversibility=irreversibility, k=k,
+                          thickness=thickness, ft=ft)
         self.nodes = np.asarray(nodes, float)
         self.elems = np.asarray(elements, int)
         self.nn = len(self.nodes)
@@ -473,9 +476,15 @@ class PhaseFieldFE:
             self.U, self.d = info.pop("_U"), info.pop("_d")
             self.H = np.maximum(self.H, self.psi_plus(self.U))
             self.d_prev = self.d.copy()
-        else:
-            info.pop("_U", None); info.pop("_d", None)
+        elif "_U" in info:
+            info["U"], info["d"] = info.pop("_U"), info.pop("_d")   # trial state (not committed)
         return info
+
+    def rebuilt(self, nodes, elements):
+        """New model with the same material / regularisation parameters on another mesh."""
+        c = dict(self._ctor)
+        return PhaseFieldFE(nodes, elements, c.pop("E"), c.pop("nu"), c.pop("Gc"),
+                            c.pop("ell"), **c)
 
     def _lower_bound(self):
         if self.irrev == "bound":

@@ -144,6 +144,15 @@ from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_re
                        KinkResult, crack_tip_geometry, TipGeometry, thermal_initial_strain)
 from .interface_insertion import (insert_interfaces, interior_edges, InsertionResult, AdaptiveInterfaceInserter)
 from .subcycling import solve_transient_explicit_subcycled
+from .phase_field import (PhaseFieldFE, solve_bounded_spd, analytic_homogeneous_response,
+                          run_displacement_control as phase_field_run_displacement_control)
+from .phase_field_benchmarks import (BenchmarkRecord as PhaseFieldBenchmarkRecord, build_sent,
+                                     run_sent, griffith_reference, convergence_study)
+from .phase_field_dynamic import (lumped_mass as phase_field_lumped_mass, stable_dt as phase_field_stable_dt,
+                                  solve_dynamic_explicit as phase_field_solve_dynamic_explicit,
+                                  kalthoff_winkler, kw_crack_angles)
+from .phase_field_adaptive import (quads_to_tris, mark_for_damage, refine_model as phase_field_refine_model,
+                                   run_adaptive as phase_field_run_adaptive)
 from .materials.cohesive_laws import (CohesiveLaw, BilinearCohesiveLaw, ExponentialCohesiveLaw, UserCohesiveLaw, ExtrinsicCohesiveLaw,
                                       energy_check as cohesive_energy_check)
 from .contact_batch import ContactSet2D, candidate_pairs_2d, ContactSet3D, candidate_pairs_3d
@@ -159,6 +168,10 @@ __all__ = [
     "fracture_parameters", "fracture_rings", "ring_spread", "slit_rectangle_mesh", "FractureResult",
     "crack_face_edges", "crack_face_pressure_load", "to_quadratic_mesh", "crack_direction", "KinkResult", "crack_tip_geometry", "TipGeometry", "thermal_initial_strain",
     "insert_interfaces", "interior_edges", "InsertionResult", "AdaptiveInterfaceInserter", "solve_transient_explicit_subcycled",
+    "PhaseFieldFE", "solve_bounded_spd", "analytic_homogeneous_response", "phase_field_run_displacement_control",
+    "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",
+    "phase_field_lumped_mass", "phase_field_stable_dt", "phase_field_solve_dynamic_explicit", "kalthoff_winkler",
+    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive",
     "ExtrinsicCohesiveLaw", "CohesiveLaw", "BilinearCohesiveLaw", "ExponentialCohesiveLaw", "UserCohesiveLaw", "cohesive_energy_check",
     "Material", "Section", "Section3D", "PlasticMaterial1D", "D_plane_stress", "D_plane_strain",
     "D_solid3d", "D_mindlin_plate", "EI_beam", "beam3d_rigidities", "beam3d_mass_props",
