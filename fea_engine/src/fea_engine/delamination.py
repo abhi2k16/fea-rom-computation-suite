@@ -86,9 +86,12 @@ def dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G
               law=None, residual_stiffness=1e-8, viscosity=0.0, unit_load=False, robust=False, x_coords=None):
     """DCB: arms clamped at x = length; the pre-crack-face nodes at x = 0 are the loaded nodes: ``unit_load=True`` applies equal and opposite unit
     loads there (arc-length / load control), otherwise use ``run_dcb`` (opening control). Returns ``(fes, mat, info)`` with
-    ``robust=True`` selects the law preset of item 228: C1 onset rounding (``smoothing=0.5``), C1 closure
-    (``closure_width = 3 t_n / K``), smooth loading/unloading switch (``irreversibility_smoothing=0.05``) and a
-    small viscosity 0.05; without it the plain law's Newton iteration cycles at the damage onset. Returns
+    ``t_n`` (interface strength): with ``t_n = 60`` MPa, ``G_Ic = 0.28`` N/mm and these meshes the opening-controlled
+    path has a limit point at the first failure of the crack-front point and no displacement-controlled Newton
+    (plain or smoothed) can pass it; ``t_n = 30`` follows the whole propagation with the plain law (the
+    strength-reduction idea of Turon et al. 2007). ``robust=True`` selects a partial remedy: C1 onset rounding
+    (``smoothing=0.5``), C1 closure (``closure_width = 3 t_n / K``), smooth loading/unloading switch
+    (``irreversibility_smoothing=0.05``) and viscosity 0.05; it passed the 50 mm specimen but not the 100 mm one. Returns
     ``info = {"top": node, "bottom": node, "law": law, "a0": a0, "h": h, "E": E}``."""
     from .materials.cohesive_laws import BilinearCohesiveLaw
     nodes, lo, up, iface, idx_lo, idx_up = _two_arm_mesh(length, h, a0, n_x, n_y, x_coords)
