@@ -166,7 +166,9 @@ def test_pfczm_peak_stress_equals_tensile_strength():
     assert r["amp"][i] == pytest.approx(ec, rel=0.08)   # peak is flat: strength reached at ~eps_c
     # homogeneous state: softening is slow (the crack opening is spread over the
     # whole bar) but monotone, and ends with the damage energy Gc / (c_w l)
-    assert np.all(np.diff(r["force"][np.argmax(r["force"]):]) <= 1e-9 * ft)
+    post = r["force"][np.argmax(r["force"]):]
+    post = post[post > 0.01 * ft]            # (residual stiffness k makes the far tail rise slightly)
+    assert np.all(np.diff(post) <= 1e-9 * ft)
     assert r["force"][-1] < 0.3 * ft
     assert r["fracture"][-1] / (m.Gc / (m.cw * m.ell)) > 0.95
 
