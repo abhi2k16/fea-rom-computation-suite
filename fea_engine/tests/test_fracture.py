@@ -477,3 +477,75 @@ def test_straight_crack_energy_release_rate_check_and_curvature_warning():
     with pytest.raises(ValueError):
         fracture_parameters(nodes, elements, U2, np.array([xt, c * xt ** 2]), E=E0, nu=NU, angle="bad",
                             r_inner=0.1, r_outer=0.3)
+
+
+# ---- initial strain and body force (item 240) -------------------------------------------------------------------
+def _thermal_case(n, plane_strain, a=0.004, angle=0.0, KI=3.0):
+    """Williams field (K_I) plus the free thermal expansion of a linear temperature field eps0 = a x_loc (1, 1, 0):
+    that expansion is compatible and stress free, so the stress is the Williams stress, J = K_I^2 / E' and T = 0,
+    but the total displacement gradient is not the mechanical one."""
+    nodes, elements, U, tip, Ep = _exact_case(n, KI, 0.0, plane_strain, angle=angle)
+    ca, sa = np.cos(angle), np.sin(angle)
+    loc = (nodes - tip) @ np.array([[ca, -sa], [sa, ca]])         # local coordinates (x1, x2) of every node
+    x, y = loc[:, 0], loc[:, 1]
+    um_loc = np.stack([a * (x ** 2 / 2 - y ** 2 / 2), a * x * y], axis=1)
+    um = (um_loc @ np.array([[ca, sa], [-sa, ca]])).ravel()       # back to global components
+    e0 = np.column_stack([a * x, a * x, 0 * x])                   # isotropic: invariant under rotation
+    return nodes, elements, U + um, e0, tip, Ep
+
+
+@pytest.mark.parametrize("plane_strain", [False, True])
+def test_thermal_terms_recover_the_mechanical_field(plane_strain):
+    KI = 3.0
+    errs = []
+    for n in (20, 40, 80):
+        nodes, elements, U, e0, tip, Ep = _thermal_case(n, plane_strain)
+        res = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, plane_strain=plane_strain, r_inner=0.2,
+                                  r_outer=0.6, initial_strain=e0)
+        errs.append(abs(res.K_I - KI) / KI)
+        if n == 40:
+            assert res.J == pytest.approx(KI ** 2 / Ep, rel=0.03) and abs(res.T) < 0.005
+            without = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, plane_strain=plane_strain,
+                                          r_inner=0.2, r_outer=0.6)
+            assert abs(without.K_I - KI) > 0.3 * KI               # the terms matter
+    assert errs[0] > errs[1] > errs[2] and errs[1] < 2e-3
+
+
+def test_thermal_terms_rotated_crack_and_validation():
+    nodes, elements, U, e0, tip, Ep = _thermal_case(40, False, angle=0.6)
+    res = fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle=0.6, r_inner=0.2, r_outer=0.6,
+                              initial_strain=e0)
+    assert res.K_I == pytest.approx(3.0, rel=2e-3) and res.J == pytest.approx(9.0 / Ep, rel=0.03)
+    with pytest.raises(ValueError):
+        fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle=0.6, r_inner=0.2, r_outer=0.6,
+                            initial_strain=e0[:, :2])
+    with pytest.raises(ValueError):
+        fracture_parameters(nodes, elements, U, tip, E=E0, nu=NU, angle=0.6, r_inner=0.2, r_outer=0.6,
+                            body_force=np.zeros((len(nodes), 3)))
+
+
+def test_thermal_initial_strain_helper():
+    from fea_engine.fracture import thermal_initial_strain
+    e = thermal_initial_strain(1e-5, np.array([0.0, 10.0]), nu=0.3, plane_strain=True)
+    assert e.shape == (2, 3) and e[1, 0] == pytest.approx(1e-5 * 10 * 1.3) and e[1, 2] == 0
+    assert thermal_initial_strain(1e-5, np.array([10.0]))[0, 1] == pytest.approx(1e-4)
+
+
+def test_body_force_terms_with_a_manufactured_field():
+    """Williams field plus u_m for sigma_22 = -b y (zero on the crack line) in equilibrium with a body force b in y.
+    The crack faces stay traction free, K_I = 3, K_II = 0 and J = K_I^2 / E. Without the body-force terms the
+    interaction integral returns K_II = -0.66."""
+    KI, b = 3.0, 5.0
+    errs = []
+    for n in (20, 40, 80):
+        nodes, elements, U, tip, Ep = _exact_case(n, KI, 0.0, False)
+        x, y = nodes[:, 0], nodes[:, 1]
+        um = np.stack([NU * b * x * y / E0, -NU * b * x ** 2 / (2 * E0) - b * y ** 2 / (2 * E0)], axis=1).ravel()
+        bf = np.column_stack([0 * x, b + 0 * x])
+        res = fracture_parameters(nodes, elements, U + um, tip, E=E0, nu=NU, r_inner=0.2, r_outer=0.6, body_force=bf)
+        errs.append(abs(res.K_II))                                # the true K_II is zero
+        if n == 40:
+            assert res.J == pytest.approx(KI ** 2 / Ep, rel=0.03) and res.K_I == pytest.approx(KI, rel=1e-3)
+            without = fracture_parameters(nodes, elements, U + um, tip, E=E0, nu=NU, r_inner=0.2, r_outer=0.6)
+            assert abs(without.K_II) > 0.5                        # the antisymmetric body force shows up as K_II
+    assert errs[0] > errs[1] > errs[2] and errs[1] < 1e-3

@@ -191,34 +191,101 @@ def _tri6_shape(xi, eta):
     return N, dN
 
 
-def _gauss_points(coords):
-    """Isoparametric Gauss points of a Quad4, Quad8, Tri3 or Tri6: (shape derivatives dN/dx (n_pt, 2, nn),
-    N (n_pt, nn), weights*detJ (n_pt,), physical points (n_pt, 2))."""
-    nn = len(coords)
-    out_dN, out_N, out_w, out_x = [], [], [], []
+def _shape_at(nn, xi, eta):
+    """Shape functions and natural derivatives of the supported plane elements at (xi, eta)."""
     if nn == 4:
-        pts = [(a, b, wa * wb) for a, wa in zip(*_GAUSS_2) for b, wb in zip(*_GAUSS_2)]
-    elif nn == 8:
+        N = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
+        dnat = 0.25 * np.array([[-(1 - eta), (1 - eta), (1 + eta), -(1 + eta)],
+                                [-(1 - xi), -(1 + xi), (1 + xi), (1 - xi)]])
+        return N, dnat
+    if nn == 8:
+        return _quad8_shape(xi, eta)
+    if nn == 3:
+        return np.array([1 - xi - eta, xi, eta]), np.array([[-1.0, 1.0, 0.0], [-1.0, 0.0, 1.0]])
+    if nn == 6:
+        return _tri6_shape(xi, eta)
+    raise ValueError("only Quad4, Quad8, Tri3 and Tri6 elements are supported")
+
+
+def _default_points(nn):
+    if nn == 4:
+        return [(a, b, wa * wb) for a, wa in zip(*_GAUSS_2) for b, wb in zip(*_GAUSS_2)]
+    if nn == 8:
         g3, w3 = np.polynomial.legendre.leggauss(3)
-        pts = [(a, b, wa * wb) for a, wa in zip(g3, w3) for b, wb in zip(g3, w3)]
-    elif nn == 3:
-        pts = [(p[0], p[1], 1.0 / 6.0) for p in _TRI_PTS]
-    elif nn == 6:
-        pts = list(_TRI6_PTS)
-    else:
-        raise ValueError("only Quad4, Quad8, Tri3 and Tri6 elements are supported")
+        return [(a, b, wa * wb) for a, wa in zip(g3, w3) for b, wb in zip(g3, w3)]
+    if nn == 3:
+        return [(p[0], p[1], 1.0 / 6.0) for p in _TRI_PTS]
+    if nn == 6:
+        return list(_TRI6_PTS)
+    raise ValueError("only Quad4, Quad8, Tri3 and Tri6 elements are supported")
+
+
+def _graded_quad_points(corner_xi, corner_eta, depth=7, order=3):
+    """Quadrature on [-1, 1]^2 graded towards the corner (corner_xi, corner_eta): the cell containing the corner is
+    halved `depth` times and every other cell gets an order x order Gauss rule. Integrates r^(-1/2)-type integrands
+    at the corner to high accuracy."""
+    g, w = np.polynomial.legendre.leggauss(order)
+    pts = []
+    x0, x1, y0, y1 = -1.0, 1.0, -1.0, 1.0
+    for _ in range(depth):
+        xm, ym = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        cells = [(x0, xm, y0, ym), (xm, x1, y0, ym), (x0, xm, ym, y1), (xm, x1, ym, y1)]
+        keep = None
+        for c in cells:
+            holds = (c[0] - 1e-12 <= corner_xi <= c[1] + 1e-12) and (c[2] - 1e-12 <= corner_eta <= c[3] + 1e-12)
+            if holds and keep is None:
+                keep = c
+            else:
+                pts += _cell_points(c, g, w)
+        x0, x1, y0, y1 = keep
+    pts += _cell_points((x0, x1, y0, y1), g, w)
+    return pts
+
+
+def _cell_points(c, g, w):
+    hx, hy = 0.5 * (c[1] - c[0]), 0.5 * (c[3] - c[2])
+    return [(0.5 * (c[0] + c[1]) + hx * a, 0.5 * (c[2] + c[3]) + hy * b, hx * hy * wa * wb)
+            for a, wa in zip(g, w) for b, wb in zip(g, w)]
+
+
+def _duffy_tri_points(vertex, order=6):
+    """Quadrature on the reference triangle collapsed onto the corner `vertex` (0, 1 or 2): barycentric
+    lambda_vertex = 1 - u, the other two u (1 - v) and u v, Jacobian u. Integrates r^(-1/2) at the vertex."""
+    g, w = np.polynomial.legendre.leggauss(order)
+    g, w = 0.5 * (g + 1), 0.5 * w
+    others = [k for k in range(3) if k != vertex]
+    pts = []
+    for u, wu in zip(g, w):
+        for v, wv in zip(g, w):
+            lam = [0.0, 0.0, 0.0]
+            lam[vertex], lam[others[0]], lam[others[1]] = 1 - u, u * (1 - v), u * v
+            pts.append((lam[1], lam[2], u * wu * wv))
+    return pts
+
+
+def _gauss_points(coords, tip=None):
+    """Isoparametric points of a Quad4, Quad8, Tri3 or Tri6: (shape derivatives dN/dx (n_pt, 2, nn),
+    N (n_pt, nn), weights*detJ (n_pt,), physical points (n_pt, 2)). With `tip` given and a corner node of the element
+    sitting at the tip, the rule is graded (quadrilaterals) or collapsed (triangles) towards that corner, for the
+    volume integrals whose integrand is singular there; otherwise the element's standard rule is used."""
+    nn = len(coords)
+    pts = _default_points(nn)
+    if tip is not None:
+        corner = int(np.argmin(np.linalg.norm(coords[:4 if nn in (4, 8) else 3] - tip, axis=1)))
+        ncorner = 4 if nn in (4, 8) else 3
+        if np.linalg.norm(coords[corner] - tip) <= 1e-9 * np.ptp(coords, axis=0).max():
+            if nn in (4, 8):
+                cxi = np.array([-1.0, 1.0, 1.0, -1.0])[corner]
+                ceta = np.array([-1.0, -1.0, 1.0, 1.0])[corner]
+                pts = _graded_quad_points(cxi, ceta)
+            else:
+                pts = _duffy_tri_points(corner)
+        elif nn in (3, 6):
+            pts = list(_TRI6_PTS)                               # degree-4 rule also for Tri3 in the volume terms
+        del ncorner
+    out_dN, out_N, out_w, out_x = [], [], [], []
     for xi, eta, w in pts:
-        if nn == 4:
-            N = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
-            dnat = 0.25 * np.array([[-(1 - eta), (1 - eta), (1 + eta), -(1 + eta)],
-                                    [-(1 - xi), -(1 + xi), (1 + xi), (1 - xi)]])
-        elif nn == 8:
-            N, dnat = _quad8_shape(xi, eta)
-        elif nn == 3:
-            N = np.array([1 - xi - eta, xi, eta])
-            dnat = np.array([[-1.0, 1.0, 0.0], [-1.0, 0.0, 1.0]])
-        else:
-            N, dnat = _tri6_shape(xi, eta)
+        N, dnat = _shape_at(nn, xi, eta)
         J = dnat @ coords
         detJ = np.linalg.det(J)
         if detJ <= 0:
@@ -376,6 +443,61 @@ def _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, pressure, tol
     return J_f, I1_f, I2_f
 
 
+def _rotate_voigt(v, R):
+    """Rotate an in-plane engineering-Voigt strain (e11, e22, gamma12) from global to local axes (columns of R)."""
+    t = np.array([[v[0], v[2] / 2.0], [v[2] / 2.0, v[1]]])
+    tl = R.T @ t @ R
+    return np.array([tl[0, 0], tl[1, 1], 2.0 * tl[0, 1]])
+
+
+def thermal_initial_strain(alpha, dT, nu=0.0, plane_strain=False):
+    """Nodal in-plane thermal strain (n, 3) for a temperature change `dT` (array, one value per node) and expansion
+    coefficient `alpha`: alpha dT (1 + nu) in plane strain (out-of-plane strain held at zero), alpha dT in plane
+    stress, no shear."""
+    dT = np.asarray(dT, float)
+    e = alpha * dT * ((1.0 + nu) if plane_strain else 1.0)
+    return np.column_stack([e, e, np.zeros_like(e)])
+
+
+def _volume_terms(nodes, elements, Uxy, q, R, D, kappa, mu, Ep, nu_eff, tip, initial_strain, body_force):
+    """Volume terms of the domain integrals for an initial strain and a body force (Shih, Moran and Nakamura 1986):
+    J += integral q [ -b_i u_i,1 + sigma_ij eps0_ij,1 ] dA and the same with the auxiliary field for I(1,2):
+    integral q [ -b_i u^aux_i,1 + sigma^aux_ij eps0_ij,1 ] dA. They run over the whole support of q (the elements
+    inside the inner ring included), because q = 1 there. Returns (J_v, I1_v, I2_v, IT_v)."""
+    out = np.zeros(4)
+    ca, sa = R[0, 0], R[1, 0]
+    support = np.flatnonzero((q[elements] > 0).any(axis=1))
+    for e in support:
+        coords, u = nodes[elements[e]], Uxy[elements[e]]
+        dN, N, w, x = _gauss_points(coords, tip=tip)
+        qe = q[elements[e]]
+        eps0_e = None if initial_strain is None else initial_strain[elements[e]]
+        b_e = None if body_force is None else body_force[elements[e]]
+        for g in range(len(w)):
+            qg = float(N[g] @ qe)
+            if qg <= 0.0:
+                continue
+            grad_u_l = R.T @ (u.T @ dN[g].T) @ R
+            eps = np.array([grad_u_l[0, 0], grad_u_l[1, 1], grad_u_l[0, 1] + grad_u_l[1, 0]])
+            d1 = ca * dN[g][0] + sa * dN[g][1]                  # d/dx1 (local) of the shape functions
+            deps0 = np.zeros(3)
+            b_l = np.zeros(2)
+            if eps0_e is not None:
+                eps = eps - _rotate_voigt(N[g] @ eps0_e, R)
+                deps0 = _rotate_voigt(d1 @ eps0_e, R)
+            if b_e is not None:
+                b_l = R.T @ (N[g] @ b_e)
+            sig_v = D @ eps
+            out[0] += qg * (-float(b_l @ grad_u_l[:, 0]) + float(sig_v @ deps0)) * w[g]
+            d_l = R.T @ (x[g] - tip)
+            r, th = np.hypot(*d_l), np.arctan2(d_l[1], d_l[0])
+            aux = _aux_fields(np.array([r]), np.array([th]), kappa, mu)
+            aux = aux + [_aux_T_fields(np.array([r]), np.array([th]), nu_eff, Ep)]
+            for mode, (sa_v, du1) in enumerate(aux):
+                out[1 + mode] += qg * (-float(b_l @ du1[0]) + float(sa_v[0] @ deps0)) * w[g]
+    return out
+
+
 @dataclass
 class TipGeometry:
     """Local crack geometry at a tip: `angle` (radians, direction ahead of the tip), signed `curvature`
@@ -420,7 +542,8 @@ def crack_tip_geometry(nodes, elements, tip, radius, angle0=None):
 
 
 def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_strain=False,
-                        r_inner, r_outer, face_pressure=None, max_curvature_ratio=0.15):
+                        r_inner, r_outer, face_pressure=None, max_curvature_ratio=0.15,
+                        initial_strain=None, body_force=None):
     """J, K_I and K_II for one ring pair by the domain and interaction integrals.
 
     Parameters
@@ -437,6 +560,11 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     face_pressure : None (traction-free faces), a number, or a callable of the local x1 (<= 0 behind the tip): the
         pressure that opens the crack faces in the solve that produced U (see `crack_face_pressure_load`). The faces
         must be straight within the domain (item 239 supports no other face loading).
+    initial_strain : None or (n_nodes, 3) nodal initial (thermal) strain (e11, e22, gamma12) in the plane condition of
+        the solve (for a temperature change dT use `thermal_initial_strain`); U is the total displacement and the
+        stress is D (eps - eps0). Adds the Shih-Moran-Nakamura volume terms.
+    body_force : None or (n_nodes, 2) nodal body force per unit area (global components) that the solve was loaded
+        with (equilibrium: div sigma + b = 0). Adds the corresponding volume terms. No inertia terms.
     """
     nodes = np.asarray(nodes, float)
     elements = np.asarray(elements, dtype=int)
@@ -444,6 +572,12 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     tip = np.asarray(tip, float)
     if not 0 < r_inner < r_outer:
         raise ValueError("need 0 < r_inner < r_outer")
+    initial_strain = None if initial_strain is None else np.asarray(initial_strain, float)
+    body_force = None if body_force is None else np.asarray(body_force, float)
+    if initial_strain is not None and initial_strain.shape != (len(nodes), 3):
+        raise ValueError("initial_strain must have shape (n_nodes, 3)")
+    if body_force is not None and body_force.shape != (len(nodes), 2):
+        raise ValueError("body_force must have shape (n_nodes, 2)")
     Ep, kappa, D, mu = _elastic_constants(E, nu, plane_strain)
     curvature_ratio = float("nan")
     if isinstance(angle, str):
@@ -468,12 +602,15 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
         coords, u = nodes[elements[e]], Uxy[elements[e]]
         dN, N, w, x = _gauss_points(coords)
         qe = q[elements[e]]
+        eps0_e = None if initial_strain is None else initial_strain[elements[e]]
         for g in range(len(w)):
             grad_u = u.T @ dN[g].T                              # (2, 2): d u_i / d x_j in global axes
             gq = dN[g] @ qe                                     # global grad q
             grad_u_l = R.T @ grad_u @ R                         # local axes
             gq_l = R.T @ gq
             eps = np.array([grad_u_l[0, 0], grad_u_l[1, 1], grad_u_l[0, 1] + grad_u_l[1, 0]])
+            if eps0_e is not None:                              # stress and W use the mechanical strain
+                eps = eps - _rotate_voigt(N[g] @ eps0_e, R)
             sig_v = D @ eps
             sig = np.array([[sig_v[0], sig_v[2]], [sig_v[2], sig_v[1]]])
             W = 0.5 * float(sig_v @ eps)
@@ -505,6 +642,12 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
                 else:
                     I_T += val
         n_used += 1
+    if initial_strain is not None or body_force is not None:
+        initial_strain = None if initial_strain is None else np.asarray(initial_strain, float)
+        body_force = None if body_force is None else np.asarray(body_force, float)
+        Jv, I1v, I2v, ITv = _volume_terms(nodes, elements, Uxy, q, R, D, kappa, mu, Ep, nu_eff, tip,
+                                          initial_strain, body_force)
+        J_dom, I_1, I_2, I_T = J_dom + Jv, I_1 + I1v, I_2 + I2v, I_T + ITv
     if face_pressure is not None:
         J_f, I1_f, I2_f = _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, face_pressure)
         J_dom, I_1, I_2 = J_dom - J_f, I_1 - I1_f, I_2 - I2_f
