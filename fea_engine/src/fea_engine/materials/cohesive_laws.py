@@ -90,6 +90,9 @@ class BilinearCohesiveLaw(CohesiveLaw):
         and trades a small shift of the peak load and of the dissipation (which converges back as ``Dv`` relaxes).
     smoothing : C1 rounding of the damage onset (0 disables; try 0.3-1): removes the tangent jump at the onset that
         makes Newton cycle in softening interfaces, rate independent (item 228).
+    closure_width : width ``w`` of a C1 smoothing of the unilateral closure kink at ``delta_n = 0`` (0 = the sharp
+        switch). Damaged points keep a penalty in compression (``K D p(dn)``, ``p`` the ramp); without it the
+        tangent jumps from ~0 to K when a failed point closes and Newton can cycle (item 228).
     tangent_mode : "consistent" (default; central difference of the traction, quadratic Newton convergence on the
         smooth branches), "secant" (the positive secant stiffness ``(1-D) K`` of the trial state: robust, linear
         convergence, never negative, so Newton cannot jump back and forth over the softening onset) or "adaptive"
@@ -102,7 +105,7 @@ class BilinearCohesiveLaw(CohesiveLaw):
     """
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
-                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01, smoothing=0.0):
+                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent", tangent_floor=0.01, smoothing=0.0, closure_width=0.0):
         if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
             raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
         if onset not in ("quadratic", "max_stress"):
@@ -122,6 +125,9 @@ class BilinearCohesiveLaw(CohesiveLaw):
         if not 0.0 <= smoothing < 1.0:
             raise ValueError("smoothing must lie in [0, 1)")
         self.smoothing = float(smoothing)
+        if closure_width < 0.0:
+            raise ValueError("closure_width must be non-negative")
+        self.closure_width = float(closure_width)
         self.tangent_mode = tangent_mode
         self.tangent_floor = float(tangent_floor)
         self.penalty_stiffness = self.K
@@ -160,6 +166,15 @@ class BilinearCohesiveLaw(CohesiveLaw):
             return 2.0 * Gc / (self.K * d0)
         a = self.alpha
         return 2.0 * (1.0 + b2) / (self.K * d0) * ((1.0 / GI) ** a + (b2 / GII) ** a) ** (-1.0 / a)
+
+    def _closure(self, x):
+        """C1 unilateral closure ramp: 0 for x >= 0, -x^2/(2w) on (-w, 0), x + w/2 below (w = closure_width)."""
+        w = self.closure_width
+        if x >= 0.0:
+            return 0.0
+        if x > -w:
+            return -x * x / (2.0 * w)
+        return x + 0.5 * w
 
     def _smooth_damage(self, d_max, d0, df, D_lin):
         """C1 rounding of the damage onset (item 228): a quadratic ``D = alpha (d - d_a)^2`` on
@@ -211,7 +226,10 @@ class BilinearCohesiveLaw(CohesiveLaw):
         r = 1.0 / (1.0 + self.viscosity)
         Dv = D if self.viscosity == 0.0 else r * D + (1.0 - r) * state["Dv"]
         Tt = (1.0 - Dv) * self.K * ds
-        Tn = (1.0 - Dv) * self.K * dn if dn > 0.0 else self.K * dn
+        if self.closure_width > 0.0:
+            Tn = (1.0 - Dv) * self.K * dn + Dv * self.K * self._closure(dn)
+        else:
+            Tn = (1.0 - Dv) * self.K * dn if dn > 0.0 else self.K * dn
         T = np.array([Tt, Tn])
         dl = np.array([ds, dn])
         # dissipated energy: work increment minus change of recoverable (secant) energy
