@@ -351,7 +351,8 @@ def energy_check(law, mode="I", n_steps=4000, d_end=None):
     curve = [(0.0, 0.0)]
     for d in np.linspace(0.0, d_end, n_steps + 1)[1:]:
         delta = np.array([0.0, d]) if mode == "I" else np.array([d, 0.0])
-        T, state = law.traction(delta, state)
+        T, state = (law.traction(delta, state, commit=True) if getattr(law, "supports_commit", False)
+                    else law.traction(delta, state))
         Tk = T[1] if mode == "I" else T[0]
         area += 0.5 * (prev_T + Tk) * (d - prev_d)
         prev_d, prev_T = d, Tk
