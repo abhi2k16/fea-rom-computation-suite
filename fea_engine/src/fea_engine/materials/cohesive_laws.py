@@ -84,12 +84,20 @@ class BilinearCohesiveLaw(CohesiveLaw):
     residual_stiffness : fraction of K kept in the opening direction after complete failure (default 0). A small
         value such as 1e-6 keeps the tangent non-singular for a free block behind the crack front (item 228) at
         the price of a tiny spurious traction ``residual_stiffness * K * delta``.
+    viscosity : viscous regularisation (item 228): the damage used in the traction relaxes toward the rate-
+        independent damage by ``Dv_new = r D + (1 - r) Dv_old`` with ``r = 1/(1 + viscosity)`` per committed step
+        (viscosity = mu / dt of the Gao-Bower model). 0 disables. It keeps the tangent positive near the onset
+        and trades a small shift of the peak load and of the dissipation (which converges back as ``Dv`` relaxes).
+    tangent_mode : "consistent" (default; central difference of the traction, quadratic Newton convergence on the
+        smooth branches), "secant" (the positive secant stiffness ``(1-D) K`` of the trial state: robust, linear
+        convergence, never negative, so Newton cannot jump back and forth over the softening onset) or "adaptive"
+        (consistent unless it is not positive definite, then secant; item 228).
     The state also tracks the dissipated energy per unit area ``G`` (work minus recoverable energy, trapezoid rule
     per increment), used by ``cohesive_dissipated_energy``.
     """
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, onset="quadratic", propagation="bk", eta=1.0, alpha=1.0,
-                 viscosity=0.0, residual_stiffness=0.0):
+                 viscosity=0.0, residual_stiffness=0.0, tangent_mode="consistent"):
         if min(K, t_n, t_s, G_Ic, G_IIc) <= 0.0:
             raise ValueError("BilinearCohesiveLaw: K, strengths and fracture energies must be positive")
         if onset not in ("quadratic", "max_stress"):
@@ -104,6 +112,9 @@ class BilinearCohesiveLaw(CohesiveLaw):
         if not 0.0 <= residual_stiffness < 1.0:
             raise ValueError("residual_stiffness must lie in [0, 1)")
         self.residual_stiffness = float(residual_stiffness)
+        if tangent_mode not in ("consistent", "secant", "adaptive"):
+            raise ValueError("tangent_mode must be 'consistent', 'secant' or 'adaptive'")
+        self.tangent_mode = tangent_mode
         self.penalty_stiffness = self.K
         self.d_n0 = self.t_n / self.K
         self.d_s0 = self.t_s / self.K
@@ -112,7 +123,7 @@ class BilinearCohesiveLaw(CohesiveLaw):
                              "(snap-back at the interface; reduce the strength or K)")
 
     def init_state(self):
-        return {"d_max": 0.0, "D": 0.0, "G": 0.0, "T": np.zeros(2), "delta": np.zeros(2)}
+        return {"d_max": 0.0, "D": 0.0, "Dv": 0.0, "G": 0.0, "T": np.zeros(2), "delta": np.zeros(2)}
 
     # ---- mode-dependent separations -------------------------------------------------------------------------
     def _onset_sep(self, beta):
@@ -167,16 +178,36 @@ class BilinearCohesiveLaw(CohesiveLaw):
                 D = df * (d_max - d0) / (d_max * (df - d0))
             D = max(D, D_old)
         D = min(D, 1.0 - self.residual_stiffness)
-        Tt = (1.0 - D) * self.K * ds
-        Tn = (1.0 - D) * self.K * dn if dn > 0.0 else self.K * dn
+        # viscous (Duvaut-Lions / Gao-Bower) regularisation per committed step: Dv relaxes toward D with the factor
+        # r = 1/(1 + viscosity); viscosity = 0 gives Dv = D (rate independent)
+        r = 1.0 / (1.0 + self.viscosity)
+        Dv = D if self.viscosity == 0.0 else r * D + (1.0 - r) * state["Dv"]
+        Tt = (1.0 - Dv) * self.K * ds
+        Tn = (1.0 - Dv) * self.K * dn if dn > 0.0 else self.K * dn
         T = np.array([Tt, Tn])
         dl = np.array([ds, dn])
         # dissipated energy: work increment minus change of recoverable (secant) energy
         work = 0.5 * float((state["T"] + T) @ (dl - state["delta"]))
         rec = 0.5 * float(T @ dl) - 0.5 * float(state["T"] @ state["delta"])
-        new = {"d_max": d_max, "D": D, "G": state["G"] + (work - rec), "T": T, "delta": dl}
+        new = {"d_max": d_max, "D": D, "Dv": Dv, "G": state["G"] + (work - rec), "T": T, "delta": dl}
         return T, new
 
+
+
+    def tangent(self, delta, state):
+        T, new = self.traction(delta, state)
+        if self.tangent_mode != "consistent":
+            D = new["Dv"]
+            Ks = np.array([[(1.0 - D) * self.K, 0.0],
+                           [0.0, (1.0 - D) * self.K if float(delta[1]) > 0.0 else self.K]])
+            if self.tangent_mode == "secant":
+                return Ks
+        Kc = _fd_tangent(lambda d: self.traction(d, state)[0], delta)
+        if self.tangent_mode == "adaptive":
+            sym = 0.5 * (Kc + Kc.T)
+            if np.linalg.eigvalsh(sym)[0] <= 0.0:
+                return Ks
+        return Kc
 
 
 class ExponentialCohesiveLaw(CohesiveLaw):
