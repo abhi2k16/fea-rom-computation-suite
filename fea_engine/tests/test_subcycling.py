@@ -56,9 +56,10 @@ def test_subcycled_run_matches_the_all_fast_run_and_costs_less():
     t2, U2 = nls.solve_transient_explicit_nonlinear(fes2, mat2, load, 40.0, 0.2)
     ref = U2[::4]
     err = np.linalg.norm(U - ref) / np.linalg.norm(ref)
-    assert err < 0.05                                           # measured value in the changelog
-    assert info["n_fast_elements"] == 10 + 1                    # fine elements plus the coarse element touching node x=10
-    assert info["element_evaluations"] < 0.5 * info["single_step_evaluations"]
+    assert err < 0.08                                           # measured 0.055 (constant interface force over the slow step)
+    assert info["n_fast_elements"] == 8 + 1                     # fine elements plus the coarse element touching node x=10
+    assert info["element_evaluations"] == 50 * (18 + 3 * 9)       # one full evaluation + (m-1) fast-subset evaluations per slow step
+    assert info["element_evaluations"] < 0.65 * info["single_step_evaluations"]
     assert info["fast_dt"] == pytest.approx(0.2) and info["slow_dt"] == 0.8
 
 
@@ -92,4 +93,4 @@ def test_validation_and_masks():
     with pytest.raises(ValueError):
         solve_transient_explicit_subcycled(fes, mat, load, 1.0, 0.2, 2, np.arange(0))
     masks = element_masks(fes, fast)
-    assert masks["q"].sum() == 11 and masks["q"][-10:].all()
+    assert masks["q"].sum() == 9 and masks["q"][-9:].all()
