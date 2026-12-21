@@ -167,5 +167,5 @@ def cohesive_zone_report(fes, block="if", d_lo=0.01, d_hi=0.99):
     if not xs:
         return {"n_points": 0, "length": 0.0, "n_elements": 0.0, "mean_element_length": 0.0}
     le = float(np.mean(lens))
-    length = max(xs) - min(xs) + le
+    length = max(max(xs) - min(xs), le)        # points sit at element ends (Lobatto): n points span n - 1 elements
     return {"n_points": len(xs), "length": length, "n_elements": length / le, "mean_element_length": le}

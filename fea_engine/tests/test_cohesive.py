@@ -373,8 +373,6 @@ def test_dcb_peak_load_against_fe_compliance_method():
     es, U, P = dl.run_dcb(fes, mat, info, np.linspace(0.0, 2.0, 81)[1:61], max_iter=40)
     assert 0.9 * P_lefm < P.max() < 1.02 * P_lefm          # measured 0.94: the finite cohesive zone lowers the peak
     assert 0.55 * P_lefm < P[-1] < P.max()                 # propagation: load falls as the crack lengthens
-    rep = dl.cohesive_zone_report(fes)
-    assert rep["n_points"] >= 1 and rep["length"] > 0.0
 
 
 def test_smoothed_law_properties():
@@ -424,3 +422,16 @@ def test_viscosity_and_tangent_mode_options():
     assert sec.tangent(np.array([0.0, 1.5e-4]), s0)[1, 1] > 0.0
     with pytest.raises(ValueError):
         BilinearCohesiveLaw(**KW, tangent_mode="x")
+
+
+def test_cohesive_zone_report_on_a_softening_stack():
+    fes, nodes, mat = _stack()
+    assert dl.cohesive_zone_report(fes)["n_points"] == 0                 # fresh state: no softening point
+    fes.fix_dofs([6, 7], [0])
+    fes.tie([7], [6], [1], offset=[1.0, 0.0])
+    es = fes.eliminate_constraints()
+    ctrl = [n for n in (6, 7) if 2 * n + 1 in set(es.independent_dofs.tolist())][0]
+    q = int(np.flatnonzero(es.independent_dofs == 2 * ctrl + 1)[0])
+    nls.solve_nonlinear_displacement_control(es, mat, q, [2e-3], tol=1e-7, max_iter=60)   # mid-softening (d_f = 9e-3 ... )
+    rep = dl.cohesive_zone_report(fes)
+    assert rep["n_points"] == 2 and rep["length"] == pytest.approx(1.0) and rep["n_elements"] == pytest.approx(1.0)
