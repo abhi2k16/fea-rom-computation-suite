@@ -139,35 +139,22 @@ def gappy_reconstruct(U, indices, f_at_indices):
 
 
 # ----------------------------------------------------------------------------- ECSW
-def ecsw_weights(G, b, tol=1e-6, max_elements=None):
-    """Sparse non-negative weights w >= 0 with  || G w - b || <= tol * ||b||  (Lawson-Hanson NNLS
-    with an early stop at the tolerance, which is what keeps the selected set small).
-
-    Parameters
-    ----------
-    G : (n_rows, n_elem) training matrix; column e holds element e's reduced force contributions
-        stacked over all training states.
-    b : (n_rows,) the exact target (sum of all columns for ECSW, i.e. weights of one reproduce it).
-    tol : relative residual at which to stop adding elements.
-    max_elements : optional cap on the number of selected elements.
-
-    Returns
-    -------
-    w : (n_elem,) weights (zero for unselected elements)
-    info : dict with 'residual' (relative), 'n_selected', 'iterations'
-    """
-    G = _as_array(G).astype(float)
-    b = _as_array(b).astype(float)
+def _ecsw_lh(G, b, tol, cap, max_iter, w0=None):
+    """Lawson-Hanson style active set with an early stop (the original `ecsw_weights` loop)."""
     n = G.shape[1]
     bn = np.linalg.norm(b)
-    if bn == 0:
-        return np.zeros(n), dict(residual=0.0, n_selected=0, iterations=0)
     w = np.zeros(n)
     passive = []
-    r = b.copy()
+    if w0 is not None:
+        passive = [int(k) for k in np.flatnonzero(np.asarray(w0) > 0)][:cap]
+        if passive:
+            w[passive], *_ = np.linalg.lstsq(G[:, passive], b, rcond=None)
+            if not np.all(w[passive] > 0):          # warm support infeasible: start cold
+                w[:] = 0.0
+                passive = []
+    r = b - G @ w
     it = 0
-    cap = n if max_elements is None else int(max_elements)
-    while np.linalg.norm(r) > tol * bn and len(passive) < cap and it < 5 * n + 50:
+    while np.linalg.norm(r) > tol * bn and len(passive) < cap and it < max_iter:
         it += 1
         grad = G.T @ r
         grad[passive] = -np.inf
@@ -189,7 +176,109 @@ def ecsw_weights(G, b, tol=1e-6, max_elements=None):
             if not passive:
                 break
         r = b - G @ w
-    return w, dict(residual=float(np.linalg.norm(r) / bn), n_selected=int(np.count_nonzero(w)), iterations=it)
+    return w, it
+
+
+def _ecsw_greedy(G, b, tol, cap, max_iter, w0=None):
+    """Greedy selection with a small NNLS on the chosen set at every step (Lepage et al. 2026, Alg. 1)."""
+    from scipy.optimize import nnls
+    n = G.shape[1]
+    bn = np.linalg.norm(b)
+    active = []
+    w = np.zeros(n)
+    if w0 is not None:
+        active = [int(k) for k in np.flatnonzero(np.asarray(w0) > 0)][:cap]
+        if active:
+            w[active], _ = nnls(G[:, active], b)
+            active = [k for k in active if w[k] > 0]
+    r = b - G @ w
+    it = 0
+    while np.linalg.norm(r) > tol * bn and len(active) < cap and it < max_iter:
+        it += 1
+        grad = G.T @ r
+        grad[active] = -np.inf
+        j = int(np.argmax(grad))
+        if not np.isfinite(grad[j]) or grad[j] <= 0:
+            break
+        active.append(j)
+        x, _ = nnls(G[:, active], b)
+        w = np.zeros(n)
+        w[active] = x
+        active = [k for k in active if w[k] > 0]
+        r = b - G @ w
+    return w, it
+
+
+def ecsw_weights(G, b, tol=1e-6, max_elements=None, *, method="lh", max_iterations=None, w0=None,
+                 snapshot_stride=1, block=None):
+    """Sparse non-negative weights w >= 0 with  || G w - b || <= tol * ||b||  (early stop at the tolerance,
+    which is what keeps the selected set small).
+
+    Parameters
+    ----------
+    G : (n_rows, n_elem) training matrix; column e holds element e's reduced force contributions
+        stacked over all training states.
+    b : (n_rows,) the exact target (sum of all columns for ECSW, i.e. weights of one reproduce it).
+    tol : relative residual at which to stop adding elements.
+    max_elements : optional cap on the number of selected elements.
+    method : "lh" (default, unchanged behaviour: Lawson-Hanson active set, least squares re-solved at each
+        step), "greedy" (select by largest correlation, then a small NNLS on the chosen set each step; Lepage
+        et al. 2026, Alg. 1), or "qr" (same positive-moment fit as `EmpiricalCubature`, with an incrementally
+        updated thin QR instead of re-solving least squares; much faster for many selected elements).
+        Different methods can select different supports. Check `info`.
+    max_iterations : cap on selection steps ("lh", "greedy"). Default 5 n + 50, as before. Ignored by "qr".
+    w0 : (n_elem,) weights of an earlier fit; its support is the starting set ("lh", "greedy"). The result
+        is a valid solution either way but is not required to equal the cold-start one.
+    snapshot_stride, block : fit on every `snapshot_stride`-th training snapshot, where the rows of G come in
+        blocks of `block` (= r, the reduced dimension). The reported residual is always measured on ALL rows.
+
+    Returns
+    -------
+    w : (n_elem,) weights (zero for unselected elements)
+    info : dict with 'residual' (relative, all rows), 'n_selected', 'iterations', 'method', 'seconds'
+    """
+    import time
+    t0 = time.perf_counter()
+    G = _as_array(G).astype(float)
+    b = _as_array(b).astype(float)
+    n = G.shape[1]
+    bn = np.linalg.norm(b)
+    if method not in ("lh", "greedy", "qr"):
+        raise ValueError("method must be 'lh', 'greedy' or 'qr'")
+    if bn == 0:
+        return np.zeros(n), dict(residual=0.0, n_selected=0, iterations=0, method=method, seconds=0.0)
+    Gf, bf = G, b
+    if snapshot_stride != 1:
+        if block is None or snapshot_stride < 1 or G.shape[0] % block:
+            raise ValueError("snapshot_stride needs block = r with n_rows a multiple of r, and stride >= 1")
+        keep = np.concatenate([np.arange(k * block, (k + 1) * block)
+                               for k in range(0, G.shape[0] // block, int(snapshot_stride))])
+        Gf, bf = G[keep], b[keep]
+    bfn = np.linalg.norm(bf)
+    cap = n if max_elements is None else int(max_elements)
+    max_iter = 5 * n + 50 if max_iterations is None else int(max_iterations)
+    fallback = None
+    if method == "qr":
+        if w0 is not None:
+            raise ValueError("w0 is supported for method 'lh' and 'greedy' only")
+        from .cubature import _select_points
+        try:
+            active, alpha, it = _select_points(Gf, tol * bfn, min(cap, Gf.shape[0]), rhs=bf)
+            w = np.zeros(n)
+            w[active] = alpha
+        except RuntimeError as exc:          # dependent column: fall back to the reference path
+            fallback = str(exc)
+            w, it = _ecsw_lh(Gf, bf, tol, cap, max_iter)
+    elif method == "greedy":
+        w, it = _ecsw_greedy(Gf, bf, tol, cap, max_iter, w0)
+    else:
+        w, it = _ecsw_lh(Gf, bf, tol, cap, max_iter, w0)
+    r = b - G @ w
+    info = dict(residual=float(np.linalg.norm(r) / bn), n_selected=int(np.count_nonzero(w)), iterations=int(it),
+                method=method, seconds=time.perf_counter() - t0)
+    if fallback:
+        info["fallback"] = "lh: " + fallback
+    return w, info
 
 
 def ecsw_training_matrix(V, snapshots, elem_dofs, elem_force_fn):
@@ -286,18 +375,23 @@ class ECSW:
             self._Vstack = self.V[_uniform_dofs(self._dofs), :] if len(self._dofs) else np.empty((0, 0, self.V.shape[1]))
 
     @classmethod
-    def fit(cls, V, snapshots, elem_dofs, elem_force_fn, elem_tangent_fn=None, tol=1e-6, max_elements=None):
+    def fit(cls, V, snapshots, elem_dofs, elem_force_fn, elem_tangent_fn=None, tol=1e-6, max_elements=None,
+            **selection):
+        """`selection` options go to `ecsw_weights` (method, max_iterations, w0, snapshot_stride); `block` is set
+        to the number of basis vectors."""
         G, b = ecsw_training_matrix(V, snapshots, elem_dofs, elem_force_fn)
-        w, info = ecsw_weights(G, b, tol=tol, max_elements=max_elements)
+        selection.setdefault("block", _as_array(V).shape[1])
+        w, info = ecsw_weights(G, b, tol=tol, max_elements=max_elements, **selection)
         return cls(V, elem_dofs, elem_force_fn, w, elem_tangent_fn, info)
 
     @classmethod
     def fit_batched(cls, V, snapshots, elem_dofs, elem_forces_fn, elem_tangents_fn=None, tol=1e-6,
-                    max_elements=None):
+                    max_elements=None, **selection):
         """`fit` with batched callbacks (see `ecsw_training_matrix_batched`); the returned ECSW evaluates its
         selected elements in one call per reduced force / tangent."""
         G, b = ecsw_training_matrix_batched(V, snapshots, elem_dofs, elem_forces_fn)
-        w, info = ecsw_weights(G, b, tol=tol, max_elements=max_elements)
+        selection.setdefault("block", _as_array(V).shape[1])
+        w, info = ecsw_weights(G, b, tol=tol, max_elements=max_elements, **selection)
         return cls(V, elem_dofs, None, w, None, info, elem_forces_fn=elem_forces_fn,
                    elem_tangents_fn=elem_tangents_fn)
 

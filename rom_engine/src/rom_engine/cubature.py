@@ -61,14 +61,20 @@ def _integrand_modes(G, mass, block_size):
     return modes[:rank]
 
 
-def _select_points(J, tol, cap, diagnostics=None):
-    """Greedy positive moment fit with a thin QR and warm active set."""
+def _select_points(J, tol, cap, diagnostics=None, rhs=None):
+    """Greedy positive moment fit with a thin QR and warm active set.
+
+    Minimises ||J a - rhs|| over a >= 0 until the absolute residual is below `tol`. The default rhs is the last
+    coordinate vector (the cubature volume row); ECSW passes its own target."""
     rows, points = J.shape
     limit = min(rows, cap)
     Q = np.empty((rows, limit), order="F")
     R = np.zeros((limit, limit), order="F")
-    rhs = np.zeros(rows)
-    rhs[-1] = 1.
+    if rhs is None:
+        rhs = np.zeros(rows)
+        rhs[-1] = 1.
+    else:
+        rhs = np.asarray(rhs, float)
     norms = np.linalg.norm(J, axis=0)
     eps = np.finfo(float).eps
     active = []
@@ -111,7 +117,7 @@ def _select_points(J, tol, cap, diagnostics=None):
         current = np.append(alpha, 0.)
         while True:
             size = len(active)
-            alpha = solve_triangular(R[:size, :size], Q[-1, :size], check_finite=False)
+            alpha = solve_triangular(R[:size, :size], Q[:, :size].T @ rhs, check_finite=False)
             bad = np.flatnonzero(alpha <= 0)
             if not len(bad):
                 break
@@ -122,7 +128,7 @@ def _select_points(J, tol, cap, diagnostics=None):
             current = np.delete(current + ratios[i] * (alpha - current), bad[i])
             drop(bad[i])
 
-        residual = rhs - Q[:, :size] @ Q[-1, :size]
+        residual = rhs - Q[:, :size] @ (Q[:, :size].T @ rhs)
         if len(trial) != size:
             # A previously dropped column may need to re-enter. Check
             # dual feasibility before accepting the warm-start solution.
