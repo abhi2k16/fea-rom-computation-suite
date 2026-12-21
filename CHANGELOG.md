@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Panel timing and regression checks
+- `ECSW` / `EmpiricalCubature` batched reduced states (roadmap item 218): `reduced_force(Q, chunk=None)` and `reduced_tangent(Q, chunk=None)` accept a column batch `Q` of shape `(r, B)` and return `(r, B)` and `(B, r, r)`; 1-D input keeps the old shapes. By default a batch loops over columns with the existing callbacks (no speed-up, nothing to change). With `state_batched=True` the batched element callbacks take `U_local` `(E, ndof, b)` and return `(E, ndof, b)` / `(E, ndof, ndof, b)`, one call per chunk. `chunk` bounds memory (tangent storage is `B r^2`). Tests: `rom_engine/tests/test_batched_states.py` (13). Speed-ups are not yet measured through the package; the earlier 16-release timings came from `examples/cubature_online.py`.
 - Added direct point and cubic timing examples for the condensed panel, with a comparison of four point budgets.
 - Matched the ROM package license notice to the repository license. The operator-inference regression now checks static equilibrium and least-squares optimality independently while retaining both projection error bounds.
 
