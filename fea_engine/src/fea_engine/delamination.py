@@ -141,3 +141,80 @@ def run_dcb(fes, mat, info, openings, tol=1e-6, max_iter=40, **kwargs):
     Uq, R = nls.solve_nonlinear_displacement_control(es, mat, q, targets, tol=tol, max_iter=max_iter, **kwargs)
     # the reaction at the independent DOF is f_top - f_bottom = 2 P
     return es, es.expand(Uq), 0.5 * np.asarray(R)
+
+
+DEBUG = False
+
+
+def run_dcb_dissipation(fes, mat, info, du0, d_gamma, max_dissipation, onset=1e-3, tol=1e-6, max_iter=40,
+                        max_steps=2000):
+    """DCB (or any single-load-point interface problem) followed with dissipation-based path following.
+
+    Displacement control with half-opening steps ``du0`` until the dissipated energy exceeds ``onset * d_gamma``,
+    then steps of prescribed dissipated energy ``d_gamma`` (Gutierrez 2004; Verhoosel, Remmers, Gutierrez, de Borst
+    2009): the controlled opening becomes an unknown and the constraint is ``Gamma(u) - Gamma_committed = d_gamma``,
+    solved with Newton on the bordered system. The path can pass limit points and snap-backs of the load-point
+    displacement that displacement control (and the global arc-length norm) cannot. Stops when the dissipated
+    energy reaches ``max_dissipation``. Returns ``(es, U, P, gamma)``: eliminated system, full displacement history,
+    load P per unit width and cumulative dissipated energy per step (including a leading zero state)."""
+    from .elements.cohesive import dissipation_and_gradient
+    fes.add_constraint([(info["top"], 1, 1.0), (info["bottom"], 1, 1.0)])
+    es = fes.eliminate_constraints()
+    q = int(np.flatnonzero(es.independent_dofs == 2 * info["top"] + 1)[0])
+    free = np.array([d for d in range(es.n_dof) if d != q])
+    x = np.zeros(es.n_dof)
+    Us, Ps, Gs = [es.expand(x)], [0.0], [0.0]
+    gamma_tot = 0.0
+    T = es.T.tocsr()
+
+    def residual(xx):
+        F = es.assemble_internal_force(xx, mat)
+        return -F[free], F
+
+    for _ in range(max_steps):
+        if gamma_tot >= max_dissipation:
+            break
+        if gamma_tot < onset * d_gamma:                       # displacement-controlled phase
+            xs = x.copy(); xs[q] += du0
+            for it in range(max_iter):
+                Rr, F = residual(xs)
+                if np.linalg.norm(Rr) < tol:
+                    break
+                K = es.assemble_tangent_stiffness(xs, mat)
+                xs[free] += np.linalg.solve(K[np.ix_(free, free)], Rr)
+            else:
+                raise RuntimeError("run_dcb_dissipation: displacement-controlled phase did not converge")
+        else:                                                  # dissipation-controlled phase
+            xs = x.copy(); xs[q] += lam_step
+            K = es.assemble_tangent_stiffness(xs, mat)
+            # predictor along the tangent for the step in the controlled coordinate
+            vq = np.linalg.solve(K[np.ix_(free, free)], -K[free, q])
+            xs[free] += vq * lam_step
+            for it in range(max_iter):
+                Rr, F = residual(xs)
+                gam, gfull = dissipation_and_gradient(es.fes, es.expand(xs), mat)
+                gred = T.T @ gfull
+                g = gam - d_gamma
+                if np.linalg.norm(Rr) < tol and abs(g) < 1e-8 * d_gamma:
+                    break
+                K = es.assemble_tangent_stiffness(xs, mat)
+                n = len(free)
+                A = np.zeros((n + 1, n + 1))
+                A[:n, :n] = K[np.ix_(free, free)]
+                A[:n, n] = K[free, q]
+                A[n, :n] = gred[free]
+                A[n, n] = gred[q]
+                if DEBUG: print('  it',it,'|R|',np.linalg.norm(Rr),'g',g,'|gred|',np.linalg.norm(gred),'gq',gred[q],'gam',gam,'lam',xs[q])
+                sol = np.linalg.solve(A, np.concatenate([Rr, [-g]]))
+                xs[free] += sol[:n]
+                xs[q] += sol[n]
+            else:
+                raise RuntimeError(f"run_dcb_dissipation: dissipation step did not converge at Gamma={gamma_tot:.4g}")
+        lam_step = xs[q] - x[q]
+        gam, _ = dissipation_and_gradient(es.fes, es.expand(xs), mat)
+        es.commit_all_states(xs, mat)
+        gamma_tot += gam
+        x = xs
+        _, F = residual(x)
+        Us.append(es.expand(x)); Ps.append(0.5 * F[q]); Gs.append(gamma_tot)
+    return es, np.array(Us), np.array(Ps), np.array(Gs)

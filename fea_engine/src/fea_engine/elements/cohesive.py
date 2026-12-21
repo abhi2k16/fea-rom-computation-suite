@@ -169,6 +169,21 @@ class Cohesive2D(Element):
         _, w = self._points()
         return float(sum(st.get("G", 0.0) * wi for st, wi in zip(state["pts"], w)) * L * thickness)
 
+    def dissipation_trial(self, elem_coords, u_elem, mat, state, thickness=1.0):
+        """Energy that would be dissipated in this element if ``u_elem`` were committed from ``state``:
+        ``sum_p w_p L t (G_trial - G_committed)``. Needs a law that tracks ``G`` (``BilinearCohesiveLaw``)."""
+        law = self._law(mat)
+        pstate = self._point_states(law, state)
+        R, L = self._frame(elem_coords, u_elem)
+        s_pts, w_pts = self._points()
+        total = 0.0
+        for i, (s, w) in enumerate(zip(s_pts, w_pts)):
+            delta = R @ (self._jump_operator(s) @ np.asarray(u_elem, dtype=float))
+            _, new = law.traction(delta, pstate[i], commit=True) if getattr(law, "supports_commit", False) \
+                else law.traction(delta, pstate[i])
+            total += (new["G"] - pstate[i]["G"]) * w
+        return float(total * L * thickness)
+
     # ---- post-processing --------------------------------------------------------------------------------------
     def damage(self, state):
         """Mean damage over the integration points (0 intact, 1 failed); 0 for a fresh state."""
@@ -197,3 +212,27 @@ def cohesive_dissipated_energy(fesystem, thickness=1.0):
         for conn, st in zip(connectivity, fesystem.state[name]):
             total += formulation.dissipated_energy(fesystem.mesh.nodes[conn], st, thickness)
     return total
+
+
+def dissipation_and_gradient(fesystem, u_full, mat, thickness=1.0, rel_step=1e-6):
+    """Trial dissipated energy of all ``Cohesive2D`` blocks at the full displacement vector ``u_full`` (relative to the
+    committed states) and its gradient with respect to ``u_full`` (central differences per element, so the cost is
+    16 element evaluations per interface element). Used by dissipation-based path following (item 228)."""
+    gamma = 0.0
+    grad = np.zeros(fesystem.n_dof)
+    for name, formulation, connectivity in fesystem._blocks:
+        if not isinstance(formulation, Cohesive2D):
+            continue
+        block_mat = fesystem._per_block_arg(mat, name)
+        for conn, st in zip(connectivity, fesystem.state[name]):
+            coords = fesystem.mesh.nodes[conn]
+            g = fesystem._global_dofs(conn)
+            ue = np.asarray(u_full[g], dtype=float)
+            gamma += formulation.dissipation_trial(coords, ue, block_mat, st, thickness)
+            for j in range(8):
+                h = rel_step * max(abs(ue[j]), 1e-3)
+                up = ue.copy(); up[j] += h
+                um = ue.copy(); um[j] -= h
+                grad[g[j]] += (formulation.dissipation_trial(coords, up, block_mat, st, thickness)
+                               - formulation.dissipation_trial(coords, um, block_mat, st, thickness)) / (2.0 * h)
+    return gamma, grad
