@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: MIT
 """
 delamination.py -- delamination benchmark models and analytical references for the cohesive interface element
-(item 159): double cantilever beam (DCB, mode I), and end-notched flexure (ENF, mode II).
+(item 159, first part): double cantilever beam (DCB, mode I) model and runner, plus beam-theory references for the
+DCB and the end-notched flexure (ENF) test. The ENF finite-element model, the mixed-mode bending (MMB) test and the
+three-problem set of the source paper are not built yet.
 
-``dcb_model`` / ``enf_model`` build a plane-stress ``FESystem`` (two stacked arms of ``Quad4PlaneStressTL`` plus a
-``Cohesive2D`` interface block) with the pre-crack as unbonded duplicated nodes. The analytical references are
-simple beam theory (Euler-Bernoulli arms, no shear, no crack-tip rotation correction):
+``dcb_model`` builds a plane-stress ``FESystem`` (two stacked arms of ``Quad4PlaneStressTL`` plus a ``Cohesive2D``
+interface block, the pre-crack being unbonded duplicated nodes); ``run_dcb`` drives it with a prescribed opening.
+Beam-theory references (Euler-Bernoulli arms, no shear, no crack-front rotation):
 
-  DCB, two arms of thickness ``h``, width ``B``, crack length ``a`` measured from the load line:
+  DCB, two arms of thickness ``h``, width ``B``, crack length ``a`` from the load line:
       C = 8 a^3 / (E B h^3),   G = 12 P^2 a^2 / (E B^2 h^3),   P_c = sqrt(G_Ic E B^2 h^3 / (12 a^2))
   ENF, total thickness ``2h``, half span ``L``, central load P:
-      C = (3 a^3 + 2 L^3) / (8 E B h^3),   G = 9 P^2 a^2 / (16 E B^2 h^3),   P_c = (4 a / 3) ... see enf_critical_load
+      C = (3 a^3 + 2 L^3) / (8 E B h^3),   G = 9 P^2 a^2 / (16 E B^2 h^3)
+
+Both satisfy ``G = P^2/(2B) dC/da``.
 
 References (methods in this module are adopted from):
   - A. Turon, C. G. Davila, P. P. Camanho, J. Costa (2007), Eng. Fract. Mech. 74:1665-1682

@@ -331,3 +331,61 @@ def test_residual_stiffness_keeps_failed_interface_nonsingular():
     assert K[1, 1] > 0.0
     with pytest.raises(ValueError):
         BilinearCohesiveLaw(**KW, residual_stiffness=1.0)
+
+
+# ----------------------------------------------------------------------------- delamination benchmark (items 159, 228)
+from fea_engine import delamination as dl
+
+
+def test_beam_theory_references_obey_compliance_method():
+    E, h, B, a, P, L = 135000.0, 1.5, 2.0, 25.0, 3.0, 40.0
+    da = 1e-4
+    dC = (dl.dcb_compliance(a + da, E, h, B) - dl.dcb_compliance(a - da, E, h, B)) / (2 * da)
+    assert dl.dcb_energy_release_rate(P, a, E, h, B) == pytest.approx(P ** 2 / (2 * B) * dC, rel=1e-8)
+    dC = (dl.enf_compliance(a + da, L, E, h, B) - dl.enf_compliance(a - da, L, E, h, B)) / (2 * da)
+    assert dl.enf_energy_release_rate(P, a, E, h, B) == pytest.approx(P ** 2 / (2 * B) * dC, rel=1e-8)
+    Pc = dl.dcb_critical_load(0.28, a, E, h, B)
+    assert dl.dcb_energy_release_rate(Pc, a, E, h, B) == pytest.approx(0.28, rel=1e-12)
+    Pc = dl.enf_critical_load(0.28, a, E, h, B)
+    assert dl.enf_energy_release_rate(Pc, a, E, h, B) == pytest.approx(0.28, rel=1e-12)
+
+
+def test_dcb_peak_load_against_fe_compliance_method():
+    """Oracle: the peak load of a cohesive DCB equals the LEFM load P_c = sqrt(2 G_Ic / (dC/da)) with dC/da taken
+    from linear solves of the same mesh at crack lengths a -+ h_e (no beam theory). Opening control with the
+    viscous regularisation (item 228); the interface is resolved by about six elements."""
+    nx = 60
+    he = 50.0 / nx
+
+    def compliance(a0):
+        fes, mat, info = dl.dcb_model(n_x=nx, n_y=2, a0=a0)
+        _, _, P = dl.run_dcb(fes, mat, info, [1e-7])
+        return 1e-7 / P[0]
+
+    C0, Cm, Cp = compliance(25.0), compliance(25.0 - he), compliance(25.0 + he)
+    assert C0 == pytest.approx(dl.dcb_compliance(25.0, 135000.0, 1.5), rel=0.06)      # FE vs beam theory
+    P_lefm = np.sqrt(2.0 * 0.28 / ((Cp - Cm) / (2.0 * he)))
+    assert P_lefm == pytest.approx(dl.dcb_critical_load(0.28, 25.0, 135000.0, 1.5), rel=0.06)
+    fes, mat, info = dl.dcb_model(n_x=nx, n_y=2, viscosity=0.3)
+    es, U, P = dl.run_dcb(fes, mat, info, np.linspace(0.0, 1.8, 91)[1:])
+    assert 0.95 * P_lefm < P.max() < 1.2 * P_lefm          # measured: +12 % (6 elements per cohesive zone, viscous lag)
+    assert P[-1] > 0.85 * P_lefm                           # the crack propagates at nearly constant load
+
+
+def test_viscosity_and_tangent_mode_options():
+    law = BilinearCohesiveLaw(**KW, viscosity=1.0)
+    st = law.init_state()
+    T, st1 = law.traction(np.array([0.0, 2e-3]), st)
+    assert 0.0 < st1["Dv"] < st1["D"]                      # damage lags: Dv = D / 2 after one committed step
+    assert st1["Dv"] == pytest.approx(0.5 * st1["D"])
+    T2, st2 = law.traction(np.array([0.0, 2e-3]), st1)     # holding the opening relaxes Dv toward D
+    assert st2["Dv"] > st1["Dv"]
+    c = BilinearCohesiveLaw(**KW, tangent_mode="clipped", tangent_floor=0.05)
+    s0 = c.init_state()
+    _, s0 = c.traction(np.array([0.0, 1e-4]), s0)           # in softening: consistent tangent negative
+    K = c.tangent(np.array([0.0, 1.5e-4]), s0)
+    assert np.linalg.eigvalsh(0.5 * (K + K.T))[0] >= 0.05 * 1e5 * (1 - 1e-9)
+    sec = BilinearCohesiveLaw(**KW, tangent_mode="secant")
+    assert sec.tangent(np.array([0.0, 1.5e-4]), s0)[1, 1] > 0.0
+    with pytest.raises(ValueError):
+        BilinearCohesiveLaw(**KW, tangent_mode="x")
