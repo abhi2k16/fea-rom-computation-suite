@@ -7,8 +7,8 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from fea_engine.elements.solids import Quad4PlaneStress
-from fea_engine.fracture import (_aux_fields, _elastic_constants, fracture_parameters, fracture_rings, ring_spread,
-                                 slit_rectangle_mesh)
+from fea_engine.fracture import (_aux_fields, _elastic_constants, crack_face_edges, crack_face_pressure_load,
+                                 fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh)
 
 E0, NU = 1000.0, 0.3
 
@@ -108,7 +108,7 @@ def test_bad_inputs():
         fracture_parameters(nodes, elements[:, :2], U, tip, E=E0, nu=NU, r_inner=0.1, r_outer=0.3)
 
 
-def _solve_plate(W, H, a, nx, ny, sigma, plane_strain=False):
+def _solve_plate(W, H, a, nx, ny, sigma, plane_strain=False, face_pressure=0.0):
     """Centre-cracked plate x in [-W/2, W/2], y in [-H/2, H/2], crack length 2a, uniform end traction sigma."""
     nodes, elements, tips = slit_rectangle_mesh(-W / 2, W / 2, -H / 2, H / 2, nx, ny, (-a, a))
     Ep, kappa, D, mu = _elastic_constants(E0, NU, plane_strain)
@@ -129,6 +129,8 @@ def _solve_plate(W, H, a, nx, ny, sigma, plane_strain=False):
             le = abs(nodes[b_, 0] - nodes[a_, 0])
             f[2 * a_ + 1] += sgn * sigma * le / 2
             f[2 * b_ + 1] += sgn * sigma * le / 2
+    if face_pressure:        # the faces behind the right tip (angle 0) are the whole crack: load them once
+        f += crack_face_pressure_load(nodes, elements, max(tips), face_pressure, angle=0.0)
     fixed = [2 * bot[np.argmin(nodes[bot, 0])], 2 * bot[np.argmin(nodes[bot, 0])] + 1, 2 * bot[np.argmax(nodes[bot, 0])] + 1]
     free = np.setdiff1d(np.arange(2 * n), fixed)
     U = np.zeros(2 * n)
@@ -151,3 +153,62 @@ def test_centre_cracked_plate_against_finite_width_correction():
         assert np.mean([r.K_I for r in res]) == pytest.approx(handbook, rel=0.02)   # measured: -1.1 % (plate height 3 W, not infinite)
         assert abs(np.mean([r.K_II for r in res])) < 0.03 * handbook
         assert np.mean([r.consistency for r in res]) < 0.05
+
+
+def test_crack_face_edges_and_load_balance():
+    nodes, elements, tips = slit_rectangle_mesh(-1, 1, -1, 1, 20, 20, (-0.4, 0.4))
+    tip = np.array(tips[1])                                    # right tip at x = 0.4, crack behind it (angle 0)
+    edges, side = crack_face_edges(nodes, elements, tip, 0.0)
+    assert len(edges) == 2 * 8 and set(side) == {1.0, -1.0}    # whole crack: 8 edges of length 0.1 on each face
+    f = crack_face_pressure_load(nodes, elements, tip, 2.5, 0.0)
+    fy = f[1::2]
+    assert fy.sum() == pytest.approx(0.0, abs=1e-12)           # equal and opposite on the two faces
+    # upper face carries p x 0.8; the two shared tip nodes lose the half edge of each face (net zero there)
+    assert fy[fy > 0].sum() == pytest.approx(2.5 * (0.8 - 0.1))
+
+
+def test_pressurised_faces_equal_remote_tension_in_the_same_plate():
+    """Exact identity: remote uniform tension sigma with free faces = free ends with pressure sigma on the faces
+    (the uncracked uniform stress state is superposed). Needs the face term; without it the answer is far off."""
+    W, H, a, sigma = 2.0, 6.0, 0.4, 1.0
+    n1, e1, u1, t1 = _solve_plate(W, H, a, 40, 120, sigma)
+    n2, e2, u2, t2 = _solve_plate(W, H, a, 40, 120, 0.0, face_pressure=sigma)
+    tip = np.array(t1[1])
+    kw = dict(E=E0, nu=NU, r_inner=0.1, r_outer=0.25)
+    remote = fracture_parameters(n1, e1, u1, tip, **kw)
+    withterm = fracture_parameters(n2, e2, u2, tip, face_pressure=sigma, **kw)
+    without = fracture_parameters(n2, e2, u2, tip, **kw)
+    assert withterm.K_I == pytest.approx(remote.K_I, rel=2e-3)
+    assert withterm.J == pytest.approx(remote.J, rel=5e-3)
+    assert abs(withterm.K_II) < 1e-6 * remote.K_I
+    assert abs(without.K_I - remote.K_I) > 0.05 * remote.K_I   # the term matters
+    # ring independence with the term
+    rings = fracture_rings(n2, e2, u2, tip, [(0.1, 0.25), (0.15, 0.3), (0.2, 0.35)], E=E0, nu=NU, face_pressure=sigma)
+    assert ring_spread(rings) < 0.03
+
+
+def test_variable_pressure_matches_equivalent_uniform():
+    W, H, a = 2.0, 6.0, 0.4
+    n1, e1, u1, t1 = _solve_plate(W, H, a, 40, 120, 0.0, face_pressure=1.0)
+    n2, e2, u2, t2 = _solve_plate(W, H, a, 40, 120, 0.0, face_pressure=lambda x1: 1.0 + 0 * x1)
+    tip = np.array(t1[1])
+    r1 = fracture_parameters(n1, e1, u1, tip, E=E0, nu=NU, r_inner=0.1, r_outer=0.25, face_pressure=1.0)
+    r2 = fracture_parameters(n2, e2, u2, tip, E=E0, nu=NU, r_inner=0.1, r_outer=0.25,
+                             face_pressure=lambda x1: 1.0 + 0 * x1)
+    assert r1.K_I == pytest.approx(r2.K_I, rel=1e-12)
+
+
+@pytest.mark.parametrize("plane_strain", [False, True])
+def test_exact_field_plus_uniform_stress_needs_the_face_term(plane_strain):
+    """Williams field (K_I = 3) plus a uniform uniaxial stress sigma: the crack faces then carry the traction of the
+    uniform field (a pressure -sigma), and K_I stays 3 only with the face term."""
+    KI, sig = 3.0, 2.0
+    nodes, elements, U, tip, Ep = _exact_case(40, KI, 0.0, plane_strain)
+    nu_eff = NU / (1 - NU) if plane_strain else NU
+    uni = np.stack([-nu_eff * sig / Ep * nodes[:, 0], sig / Ep * nodes[:, 1]], axis=1).ravel()
+    kw = dict(E=E0, nu=NU, plane_strain=plane_strain, r_inner=0.2, r_outer=0.6)
+    with_term = fracture_parameters(nodes, elements, U + uni, tip, face_pressure=-sig, **kw)
+    without = fracture_parameters(nodes, elements, U + uni, tip, **kw)
+    assert with_term.K_I == pytest.approx(KI, rel=2e-3)
+    assert with_term.J == pytest.approx(KI ** 2 / Ep, rel=2e-3)
+    assert abs(without.K_I - KI) > 0.3 * KI

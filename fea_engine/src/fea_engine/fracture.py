@@ -8,7 +8,8 @@ SCOPE (first version). Two-dimensional, small-strain, linear elastic, isotropic;
 Quad4 and Tri3 meshes; straight crack near the tip; no body force, no thermal strain, traction-free crack faces.
 The crack must be MODELLED as a slit: nodes on the two faces are distinct (duplicated), otherwise the strain
 across the crack is smeared and the integral is meaningless. Not covered: 3-D fronts, curved cracks, graded or
-nonlinear materials, pressurised crack faces (they add a boundary term).
+nonlinear materials. Pressure on straight crack faces is supported through `face_pressure` (item 239); other
+face loads are not.
 
 METHOD. With the local frame (x1 along the crack, tip at the origin) and a weight function q equal to 1 on the
 inner ring and 0 on the outer ring,
@@ -19,12 +20,17 @@ inner ring and 0 on the outer ring,
     I(1,2) = (2 / E') ( K_I K_I^aux + K_II K_II^aux ),   W(1,2) = sigma_ij eps^aux_ij.
 
 Taking the auxiliary field as the unit mode I and the unit mode II Williams field gives K_I = E' I(1,2) / 2 and
-K_II likewise, and J = (K_I^2 + K_II^2) / E' is available as a consistency check. E' = E for plane stress and
+K_II likewise, and J = (K_I^2 + K_II^2) / E' is available as a consistency check.
+
+LOADED CRACK FACES. If the faces carry the applied traction t_i (here a pressure p, t = -p n with n the outward normal
+of the body), the divergence theorem leaves a boundary term on the faces inside the domain, where the face tangent is
+x1 and n_1 = 0:  J = J_A - integral over the faces of q t_i u_i,1 ds, and I(1,2) = I_A - integral over the faces of
+q t_i u^aux_i,1 ds (the auxiliary field is traction free). J_A and I_A are the domain integrals above. E' = E for plane stress and
 E / (1 - nu^2) for plane strain.
 
 LIMITS TO KNOW. The result depends weakly on the ring radii when the mesh is fine; the ring-to-ring spread
 (`fracture_rings`) is the practical error indicator. The domain must not touch the outer boundary, another crack
-tip, or a load application, and must not contain a crack-face load.
+tip, or a load application, and must not contain a crack-face load unless `face_pressure` is given.
 
 References (methods in this module are adopted from):
   - F. Z. Li, C. F. Shih, A. Needleman (1985), "A comparison of methods for calculating energy release rates", Engineering Fracture Mechanics 21(2)
@@ -123,8 +129,111 @@ def _gauss_points(coords):
     return np.array(out_dN), np.array(out_N), np.array(out_w), np.array(out_x)
 
 
+def _boundary_edges(elements):
+    """Edges that belong to exactly one element, as (n, 2) node pairs."""
+    elements = np.asarray(elements, dtype=int)
+    local = [(0, 1), (1, 2), (2, 0)] if elements.shape[1] == 3 else [(0, 1), (1, 2), (2, 3), (3, 0)]
+    count = {}
+    for el in elements:
+        for a, b in local:
+            key = (min(el[a], el[b]), max(el[a], el[b]))
+            count[key] = count.get(key, 0) + 1
+    return np.array([k for k, v in count.items() if v == 1], dtype=int).reshape(-1, 2)
+
+
+def crack_face_edges(nodes, elements, tip, angle=0.0, tol=None):
+    """Element edges lying on the (straight) crack faces behind the tip.
+
+    An edge qualifies if it is a free boundary edge and both its nodes lie on the crack line through `tip` with
+    direction `angle`, behind the tip. Returns (edges (m, 2), side (m,)): side = +1 when the body lies on the local
+    +x2 side of the edge (upper face, polar angle +pi), -1 for the lower face."""
+    nodes = np.asarray(nodes, float)
+    tip = np.asarray(tip, float)
+    ca, sa = np.cos(angle), np.sin(angle)
+    scale = float(np.ptp(nodes, axis=0).max())
+    tol = 1e-9 * scale if tol is None else tol
+    d = nodes - tip
+    x1, x2 = d @ [ca, sa], d @ [-sa, ca]
+    edges = _boundary_edges(elements)
+    elements = np.asarray(elements, dtype=int)
+    keep, side = [], []
+    for a, b in edges:
+        if abs(x2[a]) <= tol and abs(x2[b]) <= tol and x1[a] <= tol and x1[b] <= tol and abs(x1[a] - x1[b]) > tol:
+            owner = elements[(elements == a).any(axis=1) & (elements == b).any(axis=1)][0]
+            keep.append((a, b))
+            side.append(1.0 if (x2[owner].mean() > 0) else -1.0)
+    return np.array(keep, dtype=int).reshape(-1, 2), np.array(side)
+
+
+def _face_pressure_value(pressure, x1):
+    return pressure(x1) if callable(pressure) else pressure * np.ones_like(x1)
+
+
+def crack_face_pressure_load(nodes, elements, tip, pressure, angle=0.0, tol=None):
+    """Consistent nodal force vector (2 n_nodes) for a pressure that opens the crack faces behind `tip`.
+
+    `pressure` is a number or a callable of the local coordinate x1 (<= 0 behind the tip). Use it as the load of the
+    solve whose result is passed to `fracture_parameters(..., face_pressure=...)`."""
+    nodes = np.asarray(nodes, float)
+    ca, sa = np.cos(angle), np.sin(angle)
+    edges, side = crack_face_edges(nodes, elements, tip, angle, tol)
+    f = np.zeros(2 * len(nodes))
+    e2 = np.array([-sa, ca])
+    gp, gw = _GAUSS_2
+    for (a, b), sd in zip(edges, side):
+        length = np.linalg.norm(nodes[b] - nodes[a])
+        for g, w in zip(gp, gw):
+            xi = 0.5 * (1 + g)
+            x1 = ((1 - xi) * (nodes[a] - tip) + xi * (nodes[b] - tip)) @ [ca, sa]
+            p = float(_face_pressure_value(pressure, np.array([x1]))[0])
+            force = p * sd * e2 * (w * length / 2.0)           # traction on the body: +p e2 on the upper face
+            f[2 * a:2 * a + 2] += (1 - xi) * force
+            f[2 * b:2 * b + 2] += xi * force
+    return f
+
+
+def _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, pressure, tol=None):
+    """Boundary terms (J_face, I_face_mode_I, I_face_mode_II) for a pressure on straight crack faces.
+
+    The FE displacement is linear along an edge, so the J term has a constant integrand derivative and needs a
+    low-order rule. The auxiliary term behaves like r^(-1/2) at the tip: on the edge that touches the tip it is
+    integrated after the substitution r = r_far tau^2, which removes the singularity; other edges use 8 Gauss points."""
+    edges, side = crack_face_edges(nodes, elements, tip, angle, tol)
+    J_f, I1_f, I2_f = 0.0, 0.0, 0.0
+    gp, gw = np.polynomial.legendre.leggauss(8)
+    scale = float(np.ptp(nodes, axis=0).max())
+    for (a, b), sd in zip(edges, side):
+        if q[a] <= 0 and q[b] <= 0:
+            continue
+        xa, xb = (nodes[a] - tip) @ R[:, 0], (nodes[b] - tip) @ R[:, 0]
+        ua, ub = R.T @ Uxy[a], R.T @ Uxy[b]
+        du1 = (ub - ua) / (xb - xa)                             # (u1,1, u2,1) along the face
+        t2 = sd                                                 # t = -p n_out = (0, p * side)
+        at_tip = min(abs(xa), abs(xb)) <= 1e-9 * scale
+        for g, w in zip(gp, gw):
+            tau = 0.5 * (1 + g)                                 # in (0, 1)
+            if at_tip:
+                far_is_a = abs(xa) > abs(xb)
+                x_far = xa if far_is_a else xb
+                x1 = x_far * tau ** 2                           # r = r_far tau^2, tip at tau = 0
+                dx = abs(x_far) * 2.0 * tau * 0.5 * w           # |dx1| = 2 r_far tau dtau
+                t_ratio = x1 / (xa if far_is_a else xb)
+                q_near, q_far = (q[b], q[a]) if far_is_a else (q[a], q[b])
+                qg = q_near + (q_far - q_near) * t_ratio
+            else:
+                x1 = (1 - tau) * xa + tau * xb
+                dx = abs(xb - xa) * 0.5 * w
+                qg = (1 - tau) * q[a] + tau * q[b]
+            p = float(_face_pressure_value(pressure, np.array([x1]))[0])
+            J_f += dx * qg * p * t2 * du1[1]
+            aux = _aux_fields(np.array([max(-x1, 1e-300)]), np.array([sd * np.pi]), kappa, mu)
+            I1_f += dx * qg * p * t2 * aux[0][1][0, 1]
+            I2_f += dx * qg * p * t2 * aux[1][1][0, 1]
+    return J_f, I1_f, I2_f
+
+
 def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_strain=False,
-                        r_inner, r_outer):
+                        r_inner, r_outer, face_pressure=None):
     """J, K_I and K_II for one ring pair by the domain and interaction integrals.
 
     Parameters
@@ -135,6 +244,9 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
     tip : (2,) crack-tip coordinates. angle : crack direction at the tip (radians from +x, pointing AHEAD of the tip).
     E, nu, plane_strain : isotropic elastic constants and the plane condition used in the solve.
     r_inner, r_outer : q = 1 for r <= r_inner, linear to 0 at r_outer (distance from the tip, nodal q).
+    face_pressure : None (traction-free faces), a number, or a callable of the local x1 (<= 0 behind the tip): the
+        pressure that opens the crack faces in the solve that produced U (see `crack_face_pressure_load`). The faces
+        must be straight within the domain (item 239 supports no other face loading).
     """
     nodes = np.asarray(nodes, float)
     elements = np.asarray(elements, dtype=int)
@@ -187,6 +299,9 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
                 else:
                     I_2 += val
         n_used += 1
+    if face_pressure is not None:
+        J_f, I1_f, I2_f = _face_terms(nodes, elements, Uxy, tip, angle, q, R, kappa, mu, face_pressure)
+        J_dom, I_1, I_2 = J_dom - J_f, I_1 - I1_f, I_2 - I2_f
     K_I, K_II = Ep * I_1 / 2.0, Ep * I_2 / 2.0
     return FractureResult(J=float(J_dom), K_I=float(K_I), K_II=float(K_II),
                           J_from_K=float((K_I ** 2 + K_II ** 2) / Ep),

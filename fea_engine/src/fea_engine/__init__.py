@@ -139,7 +139,8 @@ from .adaptivity import (
     RefinementRecord, refine_triangle_mesh_longest_edge, adaptive_refine_solve,
 )
 
-from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, FractureResult)
+from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, FractureResult,
+                       crack_face_edges, crack_face_pressure_load)
 from .contact_batch import ContactSet2D, candidate_pairs_2d, ContactSet3D, candidate_pairs_3d
 from .contact_solvers import (lcp_lemke, lcp_active_set, lcp_projected_gauss_seidel, solve_lcp,
                               contact_complementarity_residual, solve_contact_static, solve_contact_dynamics,
@@ -151,6 +152,7 @@ __all__ = [
     "material", "damping", "mesh", "grading", "build_mesh", "geometry", "elements",
     "loads", "solver", "postprocess", "nonlinear_solver", "iterative_solvers", "adaptivity", "fracture",
     "fracture_parameters", "fracture_rings", "ring_spread", "slit_rectangle_mesh", "FractureResult",
+    "crack_face_edges", "crack_face_pressure_load",
     "Material", "Section", "Section3D", "PlasticMaterial1D", "D_plane_stress", "D_plane_strain",
     "D_solid3d", "D_mindlin_plate", "EI_beam", "beam3d_rigidities", "beam3d_mass_props",
     "PlasticMaterialJ2", "NeoHookeanMaterial", "j2_radial_return_3d",
