@@ -62,20 +62,22 @@ def _mesh(kind, L, h, a0, dx, dy):
     return slit_rectangle_mesh(0.0, Lx, -h, h, nx, ny, (0.0, a0))
 
 
-def _bcs(kind, nodes, L, h, patch, ratio):
+def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
     """Fixed dofs/values, load dofs and unit pattern.  Returns dict."""
     tol = 1e-9
     def node(x, y):
         # outer-surface node (unique: crack faces are at y = 0)
         return int(np.flatnonzero((abs(nodes[:, 0] - x) < tol) & (abs(nodes[:, 1] - y) < tol))[0])
     top0, bot0 = node(0.0, h), node(0.0, -h)
+    mt = np.flatnonzero((abs(nodes[:, 1] - h) < tol) & (nodes[:, 0] <= mouth_patch + tol))
+    mb = np.flatnonzero((abs(nodes[:, 1] + h) < tol) & (nodes[:, 0] <= mouth_patch + tol))
     Lx = L if kind == "dcb" else 2.0 * L
     if kind == "dcb":
         far = np.flatnonzero(nodes[:, 0] > Lx - tol)
         fixed = np.r_[2 * far, 2 * far + 1]
-        load = np.array([2 * top0 + 1, 2 * bot0 + 1])
-        pat = np.array([1.0, -1.0])
-        return fixed, load, pat, {"mouth": slice(0, 2)}
+        load = np.r_[2 * mt + 1, 2 * mb + 1]
+        pat = np.r_[np.ones(len(mt)), -np.ones(len(mb))]
+        return fixed, load, pat, {"mouth": slice(0, len(load))}
     s0, s1 = node(0.0, -h), node(Lx, -h)
     fixed = np.array([2 * s0 + 1, 2 * s1 + 1, 2 * s1])
     top = np.flatnonzero((abs(nodes[:, 1] - h) < tol) & (abs(nodes[:, 0] - L) <= patch + tol))
@@ -83,15 +85,16 @@ def _bcs(kind, nodes, L, h, patch, ratio):
     if kind == "enf":
         return fixed, mid, -np.ones(len(mid)), {"mid": slice(0, len(mid))}
     # mmb: mid-span load (down) + mouth opening (ratio * amp)
-    load = np.r_[mid, 2 * top0 + 1, 2 * bot0 + 1]
-    pat = np.r_[-np.ones(len(mid)), ratio, -ratio]
-    return fixed, load, pat, {"mid": slice(0, len(mid)), "mouth": slice(len(mid), len(mid) + 2)}
+    load = np.r_[mid, 2 * mt + 1, 2 * mb + 1]
+    pat = np.r_[-np.ones(len(mid)), ratio * np.ones(len(mt)), -ratio * np.ones(len(mb))]
+    return fixed, load, pat, {"mid": slice(0, len(mid)), "mouth_top": slice(len(mid), len(mid) + len(mt)),
+                              "mouth": slice(len(mid), len(mid) + len(mt))}
 
 
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -114,12 +117,16 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         raise ValueError("no grid with a0 on a grid line near the requested aspect")
     dx = Lx / best
     nodes, el, tips = _mesh(kind, L, h, a0, dx, dy)
+    if grade != 1.0:
+        sgn = np.sign(nodes[:, 1])
+        nodes[:, 1] = h * sgn * (np.abs(nodes[:, 1]) / h) ** grade   # refine towards y = 0
+        dy = h * (1.0 / dy_div) ** grade                              # finest y-spacing
     ell = ell_over_dy * dy
     cen = nodes[el].mean(axis=1)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k)
     patch = 2.0 * dx if patch is None else float(patch)
-    fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio)
+    fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
     info = {"kind": kind, "L": L, "h": h, "a0": a0, "dx": dx, "dy": dy, "ell": ell,
             "E": E, "nu": nu, "G_Ic": G_Ic, "bulk_factor": bulk_factor, "band": band,
             "ratio": ratio, "slices": sl, "tip": np.array(tips[0] if len(tips) else [a0, 0.0])}
@@ -180,7 +187,7 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
     elif kind == "mmb" and "amp_c" in out:
         sl = info0["slices"]
         fl = fl * out["amp_c"]                      # forces at LEFM onset
-        Pm, Pi = float(np.sum(fl[sl["mid"]])), float(fl[sl["mouth"]][0])
+        Pm, Pi = float(np.sum(fl[sl["mid"]])), float(np.sum(fl[sl["mouth"]][: len(fl[sl["mouth"]]) // 2]))
         # per-mode G by FE superposition: pure DCB (mouth force) and pure ENF (mid force)
         base = {k: v for k, v in kw.items() if k not in ("ratio",)}
         GI = GII = float("nan")
