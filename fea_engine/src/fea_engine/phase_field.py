@@ -112,7 +112,9 @@ class PhaseFieldFE:
         self.ne, self.npe = self.elems.shape
         if self.npe not in (3, 4):
             raise ValueError("elements must be Tri3 or Quad4")
-        self.E, self.nu, self.Gc, self.ell = float(E), float(nu), float(Gc), float(ell)
+        Gc_arr = np.asarray(Gc, float)
+        self._Gc_input = Gc_arr
+        self.E, self.nu, self.Gc, self.ell = float(E), float(nu), float(Gc_arr.min()), float(ell)
         self.model = model.upper()
         if self.model not in ("AT1", "AT2", "PFCZM"):
             raise ValueError("model must be AT1, AT2 or PFCZM")
@@ -151,9 +153,17 @@ class PhaseFieldFE:
             self.ft = float(ft)
             Ep = self.C[0, 0] if (plane == "strain" and split != "stress") else E
             # Wu (2017): a1 = 4 E Gc /(pi l ft^2); linear softening a2=-1/2
-            self.a1 = 4.0 * Ep * Gc / (np.pi * ell * self.ft ** 2)
+            self.a1 = 4.0 * Ep * float(Gc_arr) / (np.pi * ell * self.ft ** 2)
             self.a2 = -0.5
         self._precompute()
+        if Gc_arr.ndim == 0:
+            self.Gq = np.full((self.ne, self.ng), float(Gc_arr))
+        elif Gc_arr.shape == (self.ne,):
+            self.Gq = np.repeat(Gc_arr[:, None], self.ng, axis=1)
+        else:
+            raise ValueError("Gc must be a scalar or one value per element")
+        if Gc_arr.ndim and self.model == "PFCZM":
+            raise NotImplementedError("a spatially varying Gc is not supported for PFCZM")
         self.U = np.zeros(2 * self.nn)
         self.d = np.zeros(self.nn)
         self.d_prev = np.zeros(self.nn)
@@ -370,7 +380,7 @@ class PhaseFieldFE:
         dg = self._dgp(d)
         gd = self._gradd(d)
         dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
-        return float(np.sum(self.Gc / self.cw * dens * self.detw))
+        return float(np.sum(self.Gq / self.cw * dens * self.detw))
 
     def total_energy(self, U, d):
         return self.elastic_energy(U, d) + self.fracture_energy(d)
@@ -379,7 +389,7 @@ class PhaseFieldFE:
     # damage subproblem (staggered): H given at Gauss points
     # ------------------------------------------------------------------
     def damage_system(self, Hgp):
-        Gc, l = self.Gc, self.ell
+        Gc, l = self.Gq, self.ell
         if self.model == "PFCZM":
             raise NotImplementedError(
                 "PF-CZM damage equation is nonlinear in d; use solver='monolithic' "
@@ -394,7 +404,7 @@ class PhaseFieldFE:
             lap = 0.75 * Gc * l
             src = 2 * Hgp - 3 * Gc / (8 * l)
         Me = np.einsum("eq,qi,qj,eq->eij", react, N, N, self.detw)
-        Le = lap * np.einsum("eqki,eqkj,eq->eij", self.G, self.G, self.detw)
+        Le = np.einsum("eqki,eqkj,eq->eij", self.G, self.G, lap * self.detw)
         A = sp.coo_matrix(((Me + Le).ravel(), (self._Id, self._Jd)),
                           shape=(self.nn, self.nn)).tocsr()
         be = np.einsum("eq,qi,eq->ei", src, N, self.detw)
@@ -420,8 +430,8 @@ class PhaseFieldFE:
         each a bound-constrained SPD solve (a diagonal shift is added if the Hessian is not positive definite)
         with a backtracking line search on the energy."""
         N, G, w = self.Nq, self.G, self.detw
-        Gc, l, cw = self.Gc, self.ell, self.cw
-        lapl = 2 * Gc * l / cw * np.einsum("eqki,eqkj,eq->eij", G, G, w)
+        Gc, l, cw = self.Gq, self.ell, self.cw
+        lapl = np.einsum("eqki,eqkj,eq->eij", G, G, 2 * Gc * l / cw * w)
         d = np.clip(np.asarray(d0, float), lb, 1.0).copy()
         if fixed is not None and len(fixed):
             d[np.asarray(fixed)] = np.asarray(fixed_vals, float)
@@ -436,7 +446,7 @@ class PhaseFieldFE:
             dg = self._dgp(d)
             gd = self._gradd(d)
             coef = self._dg(dg) * Hgp + Gc / cw * self._dw(dg) / l
-            Re = np.einsum("eq,qi,eq->ei", coef, N, w) + 2 * Gc * l / cw * np.einsum("eqkn,eqk,eq->en", G, gd, w)
+            Re = np.einsum("eq,qi,eq->ei", coef, N, w) + np.einsum("eqkn,eqk,eq->en", G, gd, 2 * Gc * l / cw * w)
             R = np.bincount(self.elems.ravel(), Re.ravel(), self.nn)
             cdd = self._ddg(dg) * Hgp + Gc / cw * self._ddw(dg) / l
             Ke = np.einsum("eq,qi,qj,eq->eij", cdd, N, N, w) + lapl
@@ -475,20 +485,20 @@ class PhaseFieldFE:
                             shape=(2 * self.nn,) * 2).tocsr()
         # damage residual
         N = self.Nq
-        Gc, l, cw = self.Gc, self.ell, self.cw
+        Gc, l, cw = self.Gq, self.ell, self.cw
         gd = self._gradd(d)
         dg2 = dg.reshape(self.ne, self.ng)
         psip2 = psip.reshape(self.ne, self.ng)
         coef = (dgp_.reshape(self.ne, self.ng) * psip2
                 + Gc / cw * self._dw(dg2) / l)
         Rd_e = np.einsum("eq,qi,eq->ei", coef, N, self.detw) \
-            + 2 * Gc * l / cw * np.einsum("eqkn,eqk,eq->en", self.G, gd, self.detw)
+            + np.einsum("eqkn,eqk,eq->en", self.G, gd, 2 * Gc * l / cw * self.detw)
         Rd = np.bincount(self.elems.ravel(), Rd_e.ravel(), self.nn)
         # K_dd
         cdd = (ddg_.reshape(self.ne, self.ng) * psip2
                + Gc / cw * self._ddw(dg2) / l)
         Kdd_e = np.einsum("eq,qi,qj,eq->eij", cdd, N, N, self.detw) \
-            + 2 * Gc * l / cw * np.einsum("eqki,eqkj,eq->eij", self.G, self.G, self.detw)
+            + np.einsum("eqki,eqkj,eq->eij", self.G, self.G, 2 * Gc * l / cw * self.detw)
         Kdd = sp.coo_matrix((Kdd_e.ravel(), (self._Id, self._Jd)),
                             shape=(self.nn,) * 2).tocsr()
         # K_ud  (ndof_u x nn)
@@ -546,6 +556,8 @@ class PhaseFieldFE:
     def rebuilt(self, nodes, elements):
         """New model with the same material / regularisation parameters on another mesh."""
         c = dict(self._ctor)
+        if np.ndim(c["Gc"]):
+            raise NotImplementedError("rebuilt() with an element-wise Gc is not supported")
         return PhaseFieldFE(nodes, elements, c.pop("E"), c.pop("nu"), c.pop("Gc"),
                             c.pop("ell"), **c)
 
