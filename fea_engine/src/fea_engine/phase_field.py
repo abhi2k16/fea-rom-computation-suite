@@ -109,6 +109,7 @@ class PhaseFieldFE:
         if GIIc_ratio is not None and (float(GIIc_ratio) <= 0 or split == "stress"):
             raise ValueError("GIIc_ratio must be positive and is not combined with split='stress'")
         self.GIIc_ratio = None if GIIc_ratio is None else float(GIIc_ratio)
+        self._contact = None                             # crack-face contact, see set_contact()
         if equiv not in ("rankine", "mises"):
             raise ValueError("equiv must be 'rankine' or 'mises'")
         if equiv == "mises" and (split != "stress" or rho_c is None or float(rho_c) <= 1.0):
@@ -385,6 +386,40 @@ class PhaseFieldFE:
     # ------------------------------------------------------------------
     # assembly: displacement
     # ------------------------------------------------------------------
+    def use_assumed_shear(self):
+        """Replace gamma_xy in every element by its element average (Quad4).
+
+        Fully integrated Quad4 elements lock in bending: a beam of thickness H
+        meshed with elements of length dx is too stiff by about
+        ``(G/E)(dx/H)^2``, however fine the mesh is through the thickness.
+        Averaging the shear strain removes this for rectangular elements."""
+        g = np.einsum("eqi,eq->ei", self.B[:, :, 2, :], self.detw) / self.detw.sum(axis=1)[:, None]
+        self.B = self.B.copy()
+        self.B[:, :, 2, :] = g[:, None, :]
+
+    def set_contact(self, upper, lower, weights, kn):
+        """Frictionless unilateral contact between horizontal crack faces.
+
+        Node ``upper[i]`` may not move below node ``lower[i]``: penalty energy
+        ``1/2 kn w_i <uy_lower - uy_upper>_+^2`` with tributary length ``w_i``
+        and ``kn`` in stress per length.  Small-sliding (fixed node pairs)."""
+        self._contact = (2 * np.asarray(upper, int) + 1, 2 * np.asarray(lower, int) + 1,
+                         float(kn) * np.asarray(weights, float))
+
+    def _contact_terms(self, U, want_K=True):
+        """(energy, internal force, tangent) of the crack-face contact."""
+        iu, il, k = self._contact
+        pen = U[il] - U[iu]
+        on = pen > 0
+        t = np.where(on, k * pen, 0.0)
+        f = np.bincount(np.r_[il, iu], np.r_[t, -t], 2 * self.nn)
+        K = None
+        if want_K:
+            ka = np.where(on, k, 0.0)
+            K = sp.coo_matrix((np.r_[ka, ka, -ka, -ka], (np.r_[iu, il, iu, il], np.r_[iu, il, il, iu])),
+                              shape=(2 * self.nn,) * 2).tocsr()
+        return 0.5 * float(t @ pen), f, K
+
     def assemble_u(self, U, d, want_K=True):
         eps = self._eps(U)
         psip, psim, sigp, sigm, Cp, Cm = self.split_state(eps)
@@ -394,12 +429,17 @@ class PhaseFieldFE:
         sig = sig.reshape(self.ne, self.ng, 3)
         fe = np.einsum("eqki,eqk,eq->ei", self.B, sig, self.detw)
         f = np.bincount(self.edofs_u.ravel(), fe.ravel(), 2 * self.nn)
+        if self._contact is not None:
+            _, fc, Kc = self._contact_terms(U, want_K)
+            f = f + fc
         if not want_K:
             return f
         C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
         Ke = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
         K = sp.coo_matrix((Ke.ravel(), (self._Iu, self._Ju)),
                           shape=(2 * self.nn, 2 * self.nn)).tocsr()
+        if self._contact is not None:
+            K = K + Kc
         return f, K
 
     # ------------------------------------------------------------------
@@ -408,7 +448,8 @@ class PhaseFieldFE:
     def elastic_energy(self, U, d):
         psip, psim = self.split_state(self._eps(U))[:2]
         g = self._g(self._dgp(d).reshape(-1))
-        return float(np.sum((g * psip + psim).reshape(self.ne, self.ng) * self.detw))
+        E = float(np.sum((g * psip + psim).reshape(self.ne, self.ng) * self.detw))
+        return E if self._contact is None else E + self._contact_terms(U, False)[0]
 
     def fracture_energy(self, d):
         dg = self._dgp(d)
@@ -549,6 +590,11 @@ class PhaseFieldFE:
             Kuu_e = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
             Kuu = sp.coo_matrix((Kuu_e.ravel(), (self._Iu, self._Ju)),
                                 shape=(2 * self.nn,) * 2).tocsr()
+        if self._contact is not None:
+            _, fc, Kc = self._contact_terms(U, want_K)
+            Ru = Ru + fc
+            if want_K:
+                Kuu = Kuu + Kc
         # damage residual
         N = self.Nq
         Gc, l, cw = self.Gq, self.ell, self.cw

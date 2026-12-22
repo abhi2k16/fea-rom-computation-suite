@@ -69,6 +69,22 @@ def _mesh(kind, L, h, a0, dx, dy, slit=True):
     return slit_rectangle_mesh(0.0, Lx, -h, h, nx, ny, (0.0, a0))
 
 
+def _slit_pairs(nodes, el, a):
+    """Upper / lower node pairs of the slit y = 0, 0 <= x < a, with tributary lengths."""
+    cen = nodes[el].mean(axis=1)[:, 1]
+    on = (np.abs(nodes[:, 1]) < 1e-9) & (nodes[:, 0] < a - 1e-9)
+    def side(mask):
+        n = np.unique(el[mask])
+        n = n[on[n]]
+        return n[np.argsort(nodes[n, 0])]
+    up, lo = side(cen > 0), side(cen < 0)
+    if len(up) != len(lo) or not np.allclose(nodes[up, 0], nodes[lo, 0]) or np.any(up == lo):
+        raise ValueError("slit faces do not match")
+    x = np.r_[nodes[up, 0], a]
+    seg = np.diff(x)
+    return up, lo, 0.5 * (seg + np.r_[0.0, seg[:-1]])
+
+
 def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
     """Fixed dofs/values, load dofs and unit pattern.  Returns dict."""
     tol = 1e-9
@@ -103,11 +119,15 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
                        ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None,
                        effective_gc=None, equiv="rankine", rho_c=None,
-                       protect_width=None, protect_factor=100.0):
+                       protect_width=None, protect_factor=100.0, contact=None, nx=None, assumed_shear=True):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
-    length are integer multiples.  ``ell = ell_over_dy * dy``.  Returns
+    length are integer multiples (``nx`` fixes the number of x-elements).
+    ``ell = ell_over_dy * dy``.  ``contact`` puts frictionless unilateral contact
+    on the slit faces (default: on for ENF/MMB, where the faces otherwise
+    interpenetrate and the specimen is not an ENF; off for DCB).
+    ``assumed_shear`` removes the bending (shear) locking of long Quad4 elements.  Returns
     ``(model, fixed, load, pattern, info, record)``.
     """
     if kind not in ("dcb", "enf", "mmb"):
@@ -118,10 +138,10 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     # choose nx so that dx ~ aspect*dy and a0 is on a grid line
     nx0 = int(round(Lx / (aspect * dy)))
     best = None
-    for nx in range(max(nx0 - 40, 4), nx0 + 41):
-        r = a0 * nx / Lx
-        if abs(r - round(r)) < 1e-9 and (best is None or abs(nx - nx0) < abs(best - nx0)):
-            best = nx
+    for n_ in ([int(nx)] if nx is not None else range(max(nx0 - 40, 4), nx0 + 41)):
+        r = a0 * n_ / Lx
+        if abs(r - round(r)) < 1e-9 and (best is None or abs(n_ - nx0) < abs(best - nx0)):
+            best = n_
     if best is None:
         raise ValueError("no grid with a0 on a grid line near the requested aspect")
     dx = Lx / best
@@ -145,6 +165,11 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
             return out
         nodes[:, 0] = fmap(nodes[:, 0])
         a_phys = float(fmap(np.array([a0]))[0])
+        if kind != "dcb":                                                 # keep a grid line at mid-span
+            gx = np.unique(np.round(nodes[:, 0], 12))
+            xn = gx[np.argmin(np.abs(gx - L))]
+            if abs(xn - a_phys) > 1e-9:
+                nodes[np.abs(nodes[:, 0] - xn) < 1e-9, 0] = L
         ux = np.unique(np.round(nodes[:, 0], 12))
         dx = float(np.min(np.diff(ux)))                                   # finest x-spacing
     ell = ell_over_dy * max(dy, dx)
@@ -167,10 +192,16 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         Gc = np.where(near & (np.abs(cen[:, 1]) > band * ell + 1e-12), Gc * protect_factor, Gc)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k,
                      irreversibility=irreversibility, GIIc_ratio=GIIc_ratio, ft=ft, equiv=equiv, rho_c=rho_c)
+    if assumed_shear:
+        m.use_assumed_shear()
+    contact = (kind != "dcb") if contact is None else bool(contact)
+    if contact and precrack == "slit":
+        up, lo, w = _slit_pairs(nodes, el, a_phys)
+        m.set_contact(up, lo, w, 100.0 * E / h)
     if precrack == "phase":
         m.initialize_crack((0.0, 0.0), (a_phys, 0.0))
     m.gamma0 = m.crack_surface()
-    info = {"kind": kind, "L": L, "h": h, "a0": a_phys, "xi_a0": a0, "dxi": dxi, "dx": dx, "dy": dy, "ell": ell,
+    info = {"kind": kind, "L": L, "h": h, "a0": a_phys, "xi_a0": a0, "nx": best, "contact": contact and precrack == "slit", "dxi": dxi, "dx": dx, "dy": dy, "ell": ell,
             "E": E, "nu": nu, "G_Ic": G_Ic, "bulk_factor": bulk_factor, "band": band,
             "ratio": ratio, "G_band": G_band, "slices": sl, "tip": np.array([a_phys, 0.0])}
     rec = BenchmarkRecord(
@@ -183,16 +214,17 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
 
 
 def _elastic_stiffness(kind, a, build_kw, full=False):
-    """K = F/amp of the elastic slit model with crack length ``a`` (d = 0)."""
-    from scipy.sparse.linalg import spsolve
+    """K = F/amp of the elastic slit model with crack length ``a`` (d = 0).
+
+    Frictionless contact without initial gap is positively homogeneous, so F stays proportional to amp."""
     m, fixed, load, pat, info, _ = build_delamination(kind, a0=a, **build_kw)
     pd = np.r_[fixed, load]
     pv = np.r_[np.zeros(len(fixed)), pat]
     U = np.zeros(2 * m.nn)
     U[pd] = pv
-    f, K = m.assemble_u(U, np.zeros(m.nn))
-    free = m._free(pd)
-    U[free] += spsolve(K[free][:, free].tocsc(), -f[free])
+    U, _, ok = m._newton_u(U, np.zeros(m.nn), pd, m._free(pd), 1e-9, 60)     # Newton: contact is unilateral
+    if not ok:
+        raise RuntimeError("elastic contact solve did not converge")
     f = m.assemble_u(U, np.zeros(m.nn), want_K=False)
     if full == "a":
         return float(f[load] @ pat), info["a0"]
@@ -222,6 +254,7 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
     kw["x_center"] = a0
     kw["precrack"] = "slit"      # sharp-crack LEFM reference
     m, *_rest, info, _ = build_delamination(kind, a0=a0, **kw)
+    kw["nx"] = info["nx"]                    # same grid for every crack length, else K(a) jumps
     da = da_cells * info["dxi"]
     K0, fl, info0 = _elastic_stiffness(kind, a0, kw, full=True)
     Kp, ap = _elastic_stiffness(kind, a0 + da, kw, full="a")
@@ -343,6 +376,7 @@ def apparent_toughness(curves, kind="dcb", a_span=10.0, a_step=0.25, **build_kw)
         kw.pop(k, None)
     _, _, _, _, info0, _ = build_delamination(kind, a0=a0, **kw)
     dxi = info0["dxi"]
+    kw["nx"] = info0["nx"]
     Ks, As = [], []
     stride = max(1, int(round(a_step / max(dxi, 1e-12))))      # table spacing ~ a_step in the grid index space
     for k in range(-2 * stride, int(a_span / max(dxi, 1e-12)) + 1, stride):
