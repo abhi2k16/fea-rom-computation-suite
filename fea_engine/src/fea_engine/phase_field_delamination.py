@@ -94,7 +94,7 @@ def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -121,7 +121,14 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         sgn = np.sign(nodes[:, 1])
         nodes[:, 1] = h * sgn * (np.abs(nodes[:, 1]) / h) ** grade   # refine towards y = 0
         dy = h * (1.0 / dy_div) ** grade                              # finest y-spacing
-    ell = ell_over_dy * dy
+    if grade_x != 1.0:
+        x = nodes[:, 0].copy()
+        left, right = x < a0 - 1e-12, x > a0 + 1e-12
+        nodes[left, 0] = a0 - a0 * ((a0 - x[left]) / a0) ** grade_x       # refine towards the tip x = a0
+        nodes[right, 0] = a0 + (Lx - a0) * ((x[right] - a0) / (Lx - a0)) ** grade_x
+        ux = np.unique(np.round(nodes[:, 0], 12))
+        dx = float(np.min(np.diff(ux)))                                   # finest x-spacing
+    ell = ell_over_dy * max(dy, dx)
     cen = nodes[el].mean(axis=1)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k)
@@ -164,6 +171,7 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
     force on one arm, ENF the mid-span load).
     """
     kw = dict(kw)
+    kw.pop("grade_x", None)      # reference crack lengths a0 +- da need a uniform x grid
     L = kw.get("L", 50.0)
     h = kw.get("h", 1.5)
     E = kw.get("E", 135.0)
@@ -225,7 +233,8 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     ``n_steps`` coarse steps up to ``amp_max_over_c*amp_c`` with ``n_fine``
     extra steps inside ``refine_near * amp_c``.
     """
-    lef = lefm_reference(kind, **build_kw)
+    ref_kw = {k: v for k, v in build_kw.items() if k != "grade_x"}
+    lef = lefm_reference(kind, **ref_kw)
     m, fixed, load, pat, info, rec = build_delamination(kind, **build_kw)
     if schedule is None:
         c = lef["amp_c"]
