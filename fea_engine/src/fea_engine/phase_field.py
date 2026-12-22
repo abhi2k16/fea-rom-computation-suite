@@ -224,6 +224,38 @@ class PhaseFieldFE:
         In = self.elems[:, :, None] * np.ones((1, 1, npe), int)
         Jn = self.elems[:, None, :] * np.ones((1, npe, 1), int)
         self._Id, self._Jd = In.ravel(), Jn.ravel()
+        self._build_operators()
+
+    def _build_operators(self):
+        """Sparse Gauss-point operators (strain, damage value, damage gradient) and their transposes."""
+        ne, ng, npe, nq = self.ne, self.ng, self.npe, self.ne * self.ng
+        q = np.arange(nq).reshape(ne, ng)
+        cu = np.broadcast_to(self.edofs_u[:, None, None, :], (ne, ng, 3, 2 * npe))
+        ru = np.broadcast_to((3 * q[:, :, None] + np.arange(3))[:, :, :, None], cu.shape)
+        self._opB = sp.csr_matrix((self.B.ravel(), (ru.ravel(), cu.ravel())), shape=(3 * nq, 2 * self.nn))
+        cn = np.broadcast_to(self.elems[:, None, :], (ne, ng, npe))
+        rn = np.broadcast_to(q[:, :, None], cn.shape)
+        self._opN = sp.csr_matrix((np.broadcast_to(self.Nq, cn.shape).ravel(), (rn.ravel(), cn.ravel())), shape=(nq, self.nn))
+        cg = np.broadcast_to(self.elems[:, None, None, :], (ne, ng, 2, npe))
+        rg = np.broadcast_to((2 * q[:, :, None] + np.arange(2))[:, :, :, None], cg.shape)
+        self._opG = sp.csr_matrix((self.G.ravel(), (rg.ravel(), cg.ravel())), shape=(2 * nq, self.nn))
+        self._opBT, self._opNT, self._opGT = (o.T.tocsr() for o in (self._opB, self._opN, self._opG))
+        w = self.detw.ravel()
+        self._w3, self._w2 = np.repeat(w, 3), np.repeat(w, 2)
+        self._NN = np.einsum("qi,qj->qij", self.Nq, self.Nq).reshape(ng, -1)
+        self._GG = np.einsum("eqki,eqkj->eqij", self.G, self.G, optimize=True)
+
+    def _Ke_u(self, C):
+        """Element stiffness from Gauss-point moduli ``C (ne, ng, 3, 3)``."""
+        CB = np.matmul(C * self.detw[:, :, None, None], self.B)
+        n = 2 * self.npe
+        return np.matmul(self.B.reshape(self.ne, -1, n).transpose(0, 2, 1), CB.reshape(self.ne, -1, n))
+
+    def _Ke_d(self, react, lap):
+        """Element damage matrix ``int react N'N + lap grad N' grad N``."""
+        a = ((react * self.detw) @ self._NN).reshape(self.ne, self.npe, self.npe)
+        lap = np.broadcast_to(lap, self.detw.shape) * self.detw
+        return a + np.einsum("eq,eqij->eij", lap, self._GG)
 
     # ------------------------------------------------------------------
     # energy splits
@@ -247,7 +279,7 @@ class PhaseFieldFE:
             trp, trm = np.maximum(tr, 0), np.minimum(tr, 0)
             Q = np.diag([1.0, 1.0, 0.5]) - mm / 3
             Qe = eps @ Q.T
-            psip = 0.5 * kap * trp ** 2 + mu * np.einsum("ni,ni->n", eps, Qe)
+            psip = 0.5 * kap * trp ** 2 + mu * (eps[:, 0] * Qe[:, 0] + eps[:, 1] * Qe[:, 1] + eps[:, 2] * Qe[:, 2])
             sigp = kap * trp[:, None] * m + 2 * mu * Qe
             Hp = (tr > 0).astype(float)
             Cp = kap * Hp[:, None, None] * mm + 2 * mu * Q
@@ -331,14 +363,13 @@ class PhaseFieldFE:
     # fields at Gauss points
     # ------------------------------------------------------------------
     def _eps(self, U):
-        ue = U[self.edofs_u]
-        return np.einsum("eqki,ei->eqk", self.B, ue).reshape(-1, 3)
+        return (self._opB @ U).reshape(-1, 3)
 
     def _dgp(self, d):
-        return np.einsum("qn,en->eq", self.Nq, d[self.elems])
+        return (self._opN @ d).reshape(self.ne, self.ng)
 
     def _gradd(self, d):
-        return np.einsum("eqkn,en->eqk", self.G, d[self.elems])
+        return (self._opG @ d).reshape(self.ne, self.ng, 2)
 
     def driving_force(self, eps):
         """Crack driving force per Gauss point. For the energy splits it is psi_plus; for
@@ -396,6 +427,7 @@ class PhaseFieldFE:
         g = np.einsum("eqi,eq->ei", self.B[:, :, 2, :], self.detw) / self.detw.sum(axis=1)[:, None]
         self.B = self.B.copy()
         self.B[:, :, 2, :] = g[:, None, :]
+        self._build_operators()
 
     def set_contact(self, upper, lower, weights, kn, smooth=1e-6):
         """Frictionless unilateral contact between horizontal crack faces.
@@ -432,16 +464,14 @@ class PhaseFieldFE:
         dg = self._dgp(d).reshape(-1)
         g = self._g(dg)
         sig = g[:, None] * sigp + sigm
-        sig = sig.reshape(self.ne, self.ng, 3)
-        fe = np.einsum("eqki,eqk,eq->ei", self.B, sig, self.detw)
-        f = np.bincount(self.edofs_u.ravel(), fe.ravel(), 2 * self.nn)
+        f = self._opBT @ (sig.ravel() * self._w3)
         if self._contact is not None:
             _, fc, Kc = self._contact_terms(U, want_K)
             f = f + fc
         if not want_K:
             return f
         C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
-        Ke = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
+        Ke = self._Ke_u(C)
         K = sp.coo_matrix((Ke.ravel(), (self._Iu, self._Ju)),
                           shape=(2 * self.nn, 2 * self.nn)).tocsr()
         if self._contact is not None:
@@ -454,7 +484,7 @@ class PhaseFieldFE:
     def elastic_energy(self, U, d):
         psip, psim = self.split_state(self._eps(U))[:2]
         g = self._g(self._dgp(d).reshape(-1))
-        E = float(np.sum((g * psip + psim).reshape(self.ne, self.ng) * self.detw))
+        E = float(np.dot(g * psip + psim, self.detw.ravel()))
         return E if self._contact is None else E + self._contact_terms(U, False)[0]
 
     def fracture_energy(self, d):
@@ -514,12 +544,9 @@ class PhaseFieldFE:
             react = 2 * Hgp
             lap = 0.75 * Gc * l
             src = 2 * Hgp - 3 * Gc / (8 * l)
-        Me = np.einsum("eq,qi,qj,eq->eij", react, N, N, self.detw)
-        Le = np.einsum("eqki,eqkj,eq->eij", self.G, self.G, lap * self.detw)
-        A = sp.coo_matrix(((Me + Le).ravel(), (self._Id, self._Jd)),
+        A = sp.coo_matrix((self._Ke_d(react, lap).ravel(), (self._Id, self._Jd)),
                           shape=(self.nn, self.nn)).tocsr()
-        be = np.einsum("eq,qi,eq->ei", src, N, self.detw)
-        b = np.bincount(self.elems.ravel(), be.ravel(), self.nn)
+        b = self._opNT @ (src * self.detw).ravel()
         return A, b
 
     def solve_damage(self, Hgp, lb=None, fixed=None, fixed_vals=None, d0=None):
@@ -587,13 +614,12 @@ class PhaseFieldFE:
         psip, psim, sigp, sigm, Cp, Cm = self.split_state(eps)
         dg = self._dgp(d).reshape(-1)
         g, dgp_, ddg_ = self._g(dg), self._dg(dg), self._ddg(dg)
-        sig = (g[:, None] * sigp + sigm).reshape(self.ne, self.ng, 3)
-        fe = np.einsum("eqki,eqk,eq->ei", self.B, sig, self.detw)
-        Ru = np.bincount(self.edofs_u.ravel(), fe.ravel(), 2 * self.nn)
+        sig = g[:, None] * sigp + sigm
+        Ru = self._opBT @ (sig.ravel() * self._w3)
         Kuu = None
         if want_K:
             C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
-            Kuu_e = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
+            Kuu_e = self._Ke_u(C)
             Kuu = sp.coo_matrix((Kuu_e.ravel(), (self._Iu, self._Ju)),
                                 shape=(2 * self.nn,) * 2).tocsr()
         if self._contact is not None:
@@ -609,9 +635,8 @@ class PhaseFieldFE:
         psip2 = psip.reshape(self.ne, self.ng)
         coef = (dgp_.reshape(self.ne, self.ng) * psip2
                 + Gc / cw * self._dw(dg2) / l)
-        Rd_e = np.einsum("eq,qi,eq->ei", coef, N, self.detw) \
-            + np.einsum("eqkn,eqk,eq->en", self.G, gd, 2 * Gc * l / cw * self.detw)
-        Rd = np.bincount(self.elems.ravel(), Rd_e.ravel(), self.nn)
+        Rd = self._opNT @ (coef * self.detw).ravel() \
+            + self._opGT @ ((gd * np.broadcast_to(2 * Gc * l / cw, self.detw.shape)[:, :, None]).ravel() * self._w2)
         if not want_K:
             return Ru, Rd, None, None, None
         # K_dd
@@ -619,8 +644,7 @@ class PhaseFieldFE:
                + Gc / cw * self._ddw(dg2) / l)
         if clip_dd:                       # positive-definite preconditioner (PF-CZM: alpha'' < 0)
             cdd = np.maximum(cdd, 0.0)
-        Kdd_e = np.einsum("eq,qi,qj,eq->eij", cdd, N, N, self.detw) \
-            + np.einsum("eqki,eqkj,eq->eij", self.G, self.G, 2 * Gc * l / cw * self.detw)
+        Kdd_e = self._Ke_d(cdd, 2 * Gc * l / cw)
         Kdd = sp.coo_matrix((Kdd_e.ravel(), (self._Id, self._Jd)),
                             shape=(self.nn,) * 2).tocsr()
         # K_ud  (ndof_u x nn)
@@ -760,7 +784,7 @@ class PhaseFieldFE:
         self.H = np.maximum(self.H, self.psi_plus(self.U))
         self.d_prev = self.d.copy()
 
-    def _step_bfgs(self, pdofs, pvals, rtol, maxit, memory=30, refactor_every=8):
+    def _step_bfgs(self, pdofs, pvals, rtol, maxit, memory=30, refactor_every=8, keep_memory=False):
         """Quasi-Newton monolithic step (Kristensen & Martinez-Paneda 2020).
 
         L-BFGS on the energy gradient ``[R_u(free), R_d(free)]`` in the
@@ -814,7 +838,7 @@ class PhaseFieldFE:
         for it in range(maxit + 1):
             nr = np.linalg.norm(r)
             if refactor_every and since >= refactor_every:
-                refactor(U, d); S, Y = [], []; since = 0; n_refac += 1
+                refactor(U, d); S, Y = (S, Y) if keep_memory else ([], []); since = 0; n_refac += 1
             since += 1
             if nr <= rtol * ref + 1e-13:
                 return self._finish(U, d, it, 0, n_ls, E0) \

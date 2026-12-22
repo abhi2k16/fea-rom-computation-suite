@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Effective interface toughness for the AT2 phase-field model (mode I).
+"""Effective interface toughness for the AT2 phase-field model (modes I and II).
 
 A diffuse phase-field crack on a weak interface band of half-width ``b`` leaks
 into the tougher bulk and carries a history of tensile strain energy, so its
@@ -26,13 +26,21 @@ Hansen-Doerr 2019 / Yoshioka et al.) or the smeared Williams approximation
     G_int = 2 [ Gc_eff int_0^b S dx + G_bulk int_b^X S dx ],
     S = ((1 - s)^2 / ell + ell s'^2) / 2 .
 
+Mode II (``method="mode2"``, Fear & Harvey 2026, maximum energy envelope).  A point at
+height ``x`` sees the whole near-tip field sweep past, so its history is the maximum over
+the polar angle, ``H(x) = G_int max_t[sin(t) Sigma(t)] / (4 pi x s)`` (eqs. 33-37).  With the
+volumetric/deviatoric split the two sides of the crack differ: the full energy drives damage where
+``tr(eps) > 0`` and only the deviatoric part where ``tr(eps) < 0``.  Since s(0) = 0 the halves
+decouple and the balance is the sum of two half-profiles.  The method assumes the crack stays on the
+interface; in the paper it kinks for ``2 b / ell`` of about 2.5 and above (depending on the toughness ratio).
+
 References (methods in this module are adopted from)
 ----------------------------------------------------
 - Hansen-Doerr, de Borst, Hennig & Kaestner (2019) CMAME 346:25 (eq. 42 form).
 - Yoshioka, Mollaali, Kolditz et al. (analytic non-uniform-toughness profile).
 - Fear, Wang & Harvey (2025) Eng. Fract. Mech. 328:111546 (history-aware
   effective toughness; Williams-field approximation, this module's ``williams``).
-- Fear & Harvey (2026) Theor. Appl. Fract. Mech. 145:105666 (mode II: not implemented here).
+- Fear & Harvey (2026) Theor. Appl. Fract. Mech. 145:105666 (mode II, ``mode2``).
 """
 from __future__ import annotations
 
@@ -48,7 +56,38 @@ def effective_toughness_closed_form(G_int, G_bulk, ell, b):
     return (G_int - G_bulk * q) / (1.0 - q)
 
 
-def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600):
+def mode2_history_coefficients(nu=0.0, plane="strain"):
+    """``(A_tension, A_compression)`` with ``H(x) = G_int A / (x s(x))`` for a mode-II crack.
+
+    ``plane="strain"``: Amor split of ``PhaseFieldFE`` (3-D bulk modulus, eps_zz = 0).
+    ``plane="stress"``: expressions of the paper (eqs. 38-39, in-plane volumetric part)."""
+    t = np.linspace(0.0, np.pi, 20001)
+    if plane == "stress":
+        q = np.sin(t / 2) ** 2
+        tot = 1 - 2 * q + 3 * q ** 2 + nu - 4 * nu * q + 3 * nu * q ** 2
+        dev = (1 + nu) * (3 * np.cos(2 * t) + 5) / 4
+    elif plane == "strain":
+        # K_II = 1, r = 1/(2 pi): stresses f(t); E = 1; K^2 = E' G with E' = E/(1 - nu^2)
+        a, c = np.sin(t / 2), np.cos(t / 2)
+        sx = -a * (2 + c * np.cos(1.5 * t))
+        sy = a * c * np.cos(1.5 * t)
+        txy = c * (1 - a * np.sin(1.5 * t))
+        ex = ((1 - nu ** 2) * sx - nu * (1 + nu) * sy)
+        ey = ((1 - nu ** 2) * sy - nu * (1 + nu) * sx)
+        mu = 0.5 / (1 + nu)
+        exy = txy / (2 * mu)
+        tr = ex + ey
+        kap = 1.0 / (3 * (1 - 2 * nu))
+        dv = mu * (ex ** 2 + ey ** 2 + 2 * exy ** 2 - tr ** 2 / 3)
+        # U = K^2/(2 pi r) * density, and U = K^2 Sigma / (4 pi E r): Sigma = 2 E density; K^2 = E' G
+        f = 2.0 / (1 - nu ** 2)
+        dev, tot = f * dv, f * (dv + 0.5 * kap * tr ** 2)
+    else:
+        raise ValueError("plane must be 'strain' or 'stress'")
+    return tuple(float(np.max(np.sin(t) * S)) / (4 * np.pi) for S in (tot, dev))
+
+
+def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600, coef=None, x0=0.0):
     """Damage profile s(x) on [0, X] (finite volumes) and dissipated energy ``2 int Gc S dx``.
 
     For ``method='williams'`` the source ``2 s H = 2 G_int (11 - 5 nu)/(32 pi max(x, x_cut))``
@@ -60,13 +99,13 @@ def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600):
     """
     from scipy.linalg import solve_banded
     x = np.r_[np.linspace(0.0, 4 * max(b, ell), n0), np.geomspace(4 * max(b, ell), X, n0)[1:], b]
-    x = np.sort(x[x <= X])
+    x = np.sort(np.r_[x0, x[(x <= X) & (x > x0)]])        # broken strip [0, x0]: s = 0
     x = x[np.r_[True, np.diff(x) > 1e-9 * X]]
     n = len(x)
     h = np.diff(x)
     mid = 0.5 * (x[:-1] + x[1:])
     gseg = np.where(mid <= b, G_eff, G_bulk)             # toughness on each segment
-    A = 0.0 if method == "none" else G_int * (11.0 - 5.0 * nu) / (32.0 * np.pi)
+    A = G_int * coef if coef is not None else 0.0 if method == "none" else G_int * (11.0 - 5.0 * nu) / (32.0 * np.pi)
     # node dual-cell integrals
     V = np.zeros(n)
     V[:-1] += 0.5 * h * gseg
@@ -90,15 +129,18 @@ def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600):
     sm = 0.5 * (s[:-1] + s[1:])
     S = 0.5 * ((1.0 - sm) ** 2 / ell + ell * sp_ ** 2)    # per segment (midpoint rule)
     E = 2.0 * float(np.sum(gseg * S * h))
-    return x, s, E
+    return x, s, E + G_eff * x0 / ell                      # strip: 2 * Gc * x0 * S(s = 0), S = 1 / (2 ell)
 
 
-def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None):
+def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0):
     """Effective band toughness ``Gc_eff`` (same units as ``G_int``).
 
     ``method``: ``"closed"`` (eq. 42), ``"none"`` (numerical profile, zero history,
-    equals the closed form) or ``"williams"`` (history from the smeared sharp-crack
-    field).  ``x_cut`` is the cutoff of the 1/|x| history singularity (default
+    equals the closed form), ``"williams"`` (mode I, history from the smeared sharp-crack
+    field) or ``"mode2"`` (mode II, maximum energy envelope; ``plane`` selects the split).
+    ``strip`` (williams, mode2): width of the fully broken strip on one side (mode II: the tensile side),
+    which the mesh forces to the node spacing: one element row for linear elements, Delta/2 for
+    quadratic ones (paper).  ``x_cut`` is the cutoff of the 1/|x| history singularity (default
     ``ell/5``, i.e. the element size at h = ell/5).  Returns ``Gc_eff``.
     """
     if method == "closed":
@@ -107,7 +149,17 @@ def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=
     X = max(12.0 * ell, 3.0 * b) if X is None else float(X)
     gb = G_bulk / G_int                   # work with G_int = 1 (the balance is linear in G)
 
+    if method == "mode2":
+        A2 = mode2_history_coefficients(nu, plane)
+    elif method == "williams":
+        A2 = ((11.0 - 5.0 * nu) / (32.0 * np.pi),) * 2
+    elif method not in ("none", "williams"):
+        raise ValueError("method must be closed, none, williams or mode2")
+
     def balance(ge):
+        if method != "none":
+            return sum(0.5 * _profile(ge, 1.0, gb, ell, b, nu, method, x_cut, X, coef=a, x0=x0)[2]
+                       for a, x0 in zip(A2, (strip, 0.0))) - 1.0
         return _profile(ge, 1.0, gb, ell, b, nu, method, x_cut, X)[2] - 1.0
 
     lo, hi = 0.15, 2.0

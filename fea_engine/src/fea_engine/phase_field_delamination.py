@@ -159,7 +159,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None,
                        effective_gc=None, equiv="rankine", rho_c=None,
                        protect_width=None, protect_factor=100.0, contact=None, nx=None, assumed_shear=True,
-                       ell=None, window=None):
+                       ell=None, window=None, gc_strip=False, row_bias=0.0):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -171,6 +171,11 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     ``ell/ell_over_dy`` for ``a_c - left <= x <= a_c + right`` (``a_c = x_center``, default ``a0``)
     and ``|y| <= 2 ell``, coarsening geometrically outside, so that a *growing* crack stays resolved
     (``dy_div, aspect, grade, grade_x, nx`` are then ignored; ``grade``/``grade_x`` refine the initial tip only).
+    ``effective_gc``: ``"williams"`` (mode I), ``"mode2"`` (mode II), other methods of
+    ``effective_toughness`` or a number ``G_band / G_Ic``; ``gc_strip=True`` includes the broken element row.
+    ``row_bias`` (e.g. 0.01) lowers the toughness of the first element row above the interface by that
+    fraction.  On a mesh symmetric about y = 0 the coupled Newton solver otherwise stays on a symmetric,
+    higher-energy solution that breaks two element rows instead of one.
     ``assumed_shear`` removes the bending (shear) locking of long Quad4 elements.  Returns
     ``(model, fixed, load, pattern, info, record)``.
     """
@@ -237,8 +242,15 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     if effective_gc is not None:
         # pre-computed effective band toughness (mode I): Fear, Wang & Harvey 2025 / Hansen-Doerr 2019
         from .phase_field_effective_toughness import effective_toughness
-        G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc)
+        if isinstance(effective_gc, str):
+            G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc,
+                                         strip=dy if gc_strip else 0.0)
+        else:
+            G_band = float(effective_gc) * G_Ic
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_band, bulk_factor * G_Ic)
+    if row_bias:
+        yc = cen[:, 1]
+        Gc = np.where((yc > 0) & (yc < dy), Gc * (1.0 - row_bias), Gc)
     patch = 0.0 if patch is None else float(patch)      # point load; a wide rigid patch clamps the mid-span rotation
     fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
     if protect_width is not None:

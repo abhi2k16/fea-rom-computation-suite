@@ -154,3 +154,18 @@ def test_window_mesh_resolves_the_growth_zone_and_gives_a_mesh_independent_refer
 def test_mmb_mode_partition_adds_up_to_the_total():
     l = lefm_reference("mmb", ell=0.5, window=(1.5, 4.0), ell_over_dy=5, a0=37.0, ratio=1.0)
     assert abs(l["G_cross"]) < 0.02 * 2.8e-4 and l["GI"] > 0 and l["GII"] > 0
+
+
+def test_row_bias_selects_the_lower_energy_single_row_crack():
+    kw = dict(L=30.0, a0=15.0, ell=0.5, window=(1.5, 4.0), ell_over_dy=5, band=1, split="amor", irreversibility="bound")
+    c = lefm_reference("dcb", **{k: v for k, v in kw.items()})["amp_c"]
+    E, rows = [], []
+    for bias in (0.0, 0.01):
+        m, fx, ld, pt, info, _ = build_delamination("dcb", row_bias=bias, **kw)
+        for a in (0.7, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4):
+            r = m.step(np.r_[fx, ld], np.r_[np.zeros(len(fx)), a * c * pt], solver="monolithic", tol_res=1e-6, max_iter=200)
+            assert r["converged"]
+        E.append(r["energy"])
+        x = m.nodes[np.argmin(abs(m.nodes[:, 0] - 15.4)), 0]
+        rows.append(int(np.sum((abs(m.nodes[:, 0] - x) < 1e-9) & (m.d > 0.95))))
+    assert E[1] < E[0] and rows == [3, 2]
