@@ -51,7 +51,7 @@ from .phase_field_benchmarks import BenchmarkRecord
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
 
-def _mesh(kind, L, h, a0, dx, dy):
+def _mesh(kind, L, h, a0, dx, dy, slit=True):
     Lx = L if kind == "dcb" else 2.0 * L
     nx = int(round(Lx / dx))
     ny = int(round(2.0 * h / dy))
@@ -59,6 +59,13 @@ def _mesh(kind, L, h, a0, dx, dy):
         ny += 1
     if abs(a0 / (Lx / nx) - round(a0 / (Lx / nx))) > 1e-9:
         raise ValueError("a0 must lie on a grid line (a0 / dx integer)")
+    if not slit:
+        xs, ys = np.linspace(0.0, Lx, nx + 1), np.linspace(-h, h, ny + 1)
+        X, Y = np.meshgrid(xs, ys)
+        nodes = np.c_[X.ravel(), Y.ravel()]
+        idx = np.arange((nx + 1) * (ny + 1)).reshape(ny + 1, nx + 1)
+        el = np.c_[idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel(), idx[1:, :-1].ravel()]
+        return nodes, el, []
     return slit_rectangle_mesh(0.0, Lx, -h, h, nx, ny, (0.0, a0))
 
 
@@ -94,7 +101,7 @@ def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit"):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -116,7 +123,9 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     if best is None:
         raise ValueError("no grid with a0 on a grid line near the requested aspect")
     dx = Lx / best
-    nodes, el, tips = _mesh(kind, L, h, a0, dx, dy)
+    if precrack not in ("slit", "phase"):
+        raise ValueError("precrack must be 'slit' or 'phase'")
+    nodes, el, tips = _mesh(kind, L, h, a0, dx, dy, slit=(precrack == "slit"))
     if grade != 1.0:
         sgn = np.sign(nodes[:, 1])
         nodes[:, 1] = h * sgn * (np.abs(nodes[:, 1]) / h) ** grade   # refine towards y = 0
@@ -140,6 +149,9 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     cen = nodes[el].mean(axis=1)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k)
+    if precrack == "phase":
+        m.initialize_crack((0.0, 0.0), (a_phys, 0.0))
+    m.gamma0 = m.crack_surface()
     patch = 2.0 * dx if patch is None else float(patch)
     fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
     info = {"kind": kind, "L": L, "h": h, "a0": a_phys, "xi_a0": a0, "dxi": dxi, "dx": dx, "dy": dy, "ell": ell,
@@ -149,7 +161,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         name=f"delamination-{kind}", loading=kind, model=model.upper(), split=split,
         irreversibility="history", solver="", E=E, nu=nu, Gc=G_Ic, ell=ell, h=max(dx, dy),
         h_over_ell=max(dx, dy) / ell, element="Quad4 (2x2 Gauss)", n_elements=len(el),
-        precrack="geometric slit (duplicated nodes)", plane="strain", k_residual=k,
+        precrack=("geometric slit (duplicated nodes)" if precrack == "slit" else "phase-field d=1 on the crack line"), plane="strain", k_residual=k,
         tolerances={}, schedule={})
     return m, fixed, load, pat, info, rec
 
@@ -192,6 +204,7 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
     a0 = kw.pop("a0", None)
     a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else a0
     kw["x_center"] = a0
+    kw["precrack"] = "slit"      # sharp-crack LEFM reference
     m, *_rest, info, _ = build_delamination(kind, a0=a0, **kw)
     da = da_cells * info["dxi"]
     K0, fl, info0 = _elastic_stiffness(kind, a0, kw, full=True)
@@ -229,6 +242,12 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
         out.update(P_mouth=Pi, P_mid=Pm, GI=GI, GII=GII, G_cross=G - GI - GII,
                    mode_ratio_GII_over_G=GII / (GI + GII))
     return out
+
+
+def crack_extension(m):
+    """Crack extension from the crack-density integral, ``Gamma - Gamma_0``
+    (Kristensen et al. 2021, eq. 2.12); includes diffuse growth, not only d > 0.9."""
+    return float(m.crack_surface() - m.gamma0)
 
 
 def crack_length(m, info, threshold=0.9):
@@ -271,7 +290,8 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     ip = int(np.argmax(f))
     sl = info["slices"]
     res = {"failed": bool(r["failed"]), "peak_force": float(f[ip]), "peak_amp": float(a[ip]),
-           "final_crack_length": crack_length(m, info), "a0": info["a0"],
+           "final_crack_length": crack_length(m, info), "crack_extension_density": crack_extension(m),
+           "a0": info["a0"],
            "total_iterations": int(np.sum(r["iters"])), "wall_seconds": wall,
            "lefm": lef}
     if "amp_c" in lef:

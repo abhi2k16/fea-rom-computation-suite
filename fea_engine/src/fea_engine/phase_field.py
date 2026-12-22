@@ -384,6 +384,35 @@ class PhaseFieldFE:
         dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
         return float(np.sum(self.Gq / self.cw * dens * self.detw))
 
+    def crack_surface(self, d=None):
+        """Crack length (2-D) from the crack density function,
+        ``int (w(d)/ell + ell |grad d|^2) / c_w dA`` (Kristensen et al. 2021, eq. 2.12)."""
+        d = self.d if d is None else d
+        dg = self._dgp(d)
+        gd = self._gradd(d)
+        dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
+        return float(np.sum(dens / self.cw * self.detw))
+
+    def initialize_crack(self, p0, p1, width=None, Hbig_factor=1e3):
+        """Phase-field pre-crack along the segment ``p0 -> p1`` (no geometric slit).
+
+        The history field is set to ``Hbig_factor*Gq/ell`` at Gauss points within
+        ``width`` (default ``ell/4``) of the segment, and the damage problem is
+        solved once at zero displacement, so d ~ 1 on the line with the
+        exponential profile away from it.  d and the history are committed.
+        """
+        p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        width = 0.25 * self.ell if width is None else float(width)
+        gp = np.einsum("qn,enk->eqk", self.Nq, self.nodes[self.elems])
+        v = p1 - p0
+        t = np.clip(((gp - p0) @ v) / (v @ v), 0.0, 1.0)
+        dist = np.linalg.norm(gp - (p0 + t[..., None] * v), axis=-1)
+        self.H = np.where(dist <= width, Hbig_factor * self.Gq / self.ell, self.H)
+        dn, _ = self.solve_damage(self.H, lb=np.zeros(self.nn), d0=np.zeros(self.nn))
+        self.d = np.maximum(dn, 0.0)
+        self.d_prev = self.d.copy()
+        return self.crack_surface()
+
     def total_energy(self, U, d):
         return self.elastic_energy(U, d) + self.fracture_energy(d)
 
