@@ -84,8 +84,8 @@ def solve_dynamic_explicit(model, rho, dt, n_steps, bc_dofs, bc_velocity,
     (recorded every ``record_every`` steps), the final ``U, V, d``, the
     ``dt`` and the number of steps actually run.  Mutates ``model`` (U, d, H).
     """
-    if model.model not in ("AT1", "AT2"):
-        raise NotImplementedError("dynamic driver supports AT1 and AT2")
+    if model.model not in ("AT1", "AT2", "PFCZM"):
+        raise NotImplementedError("dynamic driver supports AT1, AT2 and PFCZM")
     nn = model.nn
     M = lumped_mass(model, rho)
     bc = np.asarray(bc_dofs, int)
@@ -171,7 +171,7 @@ def _slit_grid(xs, ys, slits):
 
 def kalthoff_winkler(h=1.0, ell=None, E=190e3, nu=0.3, rho=8e-9, Gc=22.2, v0=16.5e3,
                      t_ramp=1e-6, model="AT2", split="spectral", separation=9.0,
-                     width=100.0, notch=50.0):
+                     width=100.0, notch=50.0, ft=None):
     """Kalthoff-Winkler plate (100 x 100 mm, two 50 mm notches ``separation`` apart,
     projectile velocity ``v0`` on the edge between the notches), in mm, N,
     tonne, s.  Plane strain Quad4 grid with spacing about ``h`` (the notch lines are
@@ -193,7 +193,7 @@ def kalthoff_winkler(h=1.0, ell=None, E=190e3, nu=0.3, rho=8e-9, Gc=22.2, v0=16.
     j1, j2 = nlow, nlow + nmid
     nodes, el = _slit_grid(xs, ys, [(j1, ie), (j2, ie)])
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split,
-                     irreversibility="history", k=1e-9)
+                     irreversibility="history", k=1e-9, ft=ft)
     cen = nodes[el].mean(axis=1)
     inblock = (cen[:, 1] > y1) & (cen[:, 1] < y2) & (cen[:, 0] < xs[1] + 1e-9)
     bn = np.unique(el[inblock])

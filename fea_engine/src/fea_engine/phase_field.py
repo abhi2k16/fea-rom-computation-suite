@@ -149,7 +149,7 @@ class PhaseFieldFE:
             if ft is None:
                 raise ValueError("PFCZM requires the tensile strength ft")
             self.ft = float(ft)
-            Ep = self.C[0, 0] if plane == "strain" else E
+            Ep = self.C[0, 0] if (plane == "strain" and split != "stress") else E
             # Wu (2017): a1 = 4 E Gc /(pi l ft^2); linear softening a2=-1/2
             self.a1 = 4.0 * Ep * Gc / (np.pi * ell * self.ft ** 2)
             self.a2 = -0.5
@@ -404,13 +404,57 @@ class PhaseFieldFE:
     def solve_damage(self, Hgp, lb=None, fixed=None, fixed_vals=None, d0=None):
         """Solve the (bound-constrained) damage equation for a given history
         field.  Returns ``(d, n_active_set_iterations)``."""
-        A, b = self.damage_system(Hgp)
         if lb is None:
             lb = np.zeros(self.nn)
         x0 = self.d if d0 is None else d0
+        if self.model == "PFCZM":
+            return self._solve_damage_newton(Hgp, lb, x0, fixed, fixed_vals)
+        A, b = self.damage_system(Hgp)
         d, it = solve_bounded_spd(A, b, lb, x0=x0, fixed=fixed,
                                   fixed_vals=fixed_vals)
         return np.minimum(d, 1.0), it
+
+    def _solve_damage_newton(self, Hgp, lb, d0, fixed=None, fixed_vals=None, tol=1e-9, maxit=40):
+        """Damage solve for models whose damage equation is nonlinear in d (PF-CZM): for the frozen driving
+        field ``Hgp`` minimise  int g(d) H + Gc/c_w (w(d)/l + l |grad d|^2)  subject to d >= lb by Newton steps,
+        each a bound-constrained SPD solve (a diagonal shift is added if the Hessian is not positive definite)
+        with a backtracking line search on the energy."""
+        N, G, w = self.Nq, self.G, self.detw
+        Gc, l, cw = self.Gc, self.ell, self.cw
+        lapl = 2 * Gc * l / cw * np.einsum("eqki,eqkj,eq->eij", G, G, w)
+        d = np.clip(np.asarray(d0, float), lb, 1.0).copy()
+        if fixed is not None and len(fixed):
+            d[np.asarray(fixed)] = np.asarray(fixed_vals, float)
+
+        def energy(dv):
+            dg = self._dgp(dv)
+            gd = self._gradd(dv)
+            e = self._g(dg) * Hgp + Gc / cw * (self._w(dg) / l + l * np.sum(gd ** 2, axis=2))
+            return float(np.sum(e * w))
+
+        for it in range(maxit):
+            dg = self._dgp(d)
+            gd = self._gradd(d)
+            coef = self._dg(dg) * Hgp + Gc / cw * self._dw(dg) / l
+            Re = np.einsum("eq,qi,eq->ei", coef, N, w) + 2 * Gc * l / cw * np.einsum("eqkn,eqk,eq->en", G, gd, w)
+            R = np.bincount(self.elems.ravel(), Re.ravel(), self.nn)
+            cdd = self._ddg(dg) * Hgp + Gc / cw * self._ddw(dg) / l
+            Ke = np.einsum("eq,qi,qj,eq->eij", cdd, N, N, w) + lapl
+            K = sp.coo_matrix((Ke.ravel(), (self._Id, self._Jd)), shape=(self.nn,) * 2).tocsr()
+            dd, _ = solve_bounded_spd(K + 1e-12 * sp.identity(self.nn) * abs(K.diagonal()).max(), -R, lb - d,
+                                      x0=np.zeros(self.nn), fixed=fixed,
+                                      fixed_vals=None if fixed is None else np.zeros(len(fixed)))
+            E0, alpha = energy(d), 1.0
+            for _ in range(12):
+                dn = np.clip(d + alpha * dd, lb, 1.0)
+                if energy(dn) <= E0 + 1e-14 * abs(E0):
+                    break
+                alpha *= 0.5
+            step = np.max(np.abs(dn - d))
+            d = dn
+            if step < tol:
+                break
+        return d, it + 1
 
     # ------------------------------------------------------------------
     # monolithic residual / Hessian blocks
@@ -511,8 +555,6 @@ class PhaseFieldFE:
         return np.zeros(self.nn)
 
     def _step_staggered(self, pdofs, pvals, tol_E, tol_d, tol_res, maxit):
-        if self.model == "PFCZM":
-            raise NotImplementedError("PF-CZM requires solver='monolithic'")
         U = self.U.copy(); d = self.d.copy()
         U[pdofs] = pvals
         free = self._free(pdofs)
