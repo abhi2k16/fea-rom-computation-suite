@@ -101,7 +101,7 @@ def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -149,7 +149,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     cen = nodes[el].mean(axis=1)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k,
-                     irreversibility=irreversibility, GIIc_ratio=GIIc_ratio)
+                     irreversibility=irreversibility, GIIc_ratio=GIIc_ratio, ft=ft)
     if precrack == "phase":
         m.initialize_crack((0.0, 0.0), (a_phys, 0.0))
     m.gamma0 = m.crack_surface()

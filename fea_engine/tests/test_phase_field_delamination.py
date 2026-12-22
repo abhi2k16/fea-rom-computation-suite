@@ -19,8 +19,10 @@ def test_elementwise_toughness_energy_and_validation():
     assert 1.0 < m.fracture_energy(m.d) / ms.fracture_energy(ms.d) < 3.0
     with pytest.raises(ValueError):
         PhaseFieldFE(nodes, el, 1.0, 0.0, np.ones(3), 0.2)
-    with pytest.raises(NotImplementedError):
-        PhaseFieldFE(nodes, el, 1.0, 0.0, Gc, 0.2, model="PFCZM", ft=0.1)
+    # PF-CZM accepts an element-wise Gc: uniform a1, strength ~ sqrt(Gc)
+    mc = PhaseFieldFE(nodes, el, 1.0, 0.0, Gc, 0.2, model="PFCZM", ft=0.1)
+    mc1 = PhaseFieldFE(nodes, el, 1.0, 0.0, Gc.min(), 0.2, model="PFCZM", ft=0.1)
+    assert mc.a1 == mc1.a1
 
 
 @pytest.mark.parametrize("kind,tol", [("dcb", 0.08), ("enf", 0.08)])

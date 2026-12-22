@@ -116,8 +116,6 @@ class PhaseFieldFE:
         if self.npe not in (3, 4):
             raise ValueError("elements must be Tri3 or Quad4")
         Gc_arr = np.asarray(Gc, float)
-        if Gc_arr.ndim and str(model).upper() == "PFCZM":
-            raise NotImplementedError("a spatially varying Gc is not supported for PFCZM")
         self._Gc_input = Gc_arr
         self.E, self.nu, self.Gc, self.ell = float(E), float(nu), float(Gc_arr.min()), float(ell)
         self.model = model.upper()
@@ -158,7 +156,9 @@ class PhaseFieldFE:
             self.ft = float(ft)
             Ep = self.C[0, 0] if (plane == "strain" and split != "stress") else E
             # Wu (2017): a1 = 4 E Gc /(pi l ft^2); linear softening a2=-1/2
-            self.a1 = 4.0 * Ep * float(Gc_arr) / (np.pi * ell * self.ft ** 2)
+            # With an element-wise Gc, ``ft`` is the strength where Gc is smallest and
+            # a1 is kept uniform (strength ~ sqrt(Gc) elsewhere: ft_e = ft sqrt(Gc_e/Gc_min)).
+            self.a1 = 4.0 * Ep * float(Gc_arr.min()) / (np.pi * ell * self.ft ** 2)
             self.a2 = -0.5
         self._precompute()
         if Gc_arr.ndim == 0:
@@ -167,8 +167,6 @@ class PhaseFieldFE:
             self.Gq = np.repeat(Gc_arr[:, None], self.ng, axis=1)
         else:
             raise ValueError("Gc must be a scalar or one value per element")
-        if Gc_arr.ndim and self.model == "PFCZM":
-            raise NotImplementedError("a spatially varying Gc is not supported for PFCZM")
         self.U = np.zeros(2 * self.nn)
         self.d = np.zeros(self.nn)
         self.d_prev = np.zeros(self.nn)
@@ -358,7 +356,6 @@ class PhaseFieldFE:
                 psi_I = 0.5 * self.lam * np.maximum(tr, 0.0) ** 2
             psi_I = np.minimum(psi_I, psip)
             return psi_I + (psip - psi_I) / self.GIIc_ratio
-        return self.split_state(eps)[0]
         sig = eps @ self.C.T
         a = 0.5 * (sig[:, 0] + sig[:, 1])
         r = np.hypot(0.5 * (sig[:, 0] - sig[:, 1]), sig[:, 2])
