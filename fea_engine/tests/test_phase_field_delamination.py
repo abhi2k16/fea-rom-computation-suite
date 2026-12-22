@@ -95,3 +95,13 @@ def test_mixed_mode_driving_force_weights_shear_by_GIIc_ratio():
         m2.step(np.array([0]), np.array([0.0]), solver="bfgs")
     with pytest.raises(ValueError):
         build_delamination("dcb", GIIc_ratio=-1.0, **kw)
+
+
+def test_protect_width_raises_toughness_near_load_nodes_outside_the_interface_band():
+    kw = dict(dy_div=4, aspect=1.0, ell_over_dy=1.0, patch=3.0)
+    m0 = build_delamination("enf", **kw)[0]
+    m1 = build_delamination("enf", protect_width=6.0, **kw)[0]
+    ratio = m1.Gq[:, 0] / m0.Gq[:, 0]
+    assert ratio.max() == pytest.approx(100.0) and ratio.min() == pytest.approx(1.0)
+    cen = m1.nodes[m1.elems].mean(axis=1)
+    assert np.all(ratio[np.abs(cen[:, 1]) < 1e-9 + 0.0] <= 100.0)

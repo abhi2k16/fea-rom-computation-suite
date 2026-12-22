@@ -102,7 +102,8 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
                        ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None,
-                       effective_gc=None, equiv="rankine", rho_c=None):
+                       effective_gc=None, equiv="rankine", rho_c=None,
+                       protect_width=None, protect_factor=100.0):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -154,13 +155,21 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         from .phase_field_effective_toughness import effective_toughness
         G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_band, bulk_factor * G_Ic)
+    patch = 2.0 * dx if patch is None else float(patch)
+    fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
+    if protect_width is not None:
+        # undamageable pad: raise the toughness (and hence the strength) of the elements within
+        # ``protect_width`` of the load / support nodes, to keep load-introduction damage out of the benchmark
+        bc_nodes = np.unique(np.r_[np.asarray(fixed) // 2, np.asarray(load) // 2])
+        near = np.zeros(len(el), bool)
+        for xb in np.unique(np.round(nodes[bc_nodes, 0], 9)):
+            near |= np.abs(cen[:, 0] - xb) <= protect_width
+        Gc = np.where(near & (np.abs(cen[:, 1]) > band * ell + 1e-12), Gc * protect_factor, Gc)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k,
                      irreversibility=irreversibility, GIIc_ratio=GIIc_ratio, ft=ft, equiv=equiv, rho_c=rho_c)
     if precrack == "phase":
         m.initialize_crack((0.0, 0.0), (a_phys, 0.0))
     m.gamma0 = m.crack_surface()
-    patch = 2.0 * dx if patch is None else float(patch)
-    fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
     info = {"kind": kind, "L": L, "h": h, "a0": a_phys, "xi_a0": a0, "dxi": dxi, "dx": dx, "dy": dy, "ell": ell,
             "E": E, "nu": nu, "G_Ic": G_Ic, "bulk_factor": bulk_factor, "band": band,
             "ratio": ratio, "G_band": G_band, "slices": sl, "tip": np.array([a_phys, 0.0])}
