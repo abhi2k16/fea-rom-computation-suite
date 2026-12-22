@@ -393,24 +393,25 @@ class PhaseFieldFE:
         dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
         return float(np.sum(dens / self.cw * self.detw))
 
-    def initialize_crack(self, p0, p1, width=None, Hbig_factor=1e3):
+    def initialize_crack(self, p0, p1, tol=1e-9):
         """Phase-field pre-crack along the segment ``p0 -> p1`` (no geometric slit).
 
-        The history field is set to ``Hbig_factor*Gq/ell`` at Gauss points within
-        ``width`` (default ``ell/4``) of the segment, and the damage problem is
-        solved once at zero displacement, so d ~ 1 on the line with the
-        exponential profile away from it.  d and the history are committed.
+        d = 1 is prescribed on the nodes within ``tol`` of the segment and the
+        damage problem is solved once with zero driving force, giving the
+        exponential profile away from the line; d is committed, so the lower
+        bound (irreversibility) keeps it.  A prescribed-nodes crack adds no
+        plateau, so the crack-density length of the line is close to its length.
         """
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
-        width = 0.25 * self.ell if width is None else float(width)
-        gp = np.einsum("qn,enk->eqk", self.Nq, self.nodes[self.elems])
         v = p1 - p0
-        t = np.clip(((gp - p0) @ v) / (v @ v), 0.0, 1.0)
-        dist = np.linalg.norm(gp - (p0 + t[..., None] * v), axis=-1)
-        self.H = np.where(dist <= width, Hbig_factor * self.Gq / self.ell, self.H)
-        dn, _ = self.solve_damage(self.H, lb=np.zeros(self.nn), d0=np.zeros(self.nn))
-        self.d = np.maximum(dn, 0.0)
+        t = np.clip(((self.nodes - p0) @ v) / (v @ v), 0.0, 1.0)
+        dist = np.linalg.norm(self.nodes - (p0 + t[:, None] * v), axis=1)
+        line = np.flatnonzero(dist <= tol)
+        dn, _ = self.solve_damage(np.zeros_like(self.H), lb=np.zeros(self.nn), fixed=line,
+                                  fixed_vals=np.ones(len(line)), d0=np.zeros(self.nn))
+        self.d = np.clip(dn, 0.0, 1.0)
         self.d_prev = self.d.copy()
+        self.d_pre = self.d.copy()          # the pre-crack can never heal (lower bound)
         return self.crack_surface()
 
     def total_energy(self, U, d):
@@ -593,9 +594,9 @@ class PhaseFieldFE:
                             c.pop("ell"), **c)
 
     def _lower_bound(self):
-        if self.irrev == "bound":
-            return np.maximum(self.d_prev, 0.0)
-        return np.zeros(self.nn)
+        pre = getattr(self, "d_pre", None)
+        base = np.maximum(self.d_prev, 0.0) if self.irrev == "bound" else np.zeros(self.nn)
+        return base if pre is None else np.maximum(base, pre)
 
     def _step_staggered(self, pdofs, pvals, tol_E, tol_d, tol_res, maxit):
         U = self.U.copy(); d = self.d.copy()

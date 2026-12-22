@@ -62,3 +62,18 @@ def test_graded_mesh_is_smaller_and_reference_consistent():
     fu = lefm_reference("dcb", dy_div=8, **base)["force_c"]
     fg = lefm_reference("dcb", dy_div=8, grade=1.4, aspect=4.0, grade_x=2.0, **base)["force_c"]
     assert abs(fg / fu - 1.0) < 0.12
+
+
+def test_phase_field_precrack_is_persistent_and_has_density_length():
+    kw = dict(L=30.0, a0=15.0, dy_div=6, grade=1.4, aspect=4.0, grade_x=1.8, band=3,
+              ell_over_dy=5.0, split="amor", mouth_patch=3.0)
+    m, fx, ld, pt, info, rec = build_delamination("dcb", precrack="phase", **kw)
+    assert abs(m.gamma0 / 15.0 - 1.0) < 0.15           # crack-density length ~ crack length
+    assert m.d.max() == 1.0 and "phase-field" in rec.precrack
+    d0 = m.d.copy()
+    pd = np.r_[fx, ld]
+    info_s = m.step(pd, np.r_[np.zeros(len(fx)), 1e-4 * pt])
+    assert info_s["converged"]
+    assert np.all(m.d >= d0 - 1e-8)                    # the pre-crack cannot heal
+    with pytest.raises(ValueError):
+        build_delamination("dcb", precrack="nope")
