@@ -94,7 +94,7 @@ def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -121,11 +121,19 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         sgn = np.sign(nodes[:, 1])
         nodes[:, 1] = h * sgn * (np.abs(nodes[:, 1]) / h) ** grade   # refine towards y = 0
         dy = h * (1.0 / dy_div) ** grade                              # finest y-spacing
+    dxi = dx
+    a_phys = a0
     if grade_x != 1.0:
-        x = nodes[:, 0].copy()
-        left, right = x < a0 - 1e-12, x > a0 + 1e-12
-        nodes[left, 0] = a0 - a0 * ((a0 - x[left]) / a0) ** grade_x       # refine towards the tip x = a0
-        nodes[right, 0] = a0 + (Lx - a0) * ((x[right] - a0) / (Lx - a0)) ** grade_x
+        xc = a0 if x_center is None else float(x_center)
+        def fmap(xi):
+            xi = np.asarray(xi, float)
+            out = xi.copy()
+            lf, rt = xi < xc - 1e-12, xi > xc + 1e-12
+            out[lf] = xc - xc * ((xc - xi[lf]) / xc) ** grade_x            # refine towards x = xc
+            out[rt] = xc + (Lx - xc) * ((xi[rt] - xc) / (Lx - xc)) ** grade_x
+            return out
+        nodes[:, 0] = fmap(nodes[:, 0])
+        a_phys = float(fmap(np.array([a0]))[0])
         ux = np.unique(np.round(nodes[:, 0], 12))
         dx = float(np.min(np.diff(ux)))                                   # finest x-spacing
     ell = ell_over_dy * max(dy, dx)
@@ -134,9 +142,9 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k)
     patch = 2.0 * dx if patch is None else float(patch)
     fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
-    info = {"kind": kind, "L": L, "h": h, "a0": a0, "dx": dx, "dy": dy, "ell": ell,
+    info = {"kind": kind, "L": L, "h": h, "a0": a_phys, "xi_a0": a0, "dxi": dxi, "dx": dx, "dy": dy, "ell": ell,
             "E": E, "nu": nu, "G_Ic": G_Ic, "bulk_factor": bulk_factor, "band": band,
-            "ratio": ratio, "slices": sl, "tip": np.array(tips[0] if len(tips) else [a0, 0.0])}
+            "ratio": ratio, "slices": sl, "tip": np.array([a_phys, 0.0])}
     rec = BenchmarkRecord(
         name=f"delamination-{kind}", loading=kind, model=model.upper(), split=split,
         irreversibility="history", solver="", E=E, nu=nu, Gc=G_Ic, ell=ell, h=max(dx, dy),
@@ -158,6 +166,8 @@ def _elastic_stiffness(kind, a, build_kw, full=False):
     free = m._free(pd)
     U[free] += spsolve(K[free][:, free].tocsc(), -f[free])
     f = m.assemble_u(U, np.zeros(m.nn), want_K=False)
+    if full == "a":
+        return float(f[load] @ pat), info["a0"]
     if full:
         return float(f[load] @ pat), f[load], info
     return float(f[load] @ pat)
@@ -166,32 +176,37 @@ def _elastic_stiffness(kind, a, build_kw, full=False):
 def lefm_reference(kind="dcb", da_cells=2, **kw):
     """LEFM onset from the elastic compliance method on the same mesh family.
 
-    Returns ``{K, dK_da, amp_c, force_c, G_per_amp2}`` (``G = -1/2 amp^2 dK/da``),
+    Crack lengths ``a +- da`` are neighbouring grid lines of the (possibly
+    x-graded) grid: the grading map is centred at the nominal tip (``x_center``)
+    and the physical increments are read from the mapped meshes.
+    Returns ``{K, dK_da, amp_c, force_c}`` (``G = -1/2 amp^2 dK/da``),
     plus the beam-theory values for DCB/ENF (``beam_force_c``; DCB load is the
-    force on one arm, ENF the mid-span load).
+    force on one arm, ENF the mid-span load); for MMB ``GI``, ``GII``,
+    ``G_cross`` and ``mode_ratio_GII_over_G`` by FE superposition.
     """
     kw = dict(kw)
-    kw.pop("grade_x", None)      # reference crack lengths a0 +- da need a uniform x grid
     L = kw.get("L", 50.0)
     h = kw.get("h", 1.5)
     E = kw.get("E", 135.0)
     G = kw.get("G_Ic", 2.8e-4)
     a0 = kw.pop("a0", None)
     a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else a0
+    kw["x_center"] = a0
     m, *_rest, info, _ = build_delamination(kind, a0=a0, **kw)
-    da = da_cells * info["dx"]
+    da = da_cells * info["dxi"]
     K0, fl, info0 = _elastic_stiffness(kind, a0, kw, full=True)
-    Kp = _elastic_stiffness(kind, a0 + da, kw)
-    Km = _elastic_stiffness(kind, a0 - da, kw)
-    dK = (Kp - Km) / (2 * da)
-    out = {"K": K0, "dK_da": dK}
+    Kp, ap = _elastic_stiffness(kind, a0 + da, kw, full="a")
+    Km, am = _elastic_stiffness(kind, a0 - da, kw, full="a")
+    a_phys = info0["a0"]
+    dK = (Kp - Km) / (ap - am)
+    out = {"K": K0, "dK_da": dK, "a_phys": a_phys}
     if dK < 0:
         amp_c = float(np.sqrt(2.0 * G / (-dK)))
         out.update(amp_c=amp_c, force_c=K0 * amp_c)
     if kind == "dcb":
-        out["beam_force_c"] = dcb_critical_load(G, a0, E, h)
+        out["beam_force_c"] = dcb_critical_load(G, a_phys, E, h)
     elif kind == "enf":
-        out["beam_force_c"] = enf_critical_load(G, a0, E, h)
+        out["beam_force_c"] = enf_critical_load(G, a_phys, E, h)
     elif kind == "mmb" and "amp_c" in out:
         sl = info0["slices"]
         fl = fl * out["amp_c"]                      # forces at LEFM onset
@@ -204,9 +219,9 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
             bkw = dict(base)
             bkw["L"] = L
             Kc = _elastic_stiffness(kd, a0, bkw)
-            Kcp = _elastic_stiffness(kd, a0 + da, bkw)
-            Kcm = _elastic_stiffness(kd, a0 - da, bkw)
-            dKc = (Kcp - Kcm) / (2 * da)
+            Kcp, acp = _elastic_stiffness(kd, a0 + da, bkw, full="a")
+            Kcm, acm = _elastic_stiffness(kd, a0 - da, bkw, full="a")
+            dKc = (Kcp - Kcm) / (acp - acm)
             # DCB: K = 2F/amp; ENF: K = F/amp  ->  amp = F_total / K
             amp = (2.0 * P if kd == "dcb" else P) / Kc
             res[kd] = -0.5 * amp ** 2 * dKc
@@ -233,9 +248,10 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     ``n_steps`` coarse steps up to ``amp_max_over_c*amp_c`` with ``n_fine``
     extra steps inside ``refine_near * amp_c``.
     """
-    ref_kw = {k: v for k, v in build_kw.items() if k != "grade_x"}
-    lef = lefm_reference(kind, **ref_kw)
-    m, fixed, load, pat, info, rec = build_delamination(kind, **build_kw)
+    lef = lefm_reference(kind, **build_kw)
+    bk = dict(build_kw)
+    bk.setdefault("x_center", bk.get("a0", 25.0 if kind == "dcb" else 0.6 * bk.get("L", 50.0)))
+    m, fixed, load, pat, info, rec = build_delamination(kind, **bk)
     if schedule is None:
         c = lef["amp_c"]
         coarse = np.linspace(0, amp_max_over_c * c, n_steps + 1)[1:]
