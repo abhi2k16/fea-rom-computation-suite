@@ -76,3 +76,14 @@ def test_adaptive_restart_subdivides_the_failure_increment_once():
                            run_kw=dict(adaptive=True))
     assert len(c1["amp"]) == len(c0["amp"]) + 9      # one increment redone in 10 pieces
     assert np.all(np.diff(c1["amp"]) > 0)
+
+
+def test_bfgs_pfczm_matches_staggered_with_positive_definite_preconditioner():
+    from fea_engine.phase_field_benchmarks import run_sent
+    ra, _, _ = run_sent(n=14, loading="tension", solver="staggered", model="PFCZM", ft=1.0,
+                        split="amor", with_reference=False)
+    rb, _, _ = run_sent(n=14, loading="tension", solver="bfgs", model="PFCZM", ft=1.0,
+                        split="amor", with_reference=False)
+    a, b = ra.results, rb.results
+    assert not b["failed"]
+    assert abs(b["peak_force"] / a["peak_force"] - 1.0) < 0.01

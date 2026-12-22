@@ -75,7 +75,7 @@ class BenchmarkRecord:
 
 def build_sent(n=30, loading="tension", ell=None, model="AT2", split="spectral",
                irreversibility="history", E=210.0, nu=0.3, Gc=2.7e-3, k=1e-8,
-               ell_over_h=2.0):
+               ell_over_h=2.0, ft=None):
     """Unit square, horizontal notch from the left edge to the plate centre,
     modelled as a slit (nodes duplicated; the notch faces are traction-free
     and the damage field is free there).  ``n x n`` uniform Quad4 cells,
@@ -91,7 +91,7 @@ def build_sent(n=30, loading="tension", ell=None, model="AT2", split="spectral",
     h = 1.0 / n
     ell = ell_over_h * h if ell is None else float(ell)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split,
-                     irreversibility=irreversibility, k=k)
+                     irreversibility=irreversibility, k=k, ft=ft)
     bot = np.flatnonzero(nodes[:, 1] < 1e-12)
     top = np.flatnonzero(nodes[:, 1] > 1 - 1e-12)
     if loading == "tension":
