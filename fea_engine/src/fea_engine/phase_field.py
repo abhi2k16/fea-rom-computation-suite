@@ -397,12 +397,15 @@ class PhaseFieldFE:
         self.B = self.B.copy()
         self.B[:, :, 2, :] = g[:, None, :]
 
-    def set_contact(self, upper, lower, weights, kn):
+    def set_contact(self, upper, lower, weights, kn, smooth=1e-6):
         """Frictionless unilateral contact between horizontal crack faces.
 
         Node ``upper[i]`` may not move below node ``lower[i]``: penalty energy
         ``1/2 kn w_i <uy_lower - uy_upper>_+^2`` with tributary length ``w_i``
-        and ``kn`` in stress per length.  Small-sliding (fixed node pairs)."""
+        and ``kn`` in stress per length.  Small-sliding (fixed node pairs).
+        The pressure starts quadratically over the penetration ``smooth`` (a
+        length), which stops nodes at zero pressure from switching on and off."""
+        self._contact_smooth = float(smooth)
         self._contact = (2 * np.asarray(upper, int) + 1, 2 * np.asarray(lower, int) + 1,
                          float(kn) * np.asarray(weights, float))
 
@@ -410,15 +413,18 @@ class PhaseFieldFE:
         """(energy, internal force, tangent) of the crack-face contact."""
         iu, il, k = self._contact
         pen = U[il] - U[iu]
-        on = pen > 0
-        t = np.where(on, k * pen, 0.0)
+        s = self._contact_smooth
+        pp = np.maximum(pen, 0.0)
+        low = pp < s
+        t = k * np.where(low, 0.5 * pp ** 2 / s, pp - 0.5 * s)
+        E = float(np.sum(k * np.where(low, pp ** 3 / (6 * s), 0.5 * pp ** 2 - 0.5 * s * pp + s ** 2 / 6)))
         f = np.bincount(np.r_[il, iu], np.r_[t, -t], 2 * self.nn)
         K = None
         if want_K:
-            ka = np.where(on, k, 0.0)
+            ka = k * np.minimum(pp / s, 1.0)
             K = sp.coo_matrix((np.r_[ka, ka, -ka, -ka], (np.r_[iu, il, iu, il], np.r_[iu, il, il, iu])),
                               shape=(2 * self.nn,) * 2).tocsr()
-        return 0.5 * float(t @ pen), f, K
+        return E, f, K
 
     def assemble_u(self, U, d, want_K=True):
         eps = self._eps(U)

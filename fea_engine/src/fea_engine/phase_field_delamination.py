@@ -69,6 +69,45 @@ def _mesh(kind, L, h, a0, dx, dy, slit=True):
     return slit_rectangle_mesh(0.0, Lx, -h, h, nx, ny, (0.0, a0))
 
 
+def _fill(length, h0, growth=1.25, hmax=2.0):
+    """Cell sizes starting near ``h0``, growing by ``growth`` up to ``hmax``, summing to ``length``."""
+    if length <= 1e-12:
+        return np.zeros(0)
+    c, hc = [], h0
+    while sum(c) < length:
+        hc = min(hc * growth, hmax)
+        c.append(hc)
+    c = np.array(c)
+    return c * (length / c.sum())
+
+
+def _window_grid(kind, L, h, xc, ell, n_ell, window):
+    """Grid lines (xs, ys, spacing) of the windowed mesh; ``x = xc`` and mid-span are grid lines."""
+    hf = ell / n_ell
+    nl, nr = int(round(window[0] / hf)), int(round(window[1] / hf))
+    x0, x1 = xc - nl * hf, xc + nr * hf
+    if x0 < 0 or x1 > L:
+        raise ValueError("window must lie inside the specimen (left of mid-span for ENF/MMB)")
+    left = x0 - np.cumsum(_fill(x0, hf))
+    core = xc + hf * np.arange(-nl, nr + 1)
+    r = _fill(L - x1, hf)
+    right = x1 + np.cumsum(r)
+    parts = [left[::-1], core, right]
+    if kind != "dcb":
+        parts.append(L + np.cumsum(_fill(L, r[-1] if len(r) else hf)))
+    xs = np.concatenate(parts)
+    xs[0] = 0.0
+    xs[-1] = L if kind == "dcb" else 2.0 * L
+    yf = hf * np.arange(2 * n_ell + 1)
+    if yf[-1] >= h:
+        raise ValueError("2 ell must be smaller than the arm thickness h")
+    yp = np.r_[yf, yf[-1] + np.cumsum(_fill(h - yf[-1], hf, 1.3, h / 4))]
+    yp[-1] = h
+    if kind != "dcb":
+        xs[np.argmin(np.abs(xs - L))] = L
+    return xs, np.r_[-yp[:0:-1], yp], hf
+
+
 def _slit_pairs(nodes, el, a):
     """Upper / lower node pairs of the slit y = 0, 0 <= x < a, with tributary lengths."""
     cen = nodes[el].mean(axis=1)[:, 1]
@@ -119,7 +158,8 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
                        ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None,
                        effective_gc=None, equiv="rankine", rho_c=None,
-                       protect_width=None, protect_factor=100.0, contact=None, nx=None, assumed_shear=True):
+                       protect_width=None, protect_factor=100.0, contact=None, nx=None, assumed_shear=True,
+                       ell=None, window=None):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -127,52 +167,71 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     ``ell = ell_over_dy * dy``.  ``contact`` puts frictionless unilateral contact
     on the slit faces (default: on for ENF/MMB, where the faces otherwise
     interpenetrate and the specimen is not an ENF; off for DCB).
+    ``window=(left, right)`` with ``ell`` builds a mesh with uniform spacing
+    ``ell/ell_over_dy`` for ``a_c - left <= x <= a_c + right`` (``a_c = x_center``, default ``a0``)
+    and ``|y| <= 2 ell``, coarsening geometrically outside, so that a *growing* crack stays resolved
+    (``dy_div, aspect, grade, grade_x, nx`` are then ignored; ``grade``/``grade_x`` refine the initial tip only).
     ``assumed_shear`` removes the bending (shear) locking of long Quad4 elements.  Returns
     ``(model, fixed, load, pattern, info, record)``.
     """
     if kind not in ("dcb", "enf", "mmb"):
         raise ValueError("kind must be 'dcb', 'enf' or 'mmb'")
     a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else float(a0)
-    dy = h / dy_div
-    Lx = L if kind == "dcb" else 2.0 * L
-    # choose nx so that dx ~ aspect*dy and a0 is on a grid line
-    nx0 = int(round(Lx / (aspect * dy)))
-    best = None
-    for n_ in ([int(nx)] if nx is not None else range(max(nx0 - 40, 4), nx0 + 41)):
-        r = a0 * n_ / Lx
-        if abs(r - round(r)) < 1e-9 and (best is None or abs(n_ - nx0) < abs(best - nx0)):
-            best = n_
-    if best is None:
-        raise ValueError("no grid with a0 on a grid line near the requested aspect")
-    dx = Lx / best
     if precrack not in ("slit", "phase"):
         raise ValueError("precrack must be 'slit' or 'phase'")
-    nodes, el, tips = _mesh(kind, L, h, a0, dx, dy, slit=(precrack == "slit"))
-    if grade != 1.0:
-        sgn = np.sign(nodes[:, 1])
-        nodes[:, 1] = h * sgn * (np.abs(nodes[:, 1]) / h) ** grade   # refine towards y = 0
-        dy = h * (1.0 / dy_div) ** grade                              # finest y-spacing
-    dxi = dx
-    a_phys = a0
-    if grade_x != 1.0:
-        xc = a0 if x_center is None else float(x_center)
-        def fmap(xi):
-            xi = np.asarray(xi, float)
-            out = xi.copy()
-            lf, rt = xi < xc - 1e-12, xi > xc + 1e-12
-            out[lf] = xc - xc * ((xc - xi[lf]) / xc) ** grade_x            # refine towards x = xc
-            out[rt] = xc + (Lx - xc) * ((xi[rt] - xc) / (Lx - xc)) ** grade_x
-            return out
-        nodes[:, 0] = fmap(nodes[:, 0])
-        a_phys = float(fmap(np.array([a0]))[0])
-        if kind != "dcb":                                                 # keep a grid line at mid-span
-            gx = np.unique(np.round(nodes[:, 0], 12))
-            xn = gx[np.argmin(np.abs(gx - L))]
-            if abs(xn - a_phys) > 1e-9:
-                nodes[np.abs(nodes[:, 0] - xn) < 1e-9, 0] = L
-        ux = np.unique(np.round(nodes[:, 0], 12))
-        dx = float(np.min(np.diff(ux)))                                   # finest x-spacing
-    ell = ell_over_dy * max(dy, dx)
+    if window is not None:
+        if ell is None:
+            raise ValueError("window needs ell")
+        xs, ys, hf = _window_grid(kind, L, h, a0 if x_center is None else float(x_center), float(ell),
+                                  int(round(ell_over_dy)), window)
+        ia = int(np.argmin(np.abs(xs - a0)))
+        if abs(xs[ia] - a0) > 1e-7:
+            raise ValueError("a0 must be a grid line of the window mesh")
+        best, ny = len(xs) - 1, len(ys) - 1
+        nodes, el, tips = _mesh(kind, best * (1.0 if kind == "dcb" else 0.5), ny / 2.0, float(ia), 1.0, 1.0,
+                                slit=(precrack == "slit"))                  # index space, then map to xs, ys
+        nodes = np.c_[xs[np.rint(nodes[:, 0]).astype(int)], ys[np.rint(nodes[:, 1] + ny / 2.0).astype(int)]]
+        dx = dy = dxi = hf
+        a_phys = float(xs[ia])
+    else:
+        dy = h / dy_div
+        Lx = L if kind == "dcb" else 2.0 * L
+        # choose nx so that dx ~ aspect*dy and a0 is on a grid line
+        nx0 = int(round(Lx / (aspect * dy)))
+        best = None
+        for n_ in ([int(nx)] if nx is not None else range(max(nx0 - 40, 4), nx0 + 41)):
+            r = a0 * n_ / Lx
+            if abs(r - round(r)) < 1e-9 and (best is None or abs(n_ - nx0) < abs(best - nx0)):
+                best = n_
+        if best is None:
+            raise ValueError("no grid with a0 on a grid line near the requested aspect")
+        dx = Lx / best
+        nodes, el, tips = _mesh(kind, L, h, a0, dx, dy, slit=(precrack == "slit"))
+        if grade != 1.0:
+            sgn = np.sign(nodes[:, 1])
+            nodes[:, 1] = h * sgn * (np.abs(nodes[:, 1]) / h) ** grade   # refine towards y = 0
+            dy = h * (1.0 / dy_div) ** grade                              # finest y-spacing
+        dxi = dx
+        a_phys = a0
+        if grade_x != 1.0:
+            xc = a0 if x_center is None else float(x_center)
+            def fmap(xi):
+                xi = np.asarray(xi, float)
+                out = xi.copy()
+                lf, rt = xi < xc - 1e-12, xi > xc + 1e-12
+                out[lf] = xc - xc * ((xc - xi[lf]) / xc) ** grade_x            # refine towards x = xc
+                out[rt] = xc + (Lx - xc) * ((xi[rt] - xc) / (Lx - xc)) ** grade_x
+                return out
+            nodes[:, 0] = fmap(nodes[:, 0])
+            a_phys = float(fmap(np.array([a0]))[0])
+            if kind != "dcb":                                                 # keep a grid line at mid-span
+                gx = np.unique(np.round(nodes[:, 0], 12))
+                xn = gx[np.argmin(np.abs(gx - L))]
+                if abs(xn - a_phys) > 1e-9:
+                    nodes[np.abs(nodes[:, 0] - xn) < 1e-9, 0] = L
+            ux = np.unique(np.round(nodes[:, 0], 12))
+            dx = float(np.min(np.diff(ux)))                                   # finest x-spacing
+        ell = ell_over_dy * max(dy, dx)
     cen = nodes[el].mean(axis=1)
     G_band = G_Ic
     if effective_gc is not None:
@@ -222,7 +281,7 @@ def _elastic_stiffness(kind, a, build_kw, full=False):
     pv = np.r_[np.zeros(len(fixed)), pat]
     U = np.zeros(2 * m.nn)
     U[pd] = pv
-    U, _, ok = m._newton_u(U, np.zeros(m.nn), pd, m._free(pd), 1e-9, 60)     # Newton: contact is unilateral
+    U, _, ok = m._newton_u(U, np.zeros(m.nn), pd, m._free(pd), 1e-7, 100)     # Newton: contact is unilateral
     if not ok:
         raise RuntimeError("elastic contact solve did not converge")
     f = m.assemble_u(U, np.zeros(m.nn), want_K=False)
