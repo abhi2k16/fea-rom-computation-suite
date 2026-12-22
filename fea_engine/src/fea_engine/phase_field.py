@@ -102,10 +102,13 @@ class PhaseFieldFE:
 
     def __init__(self, nodes, elements, E, nu, Gc, ell, model="AT2",
                  split="spectral", plane="strain", irreversibility="history",
-                 k=1e-8, thickness=1.0, ft=None):
+                 k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None):
         self._ctor = dict(E=E, nu=nu, Gc=Gc, ell=ell, model=model, split=split,
                           plane=plane, irreversibility=irreversibility, k=k,
-                          thickness=thickness, ft=ft)
+                          thickness=thickness, ft=ft, GIIc_ratio=GIIc_ratio)
+        if GIIc_ratio is not None and (float(GIIc_ratio) <= 0 or split == "stress"):
+            raise ValueError("GIIc_ratio must be positive and is not combined with split='stress'")
+        self.GIIc_ratio = None if GIIc_ratio is None else float(GIIc_ratio)
         self.nodes = np.asarray(nodes, float)
         self.elems = np.asarray(elements, int)
         self.nn = len(self.nodes)
@@ -339,7 +342,23 @@ class PhaseFieldFE:
         split degrades the whole stress (sigma = g C eps) and is NOT variational: use it with the staggered
         and the explicit dynamic drivers, not with the monolithic solver."""
         if self.split != "stress":
-            return self.split_state(eps)[0]
+            psip = self.split_state(eps)[0]
+            if self.GIIc_ratio is None:
+                return psip
+            # mixed-mode driving force (Zhang et al. 2017; Wu et al. 2019 eqs. 86-88):
+            # volumetric tension counts as mode I, the remainder as mode II,
+            # weighted G_Ic / G_IIc = 1 / GIIc_ratio.  Not variational.
+            tr = eps[:, 0] + eps[:, 1]
+            if self.split == "amor":
+                kap = self.lam + 2 * self.mu / 3
+                psi_I = 0.5 * kap * np.maximum(tr, 0.0) ** 2
+            elif self.split == "none":
+                psi_I = 0.5 * self.lam * tr ** 2
+            else:
+                psi_I = 0.5 * self.lam * np.maximum(tr, 0.0) ** 2
+            psi_I = np.minimum(psi_I, psip)
+            return psi_I + (psip - psi_I) / self.GIIc_ratio
+        return self.split_state(eps)[0]
         sig = eps @ self.C.T
         a = 0.5 * (sig[:, 0] + sig[:, 1])
         r = np.hypot(0.5 * (sig[:, 0] - sig[:, 1]), sig[:, 2])
@@ -575,6 +594,8 @@ class PhaseFieldFE:
         if solver == "staggered":
             info = self._step_staggered(pdofs, pvals, tol_energy, tol_d, tol_res,
                                         max_iter or 500)
+        elif solver in ("bfgs", "monolithic") and self.GIIc_ratio is not None:
+            raise NotImplementedError("GIIc_ratio changes the driving force and is not variational: use solver='staggered'")
         elif solver == "bfgs":
             if self.split == "stress":
                 raise NotImplementedError("split='stress' is not variational: use solver='staggered'")
