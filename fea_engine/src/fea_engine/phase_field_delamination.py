@@ -312,7 +312,7 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
                  "iters": r["iters"]}, m
 
 
-def apparent_toughness(curves, kind="dcb", n_a=14, **build_kw):
+def apparent_toughness(curves, kind="dcb", a_span=10.0, a_step=0.25, **build_kw):
     """Apparent toughness along a phase-field load curve, ``G_app / G_Ic``.
 
     For every point of ``curves['amp'], curves['force']`` the model stiffness
@@ -335,7 +335,8 @@ def apparent_toughness(curves, kind="dcb", n_a=14, **build_kw):
     _, _, _, _, info0, _ = build_delamination(kind, a0=a0, **kw)
     dxi = info0["dxi"]
     Ks, As = [], []
-    for k in range(-2, n_a):
+    stride = max(1, int(round(a_step / max(dxi, 1e-12))))      # table spacing ~ a_step in the grid index space
+    for k in range(-2 * stride, int(a_span / max(dxi, 1e-12)) + 1, stride):
         K, a_ = _elastic_stiffness(kind, a0 + k * dxi, kw, full="a")
         Ks.append(K); As.append(a_)
     Ks, As = np.array(Ks), np.array(As)
