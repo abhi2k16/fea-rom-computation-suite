@@ -97,3 +97,43 @@ def test_rank_deficiency_and_enrichment(chain):
     assert np.allclose(V2[:, :3], V)
     V3, none = enrich_basis_for_constraints(V2, m.B)                  # already full rank: unchanged
     assert none.size == 0 and V3.shape == V2.shape
+
+
+def test_deim_force_breaks_the_reduced_contact_newton_where_contact_aware_ecsw_converges(chain):
+    """Roadmap item 187 acceptance ('Newton convergence with ECSW where the DEIM variant stalls'). A DEIM
+    approximation of the internal force (8, 12 and 16 interpolation points; tangent by central differences of
+    the DEIM force) gives a reduced tangent that is not symmetric positive definite, so the reduced contact
+    solver fails (a Cholesky error rather than a slow iteration) at every point count and every parameter set,
+    while the contact-aware ECSW converges in 4 iterations."""
+    from rom_engine.hyper_reduction import DEIM
+    m, Xu, Xl, U, req = chain
+    F = np.array([m.internal_force(Xu[:, k]) for k in range(Xu.shape[1])]).T
+
+    class DEIMForce:
+        def __init__(self, n_points):
+            self.d = DEIM.from_snapshots(F, n_points=n_points)
+            self.G = U.T @ self.d.interp
+
+        def reduced_force(self, q):
+            return self.G @ m.internal_force(U @ q)[self.d.indices]
+
+        def reduced_tangent(self, q):
+            r, h = len(q), 1e-6 * (1 + np.linalg.norm(q))
+            K = np.zeros((r, r))
+            for j in range(r):
+                e = np.zeros(r); e[j] = h
+                K[:, j] = (self.reduced_force(q + e) - self.reduced_force(q - e)) / (2 * h)
+            return K
+
+    ec = fit_contact_aware_ecsw(U, Xu, m.elem_dofs, m.elem_force, req, m.elem_tangent, tol=1e-6)
+    for params in [(1.25, -0.12), (2.2, -0.2), (0.8, -0.1)]:
+        u, lam, c, fe = m.solve(*params)
+        good = solve_reduced_contact_newton(ec, fe, U, m.B, c)
+        assert good.converged and good.iterations <= 6
+        for n_points in (8, 12, 16):
+            try:
+                r = solve_reduced_contact_newton(DEIMForce(n_points), fe, U, m.B, c)
+                failed = not r.converged or np.linalg.norm(r.u - u) / np.linalg.norm(u) > 1e-3
+            except np.linalg.LinAlgError:
+                failed = True
+            assert failed, (params, n_points)
