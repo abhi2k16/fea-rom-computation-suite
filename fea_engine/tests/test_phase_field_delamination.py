@@ -50,3 +50,15 @@ def test_dcb_phase_field_onset_near_lefm():
 def test_builder_rejects_off_grid_crack():
     with pytest.raises(ValueError):
         build_delamination("quux")
+
+
+def test_graded_mesh_is_smaller_and_reference_consistent():
+    base = dict(L=30.0, a0=15.0, band=3, mouth_patch=3.0)
+    uni = build_delamination("dcb", dy_div=8, **base)
+    gr = build_delamination("dcb", dy_div=8, grade=1.4, aspect=4.0, grade_x=2.0, **base)
+    assert gr[0].ne < 0.4 * uni[0].ne
+    assert abs(gr[4]["a0"] - 15.0) < 1e-9            # tip stays on the grid line
+    assert gr[4]["ell"] < uni[4]["ell"]
+    fu = lefm_reference("dcb", dy_div=8, **base)["force_c"]
+    fg = lefm_reference("dcb", dy_div=8, grade=1.4, aspect=4.0, grade_x=2.0, **base)["force_c"]
+    assert abs(fg / fu - 1.0) < 0.12
