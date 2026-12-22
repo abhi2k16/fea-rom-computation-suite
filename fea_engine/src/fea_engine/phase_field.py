@@ -118,14 +118,14 @@ class PhaseFieldFE:
             raise ValueError("model must be AT1, AT2 or PFCZM")
         self.split = split
         self.plane = plane
-        if split not in ("none", "amor", "spectral"):
-            raise ValueError("split must be none, amor or spectral")
+        if split not in ("none", "amor", "spectral", "stress"):
+            raise ValueError("split must be none, amor, spectral or stress")
         if plane not in ("strain", "stress"):
             raise ValueError("plane must be 'strain' or 'stress'")
-        if plane == "stress" and split != "none":
+        if plane == "stress" and split not in ("none", "stress"):
             raise NotImplementedError(
                 "energy splits are implemented for plane strain only; "
-                "use split='none' for plane stress")
+                "use split='none' (or 'stress') for plane stress")
         if irreversibility not in ("history", "bound"):
             raise ValueError("irreversibility must be 'history' or 'bound'")
         self.irrev = irreversibility
@@ -214,7 +214,7 @@ class PhaseFieldFE:
         n = eps.shape[0]
         sig = eps @ C.T
         psi = 0.5 * np.einsum("ni,ni->n", eps, sig)
-        if self.split == "none":
+        if self.split in ("none", "stress"):
             z = np.zeros(n)
             return psi, z, sig, np.zeros_like(sig), np.broadcast_to(C, (n, 3, 3)), \
                 np.zeros((n, 3, 3))
@@ -320,8 +320,23 @@ class PhaseFieldFE:
     def _gradd(self, d):
         return np.einsum("eqkn,en->eqk", self.G, d[self.elems])
 
+    def driving_force(self, eps):
+        """Crack driving force per Gauss point. For the energy splits it is psi_plus; for
+        ``split="stress"`` (Wu 2017-type, Rankine) it is <sigma_max>_+^2 / (2 E) with sigma_max the largest
+        principal stress of the undegraded stress (in-plane principal stresses and sigma_zz). The stress
+        split degrades the whole stress (sigma = g C eps) and is NOT variational: use it with the staggered
+        and the explicit dynamic drivers, not with the monolithic solver."""
+        if self.split != "stress":
+            return self.split_state(eps)[0]
+        sig = eps @ self.C.T
+        a = 0.5 * (sig[:, 0] + sig[:, 1])
+        r = np.hypot(0.5 * (sig[:, 0] - sig[:, 1]), sig[:, 2])
+        szz = self.nu * (sig[:, 0] + sig[:, 1]) if self.plane == "strain" else np.zeros(len(sig))
+        smax = np.maximum(a + r, szz)
+        return np.maximum(smax, 0.0) ** 2 / (2.0 * self.E)
+
     def psi_plus(self, U):
-        return self.split_state(self._eps(U))[0].reshape(self.ne, self.ng)
+        return self.driving_force(self._eps(U)).reshape(self.ne, self.ng)
 
     # ------------------------------------------------------------------
     # assembly: displacement
@@ -401,6 +416,8 @@ class PhaseFieldFE:
     # monolithic residual / Hessian blocks
     # ------------------------------------------------------------------
     def _assemble_full(self, U, d):
+        if self.split == "stress":
+            raise NotImplementedError("split='stress' is not variational: no monolithic Hessian")
         eps = self._eps(U)
         psip, psim, sigp, sigm, Cp, Cm = self.split_state(eps)
         dg = self._dgp(d).reshape(-1)
@@ -469,6 +486,8 @@ class PhaseFieldFE:
             info = self._step_staggered(pdofs, pvals, tol_energy, tol_d, tol_res,
                                         max_iter or 500)
         elif solver == "monolithic":
+            if self.split == "stress":
+                raise NotImplementedError("split='stress' is not variational: use solver='staggered'")
             info = self._step_monolithic(pdofs, pvals, tol_res, max_iter or 100)
         else:
             raise ValueError("solver must be 'staggered' or 'monolithic'")
