@@ -77,3 +77,19 @@ def test_phase_field_precrack_is_persistent_and_has_density_length():
     assert np.all(m.d >= d0 - 1e-8)                    # the pre-crack cannot heal
     with pytest.raises(ValueError):
         build_delamination("dcb", precrack="nope")
+
+
+def test_mixed_mode_driving_force_weights_shear_by_GIIc_ratio():
+    kw = dict(L=30.0, a0=15.0, dy_div=3, split="amor", band=3)
+    m1 = build_delamination("dcb", **kw)[0]
+    m2 = build_delamination("dcb", GIIc_ratio=2.0, **kw)[0]
+    shear = np.array([[0.0, 0.0, 2e-3]])
+    hydro = np.array([[1e-3, 1e-3, 0.0]])
+    assert np.allclose(m2.driving_force(shear), 0.5 * m1.driving_force(shear))   # pure mode II / ratio
+    kap = m1.lam + 2 * m1.mu / 3                                                 # plane strain keeps a deviatoric part
+    psi_I = 0.5 * kap * (2e-3) ** 2
+    assert np.allclose(m2.driving_force(hydro), psi_I + (m1.driving_force(hydro) - psi_I) / 2.0)
+    with pytest.raises(NotImplementedError):
+        m2.step(np.array([0]), np.array([0.0]), solver="bfgs")
+    with pytest.raises(ValueError):
+        build_delamination("dcb", GIIc_ratio=-1.0, **kw)
