@@ -807,6 +807,26 @@ parameter set.
 
 ## 📚 Module reference
 
+### Added fracture, interface and phase-field modules
+
+The following modules extend the package beyond the linear and nonlinear solid/element reference:
+
+| Module | Public entry points | What it adds |
+|---|---|---|
+| `fracture.py` | `fracture_parameters`, `ring_spread`, `slit_rectangle_mesh` | J-integral and interaction-integral fracture parameters, crack-face loads and crack geometry helpers for 2-D meshes. |
+| `interface_insertion.py` | `insert_interfaces`, `AdaptiveInterfaceInserter` | Splits selected interior edges into cohesive interfaces and supports criterion-driven interface insertion. |
+| `elements/cohesive.py` | `Cohesive2D` | Zero-thickness 2-D cohesive interface element with current-configuration frames and path-dependent states. |
+| `materials/cohesive_laws.py` | `BilinearCohesiveLaw`, `ExponentialCohesiveLaw`, `UserCohesiveLaw`, `ExtrinsicCohesiveLaw` | Mixed-mode cohesive onset and propagation laws, closure, unloading, residual stiffness and energy accounting. |
+| `delamination.py` | `dcb_model`, `run_dcb` | Cohesive DCB delamination models and beam-theory reference loads. |
+| `subcycling.py` | `solve_transient_explicit_subcycled` | Two-rate explicit integration that advances fast nodes more frequently than slow nodes. |
+| `phase_field.py` | `PhaseFieldFE`, `solve_bounded_spd`, `phase_field_run_displacement_control` | Coupled displacement/damage finite elements with AT1/AT2/PF-CZM energies, staggered or monolithic solvers and bounded irreversibility. |
+| `phase_field_benchmarks.py` | `build_sent`, `run_sent`, `griffith_reference`, `convergence_study`, `PhaseFieldBenchmarkRecord` | SENT tension/shear benchmarks, Griffith references and JSON-ready benchmark records. |
+| `phase_field_dynamic.py` | `lumped_mass`, `stable_dt`, `phase_field_solve_dynamic_explicit`, `kalthoff_winkler` | Explicit central-difference phase-field fracture with CFL selection, dynamic damage updates and Kalthoff-Winkler setup. |
+| `phase_field_adaptive.py` | `mark_for_damage`, `phase_field_refine_model`, `phase_field_run_adaptive` | Damage/crack-front-driven Rivara refinement and solution restart on the refined mesh. |
+| `phase_field_delamination.py` | `phase_field_build_delamination`, `phase_field_lefm_reference`, `phase_field_run_delamination` | DCB, ENF and MMB phase-field delamination benchmarks with compliance-based LEFM references. |
+
+The phase-field implementation is currently 2-D; plane strain is supported, plane stress is available for the unsplit energy, and PF-CZM is not staggered or dynamic.
+
 ### `config.py` — materials, sections, constitutive matrices, damping
 
 | Object | Purpose |
