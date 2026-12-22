@@ -72,3 +72,19 @@ def test_kalthoff_winkler_builds_and_branches_at_high_speed():
     up, low = kw_crack_angles(m, info)
     assert up == pytest.approx(-low, abs=1.0)                       # symmetric branches
     assert 60.0 < up < 80.0                                         # experiment ~ 70 deg
+
+
+def test_kalthoff_winkler_block_is_not_damaged_with_the_stress_split_but_is_with_the_spectral_split():
+    """Diagnosis for the nominal 16.5 m/s case: under the compressive pulse the impacted block (between the
+    notches) has a Poisson tension that the spectral energy split turns into damage, which drains the load
+    path; the stress-based driving force leaves the block intact."""
+    out = {}
+    for split in ("spectral", "stress"):
+        m, bc, vel, info = kalthoff_winkler(h=2.0, v0=16.5e3, split=split)
+        rho = 8e-9
+        dt = stable_dt(m, rho)
+        solve_dynamic_explicit(m, rho, dt, int(40e-6 / dt), bc, vel, damage_every=2, record_every=10 ** 6)
+        cen = m.nodes[m.elems].mean(axis=1)
+        blk = (cen[:, 1] > 45.5) & (cen[:, 1] < 54.5) & (cen[:, 0] < 45)
+        out[split] = float(m.d[m.elems[blk]].mean())
+    assert out["spectral"] > 0.05 and out["stress"] < 0.5 * out["spectral"], out

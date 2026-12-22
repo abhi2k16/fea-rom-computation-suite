@@ -228,3 +228,40 @@ def test_pfczm_notched_plate_is_strength_controlled_and_ell_insensitive():
     assert peaks[1] == pytest.approx(peaks[0], rel=0.05)
     with pytest.raises(NotImplementedError):
         m.step(np.array([0]), np.array([0.0]), solver="staggered")
+
+
+def test_stress_split_drives_damage_by_tensile_principal_stress_only():
+    """split='stress' (Rankine-type driving force <sigma_max>_+^2 / 2E, whole stress degraded)."""
+    E, nu = 210.0, 0.3
+    ps = PhaseFieldFE(*ONE, E, nu, 1e-3, 0.1, split="stress", plane="stress")
+    e = 1e-3
+    eps = np.array([[e, -nu * e, 0.0], [-e, nu * e, 0.0]])             # uniaxial tension / compression, plane stress
+    d = ps.driving_force(eps)
+    assert d[0] == pytest.approx((E * e) ** 2 / (2 * E)) and d[1] == 0.0
+    # plane strain, uniaxial STRESS compression with free lateral surface: the spectral energy split sees the
+    # Poisson tension (eps_yy > 0) and damages, the stress split does not
+    pe = PhaseFieldFE(*ONE, E, nu, 1e-3, 0.1, split="stress")
+    sp_ = PhaseFieldFE(*ONE, E, nu, 1e-3, 0.1, split="spectral")
+    sig = np.array([-1.0, 0.0, 0.0])
+    eps_c = np.linalg.solve(pe.C, sig)[None, :]
+    assert eps_c[0, 1] > 0
+    assert pe.driving_force(eps_c)[0] == 0.0 or pe.driving_force(eps_c)[0] < 1e-3 * sp_.driving_force(eps_c)[0]
+    assert sp_.driving_force(eps_c)[0] > 0
+    # degrades the whole stress; energy equals the unsplit energy
+    psip, psim, sigp, sigm, Cp, Cm = pe.split_state(eps_c)
+    assert np.allclose(sigp, eps_c @ pe.C.T) and np.allclose(Cp[0], pe.C) and psim[0] == 0
+    with pytest.raises(NotImplementedError):
+        pe.step(np.array([0]), np.array([0.0]), solver="monolithic")
+
+
+def test_stress_split_runs_staggered_and_matches_unsplit_response_in_tension():
+    m_s = PhaseFieldFE(*ONE, 210.0, 0.3, 2.7e-3, 0.1, model="AT2", split="stress", plane="stress", k=0.0)
+    m_n = PhaseFieldFE(*ONE, 210.0, 0.3, 2.7e-3, 0.1, model="AT2", split="none", plane="stress", k=0.0)
+    amps = np.linspace(0, 5e-3, 21)[1:]
+    # uniaxial-stress-like bar: eps_xx prescribed, eps_yy free -> only the x displacement of the right edge is loaded
+    fixed = [0, 1, 6, 7]                      # left edge fixed
+    r_s = run_displacement_control(m_s, fixed, [2, 4], [1, 1], amps, solver="staggered")
+    r_n = run_displacement_control(m_n, fixed, [2, 4], [1, 1], amps, solver="staggered")
+    assert not r_s["failed"] and r_s["force"].max() > 0
+    # uniaxial tension: the Rankine driving force equals the strain energy density, so the curves coincide
+    assert np.allclose(r_s["force"], r_n["force"], rtol=0.02, atol=1e-6)
