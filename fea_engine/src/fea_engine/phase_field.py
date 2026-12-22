@@ -113,6 +113,8 @@ class PhaseFieldFE:
         if self.npe not in (3, 4):
             raise ValueError("elements must be Tri3 or Quad4")
         Gc_arr = np.asarray(Gc, float)
+        if Gc_arr.ndim and str(model).upper() == "PFCZM":
+            raise NotImplementedError("a spatially varying Gc is not supported for PFCZM")
         self._Gc_input = Gc_arr
         self.E, self.nu, self.Gc, self.ell = float(E), float(nu), float(Gc_arr.min()), float(ell)
         self.model = model.upper()

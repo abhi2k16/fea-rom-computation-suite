@@ -22,10 +22,12 @@ Cases (mm, kN; plane strain, nu = 0 so E' = E; unit thickness):
 - ``enf``: length ``2L``; roller supports at both bottom ends, central top patch
   displaced by ``-amp`` (3 point bend).
 - ``mmb``: ENF supports and central load plus mouth opening ``+-ratio*amp``
-  (displacement-ratio MMB).  The mode ratio is obtained from the FE
-  forces by superposition (``G_I`` from the mouth force, ``G_II`` from the
-  mid-span force with the beam formulas); it is *not* the lever-loaded MMB of
-  ASTM D6671, whose load ratio is force-controlled.
+  (displacement-ratio MMB).  The mode ratio follows from the elastic FE forces
+  by superposition (pure-DCB compliance derivative for the mouth force, pure-ENF
+  one for the mid-span force; ``G_cross = G_Ic - G_I - G_II`` is the
+  FE interaction term between the two loadings, reported rather than hidden,
+  so ``mode_ratio_GII_over_G`` is indicative only); it is *not* the lever-loaded MMB of ASTM D6671,
+  whose load ratio is force-controlled.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -179,17 +181,24 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
         sl = info0["slices"]
         fl = fl * out["amp_c"]                      # forces at LEFM onset
         Pm, Pi = float(np.sum(fl[sl["mid"]])), float(fl[sl["mouth"]][0])
-        GI, GII = mode_split(kind, Pi, Pm, a0, E, h)
-        out.update(P_mouth=Pi, P_mid=Pm, GI_beam=GI, GII_beam=GII,
+        # per-mode G by FE superposition: pure DCB (mouth force) and pure ENF (mid force)
+        base = {k: v for k, v in kw.items() if k not in ("ratio",)}
+        GI = GII = float("nan")
+        res = {}
+        for kd, P in (("dcb", Pi), ("enf", Pm)):
+            bkw = dict(base)
+            bkw["L"] = L
+            Kc = _elastic_stiffness(kd, a0, bkw)
+            Kcp = _elastic_stiffness(kd, a0 + da, bkw)
+            Kcm = _elastic_stiffness(kd, a0 - da, bkw)
+            dKc = (Kcp - Kcm) / (2 * da)
+            # DCB: K = 2F/amp; ENF: K = F/amp  ->  amp = F_total / K
+            amp = (2.0 * P if kd == "dcb" else P) / Kc
+            res[kd] = -0.5 * amp ** 2 * dKc
+        GI, GII = res["dcb"], res["enf"]
+        out.update(P_mouth=Pi, P_mid=Pm, GI=GI, GII=GII, G_cross=G - GI - GII,
                    mode_ratio_GII_over_G=GII / (GI + GII))
     return out
-
-
-def mode_split(kind, force_mouth, force_mid, a, E, h):
-    """G_I / G_II (beam superposition) from the mouth force (one arm) and mid-span force."""
-    GI = 12.0 * force_mouth ** 2 * a ** 2 / (E * h ** 3)
-    GII = 9.0 * force_mid ** 2 * a ** 2 / (16.0 * E * h ** 3)
-    return GI, GII
 
 
 def crack_length(m, info, threshold=0.9):

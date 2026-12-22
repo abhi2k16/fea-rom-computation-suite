@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+import numpy as np
+import pytest
+
+from fea_engine import PhaseFieldFE
+from fea_engine.phase_field_delamination import (build_delamination, lefm_reference,
+                                                 run_delamination)
+
+
+def test_elementwise_toughness_energy_and_validation():
+    from fea_engine.fracture import slit_rectangle_mesh
+    nodes, el, _ = slit_rectangle_mesh(0, 1, 0, 1, 4, 4, (0, 0.5))
+    Gc = np.where(np.arange(len(el)) % 2 == 0, 1.0, 3.0)
+    m = PhaseFieldFE(nodes, el, 1.0, 0.0, Gc, 0.2)
+    ms = PhaseFieldFE(nodes, el, 1.0, 0.0, 1.0, 0.2)
+    m.d[:] = 1.0
+    ms.d[:] = 1.0
+    assert 1.0 < m.fracture_energy(m.d) / ms.fracture_energy(ms.d) < 3.0
+    with pytest.raises(ValueError):
+        PhaseFieldFE(nodes, el, 1.0, 0.0, np.ones(3), 0.2)
+    with pytest.raises(NotImplementedError):
+        PhaseFieldFE(nodes, el, 1.0, 0.0, Gc, 0.2, model="PFCZM", ft=0.1)
+
+
+@pytest.mark.parametrize("kind,tol", [("dcb", 0.08), ("enf", 0.08)])
+def test_lefm_reference_matches_beam_theory(kind, tol):
+    l = lefm_reference(kind, dy_div=4)
+    # FE force_c counts both arm nodes in DCB
+    fc = l["force_c"] / (2.0 if kind == "dcb" else 1.0)
+    assert abs(fc / l["beam_force_c"] - 1.0) < tol
+
+
+def test_mmb_mode_ratio_increases_with_lower_opening_ratio():
+    a = lefm_reference("mmb", dy_div=4, ratio=3.0)["mode_ratio_GII_over_G"]
+    b = lefm_reference("mmb", dy_div=4, ratio=0.3)["mode_ratio_GII_over_G"]
+    assert b > a
+
+
+def test_dcb_phase_field_onset_near_lefm():
+    rec, c, m = run_delamination("dcb", L=30.0, a0=15.0, dy_div=3, n_steps=8, n_fine=14)
+    r = rec.results
+    assert not r["failed"]
+    assert 0.85 < r["peak_amp_over_lefm"] < 1.15
+    assert 0.6 < r["peak_force_over_lefm"] < 1.1
+    assert r["final_crack_length"] >= r["a0"]
+    assert rec.h_over_ell <= 0.6
+
+
+def test_builder_rejects_off_grid_crack():
+    with pytest.raises(ValueError):
+        build_delamination("quux")
