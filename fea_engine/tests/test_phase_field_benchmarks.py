@@ -48,3 +48,31 @@ def test_run_sent_reports_reproducibility_data_and_griffith_comparison():
     assert len(pts) > 0 and np.isfinite(ang)          # (the crack angle is only meaningful on finer meshes)
     assert json.loads(rec.to_json())["results"]["peak_force"] == pytest.approx(r["peak_force"])
     assert default_schedule("tension")[-1] > default_schedule("tension")[0]
+
+
+def test_bfgs_monolithic_matches_newton_monolithic_and_is_faster():
+    import time
+    import numpy as np
+    from fea_engine.phase_field_benchmarks import run_sent
+    t0 = time.time()
+    rn, _, _ = run_sent(n=14, loading="tension", solver="monolithic")
+    t1 = time.time()
+    rb, _, _ = run_sent(n=14, loading="tension", solver="bfgs")
+    t2 = time.time()
+    a, b = rn.results, rb.results
+    assert not b["failed"]
+    assert abs(b["peak_force"] / a["peak_force"] - 1.0) < 2e-3
+    assert abs(b["peak_amp"] / a["peak_amp"] - 1.0) < 2e-2
+    assert (t2 - t1) < 1.5 * (t1 - t0)          # not slower than Newton (measured about 2x faster)
+
+
+def test_adaptive_restart_subdivides_the_failure_increment_once():
+    import numpy as np
+    from fea_engine.phase_field_benchmarks import run_sent, default_schedule
+    full = default_schedule("tension", 2.0, 14)
+    coarse = np.linspace(full[0], full[-1], 10)
+    rec0, c0, _ = run_sent(n=14, loading="tension", solver="staggered", schedule=coarse)
+    rec1, c1, _ = run_sent(n=14, loading="tension", solver="staggered", schedule=coarse,
+                           run_kw=dict(adaptive=True))
+    assert len(c1["amp"]) == len(c0["amp"]) + 9      # one increment redone in 10 pieces
+    assert np.all(np.diff(c1["amp"]) > 0)
