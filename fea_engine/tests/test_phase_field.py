@@ -226,8 +226,6 @@ def test_pfczm_notched_plate_is_strength_controlled_and_ell_insensitive():
         assert 1.0 < ratio < 2.0
     assert peaks[0] == pytest.approx(ft * 0.5, rel=0.15)
     assert peaks[1] == pytest.approx(peaks[0], rel=0.05)
-    with pytest.raises(NotImplementedError):
-        m.step(np.array([0]), np.array([0.0]), solver="staggered")
 
 
 def test_stress_split_drives_damage_by_tensile_principal_stress_only():
@@ -265,3 +263,18 @@ def test_stress_split_runs_staggered_and_matches_unsplit_response_in_tension():
     assert not r_s["failed"] and r_s["force"].max() > 0
     # uniaxial tension: the Rankine driving force equals the strain energy density, so the curves coincide
     assert np.allclose(r_s["force"], r_n["force"], rtol=0.02, atol=1e-6)
+
+
+@pytest.mark.parametrize("split", ["none", "stress"])
+def test_pfczm_staggered_homogeneous_peak_equals_strength(split):
+    """PF-CZM with the staggered driver (nonlinear damage solve): the peak equals f_t, for the unsplit energy
+    and for the stress-based driving force (whose a1 uses Young's modulus)."""
+    ft = 3e-3
+    m = PhaseFieldFE(*ONE, 30.0, 0.2, 1e-4, 0.05, model="PFCZM", split=split, irreversibility="history", ft=ft)
+    ec = ft / (m.C[0, 0] if split == "none" else 30.0)
+    r = run_displacement_control(m, BAR_FIXED, BAR_LOAD, [1, 1], ec * np.geomspace(1, 2000, 250),
+                                 solver="staggered")
+    assert not r["failed"]
+    assert r["force"].max() == pytest.approx(ft, rel=1e-3)
+    assert r["amp"][np.argmax(r["force"])] == pytest.approx(ec, rel=0.05)
+    assert r["force"][-1] < 0.7 * ft                      # softening has started

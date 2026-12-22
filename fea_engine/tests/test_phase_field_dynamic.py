@@ -88,3 +88,15 @@ def test_kalthoff_winkler_block_is_not_damaged_with_the_stress_split_but_is_with
         blk = (cen[:, 1] > 45.5) & (cen[:, 1] < 54.5) & (cen[:, 0] < 45)
         out[split] = float(m.d[m.elems[blk]].mean())
     assert out["spectral"] > 0.05 and out["stress"] < 0.5 * out["spectral"], out
+
+
+def test_pfczm_explicit_dynamic_run_closes_the_energy_ledger():
+    """PF-CZM (strength-controlled) in the explicit driver with the variational spectral split: nonlinear damage
+    solve every step; the ledger closes (below 4 %, 0.6 % at the end). With split='stress' it does NOT close once
+    damage is large (measured -0.70 of the external work): that driving force is not variational."""
+    m, bc, vel, info = kalthoff_winkler(h=2.0, v0=66e3, model="PFCZM", split="spectral", ft=300.0, ell=3.0)
+    rho = 8e-9
+    dt = stable_dt(m, rho)
+    r = solve_dynamic_explicit(m, rho, dt, int(50e-6 / dt), bc, vel, damage_every=2, record_every=40)
+    assert np.all(np.abs(r["balance"][2:]) < 0.04) and abs(r["balance"][-1]) < 0.01
+    assert r["fracture"][-1] > 1000.0 and m.d.max() > 0.9
