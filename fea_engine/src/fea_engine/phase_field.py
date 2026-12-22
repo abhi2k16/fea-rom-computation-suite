@@ -643,13 +643,21 @@ class PhaseFieldFE:
             K_ff = K[free][:, free].tocsc()
             dU = spsolve(K_ff, -r)
             alpha = 1.0
-            if it >= 6 and self.split != "stress":     # cycling (split / contact switching): convex energy, line search
-                E0, slope = self.elastic_energy(U, d), float(r @ dU)
-                for _ in range(12):
-                    Un = U.copy(); Un[free] += alpha * dU
-                    if self.elastic_energy(Un, d) <= E0 + 1e-4 * alpha * slope + 1e-14 * abs(E0):
-                        break
-                    alpha *= 0.5
+            if self.split != "stress" and (it >= 6 or (self._contact is not None and it >= 1)):
+                # cycling (energy split / contact switching): the energy is convex in u, so a
+                # line search on the directional derivative makes the Newton iteration converge
+                def slope(al):
+                    Un = U.copy(); Un[free] += al * dU
+                    return float(self.assemble_u(Un, d, want_K=False)[free] @ dU)
+                s0 = abs(float(r @ dU))
+                if slope(1.0) > 0.1 * s0:
+                    lo, hi = 0.0, 1.0
+                    for _ in range(25):
+                        alpha = 0.5 * (lo + hi)
+                        sl = slope(alpha)
+                        if abs(sl) <= 0.1 * s0:
+                            break
+                        lo, hi = (lo, alpha) if sl > 0 else (alpha, hi)
             U[free] += alpha * dU
         return U, maxit, False
 
@@ -712,7 +720,7 @@ class PhaseFieldFE:
         n_newton = 0
         n_as = 0
         for k in range(maxit):
-            U, nn_, ok = self._newton_u(U, d, pdofs, free, tol_res, 30)
+            U, nn_, ok = self._newton_u(U, d, pdofs, free, tol_res, 30 if self._contact is None else 100)
             n_newton += nn_
             if not ok:
                 return {"converged": False, "iterations": k + 1, "newton_u": n_newton}

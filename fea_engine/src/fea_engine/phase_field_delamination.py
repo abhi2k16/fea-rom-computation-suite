@@ -197,7 +197,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     contact = (kind != "dcb") if contact is None else bool(contact)
     if contact and precrack == "slit":
         up, lo, w = _slit_pairs(nodes, el, a_phys)
-        m.set_contact(up, lo, w, 100.0 * E / h)
+        m.set_contact(up, lo, w, 10.0 * E / h)
     if precrack == "phase":
         m.initialize_crack((0.0, 0.0), (a_phys, 0.0))
     m.gamma0 = m.crack_surface()
