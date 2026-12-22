@@ -53,3 +53,22 @@ def test_condensation_beats_slow_modes_alone(setup):
     e_sf = err(sf.state(sf.static_solve(F), F))
     e_lin = err(setup["Phi"] @ reduced_static_solve(setup["Phi"], b["f_int"], b["K_t"], F))
     assert e_sf < 0.5 * e_lin and sf.n_fast_solves > 0
+
+
+def test_slow_fast_condensation_is_the_quadratic_manifold_special_case(setup):
+    """Roadmap item 176: it 'doubles as a test of item 174'. With the fast space spanned by the modal
+    derivatives, the slaved state equals the manifold map Phi q + 1/2 theta q q to 3e-9 at small amplitude
+    and 3e-6 at the largest tested amplitude (the beam's deflection is about 3 thicknesses there)."""
+    from rom_engine.quadratic_manifold import manifold_from_derivatives
+    b, Phi = setup["b"], setup["Phi"]
+    md = static_modal_derivatives(b["K0"], Phi, tangent_fn=b["K_t"], length_scale=b["L"])
+    man = manifold_from_derivatives(Phi, md, b["M"])
+    sf = SlowFastROM(Phi, setup["Vf"], b["f_int"], b["K_t"])
+    h = np.sqrt(12 * 8.333e-9 / 1e-4)
+    amp = 3 * h / np.abs(Phi[:, 0]).max()
+    worst = 0.0
+    for a in (0.1, 0.3, 1.0):
+        q = np.array([a * amp, 0.0, 0.0])
+        usf, g = sf.state(q), man.lift(q[:, None])[:, 0]
+        worst = max(worst, np.linalg.norm(usf - g) / np.linalg.norm(usf))
+    assert worst < 1e-5

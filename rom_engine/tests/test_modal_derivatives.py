@@ -199,3 +199,17 @@ def test_mmi_pipeline_on_the_beam_selects_a_smaller_basis(beam):
     B_sel, i_sel = augment_with_derivatives(Phi, md, pairs=pairs, M=M)
     assert B_sel.shape[1] < B_all.shape[1]
     assert i_sel["n_candidates"] == 2
+
+
+def test_retained_energy_is_reported_against_basis_size(beam):
+    """Roadmap item 171: 'report basis size against the retained energy' (measured on the 20-element beam:
+    4 vectors keep 0.70, 6 keep 0.97, 9 keep 1.0 of the derivative Gram energy)."""
+    Phi, M, K0 = beam["Phi"], beam["M"], beam["K0"]
+    md = static_modal_derivatives(K0, Phi, tangent_fn=beam["K_t"], length_scale=beam["L"])
+    sizes, kept = [], []
+    for k in (1, 3, 6):
+        B, info = augment_with_derivatives(Phi, md, M=M, max_vectors=k)
+        sizes.append(B.shape[1]); kept.append(info["retained"])
+    assert sizes == [Phi.shape[1] + k for k in (1, 3, 6)]
+    assert all(0.0 < r <= 1.0 + 1e-12 for r in kept) and kept[0] < kept[1] < kept[2]
+    assert kept[0] < 0.8 and kept[2] > 0.999

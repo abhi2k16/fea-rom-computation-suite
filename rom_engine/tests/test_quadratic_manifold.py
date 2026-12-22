@@ -130,3 +130,30 @@ def test_manifold_ecsw_selects_fewer_elements_than_linear_basis_ecsw_at_loose_to
     le = ECSW.fit(Phi_f, Phi_f @ Q, fd, lambda e, ul: fe(e, ul), tol=1e-3)
     assert me.n_selected < le.n_selected <= len(fd)
     assert me.n_selected <= 0.6 * len(fd)
+
+
+def test_manifold_accepts_a_non_modal_krylov_basis(beam):
+    """Roadmap item 174: the generalised form takes static derivatives of NON-modal vectors. An M-orthonormal
+    Krylov basis K^-1 (M K^-1)^i M phi_1 (3 vectors) gives 6.8 % static error linearly and 2.1 % on the manifold."""
+    Phi, M, K0 = beam["Phi"], beam["M"], beam["K0"]
+    Kd, Md = np.asarray(K0), np.asarray(M)
+    w = np.linalg.solve(Kd, Md @ Phi[:, 0])
+    vs = []
+    for _ in range(3):
+        for v in vs:
+            w = w - (v @ Md @ w) * v
+        w = w / np.sqrt(w @ Md @ w)
+        vs.append(w)
+        w = np.linalg.solve(Kd, Md @ w)
+    V = np.array(vs).T
+    h = np.sqrt(12 * 8.333e-9 / 1e-4)
+    md = static_modal_derivatives(K0, V, tangent_fn=beam["K_t"], length_scale=beam["L"])
+    man = manifold_from_derivatives(V, md, M)
+    rom = QuadraticManifoldROM(man, f_int=beam["f_int"])
+    mid = int(np.argmax(np.abs(Phi[:, 0])))
+    F = K0 @ (3 * h / Phi[mid, 0] * Phi[:, 0])
+    uf = beam["static"](F)
+    err = lambda u: np.linalg.norm(u - uf) / np.linalg.norm(uf)
+    e_lin = err(V @ reduced_static_solve(V, beam["f_int"], beam["K_t"], F))
+    e_man = err(man.map(rom.static_solve(F)))
+    assert e_man < 0.5 * e_lin and e_man < 0.05
