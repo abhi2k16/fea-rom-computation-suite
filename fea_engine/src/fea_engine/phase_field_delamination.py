@@ -187,7 +187,7 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
     elif kind == "mmb" and "amp_c" in out:
         sl = info0["slices"]
         fl = fl * out["amp_c"]                      # forces at LEFM onset
-        Pm, Pi = float(np.sum(fl[sl["mid"]])), float(np.sum(fl[sl["mouth"]][: len(fl[sl["mouth"]]) // 2]))
+        Pm, Pi = float(np.sum(fl[sl["mid"]])), float(np.sum(fl[sl["mouth"]]))
         # per-mode G by FE superposition: pure DCB (mouth force) and pure ENF (mid force)
         base = {k: v for k, v in kw.items() if k not in ("ratio",)}
         GI = GII = float("nan")
