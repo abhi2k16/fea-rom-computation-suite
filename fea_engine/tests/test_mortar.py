@@ -152,3 +152,58 @@ def test_unilateral_mortar_contact_closes_gap_and_transmits_the_load():
     assert F_support == pytest.approx(-res.lam.sum(), rel=1e-8)   # the contact force equilibrates the support
     res0, _ = run(0.005)                                          # less than the gap: the interface stays open
     assert len(res0.active) == 0 and res0.lam.sum() == 0.0
+
+
+def _tip_deflection_mortar(nya, nyb, nx):
+    ma, mb = _two_blocks(nya, nyb, nx)
+    K, X, na = _assemble(ma, mb)
+    n = len(X)
+    slave = [i for i in range(na, n) if abs(X[i, 0] - 1.0) < 1e-9]
+    master = [i for i in range(na) if abs(X[i, 0] - 1.0) < 1e-9]
+    tie = MortarTie2D(slave, master, X, 2 * n)
+    right = [i for i in range(n) if abs(X[i, 0] - 2.0) < 1e-9]
+    f = np.zeros(2 * n)
+    f[[2 * i + 1 for i in right]] = -1.0 / len(right)
+    Kc, fc = tie.condense(K, f)
+    ind = tie.independent
+    left = [i for i in range(n) if abs(X[i, 0]) < 1e-9]
+    pinned = set(2 * i for i in left) | set(2 * i + 1 for i in left)
+    fx = np.array([k for k, d in enumerate(ind) if int(d) in pinned])
+    free = np.setdiff1d(np.arange(len(ind)), fx)
+    uc = np.zeros(len(ind))
+    uc[free] = spla.spsolve(sp.csr_matrix(Kc)[free][:, free].tocsc(), fc[free])
+    u = tie.expand(uc)
+    return float(np.mean([u[2 * i + 1] for i in right]))
+
+
+def _tip_deflection_conforming(nx, ny):
+    m = rectangle_mesh(2.0, 1.0, nx, ny)
+    D = D_plane_stress(Material(E=1.0e3, nu=0.3))
+    fes = FESystem(m, Quad4PlaneStress(), sparse=True)
+    fes.assemble_stiffness(D, thickness=1.0)
+    K = sp.csr_matrix(fes.K)
+    X = np.asarray(m.nodes, float)
+    n = len(X)
+    right = [i for i in range(n) if abs(X[i, 0] - 2.0) < 1e-9]
+    left = [i for i in range(n) if abs(X[i, 0]) < 1e-9]
+    f = np.zeros(2 * n)
+    f[[2 * i + 1 for i in right]] = -1.0 / len(right)
+    fixed = np.array([2 * i + c for i in left for c in (0, 1)])
+    free = np.setdiff1d(np.arange(2 * n), fixed)
+    u = np.zeros(2 * n)
+    u[free] = spla.spsolve(K[free][:, free].tocsc(), f[free])
+    return float(np.mean([u[2 * i + 1] for i in right]))
+
+
+def test_nonmatching_mortar_cantilever_agrees_with_conforming_meshes():
+    """Roadmap item 182: a bending cantilever cut at x = 1 into 3|5 (and 6|10, 12|20) divisions, tied by the
+    dual mortar, agrees with conforming meshes of either block's resolution to 1 % (0.4 % and 0.9 % on the coarsest pair), and with a converged
+    reference to 3 % -> 0.2 % as the meshes are refined."""
+    ref = _tip_deflection_conforming(80, 40)
+    errs = []
+    for nya, nyb in ((3, 5), (6, 10), (12, 20)):
+        w = _tip_deflection_mortar(nya, nyb, 2 * nya)
+        wa, wb = _tip_deflection_conforming(4 * nya, nya), _tip_deflection_conforming(4 * nya, nyb)
+        assert abs(w - wa) < 1e-2 * abs(wa) and abs(w - wb) < 1e-2 * abs(wb)
+        errs.append(abs(w - ref) / abs(ref))
+    assert errs[0] < 0.03 and errs[2] < 0.003 and errs[0] > errs[1] > errs[2]

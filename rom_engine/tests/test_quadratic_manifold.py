@@ -109,3 +109,24 @@ def test_simulation_free_ecsw_reproduces_the_manifold_force(beam):
         errs.append(np.linalg.norm(a - b) / np.linalg.norm(b))
     assert max(errs) < 1e-3
     assert ecsw.n_selected <= len(full_dofs)
+
+
+def test_manifold_ecsw_selects_fewer_elements_than_linear_basis_ecsw_at_loose_tolerance(beam):
+    """Roadmap item 175: report the selected-element count against ECSW on the linear basis trained on the
+    same lifted states (the chapter says fewer). Measured on the 20-element beam: 9 vs 14 at tol 1e-3; at
+    tol 1e-6 both pick every element (20 vs 20), so the advantage is a loose-tolerance one."""
+    from rom_engine.hyper_reduction import ECSW
+    Phi, M, K0 = beam["Phi"], beam["M"], beam["K0"]
+    h = np.sqrt(12 * 8.333e-9 / 1e-4)
+    md = static_modal_derivatives(K0, Phi, tangent_fn=beam["K_t"], length_scale=beam["L"])
+    man = manifold_from_derivatives(Phi, md, M)
+    amp = 3 * h / np.abs(Phi[:, 0]).max()
+    Q, _ = lifted_training_states(man, [amp, 0.3 * amp, 0.3 * amp], n_samples=40)
+    fe, fd = beam["elem_force"], beam["elem_dofs"]
+    Phi_f = np.zeros((beam["n"], 3)); Phi_f[beam["free"]] = Phi
+    Om_f = np.zeros((beam["n"], 3, 3)); Om_f[beam["free"]] = man.Omega
+    mf = QuadraticManifold(Phi_f, Om_f)
+    me = ManifoldECSW.fit(mf, Q, fd, lambda e, ul: fe(e, ul), tol=1e-3)
+    le = ECSW.fit(Phi_f, Phi_f @ Q, fd, lambda e, ul: fe(e, ul), tol=1e-3)
+    assert me.n_selected < le.n_selected <= len(fd)
+    assert me.n_selected <= 0.6 * len(fd)

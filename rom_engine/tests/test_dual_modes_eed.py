@@ -191,6 +191,5 @@ def test_eed_agrees_with_enforced_displacement_fit_on_the_beam(beam):
         q = rng.uniform(-1, 1, r) * scale * mode_w
         a, b = eed.force(q), np.atleast_1d(ed.predict(q)).ravel()
         errs.append(np.linalg.norm(a - b) / np.linalg.norm(b))
-    print("EED_VS_ED max err", max(errs), info["n_tangent_evals"])
     assert max(errs) < 0.05
     assert info["n_tangent_evals"] < n_force // 4                             # O(m^2) probes vs sampled forces
