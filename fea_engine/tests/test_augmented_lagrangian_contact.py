@@ -195,3 +195,29 @@ def test_al_zero_load_and_no_engagement():
     assert np.all(lam == 0.0)
     print(f"  max u1 reached: {U[-1, 2]:.6f} (< g0={G0}); active anywhere: {np.any(act)}")
     print("  PASS")
+
+
+def test_new_multi_constraint_solver_reproduces_the_single_node_lagrange_solver():
+    """Roadmap item 181 regression: `contact_solvers.solve_contact_static` (one constraint, K = E A / L) against
+    the existing `solve_contact_lagrange_static` on the same bar-and-obstacle problem. The bar is geometrically
+    nonlinear (TrussTL2D) and the new solver linear, so the two differ by the geometric stiffening at u = G0 / L0
+    = 2 %; both give the same active-set decision and, when active, the same displacement (u = G0 exactly)."""
+    from fea_engine.contact_solvers import solve_contact_static
+    K = np.array([[E * A / L0]])
+    B, c = np.array([[-1.0]]), np.array([-G0])                       # gap = G0 - u >= 0
+    P_gap = _N_truss(G0)
+    for factor, active in ((0.5, False), (3.0, True)):
+        P = factor * P_gap
+        fes = _fes()
+        fes.add_nodal_force([1], 0, P)
+        _, U, lam_old, act_old = nls.solve_contact_lagrange_static(
+            fes, MAT, contact_node=1, n_hat=N_HAT, g0=G0, n_steps=60, tol=1e-10)
+        res = solve_contact_static(K, np.array([P]), B, c)
+        u_new, lam_new = np.atleast_1d(res.u), np.atleast_1d(res.lam)
+        u_old = U[-1, 2]
+        assert bool(act_old[-1]) == active and bool(lam_new[0] > 0) == active
+        if active:
+            assert u_new[0] == pytest.approx(G0, rel=1e-9) and u_old == pytest.approx(G0, rel=1e-9)
+            assert lam_new[0] == pytest.approx(lam_old[-1], rel=0.1 * 3.0 / 2.0)   # geometric stiffening only
+        else:
+            assert u_new[0] == pytest.approx(u_old, rel=0.03)

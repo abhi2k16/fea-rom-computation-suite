@@ -273,19 +273,45 @@ class InterfaceReducedModel:
         return self.T @ _arr(coords)
 
 
-def reduce_interface(cb, n_keep):
+def reduce_interface(cb, n_keep, groups=None):
     """Interface reduction by characteristic constraint modes (Castanier, Tan and Pierre 2001): solve the
     eigenproblem of the constraint-mode block, K_bb x = lambda M_bb x, keep the `n_keep` lowest, and replace the
     physical interface coordinates by their amplitudes. With n_keep = n_interface the model is unchanged
     (exact change of variables). Returns an InterfaceReducedModel; because the coordinates are no longer physical
-    interface displacements it is used standalone, not with `couple`."""
+    interface displacements it is used standalone, not with `couple`.
+
+    `groups` (optional): a list of index arrays partitioning the interface coordinates, e.g. one per physical
+    interface. Each group gets its own eigenproblem on its diagonal block (the LOCAL variant: block-diagonal S,
+    interface groups reduced independently); `n_keep` is then an int (per group) or a list with one entry per
+    group. Without `groups` the whole interface is reduced at once (the SYSTEM-level variant)."""
     nb, nm = cb.n_interface, cb.n_modes
-    n_keep = int(min(n_keep, nb))
-    lam, X = eigh(cb.K[:nb, :nb], cb.M[:nb, :nb])
-    S = np.zeros((nb + nm, n_keep + nm))
-    S[:nb, :n_keep] = X[:, :n_keep]
-    S[nb:, n_keep:] = np.eye(nm)
+    if groups is None:
+        n_keep = int(min(n_keep, nb))
+        lam, X = eigh(cb.K[:nb, :nb], cb.M[:nb, :nb])
+        S = np.zeros((nb + nm, n_keep + nm))
+        S[:nb, :n_keep] = X[:, :n_keep]
+        S[nb:, n_keep:] = np.eye(nm)
+        n_total = n_keep
+    else:
+        groups = [np.asarray(g, int) for g in groups]
+        flat = np.sort(np.concatenate(groups))
+        if not np.array_equal(flat, np.arange(nb)):
+            raise ValueError("groups must partition the interface coordinates 0..n_interface-1 exactly once")
+        keeps = [n_keep] * len(groups) if np.isscalar(n_keep) else list(n_keep)
+        if len(keeps) != len(groups):
+            raise ValueError("n_keep must be an int or have one entry per group")
+        keeps = [int(min(k, len(g))) for k, g in zip(keeps, groups)]
+        n_total = sum(keeps)
+        S = np.zeros((nb + nm, n_total + nm))
+        lam_all, col = [], 0
+        for g, k in zip(groups, keeps):
+            lam_g, X = eigh(cb.K[np.ix_(g, g)], cb.M[np.ix_(g, g)])
+            S[np.ix_(g, np.arange(col, col + k))] = X[:, :k]
+            lam_all.append(lam_g)
+            col += k
+        S[nb:, n_total:] = np.eye(nm)
+        lam = np.concatenate(lam_all)
     K = S.T @ cb.K @ S
     M = S.T @ cb.M @ S
     return InterfaceReducedModel(cb.T @ S, 0.5 * (K + K.T), 0.5 * (M + M.T), S, np.sqrt(np.clip(lam, 0, None)),
-                                 n_keep, nm)
+                                 n_total, nm)

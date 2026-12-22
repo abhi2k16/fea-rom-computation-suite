@@ -68,3 +68,39 @@ def test_characteristic_constraint_modes_are_exact_when_all_kept_and_degrade_gra
         errs.append(np.max(np.abs(freqs(r.K, r.M, 4) - ref) / ref))
     assert errs[2] <= errs[0] + 1e-12 and r.n_interface_kept == 4
     assert reduce_interface(cb, 2).K.shape == (2 + 8, 2 + 8)
+
+
+def _ladder(n=20, k=1.0e4, kc=3.0e3):
+    """Two parallel fixed-free chains joined by rungs: each cut section has two interface DOFs."""
+    K1, M1 = chain(n, k)
+    K = np.zeros((2 * n, 2 * n)); K[:n, :n] = K1; K[n:, n:] = K1
+    for i in range(n):
+        K[i, i] += kc; K[n + i, n + i] += kc; K[i, n + i] = K[n + i, i] = -kc
+    return K, np.eye(2 * n)
+
+
+def test_local_characteristic_constraint_modes_group_by_interface():
+    """Roadmap item 177, local variant: each physical interface (two DOFs here) is reduced by its own
+    constraint-mode eigenproblem, giving a block-diagonal transformation."""
+    n = 20
+    K, M = _ladder(n)
+    bnd = [n // 2, n + n // 2, n - 1, 2 * n - 1]                       # two cut sections, two DOFs each
+    cb = craig_bampton(K, M, bnd, n_modes=8)
+    groups = [[0, 1], [2, 3]]
+    ref = freqs(K, M, 4)
+    full = reduce_interface(cb, 2, groups=groups)
+    assert full.n_interface_kept == 4
+    assert np.allclose(freqs(full.K, full.M, 4), freqs(cb.K, cb.M, 4), rtol=1e-9)    # keeping all is exact
+    one = reduce_interface(cb, 1, groups=groups)
+    assert one.n_interface_kept == 2 and one.K.shape == (2 + 8, 2 + 8)
+    S = one.S[:4, :2]
+    assert np.allclose(S[[2, 3], 0], 0) and np.allclose(S[[0, 1], 1], 0)             # block diagonal
+    e1 = np.max(np.abs(freqs(one.K, one.M, 4) - ref) / ref)
+    ef = np.max(np.abs(freqs(full.K, full.M, 4) - ref) / ref)
+    assert ef <= e1 + 1e-12 and e1 < 0.2
+    # per-group counts and validation
+    assert reduce_interface(cb, [2, 1], groups=groups).n_interface_kept == 3
+    with pytest.raises(ValueError):
+        reduce_interface(cb, 1, groups=[[0, 1], [1, 2]])
+    with pytest.raises(ValueError):
+        reduce_interface(cb, [1], groups=groups)
