@@ -101,7 +101,8 @@ def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None,
+                       effective_gc=None):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -147,7 +148,12 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         dx = float(np.min(np.diff(ux)))                                   # finest x-spacing
     ell = ell_over_dy * max(dy, dx)
     cen = nodes[el].mean(axis=1)
-    Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
+    G_band = G_Ic
+    if effective_gc is not None:
+        # pre-computed effective band toughness (mode I): Fear, Wang & Harvey 2025 / Hansen-Doerr 2019
+        from .phase_field_effective_toughness import effective_toughness
+        G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc)
+    Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_band, bulk_factor * G_Ic)
     m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k,
                      irreversibility=irreversibility, GIIc_ratio=GIIc_ratio, ft=ft)
     if precrack == "phase":
@@ -157,7 +163,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
     info = {"kind": kind, "L": L, "h": h, "a0": a_phys, "xi_a0": a0, "dxi": dxi, "dx": dx, "dy": dy, "ell": ell,
             "E": E, "nu": nu, "G_Ic": G_Ic, "bulk_factor": bulk_factor, "band": band,
-            "ratio": ratio, "slices": sl, "tip": np.array([a_phys, 0.0])}
+            "ratio": ratio, "G_band": G_band, "slices": sl, "tip": np.array([a_phys, 0.0])}
     rec = BenchmarkRecord(
         name=f"delamination-{kind}", loading=kind, model=model.upper(), split=split,
         irreversibility=irreversibility, solver="", E=E, nu=nu, Gc=G_Ic, ell=ell, h=max(dx, dy),
@@ -304,3 +310,39 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     rec.results = res
     return rec, {"amp": a, "force": f, "elastic": r["elastic"], "fracture": r["fracture"],
                  "iters": r["iters"]}, m
+
+
+def apparent_toughness(curves, kind="dcb", n_a=14, **build_kw):
+    """Apparent toughness along a phase-field load curve, ``G_app / G_Ic``.
+
+    For every point of ``curves['amp'], curves['force']`` the model stiffness
+    ``K = F/amp`` is mapped to an effective crack length ``a_eff`` through the
+    elastic slit stiffness curve ``K(a)`` (compliance method, same mesh family,
+    x-grid centred at the nominal tip) and ``G_app = -1/2 amp^2 dK/da`` there.
+    A correct phase-field model gives ``G_app / G_Ic = 1`` while the crack grows.
+    Returns ``dict(amp, a_eff, G_ratio)``; points outside the tabulated range of
+    ``a`` give NaN.
+    """
+    kw = dict(build_kw)
+    a0 = kw.pop("a0", None)
+    L = kw.get("L", 50.0)
+    a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else a0
+    G = kw.get("G_Ic", 2.8e-4)
+    kw["x_center"] = a0
+    kw["precrack"] = "slit"
+    for k in ("effective_gc", "GIIc_ratio", "ft", "model", "irreversibility"):
+        kw.pop(k, None)
+    _, _, _, _, info0, _ = build_delamination(kind, a0=a0, **kw)
+    dxi = info0["dxi"]
+    Ks, As = [], []
+    for k in range(-2, n_a):
+        K, a_ = _elastic_stiffness(kind, a0 + k * dxi, kw, full="a")
+        Ks.append(K); As.append(a_)
+    Ks, As = np.array(Ks), np.array(As)
+    dK = np.gradient(Ks, As)
+    amp = np.asarray(curves["amp"], float)
+    Km = np.asarray(curves["force"], float) / np.maximum(amp, 1e-300)
+    a_eff = np.interp(-Km, -Ks, As, left=np.nan, right=np.nan)       # Ks decreases with a
+    dKa = np.interp(a_eff, As, dK)
+    Gr = -0.5 * amp ** 2 * dKa / G
+    return {"amp": amp, "a_eff": a_eff, "G_ratio": Gr}
