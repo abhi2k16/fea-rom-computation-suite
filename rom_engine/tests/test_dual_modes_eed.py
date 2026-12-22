@@ -165,3 +165,32 @@ def test_eed_on_the_beam_with_a_derivative_augmented_basis(beam):
         t = B.T @ beam["f_int"](B @ q) - Kr @ q
         errs.append(np.linalg.norm(model.force(q) - t) / np.linalg.norm(t))
     assert max(errs) < 0.05
+
+
+def test_eed_agrees_with_enforced_displacement_fit_on_the_beam(beam):
+    """Roadmap item 173 acceptance: the tangent-probe coefficients agree with a least-squares fit of the
+    classical enforced-displacement protocol (prescribe q, read back the reduced force) on the same basis,
+    within 5 % of the force norm at held-out states; and the probe count is far smaller."""
+    Phi, M, K0 = beam["Phi"], beam["M"], beam["K0"]
+    md = static_modal_derivatives(K0, Phi, tangent_fn=beam["K_t"], length_scale=beam["L"])
+    B, _ = augment_with_derivatives(Phi, md, M=M, max_vectors=3)
+    h = np.sqrt(12 * 8.333e-9 / 1e-4)
+    scale = h / np.max(np.abs(B[:, 0]))
+    Kr = B.T @ K0 @ B
+    r = B.shape[1]
+    mode_w = np.r_[np.ones(3), 0.1 * np.ones(r - 3)]
+    eed, info = enhanced_enforced_displacement_rom(B, beam["K_t"], [0.5 * scale, 1.0 * scale], K_r=Kr)
+    rng = np.random.default_rng(11)
+    n_force = 600
+    Q = rng.uniform(-1, 1, (n_force, r)) * scale * mode_w
+    F = np.array([B.T @ beam["f_int"](B @ q) - Kr @ q for q in Q])           # enforced displacement samples
+    from rom_engine.nonlinear_rom import PolynomialModalROM as P
+    ed = P(r).fit(Q, F)
+    errs = []
+    for _ in range(20):
+        q = rng.uniform(-1, 1, r) * scale * mode_w
+        a, b = eed.force(q), np.atleast_1d(ed.predict(q)).ravel()
+        errs.append(np.linalg.norm(a - b) / np.linalg.norm(b))
+    print("EED_VS_ED max err", max(errs), info["n_tangent_evals"])
+    assert max(errs) < 0.05
+    assert info["n_tangent_evals"] < n_force // 4                             # O(m^2) probes vs sampled forces
