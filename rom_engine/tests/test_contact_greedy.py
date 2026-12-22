@@ -236,3 +236,32 @@ def test_greedy_on_a_dynamic_contact_problem_with_trajectories_a_basis_schedule_
     assert worst(rom5) < worst(rom1) and worst(rom5) < 6.0                               # measured 3.97% against 6.67%
     _, hr = greedy_contact_sampling(cands, fom, make, ind, max_snapshots=10, pass_round=True, rel_tol=0.1)
     assert hr.stop_reason == "rel_tol" and hr.indicator_max[-1] <= 0.1 * hr.indicator_max[0] and hr.n_snapshots < 12
+
+
+def _lhs_subset(rng, n):
+    """Latin-hypercube design with n strata per parameter, each point snapped to the nearest distinct candidate."""
+    C = np.array(CANDS)
+    lo, hi = C.min(axis=0), C.max(axis=0)
+    chosen = []
+    for _ in range(100):
+        u = np.column_stack([(rng.permutation(n) + rng.random(n)) / n for _ in range(2)])
+        pts = lo + u * (hi - lo)
+        idx = [int(np.argmin(np.linalg.norm((C - p) / (hi - lo), axis=1))) for p in pts]
+        if len(set(idx)) == n:
+            return idx
+    return idx
+
+
+def test_greedy_selection_beats_latin_hypercube_sampling_at_equal_size(setup):
+    """Roadmap item 186 acceptance, literally: against random Latin-hypercube sampling at equal basis size."""
+    m, make_rom, test_error = setup
+    ind = lambda p, u: contact_condition_indicator(m.K, m.B, m.f, m.obstacle(p), u, (1, 0, 0))
+    rng = np.random.default_rng(1)
+    for n_snap in (4, 8):
+        rom, _ = greedy_contact_sampling(CANDS, lambda p: m.solve(p)[:2], make_rom, ind, n_snap)
+        err_greedy = test_error(rom)
+        errs = []
+        for _ in range(8):
+            sols = [m.solve(CANDS[i]) for i in _lhs_subset(rng, n_snap)]
+            errs.append(test_error(make_rom(np.array([s[0] for s in sols]).T, np.array([s[1] for s in sols]).T)))
+        assert err_greedy < np.median(errs), (n_snap, err_greedy, np.median(errs))
