@@ -641,7 +641,16 @@ class PhaseFieldFE:
             if np.linalg.norm(r) <= rtol * max(np.linalg.norm(f), 1e-300) + 1e-14:
                 return U, it, True
             K_ff = K[free][:, free].tocsc()
-            U[free] += spsolve(K_ff, -r)
+            dU = spsolve(K_ff, -r)
+            alpha = 1.0
+            if it >= 6 and self.split != "stress":     # cycling (split / contact switching): convex energy, line search
+                E0, slope = self.elastic_energy(U, d), float(r @ dU)
+                for _ in range(12):
+                    Un = U.copy(); Un[free] += alpha * dU
+                    if self.elastic_energy(Un, d) <= E0 + 1e-4 * alpha * slope + 1e-14 * abs(E0):
+                        break
+                    alpha *= 0.5
+            U[free] += alpha * dU
         return U, maxit, False
 
     def step(self, pdofs, pvals, solver="staggered", tol_energy=1e-6,
