@@ -130,7 +130,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     return m, fixed, load, pat, info, rec
 
 
-def _elastic_stiffness(kind, a, build_kw):
+def _elastic_stiffness(kind, a, build_kw, full=False):
     """K = F/amp of the elastic slit model with crack length ``a`` (d = 0)."""
     from scipy.sparse.linalg import spsolve
     m, fixed, load, pat, info, _ = build_delamination(kind, a0=a, **build_kw)
@@ -142,6 +142,8 @@ def _elastic_stiffness(kind, a, build_kw):
     free = m._free(pd)
     U[free] += spsolve(K[free][:, free].tocsc(), -f[free])
     f = m.assemble_u(U, np.zeros(m.nn), want_K=False)
+    if full:
+        return float(f[load] @ pat), f[load], info
     return float(f[load] @ pat)
 
 
@@ -161,7 +163,7 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
     a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else a0
     m, *_rest, info, _ = build_delamination(kind, a0=a0, **kw)
     da = da_cells * info["dx"]
-    K0 = _elastic_stiffness(kind, a0, kw)
+    K0, fl, info0 = _elastic_stiffness(kind, a0, kw, full=True)
     Kp = _elastic_stiffness(kind, a0 + da, kw)
     Km = _elastic_stiffness(kind, a0 - da, kw)
     dK = (Kp - Km) / (2 * da)
@@ -173,6 +175,13 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
         out["beam_force_c"] = dcb_critical_load(G, a0, E, h)
     elif kind == "enf":
         out["beam_force_c"] = enf_critical_load(G, a0, E, h)
+    elif kind == "mmb" and "amp_c" in out:
+        sl = info0["slices"]
+        fl = fl * out["amp_c"]                      # forces at LEFM onset
+        Pm, Pi = float(np.sum(fl[sl["mid"]])), float(fl[sl["mouth"]][0])
+        GI, GII = mode_split(kind, Pi, Pm, a0, E, h)
+        out.update(P_mouth=Pi, P_mid=Pm, GI_beam=GI, GII_beam=GII,
+                   mode_ratio_GII_over_G=GII / (GI + GII))
     return out
 
 
@@ -227,14 +236,6 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     if "amp_c" in lef:
         res["peak_amp_over_lefm"] = res["peak_amp"] / lef["amp_c"]
         res["peak_force_over_lefm"] = res["peak_force"] / lef["force_c"]
-    if kind == "mmb":
-        # forces from the elastic stiffness split at the peak: use K-scaling of pattern
-        fm = _pattern_forces(m, load, pat, sl)
-        res["mode_ratio_GII_over_G"] = None
     rec.results = res
     return rec, {"amp": a, "force": f, "elastic": r["elastic"], "fracture": r["fracture"],
                  "iters": r["iters"]}, m
-
-
-def _pattern_forces(m, load, pat, sl):  # placeholder replaced below
-    return None
