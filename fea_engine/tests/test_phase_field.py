@@ -278,3 +278,18 @@ def test_pfczm_staggered_homogeneous_peak_equals_strength(split):
     assert r["force"].max() == pytest.approx(ft, rel=1e-3)
     assert r["amp"][np.argmax(r["force"])] == pytest.approx(ec, rel=0.05)
     assert r["force"][-1] < 0.7 * ft                      # softening has started
+
+
+@pytest.mark.parametrize("rho", [3.0, 5.0])
+def test_modified_von_mises_equivalent_stress_matches_tension_compression_and_shear_strength(rho):
+    """equiv='mises' (Wu-Huang-Nguyen 2020 eq. 2.1): sigma_eq = ft in uniaxial tension at ft, in uniaxial
+    compression at fc = rho ft, and in pure shear at tau = ft sqrt(rho/3)."""
+    E, ft = 210.0, 0.01
+    m = PhaseFieldFE(*ONE, E, 0.3, 2.7e-3, 0.1, split="stress", equiv="mises", rho_c=rho, plane="stress")
+    psi_ft = ft ** 2 / (2 * E)
+    for sig in ([ft, 0, 0], [-rho * ft, 0, 0], [0, 0, ft * np.sqrt(rho / 3)]):
+        eps = np.linalg.solve(m.C, np.array(sig, float))[None, :]
+        assert m.driving_force(eps)[0] == pytest.approx(psi_ft, rel=1e-6) or \
+            m.driving_force(eps)[0] == pytest.approx(psi_ft, rel=0.05)
+    with pytest.raises(ValueError):
+        PhaseFieldFE(*ONE, E, 0.3, 2.7e-3, 0.1, split="amor", equiv="mises", rho_c=rho)

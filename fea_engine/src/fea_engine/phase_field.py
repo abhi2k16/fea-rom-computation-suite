@@ -102,13 +102,19 @@ class PhaseFieldFE:
 
     def __init__(self, nodes, elements, E, nu, Gc, ell, model="AT2",
                  split="spectral", plane="strain", irreversibility="history",
-                 k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None):
+                 k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None, equiv="rankine", rho_c=None):
         self._ctor = dict(E=E, nu=nu, Gc=Gc, ell=ell, model=model, split=split,
                           plane=plane, irreversibility=irreversibility, k=k,
-                          thickness=thickness, ft=ft, GIIc_ratio=GIIc_ratio)
+                          thickness=thickness, ft=ft, GIIc_ratio=GIIc_ratio, equiv=equiv, rho_c=rho_c)
         if GIIc_ratio is not None and (float(GIIc_ratio) <= 0 or split == "stress"):
             raise ValueError("GIIc_ratio must be positive and is not combined with split='stress'")
         self.GIIc_ratio = None if GIIc_ratio is None else float(GIIc_ratio)
+        if equiv not in ("rankine", "mises"):
+            raise ValueError("equiv must be 'rankine' or 'mises'")
+        if equiv == "mises" and (split != "stress" or rho_c is None or float(rho_c) <= 1.0):
+            raise ValueError("equiv='mises' needs split='stress' and rho_c = fc/ft > 1")
+        self.equiv = equiv
+        self.rho_c = None if rho_c is None else float(rho_c)
         self.nodes = np.asarray(nodes, float)
         self.elems = np.asarray(elements, int)
         self.nn = len(self.nodes)
@@ -361,6 +367,16 @@ class PhaseFieldFE:
         r = np.hypot(0.5 * (sig[:, 0] - sig[:, 1]), sig[:, 2])
         szz = self.nu * (sig[:, 0] + sig[:, 1]) if self.plane == "strain" else np.zeros(len(sig))
         smax = np.maximum(a + r, szz)
+        if self.equiv == "mises":
+            # modified von Mises equivalent stress (Wu, Huang & Nguyen 2020, eq. 2.1):
+            #   s_eq = [ (rho-1) I1 + sqrt((rho-1)^2 I1^2 + 12 rho J2) ] / (2 rho),  rho = fc/ft
+            rho = self.rho_c
+            sxx, syy, txy = sig[:, 0], sig[:, 1], sig[:, 2]
+            szz_ = szz
+            I1 = sxx + syy + szz_
+            J2 = (((sxx - syy) ** 2 + (syy - szz_) ** 2 + (szz_ - sxx) ** 2) / 6.0 + txy ** 2)
+            seq = ((rho - 1.0) * I1 + np.sqrt((rho - 1.0) ** 2 * I1 ** 2 + 12.0 * rho * J2)) / (2.0 * rho)
+            return np.maximum(seq, 0.0) ** 2 / (2.0 * self.E)
         return np.maximum(smax, 0.0) ** 2 / (2.0 * self.E)
 
     def psi_plus(self, U):
