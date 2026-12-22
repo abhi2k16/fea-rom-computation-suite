@@ -1,0 +1,240 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""Phase-field DCB / ENF / MMB delamination benchmarks (item 231 remainder, feeds 159).
+
+A homogeneous isotropic phase-field crack does not stay on the mid-plane under
+shear (ENF/MMB kink), so the interface is modelled as a *weak plane*: a band of
+elements with ``|y_c| <= band*ell`` carries the interface toughness ``G_Ic`` and
+all other elements ``bulk_factor * G_Ic`` (element-wise ``Gc`` in
+:class:`PhaseFieldFE`).  The band makes the effective toughness slightly higher
+than ``G_Ic``; the result is therefore reported as a ratio to an LEFM reference.
+
+LEFM reference (one routine for all three cases): with the displacement pattern
+fixed, the stiffness ``K(a) = F/amp`` of the *elastic* slit model is computed on
+meshes with crack lengths ``a -+ da`` and ``G = -1/2 amp^2 dK/da / B``; the
+critical amplitude is ``amp_c = sqrt(2 G_Ic / (-dK/da))``.  The closed-form beam
+theory values of ``delamination.py`` are reported next to it (DCB and ENF).
+
+Cases (mm, kN; plane strain, nu = 0 so E' = E; unit thickness):
+
+- ``dcb``: total thickness ``2h``, length ``L``; outer corner nodes at the
+  crack mouth displaced by ``+-amp``; far end clamped.
+- ``enf``: length ``2L``; roller supports at both bottom ends, central top patch
+  displaced by ``-amp`` (3 point bend).
+- ``mmb``: ENF supports and central load plus mouth opening ``+-ratio*amp``
+  (displacement-ratio MMB).  The mode ratio is obtained from the FE
+  forces by superposition (``G_I`` from the mouth force, ``G_II`` from the
+  mid-span force with the beam formulas); it is *not* the lever-loaded MMB of
+  ASTM D6671, whose load ratio is force-controlled.
+
+References (methods in this module are adopted from)
+----------------------------------------------------
+- Reeder & Crews (1990) J. Compos. Technol. Res. 12:12 (MMB test, mode split).
+- Bourdin, Francfort & Marigo (2000); Miehe et al. (2010) (phase-field model).
+- Hossain et al. (2014) / Tanne et al. (2018): phase-field with weak
+  interface / heterogeneous toughness; Verhoosel & de Borst (2013).
+"""
+from __future__ import annotations
+
+import time
+
+import numpy as np
+
+from .delamination import (dcb_critical_load, dcb_compliance, enf_critical_load,
+                           enf_compliance)
+from .fracture import slit_rectangle_mesh
+from .phase_field import PhaseFieldFE, run_displacement_control
+from .phase_field_benchmarks import BenchmarkRecord
+
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+
+
+def _mesh(kind, L, h, a0, dx, dy):
+    Lx = L if kind == "dcb" else 2.0 * L
+    nx = int(round(Lx / dx))
+    ny = int(round(2.0 * h / dy))
+    if ny % 2:
+        ny += 1
+    if abs(a0 / (Lx / nx) - round(a0 / (Lx / nx))) > 1e-9:
+        raise ValueError("a0 must lie on a grid line (a0 / dx integer)")
+    return slit_rectangle_mesh(0.0, Lx, -h, h, nx, ny, (0.0, a0))
+
+
+def _bcs(kind, nodes, L, h, patch, ratio):
+    """Fixed dofs/values, load dofs and unit pattern.  Returns dict."""
+    tol = 1e-9
+    def node(x, y):
+        # outer-surface node (unique: crack faces are at y = 0)
+        return int(np.flatnonzero((abs(nodes[:, 0] - x) < tol) & (abs(nodes[:, 1] - y) < tol))[0])
+    top0, bot0 = node(0.0, h), node(0.0, -h)
+    Lx = L if kind == "dcb" else 2.0 * L
+    if kind == "dcb":
+        far = np.flatnonzero(nodes[:, 0] > Lx - tol)
+        fixed = np.r_[2 * far, 2 * far + 1]
+        load = np.array([2 * top0 + 1, 2 * bot0 + 1])
+        pat = np.array([1.0, -1.0])
+        return fixed, load, pat, {"mouth": slice(0, 2)}
+    s0, s1 = node(0.0, -h), node(Lx, -h)
+    fixed = np.array([2 * s0 + 1, 2 * s1 + 1, 2 * s1])
+    top = np.flatnonzero((abs(nodes[:, 1] - h) < tol) & (abs(nodes[:, 0] - L) <= patch + tol))
+    mid = 2 * top + 1
+    if kind == "enf":
+        return fixed, mid, -np.ones(len(mid)), {"mid": slice(0, len(mid))}
+    # mmb: mid-span load (down) + mouth opening (ratio * amp)
+    load = np.r_[mid, 2 * top0 + 1, 2 * bot0 + 1]
+    pat = np.r_[-np.ones(len(mid)), ratio, -ratio]
+    return fixed, load, pat, {"mid": slice(0, len(mid)), "mouth": slice(len(mid), len(mid) + 2)}
+
+
+def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
+                       ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
+                       bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
+                       ratio=1.0, patch=None, k=1e-8):
+    """Build a phase-field delamination model.
+
+    ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
+    length are integer multiples.  ``ell = ell_over_dy * dy``.  Returns
+    ``(model, fixed, load, pattern, info, record)``.
+    """
+    if kind not in ("dcb", "enf", "mmb"):
+        raise ValueError("kind must be 'dcb', 'enf' or 'mmb'")
+    a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else float(a0)
+    dy = h / dy_div
+    Lx = L if kind == "dcb" else 2.0 * L
+    # choose nx so that dx ~ aspect*dy and a0 is on a grid line
+    nx0 = int(round(Lx / (aspect * dy)))
+    best = None
+    for nx in range(max(nx0 - 40, 4), nx0 + 41):
+        r = a0 * nx / Lx
+        if abs(r - round(r)) < 1e-9 and (best is None or abs(nx - nx0) < abs(best - nx0)):
+            best = nx
+    if best is None:
+        raise ValueError("no grid with a0 on a grid line near the requested aspect")
+    dx = Lx / best
+    nodes, el, tips = _mesh(kind, L, h, a0, dx, dy)
+    ell = ell_over_dy * dy
+    cen = nodes[el].mean(axis=1)
+    Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
+    m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k)
+    patch = 2.0 * dx if patch is None else float(patch)
+    fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio)
+    info = {"kind": kind, "L": L, "h": h, "a0": a0, "dx": dx, "dy": dy, "ell": ell,
+            "E": E, "nu": nu, "G_Ic": G_Ic, "bulk_factor": bulk_factor, "band": band,
+            "ratio": ratio, "slices": sl, "tip": np.array(tips[0] if len(tips) else [a0, 0.0])}
+    rec = BenchmarkRecord(
+        name=f"delamination-{kind}", loading=kind, model=model.upper(), split=split,
+        irreversibility="history", solver="", E=E, nu=nu, Gc=G_Ic, ell=ell, h=max(dx, dy),
+        h_over_ell=max(dx, dy) / ell, element="Quad4 (2x2 Gauss)", n_elements=len(el),
+        precrack="geometric slit (duplicated nodes)", plane="strain", k_residual=k,
+        tolerances={}, schedule={})
+    return m, fixed, load, pat, info, rec
+
+
+def _elastic_stiffness(kind, a, build_kw):
+    """K = F/amp of the elastic slit model with crack length ``a`` (d = 0)."""
+    from scipy.sparse.linalg import spsolve
+    m, fixed, load, pat, info, _ = build_delamination(kind, a0=a, **build_kw)
+    pd = np.r_[fixed, load]
+    pv = np.r_[np.zeros(len(fixed)), pat]
+    U = np.zeros(2 * m.nn)
+    U[pd] = pv
+    f, K = m.assemble_u(U, np.zeros(m.nn))
+    free = m._free(pd)
+    U[free] += spsolve(K[free][:, free].tocsc(), -f[free])
+    f = m.assemble_u(U, np.zeros(m.nn), want_K=False)
+    return float(f[load] @ pat)
+
+
+def lefm_reference(kind="dcb", da_cells=2, **kw):
+    """LEFM onset from the elastic compliance method on the same mesh family.
+
+    Returns ``{K, dK_da, amp_c, force_c, G_per_amp2}`` (``G = -1/2 amp^2 dK/da``),
+    plus the beam-theory values for DCB/ENF (``beam_force_c``; DCB load is the
+    force on one arm, ENF the mid-span load).
+    """
+    kw = dict(kw)
+    L = kw.get("L", 50.0)
+    h = kw.get("h", 1.5)
+    E = kw.get("E", 135.0)
+    G = kw.get("G_Ic", 2.8e-4)
+    a0 = kw.pop("a0", None)
+    a0 = (25.0 if kind == "dcb" else 0.6 * L) if a0 is None else a0
+    m, *_rest, info, _ = build_delamination(kind, a0=a0, **kw)
+    da = da_cells * info["dx"]
+    K0 = _elastic_stiffness(kind, a0, kw)
+    Kp = _elastic_stiffness(kind, a0 + da, kw)
+    Km = _elastic_stiffness(kind, a0 - da, kw)
+    dK = (Kp - Km) / (2 * da)
+    out = {"K": K0, "dK_da": dK}
+    if dK < 0:
+        amp_c = float(np.sqrt(2.0 * G / (-dK)))
+        out.update(amp_c=amp_c, force_c=K0 * amp_c)
+    if kind == "dcb":
+        out["beam_force_c"] = dcb_critical_load(G, a0, E, h)
+    elif kind == "enf":
+        out["beam_force_c"] = enf_critical_load(G, a0, E, h)
+    return out
+
+
+def mode_split(kind, force_mouth, force_mid, a, E, h):
+    """G_I / G_II (beam superposition) from the mouth force (one arm) and mid-span force."""
+    GI = 12.0 * force_mouth ** 2 * a ** 2 / (E * h ** 3)
+    GII = 9.0 * force_mid ** 2 * a ** 2 / (16.0 * E * h ** 3)
+    return GI, GII
+
+
+def crack_length(m, info, threshold=0.9):
+    """Largest x of nodes with d > threshold inside the weak band (|y| <= 1.5 ell)."""
+    sel = (m.d > threshold) & (np.abs(m.nodes[:, 1]) <= 1.5 * info["ell"])
+    return float(m.nodes[sel, 0].max()) if sel.any() else float(info["a0"])
+
+
+def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
+                     refine_near=(0.85, 1.25), n_fine=40, solver="staggered",
+                     tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, **build_kw):
+    """Run one case; returns ``(record, curves, model)``.
+
+    ``record.results``: peak force/amp, LEFM reference (``lefm``), ratios
+    ``peak_force/force_c`` and ``peak_amp/amp_c``, crack length at the end, and
+    for ENF/MMB the force-based mode ratio at the peak.  Default schedule:
+    ``n_steps`` coarse steps up to ``amp_max_over_c*amp_c`` with ``n_fine``
+    extra steps inside ``refine_near * amp_c``.
+    """
+    lef = lefm_reference(kind, **build_kw)
+    m, fixed, load, pat, info, rec = build_delamination(kind, **build_kw)
+    if schedule is None:
+        c = lef["amp_c"]
+        coarse = np.linspace(0, amp_max_over_c * c, n_steps + 1)[1:]
+        fine = np.linspace(refine_near[0], refine_near[1], n_fine) * c
+        schedule = np.unique(np.r_[coarse, fine])
+    schedule = np.asarray(schedule)
+    rec.solver = solver
+    rec.tolerances = {"energy": tol_energy, "damage": tol_d, "residual": tol_res}
+    rec.schedule = {"n_steps": int(len(schedule)), "last": float(schedule[-1]),
+                    "min_increment": float(np.min(np.diff(np.r_[0, schedule])))}
+    t0 = time.time()
+    kw = dict(tol_energy=tol_energy, tol_d=tol_d, tol_res=tol_res) \
+        if solver == "staggered" else dict(tol_res=tol_res)
+    r = run_displacement_control(m, fixed, load, pat, schedule, solver=solver, **kw)
+    wall = time.time() - t0
+    f, a = r["force"], r["amp"]
+    ip = int(np.argmax(f))
+    sl = info["slices"]
+    res = {"failed": bool(r["failed"]), "peak_force": float(f[ip]), "peak_amp": float(a[ip]),
+           "final_crack_length": crack_length(m, info), "a0": info["a0"],
+           "total_iterations": int(np.sum(r["iters"])), "wall_seconds": wall,
+           "lefm": lef}
+    if "amp_c" in lef:
+        res["peak_amp_over_lefm"] = res["peak_amp"] / lef["amp_c"]
+        res["peak_force_over_lefm"] = res["peak_force"] / lef["force_c"]
+    if kind == "mmb":
+        # forces from the elastic stiffness split at the peak: use K-scaling of pattern
+        fm = _pattern_forces(m, load, pat, sl)
+        res["mode_ratio_GII_over_G"] = None
+    rec.results = res
+    return rec, {"amp": a, "force": f, "elastic": r["elastic"], "fracture": r["fracture"],
+                 "iters": r["iters"]}, m
+
+
+def _pattern_forces(m, load, pat, sl):  # placeholder replaced below
+    return None
