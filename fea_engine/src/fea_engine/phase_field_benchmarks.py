@@ -155,7 +155,7 @@ def griffith_reference(n=30, E=210.0, nu=0.3, Gc=2.7e-3, loading="tension"):
 
 def run_sent(n=30, loading="tension", solver="staggered", schedule=None,
              tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, with_reference=True,
-             **build_kw):
+             run_kw=None, **build_kw):
     """Run one SENT case end to end and return ``(record, curves)``.
 
     ``record.results``: peak force/displacement, displacement of the first step
@@ -163,7 +163,8 @@ def run_sent(n=30, loading="tension", solver="staggered", schedule=None,
     crack angle, solver iteration totals, wall time and (optionally) the
     Griffith reference with the ratio ``peak displacement / amp_c``.
     """
-    if solver == "monolithic":
+    run_kw = {} if run_kw is None else dict(run_kw)
+    if solver in ("monolithic", "bfgs"):
         build_kw.setdefault("irreversibility", "bound")
     m, fixed, fv, load, pat, rec = build_sent(n, loading, **build_kw)
     sched = default_schedule(loading) if schedule is None else np.asarray(schedule)
@@ -174,9 +175,9 @@ def run_sent(n=30, loading="tension", solver="staggered", schedule=None,
     t0 = time.time()
     r = run_displacement_control(m, fixed, load, pat, sched, solver=solver,
                                  fixed_vals=fv, tol_energy=tol_energy, tol_d=tol_d,
-                                 tol_res=tol_res) if solver == "staggered" else \
+                                 tol_res=tol_res, **run_kw) if solver == "staggered" else \
         run_displacement_control(m, fixed, load, pat, sched, solver=solver,
-                                 fixed_vals=fv, tol_res=tol_res)
+                                 fixed_vals=fv, tol_res=tol_res, **run_kw)
     wall = time.time() - t0
     f, a = r["force"], r["amp"]
     ip = int(np.argmax(f))

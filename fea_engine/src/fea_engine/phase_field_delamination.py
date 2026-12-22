@@ -101,7 +101,7 @@ def _bcs(kind, nodes, L, h, patch, ratio, mouth_patch=0.0):
 def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ell_over_dy=2.0, E=135.0, nu=0.0, G_Ic=2.8e-4,
                        bulk_factor=10.0, band=1.0, model="AT2", split="spectral",
-                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit"):
+                       ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history"):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -148,7 +148,8 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     ell = ell_over_dy * max(dy, dx)
     cen = nodes[el].mean(axis=1)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_Ic, bulk_factor * G_Ic)
-    m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k)
+    m = PhaseFieldFE(nodes, el, E, nu, Gc, ell, model=model, split=split, k=k,
+                     irreversibility=irreversibility)
     if precrack == "phase":
         m.initialize_crack((0.0, 0.0), (a_phys, 0.0))
     m.gamma0 = m.crack_surface()
@@ -159,7 +160,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
             "ratio": ratio, "slices": sl, "tip": np.array([a_phys, 0.0])}
     rec = BenchmarkRecord(
         name=f"delamination-{kind}", loading=kind, model=model.upper(), split=split,
-        irreversibility="history", solver="", E=E, nu=nu, Gc=G_Ic, ell=ell, h=max(dx, dy),
+        irreversibility=irreversibility, solver="", E=E, nu=nu, Gc=G_Ic, ell=ell, h=max(dx, dy),
         h_over_ell=max(dx, dy) / ell, element="Quad4 (2x2 Gauss)", n_elements=len(el),
         precrack=("geometric slit (duplicated nodes)" if precrack == "slit" else "phase-field d=1 on the crack line"), plane="strain", k_residual=k,
         tolerances={}, schedule={})
@@ -258,7 +259,7 @@ def crack_length(m, info, threshold=0.9):
 
 def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
                      refine_near=(0.85, 1.25), n_fine=40, solver="staggered",
-                     tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, **build_kw):
+                     tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, run_kw=None, **build_kw):
     """Run one case; returns ``(record, curves, model)``.
 
     ``record.results``: peak force/amp, LEFM reference (``lefm``), ratios
@@ -268,7 +269,10 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     extra steps inside ``refine_near * amp_c``.
     """
     lef = lefm_reference(kind, **build_kw)
+    run_kw = {} if run_kw is None else dict(run_kw)
     bk = dict(build_kw)
+    if solver in ("monolithic", "bfgs"):
+        bk.setdefault("irreversibility", "bound")
     bk.setdefault("x_center", bk.get("a0", 25.0 if kind == "dcb" else 0.6 * bk.get("L", 50.0)))
     m, fixed, load, pat, info, rec = build_delamination(kind, **bk)
     if schedule is None:
@@ -284,7 +288,7 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     t0 = time.time()
     kw = dict(tol_energy=tol_energy, tol_d=tol_d, tol_res=tol_res) \
         if solver == "staggered" else dict(tol_res=tol_res)
-    r = run_displacement_control(m, fixed, load, pat, schedule, solver=solver, **kw)
+    r = run_displacement_control(m, fixed, load, pat, schedule, solver=solver, **kw, **run_kw)
     wall = time.time() - t0
     f, a = r["force"], r["amp"]
     ip = int(np.argmax(f))
