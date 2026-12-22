@@ -180,7 +180,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         from .phase_field_effective_toughness import effective_toughness
         G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc)
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_band, bulk_factor * G_Ic)
-    patch = 2.0 * dx if patch is None else float(patch)
+    patch = 0.0 if patch is None else float(patch)      # point load; a wide rigid patch clamps the mid-span rotation
     fixed, load, pat, sl = _bcs(kind, nodes, L, h, patch, ratio, mouth_patch)
     if protect_width is not None:
         # undamageable pad: raise the toughness (and hence the strength) of the elements within

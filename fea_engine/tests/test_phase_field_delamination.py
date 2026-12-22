@@ -105,3 +105,32 @@ def test_protect_width_raises_toughness_near_load_nodes_outside_the_interface_ba
     assert ratio.max() == pytest.approx(100.0) and ratio.min() == pytest.approx(1.0)
     cen = m1.nodes[m1.elems].mean(axis=1)
     assert np.all(ratio[np.abs(cen[:, 1]) < 1e-9 + 0.0] <= 100.0)
+
+
+@pytest.mark.parametrize("a0", [30.0, 37.0, 40.0])
+def test_enf_reference_with_contact_matches_beam_theory_on_a_graded_mesh(a0):
+    kw = dict(dy_div=8, grade=1.5, aspect=5.0, grade_x=2.2, patch=0.0, a0=a0)
+    l = lefm_reference("enf", **kw)
+    assert l["force_c"] / l["beam_force_c"] == pytest.approx(1.0, abs=0.03)
+    # without contact the lower arm carries all the shear: G is 7/3 times larger, F_c is sqrt(3/7) = 0.655 of the ENF value
+    n = lefm_reference("enf", contact=False, **kw)
+    assert n["force_c"] / n["beam_force_c"] == pytest.approx(np.sqrt(3 / 7), abs=0.05)
+
+
+def test_slit_contact_prevents_interpenetration_and_has_a_consistent_tangent():
+    kw = dict(dy_div=4, grade=1.5, aspect=4.0, grade_x=2.0, patch=0.0, a0=36.0, split="amor")
+    gaps = []
+    for c in (False, True):
+        m, fx, ld, pt, info, _ = build_delamination("enf", contact=c, **kw)
+        r = m.step(np.r_[fx, ld], np.r_[np.zeros(len(fx)), 0.1 * pt])
+        assert r["converged"]
+        iu, il, _k = build_delamination("enf", contact=True, **kw)[0]._contact
+        gaps.append(float((m.U[il] - m.U[iu]).max()))
+    assert gaps[0] > 0.03 and gaps[1] < 1e-4
+    rng = np.random.default_rng(0)
+    U = 1e-3 * rng.standard_normal(2 * m.nn); v = rng.standard_normal(2 * m.nn); e = 1e-9
+    _, f, K = m._contact_terms(U)
+    fd = (m._contact_terms(U + e * v)[1] - m._contact_terms(U - e * v)[1]) / (2 * e)
+    assert np.allclose(K @ v, fd, atol=1e-4 * np.abs(fd).max())
+    dE = (m._contact_terms(U + e * v)[0] - m._contact_terms(U - e * v)[0]) / (2 * e)
+    assert dE == pytest.approx(f @ v, rel=1e-4)

@@ -643,7 +643,7 @@ class PhaseFieldFE:
             K_ff = K[free][:, free].tocsc()
             dU = spsolve(K_ff, -r)
             alpha = 1.0
-            if self.split != "stress" and (it >= 6 or (self._contact is not None and it >= 1)):
+            if it >= 6 or (self._contact is not None and it >= 1):
                 # cycling (energy split / contact switching): the energy is convex in u, so a
                 # line search on the directional derivative makes the Newton iteration converge
                 def slope(al):
