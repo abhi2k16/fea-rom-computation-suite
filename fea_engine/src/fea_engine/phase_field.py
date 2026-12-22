@@ -501,7 +501,7 @@ class PhaseFieldFE:
     # ------------------------------------------------------------------
     # monolithic residual / Hessian blocks
     # ------------------------------------------------------------------
-    def _assemble_full(self, U, d):
+    def _assemble_full(self, U, d, want_K=True):
         if self.split == "stress":
             raise NotImplementedError("split='stress' is not variational: no monolithic Hessian")
         eps = self._eps(U)
@@ -511,10 +511,12 @@ class PhaseFieldFE:
         sig = (g[:, None] * sigp + sigm).reshape(self.ne, self.ng, 3)
         fe = np.einsum("eqki,eqk,eq->ei", self.B, sig, self.detw)
         Ru = np.bincount(self.edofs_u.ravel(), fe.ravel(), 2 * self.nn)
-        C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
-        Kuu_e = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
-        Kuu = sp.coo_matrix((Kuu_e.ravel(), (self._Iu, self._Ju)),
-                            shape=(2 * self.nn,) * 2).tocsr()
+        Kuu = None
+        if want_K:
+            C = (g[:, None, None] * Cp + Cm).reshape(self.ne, self.ng, 3, 3)
+            Kuu_e = np.einsum("eqki,eqkl,eqlj,eq->eij", self.B, C, self.B, self.detw)
+            Kuu = sp.coo_matrix((Kuu_e.ravel(), (self._Iu, self._Ju)),
+                                shape=(2 * self.nn,) * 2).tocsr()
         # damage residual
         N = self.Nq
         Gc, l, cw = self.Gq, self.ell, self.cw
@@ -526,6 +528,8 @@ class PhaseFieldFE:
         Rd_e = np.einsum("eq,qi,eq->ei", coef, N, self.detw) \
             + np.einsum("eqkn,eqk,eq->en", self.G, gd, 2 * Gc * l / cw * self.detw)
         Rd = np.bincount(self.elems.ravel(), Rd_e.ravel(), self.nn)
+        if not want_K:
+            return Ru, Rd, None, None, None
         # K_dd
         cdd = (ddg_.reshape(self.ne, self.ng) * psip2
                + Gc / cw * self._ddw(dg2) / l)
@@ -571,12 +575,16 @@ class PhaseFieldFE:
         if solver == "staggered":
             info = self._step_staggered(pdofs, pvals, tol_energy, tol_d, tol_res,
                                         max_iter or 500)
+        elif solver == "bfgs":
+            if self.split == "stress":
+                raise NotImplementedError("split='stress' is not variational: use solver='staggered'")
+            info = self._step_bfgs(pdofs, pvals, tol_res, max_iter or 400)
         elif solver == "monolithic":
             if self.split == "stress":
                 raise NotImplementedError("split='stress' is not variational: use solver='staggered'")
             info = self._step_monolithic(pdofs, pvals, tol_res, max_iter or 100)
         else:
-            raise ValueError("solver must be 'staggered' or 'monolithic'")
+            raise ValueError("solver must be 'staggered', 'monolithic' or 'bfgs'")
         if info["converged"] and commit:
             self.U, self.d = info.pop("_U"), info.pop("_d")
             self.H = np.maximum(self.H, self.psi_plus(self.U))
@@ -634,6 +642,101 @@ class PhaseFieldFE:
                 "elastic": self.elastic_energy(U, d),
                 "fracture": self.fracture_energy(d), "reaction": f,
                 "_U": U, "_d": d}
+
+    def commit_step(self, info):
+        """Commit a converged trial state returned by ``step(..., commit=False)``."""
+        self.U, self.d = info["U"], info["d"]
+        self.H = np.maximum(self.H, self.psi_plus(self.U))
+        self.d_prev = self.d.copy()
+
+    def _step_bfgs(self, pdofs, pvals, rtol, maxit, memory=30):
+        """Quasi-Newton monolithic step (Kristensen & Martinez-Paneda 2020).
+
+        L-BFGS on the energy gradient ``[R_u(free), R_d(free)]`` in the
+        variables (u, d).  The initial inverse Hessian is the factorised
+        block-diagonal ``diag(K_uu, K_dd)`` of the state at the start of the
+        increment (coupling terms dropped, paper eq. 26); the factorisation is
+        reused for every iteration, so no Hessian is assembled or factorised
+        inside the loop.  Bounds ``lb <= d <= 1`` are handled by projection
+        with the active set masked out of the gradient (memory reset when the
+        active set changes); acceptance is an Armijo energy line search.
+        Convergence: ``|r| <= rtol*|r_ref| + 1e-13`` as in the Newton step.
+        """
+        from scipy.sparse.linalg import splu
+        U = self.U.copy(); d = self.d.copy()
+        U[pdofs] = pvals
+        free_u = self._free(pdofs)
+        nu_, nd = len(free_u), self.nn
+        lb = self._lower_bound()
+        d = np.minimum(np.maximum(d, lb), 1.0)
+        _, _, Kuu, _, Kdd = self._assemble_full(U, d)
+        lu_u = splu(Kuu[free_u][:, free_u].tocsc())
+        scale_d = float(abs(Kdd.diagonal()).mean())
+        lu_d = splu((Kdd + 1e-10 * scale_d * sp.identity(nd)).tocsc())
+
+        def grad(U_, d_):
+            Ru, Rd, *_ = self._assemble_full(U_, d_, want_K=False)
+            act = ((d_ <= lb + 1e-12) & (Rd > 0)) | ((d_ >= 1 - 1e-12) & (Rd < 0))
+            Rd = np.where(act, 0.0, Rd)
+            return np.concatenate([Ru[free_u], Rd]), act
+
+        def H0(v):
+            return np.concatenate([lu_u.solve(v[:nu_]), lu_d.solve(v[nu_:])])
+
+        r, act = grad(U, d)
+        ref = max(np.linalg.norm(r), 1e-300)
+        E0 = self.total_energy(U, d)
+        S, Y = [], []
+        n_resets = 0
+        n_ls = 0
+        for it in range(maxit + 1):
+            nr = np.linalg.norm(r)
+            if nr <= rtol * ref + 1e-13:
+                return self._finish(U, d, it, 0, n_ls, E0) \
+                    | {"newton_u": 0, "line_search_steps": n_ls, "memory_resets": n_resets}
+            if it == maxit:
+                break
+            q = r.copy(); al = []
+            for s_, y_ in zip(reversed(S), reversed(Y)):
+                a_ = (s_ @ q) / (y_ @ s_)
+                al.append(a_); q -= a_ * y_
+            z = H0(q)
+            for (s_, y_), a_ in zip(zip(S, Y), reversed(al)):
+                z += s_ * (a_ - (y_ @ z) / (y_ @ s_))
+            p = -z
+            p[nu_:][act] = 0.0
+            slope = float(r @ p)
+            if slope >= 0:
+                S, Y = [], []; n_resets += 1
+                p = -H0(r); p[nu_:][act] = 0.0
+                slope = float(r @ p)
+                if slope >= 0:
+                    return {"converged": False, "iterations": it, "reason": "not a descent direction"}
+            alpha = 1.0
+            for ls in range(20):
+                Un = U.copy(); Un[free_u] += alpha * p[:nu_]
+                dn = np.minimum(np.maximum(d + alpha * p[nu_:], lb), 1.0)
+                En = self.total_energy(Un, dn)
+                if En <= E0 + 1e-4 * alpha * slope + 1e-14 * abs(E0):
+                    break
+                alpha *= 0.5
+            else:
+                if S:
+                    S, Y = [], []; n_resets += 1
+                    continue
+                return {"converged": False, "iterations": it, "reason": "line search"}
+            n_ls += ls
+            rn, actn = grad(Un, dn)
+            s_vec = np.concatenate([Un[free_u] - U[free_u], dn - d])
+            y_vec = rn - r
+            if not np.array_equal(act, actn):
+                S, Y = [], []; n_resets += 1
+            elif float(s_vec @ y_vec) > 1e-12 * np.linalg.norm(s_vec) * np.linalg.norm(y_vec):
+                S.append(s_vec); Y.append(y_vec)
+                if len(S) > memory:
+                    S.pop(0); Y.pop(0)
+            U, d, r, act, E0 = Un, dn, rn, actn, En
+        return {"converged": False, "iterations": maxit, "reason": "max iterations"}
 
     def _step_monolithic(self, pdofs, pvals, rtol, maxit):
         U = self.U.copy(); d = self.d.copy()
@@ -710,13 +813,18 @@ class PhaseFieldFE:
 # --------------------------------------------------------------------------
 def run_displacement_control(model, fixed_dofs, load_dofs, load_pattern, amplitudes,
                              solver="staggered", fixed_vals=None, callback=None,
-                             max_cutbacks=6, **step_kw):
+                             max_cutbacks=6, adaptive=False, jump=0.5, d_low=0.7,
+                             restart_factor=0.1, **step_kw):
     """Drive ``model`` through prescribed amplitudes of a displacement pattern.
 
     ``load_dofs``/``load_pattern`` define the loaded dofs and their unit
     displacement pattern; each step prescribes ``amp * load_pattern`` there and
     ``fixed_vals`` (default 0) on ``fixed_dofs``.  A failed step is retried
-    with the increment halved (up to ``max_cutbacks``).  Returns dict of arrays
+    with the increment halved (up to ``max_cutbacks``).  ``adaptive=True``
+    adds the restart rule of Kristensen & Martinez-Paneda (2020): once per run,
+    if any node's damage rises by more than ``jump`` while it was below
+    ``d_low``, the increment is discarded and redone in ``1/restart_factor``
+    pieces of ``restart_factor`` times its size.  Returns dict of arrays
     ``amp, force (sum of reactions on load_dofs along the pattern), elastic,
     fracture, iters`` plus ``failed`` flag.
     """
@@ -727,14 +835,26 @@ def run_displacement_control(model, fixed_dofs, load_dofs, load_pattern, amplitu
     pdofs = np.concatenate([fixed_dofs, load_dofs])
     out = {k: [] for k in ("amp", "force", "elastic", "fracture", "iters", "newton_u")}
     out["failed"] = False
+    out["restarts"] = 0
+    used = False
     a_cur = 0.0
     for a_t in amplitudes:
         todo = [(a_t - a_cur, 0)]
         while todo:
             inc, depth = todo.pop()
             a_try = a_cur + inc
+            trial = adaptive and not used
             info = model.step(pdofs, np.concatenate([fv, a_try * pat]),
-                              solver=solver, **step_kw)
+                              solver=solver, commit=not trial, **step_kw)
+            if info["converged"] and trial:
+                dold = model.d
+                if np.any((info["d"] - dold > jump) & (dold < d_low)):
+                    used = True
+                    out["restarts"] += 1
+                    n = int(round(1.0 / restart_factor))
+                    todo.extend([(inc * restart_factor, depth)] * n)
+                    continue
+                model.commit_step(info)
             if info["converged"]:
                 a_cur = a_try
                 out["amp"].append(a_cur)
