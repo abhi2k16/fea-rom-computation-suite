@@ -153,6 +153,9 @@ from .phase_field_dynamic import (lumped_mass as phase_field_lumped_mass, stable
                                   kalthoff_winkler, kw_crack_angles)
 from .phase_field_adaptive import (quads_to_tris, mark_for_damage, refine_model as phase_field_refine_model,
                                    run_adaptive as phase_field_run_adaptive)
+from .phase_field_delamination import (build_delamination as phase_field_build_delamination,
+                                        lefm_reference as phase_field_lefm_reference,
+                                        run_delamination as phase_field_run_delamination)
 from .materials.cohesive_laws import (CohesiveLaw, BilinearCohesiveLaw, ExponentialCohesiveLaw, UserCohesiveLaw, ExtrinsicCohesiveLaw,
                                       energy_check as cohesive_energy_check)
 from .contact_batch import ContactSet2D, candidate_pairs_2d, ContactSet3D, candidate_pairs_3d
@@ -171,7 +174,7 @@ __all__ = [
     "PhaseFieldFE", "solve_bounded_spd", "analytic_homogeneous_response", "phase_field_run_displacement_control",
     "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",
     "phase_field_lumped_mass", "phase_field_stable_dt", "phase_field_solve_dynamic_explicit", "kalthoff_winkler",
-    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive",
+    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination",
     "ExtrinsicCohesiveLaw", "CohesiveLaw", "BilinearCohesiveLaw", "ExponentialCohesiveLaw", "UserCohesiveLaw", "cohesive_energy_check",
     "Material", "Section", "Section3D", "PlasticMaterial1D", "D_plane_stress", "D_plane_strain",
     "D_solid3d", "D_mindlin_plate", "EI_beam", "beam3d_rigidities", "beam3d_mass_props",
