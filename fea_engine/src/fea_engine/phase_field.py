@@ -517,7 +517,7 @@ class PhaseFieldFE:
     # ------------------------------------------------------------------
     # monolithic residual / Hessian blocks
     # ------------------------------------------------------------------
-    def _assemble_full(self, U, d, want_K=True):
+    def _assemble_full(self, U, d, want_K=True, clip_dd=False):
         if self.split == "stress":
             raise NotImplementedError("split='stress' is not variational: no monolithic Hessian")
         eps = self._eps(U)
@@ -549,6 +549,8 @@ class PhaseFieldFE:
         # K_dd
         cdd = (ddg_.reshape(self.ne, self.ng) * psip2
                + Gc / cw * self._ddw(dg2) / l)
+        if clip_dd:                       # positive-definite preconditioner (PF-CZM: alpha'' < 0)
+            cdd = np.maximum(cdd, 0.0)
         Kdd_e = np.einsum("eq,qi,qj,eq->eij", cdd, N, N, self.detw) \
             + np.einsum("eqki,eqkj,eq->eij", self.G, self.G, 2 * Gc * l / cw * self.detw)
         Kdd = sp.coo_matrix((Kdd_e.ravel(), (self._Id, self._Jd)),
@@ -667,7 +669,7 @@ class PhaseFieldFE:
         self.H = np.maximum(self.H, self.psi_plus(self.U))
         self.d_prev = self.d.copy()
 
-    def _step_bfgs(self, pdofs, pvals, rtol, maxit, memory=30):
+    def _step_bfgs(self, pdofs, pvals, rtol, maxit, memory=30, refactor_every=8):
         """Quasi-Newton monolithic step (Kristensen & Martinez-Paneda 2020).
 
         L-BFGS on the energy gradient ``[R_u(free), R_d(free)]`` in the
@@ -687,10 +689,19 @@ class PhaseFieldFE:
         nu_, nd = len(free_u), self.nn
         lb = self._lower_bound()
         d = np.minimum(np.maximum(d, lb), 1.0)
-        _, _, Kuu, _, Kdd = self._assemble_full(U, d)
-        lu_u = splu(Kuu[free_u][:, free_u].tocsc())
-        scale_d = float(abs(Kdd.diagonal()).mean())
-        lu_d = splu((Kdd + 1e-10 * scale_d * sp.identity(nd)).tocsc())
+        facs = {}
+
+        def refactor(U_, d_):
+            """Block-diagonal initial matrix diag(K_uu, K_dd) at the current state
+            (Wu, Huang & Nguyen 2020: re-formed after a fixed number of iterations)."""
+            _, _, Kuu_, _, Kdd_ = self._assemble_full(U_, d_, clip_dd=True)
+            facs["u"] = splu(Kuu_[free_u][:, free_u].tocsc())
+            sc = float(abs(Kdd_.diagonal()).mean())
+            dg_ = Kdd_.diagonal()
+            sh = 1e-10 * sc + max(0.0, -float(dg_.min()) + 1e-6 * sc)   # keep K_dd positive on its diagonal
+            facs["d"] = splu((Kdd_ + sh * sp.identity(nd)).tocsc())
+
+        refactor(U, d)
 
         def grad(U_, d_):
             Ru, Rd, *_ = self._assemble_full(U_, d_, want_K=False)
@@ -699,7 +710,7 @@ class PhaseFieldFE:
             return np.concatenate([Ru[free_u], Rd]), act
 
         def H0(v):
-            return np.concatenate([lu_u.solve(v[:nu_]), lu_d.solve(v[nu_:])])
+            return np.concatenate([facs["u"].solve(v[:nu_]), facs["d"].solve(v[nu_:])])
 
         r, act = grad(U, d)
         ref = max(np.linalg.norm(r), 1e-300)
@@ -707,11 +718,17 @@ class PhaseFieldFE:
         S, Y = [], []
         n_resets = 0
         n_ls = 0
+        n_refac = 0
+        since = 0
         for it in range(maxit + 1):
             nr = np.linalg.norm(r)
+            if refactor_every and since >= refactor_every:
+                refactor(U, d); S, Y = [], []; since = 0; n_refac += 1
+            since += 1
             if nr <= rtol * ref + 1e-13:
                 return self._finish(U, d, it, 0, n_ls, E0) \
-                    | {"newton_u": 0, "line_search_steps": n_ls, "memory_resets": n_resets}
+                    | {"newton_u": 0, "line_search_steps": n_ls, "memory_resets": n_resets,
+                       "refactorisations": n_refac}
             if it == maxit:
                 break
             q = r.copy(); al = []
