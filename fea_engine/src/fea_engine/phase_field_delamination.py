@@ -299,7 +299,7 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
     f, a = r["force"], r["amp"]
     ip = int(np.argmax(f))
     sl = info["slices"]
-    res = {"failed": bool(r["failed"]), "peak_force": float(f[ip]), "peak_amp": float(a[ip]),
+    res = {"failed": bool(r["failed"]), "fail_amp_over_c": (float(r["fail_amp"]) / lef["amp_c"]) if r["failed"] and "amp_c" in lef else None, "peak_force": float(f[ip]), "peak_amp": float(a[ip]),
            "final_crack_length": crack_length(m, info), "crack_extension_density": crack_extension(m),
            "a0": info["a0"],
            "total_iterations": int(np.sum(r["iters"])), "wall_seconds": wall,

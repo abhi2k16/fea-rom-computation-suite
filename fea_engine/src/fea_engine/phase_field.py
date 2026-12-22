@@ -599,6 +599,12 @@ class PhaseFieldFE:
             if self.split == "stress":
                 raise NotImplementedError("split='stress' is not variational: use solver='staggered'")
             info = self._step_bfgs(pdofs, pvals, tol_res, max_iter or 400)
+            if not info["converged"] and self.irrev == "bound":
+                # damage localisation: quasi-Newton can stall (hundreds of iterations);
+                # retry the increment with the damped Newton + safeguard step
+                info2 = self._step_monolithic(pdofs, pvals, tol_res, 100)
+                if info2["converged"]:
+                    info = info2 | {"fallback": "newton", "bfgs_reason": info.get("reason")}
         elif solver == "monolithic":
             if self.split == "stress":
                 raise NotImplementedError("split='stress' is not variational: use solver='staggered'")
