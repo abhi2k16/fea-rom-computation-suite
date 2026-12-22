@@ -134,3 +134,23 @@ def test_slit_contact_prevents_interpenetration_and_has_a_consistent_tangent():
     assert np.allclose(K @ v, fd, atol=1e-4 * np.abs(fd).max())
     dE = (m._contact_terms(U + e * v)[0] - m._contact_terms(U - e * v)[0]) / (2 * e)
     assert dE == pytest.approx(f @ v, rel=1e-4)
+
+
+@pytest.mark.parametrize("kind,a0,L", [("dcb", 15.0, 30.0), ("enf", 37.0, 50.0)])
+def test_window_mesh_resolves_the_growth_zone_and_gives_a_mesh_independent_reference(kind, a0, L):
+    kw = dict(a0=a0, L=L, window=(1.5, 4.0), ell_over_dy=5, band=1)
+    m, *_, info, _r = build_delamination(kind, ell=0.5, **kw)
+    x = np.unique(np.round(m.nodes[:, 0], 9))
+    inside = x[(x >= a0 - 1.5 - 1e-9) & (x <= a0 + 4.0 + 1e-9)]
+    assert np.allclose(np.diff(inside), 0.1) and info["ell"] == 0.5 and info["a0"] == pytest.approx(a0)
+    if kind == "enf":
+        assert np.any(np.abs(x - L) < 1e-9)
+    f = [lefm_reference(kind, ell=e, **kw)["force_c"] for e in (0.5, 0.25)]
+    assert f[1] == pytest.approx(f[0], rel=5e-3)
+    with pytest.raises(ValueError):
+        build_delamination(kind, window=(1.5, 4.0), a0=a0, L=L)
+
+
+def test_mmb_mode_partition_adds_up_to_the_total():
+    l = lefm_reference("mmb", ell=0.5, window=(1.5, 4.0), ell_over_dy=5, a0=37.0, ratio=1.0)
+    assert abs(l["G_cross"]) < 0.02 * 2.8e-4 and l["GI"] > 0 and l["GII"] > 0

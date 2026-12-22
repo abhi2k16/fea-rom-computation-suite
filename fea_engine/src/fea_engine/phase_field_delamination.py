@@ -336,7 +336,9 @@ def lefm_reference(kind="dcb", da_cells=2, **kw):
         base = {k: v for k, v in kw.items() if k not in ("ratio",)}
         GI = GII = float("nan")
         res = {}
-        for kd, P in (("dcb", Pi), ("enf", Pm)):
+        # The support under the mouth pushes only on the lower arm (|P_mid|/2).  Relative to a true ENF,
+        # where contact shares it equally, that is an extra closing mode-I pair |P_mid|/4 (P_mid < 0).
+        for kd, P in (("dcb", max(Pi + 0.25 * Pm, 0.0)), ("enf", Pm)):
             bkw = dict(base)
             bkw["L"] = L
             Kc = _elastic_stiffness(kd, a0, bkw)
