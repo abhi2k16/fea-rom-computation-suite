@@ -54,7 +54,7 @@ a wrapper around a commercial solver.
 ### Workflow overview
 
 <div align="center">
-<img src="docs/images/architecture.png" alt="How fea_engine and rom_engine fit together: model definition, FESystem, analyses and results in fea_engine; snapshots, reduced basis, reduced models and fast online use in rom_engine; K, M, C, F passed as plain arrays; optional PyTorch" width="900">
+<img src="docs/images/architecture.png" alt="How fea_engine and rom_engine fit together: model definition, FESystem, analyses, fracture and delamination, and results in fea_engine; snapshots, reduced basis, reduced models and fast online use in rom_engine; K, M, C, F passed as plain arrays; optional PyTorch" width="900">
 </div>
 
 `fea_engine` turns a model definition into assembled matrices through `FESystem` and runs the analyses. Its only output to `rom_engine` is a set of plain arrays `K, M, C, F`, so `rom_engine` also accepts matrices from any other source. `rom_engine` builds a basis from full-order snapshots once (offline) and then evaluates reduced models per query (online). The dashed arrow is the check of a reduced model against the full model on unseen inputs (`validate_rom`). PyTorch is optional and used by both packages. This is the same figure as Figure 1 of the accompanying paper; its LaTeX source is `docs/images/architecture.tex`.
@@ -459,7 +459,7 @@ Limits: 2-D, small displacements; the sharp-interface crack stays on the given i
 
 ## 🖼️ Example gallery
 
-All gallery examples of both packages, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `rom_07`). Each script prints its own validation numbers and saves its figure.
+All gallery examples of both packages, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `rom_07`) and the fracture examples (`fea_11`, `fea_12`). Each script prints its own validation numbers and saves its figure.
 
 <table>
 <tr>
@@ -479,16 +479,20 @@ All gallery examples of both packages, including the contact examples (`fea_03`,
 </tr>
 <tr>
 <td align="center"><a href="fea_engine/examples/gallery/fea_10_bdf2_contact_dynamics.py"><img src="fea_engine/examples/gallery/fea_10_bdf2_contact_dynamics.png" width="330"></a><br><sub><b>BDF2 contact dynamics</b>: order 2 against order 1, bar impact (<code>fea_10</code>)</sub></td>
+<td align="center"><a href="fea_engine/examples/gallery/fea_11_phase_field_crack_path.py"><img src="fea_engine/examples/gallery/fea_11_phase_field_crack_path.png" width="330"></a><br><sub><b>Phase-field crack path</b>: straight in tension, turning in shear, no path prescribed (<code>fea_11</code>)</sub></td>
+<td align="center"><a href="fea_engine/examples/gallery/fea_12_delamination.py"><img src="fea_engine/examples/gallery/fea_12_delamination.png" width="330"></a><br><sub><b>Delamination</b>: MMB test on AS4/PEEK; why the sharp-interface model gets the load right (<code>fea_12</code>)</sub></td>
+</tr>
+<tr>
 <td align="center"><a href="rom_engine/examples/gallery/rom_01_pod_basis.py"><img src="rom_engine/examples/gallery/rom_01_pod_basis.png" width="330"></a><br><sub><b>POD basis</b>: singular-value decay and reconstruction error</sub></td>
 <td align="center"><a href="rom_engine/examples/gallery/rom_02_galerkin_parametric_rom.py"><img src="rom_engine/examples/gallery/rom_02_galerkin_parametric_rom.png" width="330"></a><br><sub><b>Parametric Galerkin ROM</b>: affine parametric reduction</sub></td>
+<td align="center"><a href="rom_engine/examples/gallery/rom_03_greedy_frequency_training.py"><img src="rom_engine/examples/gallery/rom_03_greedy_frequency_training.png" width="330"></a><br><sub><b>Greedy training</b>: adaptive against uniform frequency sampling</sub></td>
 </tr>
 <tr>
-<td align="center"><a href="rom_engine/examples/gallery/rom_03_greedy_frequency_training.py"><img src="rom_engine/examples/gallery/rom_03_greedy_frequency_training.png" width="330"></a><br><sub><b>Greedy training</b>: adaptive against uniform frequency sampling</sub></td>
 <td align="center"><a href="rom_engine/examples/gallery/rom_04_balanced_truncation.py"><img src="rom_engine/examples/gallery/rom_04_balanced_truncation.png" width="330"></a><br><sub><b>Balanced truncation</b>: actual error stays below the certified bound</sub></td>
 <td align="center"><a href="rom_engine/examples/gallery/rom_05_nonlinear_modal_rom.py"><img src="rom_engine/examples/gallery/rom_05_nonlinear_modal_rom.png" width="330"></a><br><sub><b>Nonlinear modal ROM</b>: 2 modes vs 51-DOF full-order beam, max error 3.3 %</sub></td>
+<td align="center"><a href="rom_engine/examples/gallery/rom_06_dataset_diagnostics_uq.py"><img src="rom_engine/examples/gallery/rom_06_dataset_diagnostics_uq.png" width="330"></a><br><sub><b>Dataset diagnostics and UQ</b>: coverage and ensemble uncertainty</sub></td>
 </tr>
 <tr>
-<td align="center"><a href="rom_engine/examples/gallery/rom_06_dataset_diagnostics_uq.py"><img src="rom_engine/examples/gallery/rom_06_dataset_diagnostics_uq.png" width="330"></a><br><sub><b>Dataset diagnostics and UQ</b>: coverage and ensemble uncertainty</sub></td>
 <td align="center"><a href="rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py"><img src="rom_engine/examples/gallery/rom_07_contact_rom_dynamics.png" width="330"></a><br><sub><b>Contact ROM</b>: reduced dynamics against full order, error against basis size, greedy against random snapshots (<code>rom_07</code>)</sub></td>
 </tr>
 </table>

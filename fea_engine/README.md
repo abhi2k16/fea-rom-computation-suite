@@ -402,7 +402,7 @@ Limits: 2-D, small displacements; the sharp-interface crack stays on the given i
 
 ## 🖼️ Example gallery
 
-The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `fea_10`). Each script prints its own validation numbers and saves its figure; see `examples/gallery/fea_README.md` for the cross-check of every example.
+The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `fea_10`) and the fracture examples (`fea_11`, `fea_12`). Each script prints its own validation numbers and saves its figure; see `examples/gallery/fea_README.md` for the cross-check of every example.
 
 <table>
 <tr>
@@ -422,6 +422,8 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 </tr>
 <tr>
 <td align="center"><a href="examples/gallery/fea_10_bdf2_contact_dynamics.py"><img src="examples/gallery/fea_10_bdf2_contact_dynamics.png" width="330"></a><br><sub><b>BDF2 contact dynamics</b>: order 2 against order 1, bar impact (<code>fea_10</code>)</sub></td>
+<td align="center"><a href="examples/gallery/fea_11_phase_field_crack_path.py"><img src="examples/gallery/fea_11_phase_field_crack_path.png" width="330"></a><br><sub><b>Phase-field crack path</b>: straight in tension, turning in shear, no path prescribed (<code>fea_11</code>)</sub></td>
+<td align="center"><a href="examples/gallery/fea_12_delamination.py"><img src="examples/gallery/fea_12_delamination.png" width="330"></a><br><sub><b>Delamination</b>: MMB test on AS4/PEEK; why the sharp-interface model gets the load right (<code>fea_12</code>)</sub></td>
 </tr>
 </table>
 

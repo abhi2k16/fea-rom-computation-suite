@@ -1374,6 +1374,10 @@ print(np.c_[c["amp"], c["front"], c["G_ratio"]].round(3)[-3:])
 | ENF | 0.61 | 1.02 |
 | MMB, `G_II/G` about 0.2 / 0.5 / 0.8 | not measured this way | 1.05 / 1.03 / 1.02 |
 
+![Stiffness left around a crack and load curves: sharp interface against AT2](fea_engine/examples/gallery/fea_12_delamination.png)
+
+*Script: `fea_engine/examples/gallery/fea_12_delamination.py`. AT2 softens the arms next to the crack, so its load is too low; the sharp-interface model softens one element layer.*
+
 - The remaining excess comes from the element size, not from `ell`: for the DCB it is about 5% at 0.066 mm, 3% at 0.044 mm and 2% at 0.033 mm.
 - `sigma_c` and `tau_c` set the length of the cohesive zone. Between 60 and 200 MPa the DCB toughness hardly changes (1.04 to 1.05), but the peak load does (0.90 to 0.97 of LEFM).
 - Limits: the crack stays on the interface, the arms are elastic, and contact is frictionless.
@@ -1415,6 +1419,8 @@ The example `fea_engine/examples/delamination_validation/` compares the model wi
 | AS4/PEEK, 5 tests | published values, nothing fitted | peak loads 1 to 11% low; mean error 7.1% (NASA cohesive model 10.1%, but with a different lever length; 11.1% with theirs) |
 | Carbon/epoxy fabric, 12 tests | constant onset toughness | peaks 15 to 34% low |
 | Carbon/epoxy fabric, 12 tests | mode I toughness rising with growth, fitted to the DCB only | DCB peak 9% low and right on average during growth; MMB peak still 28 to 31% low |
+
+![Carbon/epoxy fabric: model against measured curves](fea_engine/examples/delamination_validation/carbon_epoxy_validation.png)
 
 The model has no mechanism for sudden crack jumps (stick-slip), so it cannot reach the highest measured peaks of the fabric.
 
