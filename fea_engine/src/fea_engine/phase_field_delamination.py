@@ -6,8 +6,14 @@ A homogeneous isotropic phase-field crack does not stay on the mid-plane under
 shear (ENF/MMB kink), so the interface is modelled as a *weak plane*: a band of
 elements with ``|y_c| <= band*ell`` carries the interface toughness ``G_Ic`` and
 all other elements ``bulk_factor * G_Ic`` (element-wise ``Gc`` in
-:class:`PhaseFieldFE`).  The band makes the effective toughness slightly higher
-than ``G_Ic``; the result is therefore reported as a ratio to an LEFM reference.
+:class:`PhaseFieldFE`).  The band raises the dissipated energy well above
+``G_Ic`` (about 1.5 times for ``band=1``, ``bulk_factor=10``, ``h = ell/5``) unless the band toughness is
+corrected with ``effective_gc``; results are reported as ratios to an LEFM reference.
+
+Recommended settings for a growing crack: ``ell`` + ``window`` mesh, ``band=1``, ``split="amor"``,
+``effective_gc="williams"`` (mode I) or ``"mode2"`` with ``gc_strip=True``, ``row_bias=0.01``,
+``irreversibility="bound"`` and ``solver="monolithic"``.  Even then the load curve lies below LEFM until
+``ell`` is much smaller than ``h``: the diffuse crack softens the inner faces of the arms.
 
 LEFM reference (one routine for all three cases): with the displacement pattern
 fixed, the stiffness ``K(a) = F/amp`` of the *elastic* slit model is computed on
@@ -19,19 +25,20 @@ Cases (mm, kN; plane strain, nu = 0 so E' = E; unit thickness):
 
 - ``dcb``: total thickness ``2h``, length ``L``; outer corner nodes at the
   crack mouth displaced by ``+-amp``; far end clamped.
-- ``enf``: length ``2L``; roller supports at both bottom ends, central top patch
-  displaced by ``-amp`` (3 point bend).
+- ``enf``: length ``2L``; roller supports at both bottom ends, central top node
+  displaced by ``-amp`` (3 point bend); frictionless contact on the slit.
 - ``mmb``: ENF supports and central load plus mouth opening ``+-ratio*amp``
   (displacement-ratio MMB).  The mode ratio follows from the elastic FE forces
   by superposition (pure-DCB compliance derivative for the mouth force, pure-ENF
-  one for the mid-span force; ``G_cross = G_Ic - G_I - G_II`` is the
-  FE interaction term between the two loadings, reported rather than hidden,
-  so ``mode_ratio_GII_over_G`` is indicative only); it is *not* the lever-loaded MMB of ASTM D6671,
+  one for the mid-span force, including the support reaction on the lower arm;
+  ``G_cross = G_Ic - G_I - G_II`` is a check and should be close to 0); it is *not* the lever-loaded MMB of ASTM D6671,
   whose load ratio is force-controlled.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
 - Reeder & Crews (1990) J. Compos. Technol. Res. 12:12 (MMB test, mode split).
+- Fear, Wang & Harvey (2025); Fear & Harvey (2026) (band toughness correction, see
+  ``phase_field_effective_toughness``).
 - Bourdin, Francfort & Marigo (2000); Miehe et al. (2010) (phase-field model).
 - Hossain et al. (2014) / Tanne et al. (2018): phase-field with weak
   interface / heterogeneous toughness; Verhoosel & de Borst (2013).
@@ -400,7 +407,7 @@ def run_delamination(kind="dcb", schedule=None, n_steps=40, amp_max_over_c=1.5,
         c = lef["amp_c"]
         coarse = np.linspace(0, amp_max_over_c * c, n_steps + 1)[1:]
         fine = np.linspace(refine_near[0], refine_near[1], n_fine) * c
-        schedule = np.unique(np.r_[coarse, fine])
+        schedule = np.unique(np.round(np.r_[coarse, fine] / c, 9)) * c     # no near-duplicate steps
     schedule = np.asarray(schedule)
     rec.solver = solver
     rec.tolerances = {"energy": tol_energy, "damage": tol_d, "residual": tol_res}
@@ -456,7 +463,7 @@ def apparent_toughness(curves, kind="dcb", a_span=10.0, a_step=0.25, **build_kw)
         K, a_ = _elastic_stiffness(kind, a0 + k * dxi, kw, full="a")
         Ks.append(K); As.append(a_)
     Ks, As = np.array(Ks), np.array(As)
-    dK = np.gradient(Ks, As)
+    dK = np.gradient(Ks, As, edge_order=2)
     amp = np.asarray(curves["amp"], float)
     Km = np.asarray(curves["force"], float) / np.maximum(amp, 1e-300)
     a_eff = np.interp(-Km, -Ks, As, left=np.nan, right=np.nan)       # Ks decreases with a
