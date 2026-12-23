@@ -166,7 +166,8 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
                        ratio=1.0, patch=None, k=1e-8, grade=1.0, mouth_patch=0.0, grade_x=1.0, x_center=None, precrack="slit", irreversibility="history", GIIc_ratio=None, ft=None,
                        effective_gc=None, equiv="rankine", rho_c=None,
                        protect_width=None, protect_factor=100.0, contact=None, nx=None, assumed_shear=True,
-                       ell=None, window=None, gc_strip=False, row_bias=0.0):
+                       ell=None, window=None, gc_strip=False, row_bias=0.0,
+                       gc_offset_rows=0):
     """Build a phase-field delamination model.
 
     ``dy = h / dy_div``; ``dx`` is ``~aspect*dy`` adjusted so ``a0`` and the
@@ -179,7 +180,8 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
     and ``|y| <= 2 ell``, coarsening geometrically outside, so that a *growing* crack stays resolved
     (``dy_div, aspect, grade, grade_x, nx`` are then ignored; ``grade``/``grade_x`` refine the initial tip only).
     ``effective_gc``: ``"williams"`` (mode I), ``"mode2"`` (mode II), other methods of
-    ``effective_toughness`` or a number ``G_band / G_Ic``; ``gc_strip=True`` includes the broken element row.
+    ``effective_toughness`` or a number ``G_band / G_Ic``; ``gc_strip=True`` includes the broken element row and
+    ``gc_offset_rows=1`` a crack one element row off the band centre (seen in every mixed-mode MMB run with ``band=1``).
     ``row_bias`` (e.g. 0.01) lowers the toughness of the first element row above the interface by that
     fraction.  On a mesh symmetric about y = 0 the coupled Newton solver otherwise stays on a symmetric,
     higher-energy solution that breaks two element rows instead of one.
@@ -251,7 +253,8 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         from .phase_field_effective_toughness import effective_toughness
         if isinstance(effective_gc, str):
             G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc,
-                                         strip=dy if gc_strip else 0.0, model=model.upper())
+                                         strip=dy if gc_strip else 0.0, model=model.upper(),
+                                         offset=gc_offset_rows * dy)
         else:
             G_band = float(effective_gc) * G_Ic
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_band, bulk_factor * G_Ic)

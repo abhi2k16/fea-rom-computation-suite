@@ -169,7 +169,7 @@ def _half_dissipation_at1(G_eff, G_int, G_bulk, ell, b, coef, x_cut, X, x0=0.0, 
     return x, d, E
 
 
-def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2"):
+def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2", offset=0.0):
     """Effective band toughness ``Gc_eff`` (same units as ``G_int``).
 
     ``method``: ``"closed"`` (eq. 42), ``"none"`` (numerical profile, zero history,
@@ -177,7 +177,9 @@ def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=
     field) or ``"mode2"`` (mode II, maximum energy envelope; ``plane`` selects the split).
     ``strip`` (williams, mode2): width of the fully broken strip on one side (mode II: the tensile side),
     which the mesh forces to the node spacing: one element row for linear elements, Delta/2 for
-    quadratic ones (paper).  ``x_cut`` is the cutoff of the 1/|x| history singularity (default
+    quadratic ones (paper).
+    ``offset``: distance of the crack from the band centre, towards the side with the strip (mixed-mode cracks
+    drift by one element row: ``offset = h``).  The two sides then have band widths ``b - offset`` and ``b + offset``.  ``x_cut`` is the cutoff of the 1/|x| history singularity (default
     ``ell/5``, i.e. the element size at h = ell/5).  Returns ``Gc_eff``.
     """
     if model not in ("AT1", "AT2"):
@@ -197,15 +199,19 @@ def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=
     elif method not in ("none", "williams"):
         raise ValueError("method must be closed, none, williams or mode2")
 
+    if offset and method == "closed" or not 0.0 <= offset < b - strip + 1e-12:
+        raise ValueError("offset needs 0 <= offset <= b - strip")
+    sides = (b - offset, b + offset)
+
     def balance(ge):
         if model == "AT1":
             co = (0.0, 0.0) if method == "none" else A2
-            return sum(_half_dissipation_at1(ge, 1.0, gb, ell, b, a, x_cut, X, x0=x0)[2]
-                       for a, x0 in zip(co, (strip, 0.0))) - 1.0
+            return sum(_half_dissipation_at1(ge, 1.0, gb, ell, bs, a, x_cut, X, x0=x0)[2]
+                       for a, x0, bs in zip(co, (strip, 0.0), sides)) - 1.0
         if method != "none":
-            return sum(0.5 * _profile(ge, 1.0, gb, ell, b, nu, method, x_cut, X, coef=a, x0=x0)[2]
-                       for a, x0 in zip(A2, (strip, 0.0))) - 1.0
-        return _profile(ge, 1.0, gb, ell, b, nu, method, x_cut, X)[2] - 1.0
+            return sum(0.5 * _profile(ge, 1.0, gb, ell, bs, nu, method, x_cut, X, coef=a, x0=x0)[2]
+                       for a, x0, bs in zip(A2, (strip, 0.0), sides)) - 1.0
+        return sum(0.5 * _profile(ge, 1.0, gb, ell, bs, nu, method, x_cut, X)[2] for bs in sides) - 1.0
 
     lo, hi = 0.15, 2.0
     f_lo, f_hi = balance(lo), balance(hi)
