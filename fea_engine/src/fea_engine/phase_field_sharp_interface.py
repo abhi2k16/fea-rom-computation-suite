@@ -27,8 +27,8 @@ whose area is ``G_int``, with ``sigma_eff^2 = <s_n>^2 + (sigma_c / tau_c)^2 tau^
 Differences from the paper: the crack normal is fixed to the interface normal (y) instead of being
 optimised, the arms are elastic (no bulk cracking), ``w`` is condensed at the Gauss points, and
 ``(u, phi)`` are solved together by Newton's method instead of a staggered scheme.
-With ``G_IIc`` the toughness follows the
-B-K law with the local mode ratio (not in the paper); otherwise one ``G_int`` serves both modes.
+With ``G_IIc`` the toughness depends
+on the mode ratio (linear or B-K law; not in the paper); otherwise one ``G_int`` serves both modes.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -58,18 +58,29 @@ def bk_toughness(mix, G_Ic, G_IIc, eta=2.0):
     return G_Ic + (G_IIc - G_Ic) * np.clip(mix, 0.0, 1.0) ** eta
 
 
+def mixed_toughness(mix, G_Ic, G_IIc=None, eta=None):
+    """Toughness at ``mix = G_II / G``: linear law ``G_I/G_Ic + G_II/G_IIc = 1`` or, with ``eta``, B-K."""
+    mix = np.clip(np.asarray(mix, float), 0.0, 1.0)
+    if G_IIc is None:
+        return np.full(mix.shape, float(G_Ic))
+    if eta is None:
+        return 1.0 / ((1.0 - mix) / G_Ic + mix / G_IIc)
+    return bk_toughness(mix, G_Ic, G_IIc, eta)
+
+
 class SharpInterfaceFE:
     """Elastic arms joined by a one-element interface layer (plane strain, Quad4).
 
     ``interface``: boolean mask of the interface elements (layer normal = y).
     ``G_arm`` only scales the phase-field equation in the arms.
-    ``G_IIc``, ``eta``: mode-dependent toughness (B-K law with ``G_Ic = G_int``).  The local mode ratio is the
-    share of shear in the work done so far on the opening and sliding of the interface at that point; it is
-    updated until it agrees with the converged step.
-    State: ``U``, ``phi`` (nodes), ``w``, ``mix``, ``Gq`` (interface Gauss points)."""
+    ``G_IIc``: separate mode II toughness (``G_int`` is then ``G_Ic``).  The opening scales with ``G_Ic`` and the
+    sliding with ``G_IIc``, which gives ``G_I/G_Ic + G_II/G_IIc = 1`` exactly, with constant parameters.
+    ``eta`` switches to the B-K law: both scales are multiplied by ``lam = G_BK(mix) / G_linear(mix)``, where
+    ``mix`` is the share of shear in the work done so far at that point, iterated until it agrees with the step.
+    State: ``U``, ``phi`` (nodes), ``w``, ``mix``, ``lam`` (interface Gauss points)."""
 
     def __init__(self, nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm=None, p=1.5,
-                 assumed_shear=True, G_IIc=None, eta=2.0):
+                 assumed_shear=True, G_IIc=None, eta=None):
         if p <= 1:
             raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
         self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none")
@@ -81,7 +92,7 @@ class SharpInterfaceFE:
         self.sc, self.tc = float(sigma_c), float(tau_c)
         self.mu, self.nup = E / (2 * (1 + nu)), nu / (1 - nu)
         self.En = float(fe.C[1, 1])                   # E' of the paper in plane strain: E(1-nu)/((1+nu)(1-2nu))
-        self.GII, self.eta = None if G_IIc is None else float(G_IIc), float(eta)
+        self.GII, self.eta = None if G_IIc is None else float(G_IIc), None if eta is None else float(eta)
         self.layer = np.asarray(interface, bool)
         q = np.arange(fe.ne * fe.ng).reshape(fe.ne, fe.ng)
         self.iq = q[self.layer].ravel()
@@ -102,9 +113,11 @@ class SharpInterfaceFE:
 
     def _set_mix(self, mix):
         self.mix = mix
-        self.Gq = np.full(len(mix), self.G) if self.GII is None else bk_toughness(mix, self.G, self.GII, self.eta)
-        self.c1 = 2 * self.En * self.Gq / (self.ell * self.sc ** 2)
-        self.c2 = 2 * self.mu * self.Gq / (self.ell * self.tc ** 2)
+        two = self.G if self.GII is None else self.GII
+        self.lam = np.ones(len(mix)) if self.GII is None or self.eta is None else \
+            bk_toughness(mix, self.G, two, self.eta) / mixed_toughness(mix, self.G, two)
+        self.c1 = 2 * self.En * self.G * self.lam / (self.ell * self.sc ** 2)
+        self.c2 = 2 * self.mu * two * self.lam / (self.ell * self.tc ** 2)
 
     def _local_work(self, U, w):
         """``(state, work)``: tractions and jumps (per layer thickness) and the accumulated work of each mode."""
@@ -115,8 +128,8 @@ class SharpInterfaceFE:
 
     def _local_mix(self, U, w):
         """Share of shear work; before damage starts, the ratio at which it would start."""
-        st, W = self._local_work(U, w)
-        n2, t2 = (st[0] / self.sc) ** 2, (st[1] / self.tc) ** 2
+        st, W = self._local_work(U, w)                                  # W: up to a common factor
+        n2, t2 = self.G * (st[0] / self.sc) ** 2, (self.GII or self.G) * (st[1] / self.tc) ** 2
         W = np.maximum(W, 0.0)
         tot, q = W.sum(axis=0), n2 + t2
         m0 = np.where(q > 0, t2 / np.where(q > 0, q, 1.0), 0.0)
@@ -140,15 +153,16 @@ class SharpInterfaceFE:
         sn, tau = np.maximum(sb[:, 1], 0.0), sb[:, 2]
         Y1, Y2 = sn ** 2 / (2 * self.En), tau ** 2 / (2 * self.mu)
         z = np.clip(1.0 - ph, 1e-7, None)
-        R = self.Gq / self.ell * z ** (2 * p)
+        R = z ** (2 * p)                          # (s_n / sigma_c)^2 + (tau / tau_c)^2 = xi^2 on loading
+        A1, A2 = (sn / self.sc) ** 2, (tau / self.tc) ** 2
         w = wold.copy()
-        f = c1 * Y1 / (1 + c1 * w) ** 2 + c2 * Y2 / (1 + c2 * w) ** 2 - R
+        f = A1 / (1 + c1 * w) ** 2 + A2 / (1 + c2 * w) ** 2 - R
         load = f > 0
         for _ in range(80):                       # f is convex and decreasing in w: Newton from the left is monotone
-            df = -2 * (c1 ** 2 * Y1 / (1 + c1 * w) ** 3 + c2 ** 2 * Y2 / (1 + c2 * w) ** 3)
+            df = -2 * (c1 * A1 / (1 + c1 * w) ** 3 + c2 * A2 / (1 + c2 * w) ** 3)
             dw = np.where(load, -f / np.where(load, df, 1.0), 0.0)
             w = w + dw
-            f = c1 * Y1 / (1 + c1 * w) ** 2 + c2 * Y2 / (1 + c2 * w) ** 2 - R
+            f = A1 / (1 + c1 * w) ** 2 + A2 / (1 + c2 * w) ** 2 - R
             if np.all(np.abs(dw) <= 1e-13 * (1 + w)):
                 break
         g1, g2 = 1 / (1 + c1 * w), 1 / (1 + c2 * w)
@@ -159,9 +173,9 @@ class SharpInterfaceFE:
             return w, ds, src, en
         on = (sb[:, 1] > 0).astype(float)
         dsn, dta = on[:, None] * C[1], np.broadcast_to(C[2], eps.shape)
-        dF = (c1 * g1 ** 2 * sn / self.En)[:, None] * dsn + (c2 * g2 ** 2 * tau / self.mu)[:, None] * dta
-        Fw = -2 * (c1 ** 2 * Y1 * g1 ** 3 + c2 ** 2 * Y2 * g2 ** 3)
-        Fp = 2 * p * self.Gq / self.ell * z ** (2 * p - 1)
+        dF = 2 * (g1 ** 2 * sn / self.sc ** 2)[:, None] * dsn + 2 * (g2 ** 2 * tau / self.tc ** 2)[:, None] * dta
+        Fw = -2 * (c1 * A1 * g1 ** 3 + c2 * A2 * g2 ** 3)
+        Fp = 2 * p * z ** (2 * p - 1)
         inv = np.where(load, -1.0 / np.where(load, Fw, 1.0), 0.0)
         we, wp = inv[:, None] * dF, inv * Fp
         sw = np.stack([-c1 * g1 ** 2 * self.nup * sn, -c1 * g1 ** 2 * sn, -c2 * g2 ** 2 * tau], axis=1)
@@ -266,11 +280,15 @@ class SharpInterfaceFE:
             U = Un
         return U
 
-    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True, mix_tol=0.01, max_mix=12):
-        """One load step, see :meth:`_step`.  With a mode-dependent toughness the step is repeated with the
-        updated local mode ratio until ``Gq`` changes by less than ``mix_tol`` (relative) at the active points."""
-        if self.GII is None:
-            return self._step(pdofs, pvals, tol, max_iter, max_damped, commit)
+    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True, mix_tol=0.002, max_mix=12):
+        """One load step, see :meth:`_step`.  With the B-K law the step is repeated with the
+        updated local mode ratio until ``lam`` changes by less than ``mix_tol`` (relative) at the active points."""
+        if self.GII is None or self.eta is None:
+            info = self._step(pdofs, pvals, tol, max_iter, max_damped, commit)
+            if info["converged"] and commit:
+                self._last, self._work = self._local_work(info["U"], info["w"])
+                self.mix = self._local_mix(info["U"], info["w"])
+            return info
         start = self.mix.copy()
         U0, p0 = self.U, self.phi
         its = damped = 0
@@ -282,12 +300,12 @@ class SharpInterfaceFE:
             if not info["converged"]:
                 break
             new = self._local_mix(info["U"], info["w"])
-            old = self.Gq.copy()
+            old = self.lam.copy()
             hit = info["w"] > 0
             # start the repeat from the converged state, which is close
             self.U, self.phi = info["U"], info["phi"]
             self._set_mix(new if k < 3 else 0.5 * (new + self.mix))
-            err = np.abs(self.Gq - old)[hit] / old[hit] if hit.any() else np.zeros(1)
+            err = np.abs(self.lam - old)[hit] / old[hit] if hit.any() else np.zeros(1)
             if err.max() <= mix_tol:
                 ok = True
                 break
@@ -387,7 +405,7 @@ def _contact_on(fe, faces, a, E, h):
 
 def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),
                              E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0, precrack_phi=True,
-                             G_IIc=None, eta=2.0):
+                             G_IIc=None, eta=None):
     """``(model, fixed, load, pattern, info)`` for a DCB, ENF or displacement-ratio MMB specimen.
 
     Same geometry and loading as ``phase_field_delamination.build_delamination`` (point loads; ``L`` is the
@@ -406,11 +424,11 @@ def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_o
 
 
 def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0), E=135.0, nu=0.0,
-                     G_int=2.8e-4, ratio=1.0, spacing=0.4, G_IIc=None, eta=2.0, **_):
+                     G_int=2.8e-4, ratio=1.0, spacing=0.4, G_IIc=None, eta=None, **_):
     """Elastic stiffness against crack length on the same mesh: ``a, K, dK`` plus ``amp_c, force_c`` at ``a0``.
 
     ``mix`` is G_II/G for each ``a`` (superposition of the pure DCB and ENF stiffness for the MMB) and ``Gc``
-    the toughness at that mode ratio (B-K law if ``G_IIc`` is given)."""
+    the toughness at that mode ratio (:func:`mixed_toughness`)."""
     base = dict(L=L, h=h, a0=a0, ell=ell, ell_over_h=ell_over_h, window=window, E=E, nu=nu, G_int=G_int, spacing=spacing)
     _, _, _, xs, t, _ = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
     n = max(1, int(round(spacing / t)))
@@ -446,7 +464,7 @@ def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5,
         GI = -0.5 * (2 * PI / I["K"]) ** 2 * I["dK"]
         GII = -0.5 * (PII / II["K"]) ** 2 * II["dK"]
         mix = GII / (GI + GII)
-    Gc = np.full(len(a), G_int) if G_IIc is None else bk_toughness(mix, G_int, G_IIc, eta)
+    Gc = mixed_toughness(mix, G_int, G_IIc, eta)
     amp = float(np.sqrt(-2 * np.interp(a0, a, Gc) / c.deriv()(a0)))
     return {"a": a, "K": K, "dK": dK, "mix": mix, "Gc": Gc, "amp_c": amp, "force_c": float(c(a0)) * amp}
 
