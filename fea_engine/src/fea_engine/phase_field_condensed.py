@@ -147,11 +147,12 @@ class CondensedSolver:
         """Nodes at a bound of 0 <= phi <= 1 whose residual pushes them against it (converged by definition)."""
         return ((ph <= 0.0) & (r > 0)) | ((ph >= 1.0) & (r < 0))
 
-    def _newton(self, u, ph, amp, tol, max_iter):
-        m = self.m
+    def _newton(self, u, ph, amp, tol, max_iter, visc=0.0):
+        m, ph0, V = self.m, ph.copy(), visc * self.m._visc[self.Q]
         u = self._solve_u(u, ph, amp)
         for it in range(max_iter + 1):
             f, r, out, Kc = self._eval(u, ph, amp)
+            r = r + V * (ph - ph0)
             act = self._held(ph, r)
             r = np.where(act, 0.0, r)
             ps = max(np.abs(self.Sp @ ph).max(), 1e-6)
@@ -164,7 +165,7 @@ class CondensedSolver:
             up = sp.csr_matrix(((out[5] * m.wq[:, None]).ravel(), (i, q)), shape=(k, n))
             pu = sp.csr_matrix(((out[6] * m.wq[:, None]).ravel(), (q, i)), shape=(n, k))
             Kup, Kpu = (self.BR.T @ up @ self.NQ).toarray(), -(self.NQ.T @ pu @ self.BR).toarray()
-            Kpp = self.Sp - (self.NQ.T @ sp.diags(out[7] * m.wq) @ self.NQ).toarray()
+            Kpp = self.Sp - (self.NQ.T @ sp.diags(out[7] * m.wq) @ self.NQ).toarray() + np.diag(V)
             F = lu_factor(self._Kuu(out, Kc))
             X, y = lu_solve(F, Kup), lu_solve(F, -f)
             fr = ~act
@@ -175,7 +176,7 @@ class CondensedSolver:
             for _ in range(8):
                 pn = np.clip(ph + al * dp, 0.0, 1.0)
                 un = self._solve_u(u + al * du, pn, amp)
-                rv = self._eval(un, pn, amp, False)[1]
+                rv = self._eval(un, pn, amp, False)[1] + V * (pn - ph0)
                 rn = np.linalg.norm(np.where(self._held(pn, rv), 0.0, rv)) / ps
                 if best is None or rn < best[0]:
                     best = (rn, un, pn)
@@ -183,22 +184,47 @@ class CondensedSolver:
                     break
                 al *= 0.5
             if best[0] > 0.999 * r0:
-                break                                                   # stagnation: the caller cuts the step
+                break                                                   # stagnation, see _advance
             u, ph = best[1], best[2]
         return False, u, ph, it, None
 
+    def _advance(self, u, ph, amp, tol, max_iter, max_damped=150):
+        """Newton; if it stagnates (the crack jumps), follow the damped phase-field equation from the start of
+        the step and lower the damping until the undamped Newton converges.  The result has no damping."""
+        ok, u1, p1, its, out = self._newton(u, ph, amp, tol, max_iter)
+        if ok:
+            return ok, u1, p1, its, 0, out
+        ua, pa, v = u, ph, 10.0
+        for n in range(1, max_damped + 1):
+            good, ub, pb, k, _o = self._newton(ua, pa, amp, 100 * tol, 15, visc=v)
+            its += k
+            if not good:
+                v *= 4.0
+                if v > 1e6:
+                    break
+                continue
+            moved = np.abs(pb - pa).max()
+            ua, pa, v = ub, pb, 0.4 * v
+            if moved < 0.02 or v < 0.05:
+                ok, u1, p1, k, out = self._newton(ua, pa, amp, tol, max_iter)
+                its += k
+                if ok:
+                    return True, u1, p1, its, n, out
+                v = max(v, 0.05)
+        return False, u, ph, its, n, None
+
     # ------------------------------------------------------------------ one step
     def step(self, amp, tol=1e-7, max_iter=60, mix_tol=0.002, max_mix=12):
-        """Advance to ``amp``.  Returns ``converged, iterations, load, elastic`` (``load`` is work-conjugate to
+        """Advance to ``amp``.  Returns ``converged, iterations, damped, load, elastic`` (``load`` is work-conjugate to
         ``amp``).  An unconverged step leaves the model unchanged."""
         m = self.m
         old, start = getattr(m, "delta", 0.0), m.mix.copy()
         if not self.prescribed:
             m.delta = float(amp)
-        u, ph, its, bk = m.U[self.R].copy(), m.phi[self.Q].copy(), 0, m.GII is not None and m.eta is not None
+        u, ph, its, damped, bk = m.U[self.R].copy(), m.phi[self.Q].copy(), 0, 0, m.GII is not None and m.eta is not None
         for k in range(max_mix if bk else 1):
-            ok, u, ph, it, out = self._newton(u, ph, amp, tol, max_iter)
-            its += it
+            ok, u, ph, it, n, out = self._advance(u, ph, amp, tol, max_iter)
+            its, damped = its + it, damped + n
             if not ok:
                 break
             U = np.zeros(2 * m.nn)
@@ -218,7 +244,7 @@ class CondensedSolver:
         if not ok:
             m.delta = old
             m._set_mix(start)
-            return {"converged": False, "iterations": its, "damped": 0, "reason": "no convergence"}
+            return {"converged": False, "iterations": its, "damped": damped, "reason": "no convergence"}
         m._last, m._work = m._local_work(U, out[0])
         if not bk:
             m.mix = m._local_mix(U, out[0])
@@ -230,4 +256,4 @@ class CondensedSolver:
         p[self.cp.I] = self.cp.recover(ph)
         m.U, m.phi, m.w = U, p, out[0]
         load = float(self.gu @ u + amp * self.kdd) if self.prescribed else float(m.load_value())
-        return {"converged": True, "iterations": its, "damped": 0, "load": load, "elastic": lin + float(np.sum(out[3] * m.wq))}
+        return {"converged": True, "iterations": its, "damped": damped, "load": load, "elastic": lin + float(np.sum(out[3] * m.wq))}
