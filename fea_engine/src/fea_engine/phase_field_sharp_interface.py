@@ -82,8 +82,6 @@ class SharpInterfaceFE:
         self.mu, self.nup = E / (2 * (1 + nu)), nu / (1 - nu)
         self.En = float(fe.C[1, 1])                   # E' of the paper in plane strain: E(1-nu)/((1+nu)(1-2nu))
         self.GII, self.eta = None if G_IIc is None else float(G_IIc), float(eta)
-        self._work = np.zeros((2, len(self.iq)))                         # normal / shear work (relative units)
-        self._last = np.zeros((4, len(self.iq)))                         # traction and jump of the last step
         self.layer = np.asarray(interface, bool)
         q = np.arange(fe.ne * fe.ng).reshape(fe.ne, fe.ng)
         self.iq = q[self.layer].ravel()
@@ -97,6 +95,8 @@ class SharpInterfaceFE:
         self.Kp = sp.coo_matrix((Ke.ravel(), (fe._Id, fe._Jd)), shape=(self.nn,) * 2).tocsr()
         self.U, self.phi, self.w = np.zeros(2 * self.nn), np.zeros(self.nn), np.zeros(len(self.iq))
         self._set_mix(np.zeros(len(self.iq)))
+        self._work = np.zeros((2, len(self.iq)))                         # normal / shear work (relative units)
+        self._last = np.zeros((4, len(self.iq)))                         # traction and jump of the last step
         self._pf = np.arange(self.nn)                                    # free phase-field nodes
         self._visc = np.bincount(fe.elems.ravel(), np.repeat(fe.detw.sum(axis=1) / fe.npe, fe.npe), self.nn) / ell
 
