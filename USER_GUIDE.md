@@ -1376,7 +1376,20 @@ print(np.c_[c["amp"], c["front"], c["G_ratio"]].round(3)[-3:])
 
 - The remaining excess comes from the element size, not from `ell`: for the DCB it is about 5% at 0.066 mm, 3% at 0.044 mm and 2% at 0.033 mm.
 - `sigma_c` and `tau_c` set the length of the cohesive zone. Between 60 and 200 MPa the DCB toughness hardly changes (1.04 to 1.05), but the peak load does (0.90 to 0.97 of LEFM).
-- Limits: the crack stays on the interface, the arms are elastic, one `G_int` serves both modes, and contact is frictionless.
+- Limits: the crack stays on the interface, the arms are elastic, and contact is frictionless.
+
+**Different toughness in mode I and mode II.** Pass `G_int` as `G_Ic` and add `G_IIc`. Without `eta` the interface follows the linear law
+`G_I/G_Ic + G_II/G_IIc = 1`; with `eta` it follows Benzeggagh-Kenane (B-K). The mode ratio is found at each point from the work done in opening and sliding.
+Compute the energy your material needs with `mixed_toughness(mix, G_Ic, G_IIc, eta)`.
+
+| MMB, `G_Ic` = 0.28, `G_IIc` = 0.79 N/mm, `ell = 0.33` mm | `G_II/G` 0.21-0.29 | 0.52-0.62 | 0.82-0.86 |
+|---|---|---|---|
+| Linear law: toughness from the load curve / expected | 1.04 | 1.02 | 1.01 |
+| B-K, `eta = 2`: toughness from the load curve / expected | 1.06 | 1.04 | 0.99 |
+
+- Prefer the linear law unless you have a measured `eta`: its parameters are constant, so it is faster and more robust. For this material the two laws differ by at most about 7%.
+- With `G_IIc / G_Ic = 5` the linear law gave 1.02 (`G_II/G` about 0.55). The B-K run became too slow to reach steady growth.
+- This extension is not in the paper.
 
 ### Limits of the AT1/AT2 band model
 

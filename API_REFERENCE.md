@@ -1113,9 +1113,9 @@ Band toughness that makes a diffuse crack on a weak interface dissipate the inte
 Sharp-diffusive phase-field model of a weak interface (Omega^2 / p-model after Qin & Feng 2026): stiffness loss in one element layer, fracture energy in a phase field that does not soften the arms. How to use it: [User Guide](USER_GUIDE.md#s-17c).
 
 - **`run_sharp_delamination(kind, amps, front=0.9, tol, max_cutbacks, callback, **kw)`** returns `(curves, model, table)` for `"dcb"`, `"enf"` or `"mmb"`; `curves` has `amp`, `force` (relative to LEFM), `front`, `a_eff`, `G_ratio`, `work`, `elastic`, `iterations`, `damped`, `failed`.
-- **`build_sharp_delamination(kind, L, h, a0, ell, ell_over_h, window, E, nu, G_int, sigma_c, tau_c, G_arm, p=1.5, ratio, precrack_phi=True)`** returns `(model, fixed, load, pattern, info)`. **`sharp_lefm_table(kind, ...)`** returns `a`, `K`, `dK`, `amp_c`, `force_c` on the same mesh.
-- **`SharpInterfaceFE(nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm, p, assumed_shear)`**: `step(pdofs, pvals, tol, max_iter, max_damped, commit)`, `set_crack(nodes)`, `jump(height)`; state `U`, `phi`, `w`. The interface normal is y.
-- **`cohesive_law(phi, sigma_c, G, p)`** returns the exact `(jump, traction)`.
+- **`build_sharp_delamination(kind, L, h, a0, ell, ell_over_h, window, E, nu, G_int, sigma_c, tau_c, G_arm, p=1.5, ratio, precrack_phi=True, G_IIc=None, eta=None)`** returns `(model, fixed, load, pattern, info)`. **`sharp_lefm_table(kind, ...)`** returns `a`, `K`, `dK`, `mix` (`G_II/G`), `Gc`, `amp_c`, `force_c` on the same mesh.
+- **`SharpInterfaceFE(nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm, p, assumed_shear, G_IIc, eta)`**: `step(pdofs, pvals, tol, max_iter, max_damped, commit)`, `set_crack(nodes)`, `jump(height)`; state `U`, `phi`, `w`, `mix`. The interface normal is y.
+- **`cohesive_law(phi, sigma_c, G, p)`** returns the exact `(jump, traction)`. **`mixed_toughness(mix, G_Ic, G_IIc, eta)`**: linear law, or B-K with `eta`; **`bk_toughness(mix, G_Ic, G_IIc, eta)`**.
 
 <a id="mod-grading-py"></a>
 
