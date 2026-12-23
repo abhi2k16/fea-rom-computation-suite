@@ -5,7 +5,8 @@ run_validation.py -- worked example: delamination tests against experiments.
 
 Predicts DCB, ENF and lever-loaded MMB tests on two composites with the sharp-interface phase-field model:
 
-  python run_validation.py peek            AS4/PEEK: five peak loads, published inputs, nothing fitted  (~2 min)
+  python run_validation.py peek            AS4/PEEK: five peak loads, with the effect of the lever weight,
+                                           stiffness and softening law                             (~3 min)
   python run_validation.py carbon          carbon/epoxy: full load curves; a rising mode I toughness is
                                            fitted to the DCB crack-growth data only, then ENF and MMB are
                                            predicted                                              (~10 min)
@@ -22,18 +23,35 @@ from pathlib import Path
 import numpy as np
 
 from fea_engine.phase_field_specimens import DelaminationSpecimen, RCurve, beam_onset, dcb_toughness
-from materials import AS4_PEEK, AS4_PEEK_TESTS, CARBON_EPOXY, CARBON_EPOXY_TESTS, DCB_GEOMETRY, read_curve
+from materials import (AS4_PEEK, AS4_PEEK_E11_LAB, AS4_PEEK_TESTS, CARBON_EPOXY, CARBON_EPOXY_TESTS, DCB_GEOMETRY, LEVER_WEIGHT,
+                       lever_centre_of_gravity, read_curve)
 
 HERE = Path(__file__).parent
 
 
+PEEK_VARIANTS = {                                         # lever, lab stiffness, lever weight, B-K exponent, softening exponent p
+    "published inputs, no lever weight": ("c_test", False, False, None, 1.5),
+    "with lever weight": ("c_test", False, True, None, 1.5),
+    "with lever weight and lab E11": ("c_test", True, True, None, 1.5),
+    "same, B-K law": ("c_test", True, True, 2.284, 1.5),
+    "NASA lever length, no weight": ("c_model", False, False, None, 1.5),
+    "near-linear softening (chosen afterwards)": ("c_test", True, True, None, 1.1),
+}
+MAIN, AFTER = "with lever weight and lab E11", "near-linear softening (chosen afterwards)"
+
+
 def peek_case(job):
-    name, lever, eta = job
+    name, variant = job
+    lever, lab, weight, eta, p = PEEK_VARIANTS[variant]
     t = AS4_PEEK_TESTS[name]
-    c = t.get("c_" + lever)
-    right = 10.0 if t["kind"] == "dcb" else min(10.0, AS4_PEEK["half_span"] - t["a0"] - 0.5)
-    s = DelaminationSpecimen(t["kind"], AS4_PEEK, t["a0"], c=c, eta=eta, window=(1.5, right))
-    onset, mix = beam_onset(t["kind"], AS4_PEEK, t["a0"], c, eta)
+    mat = dict(AS4_PEEK, E11=AS4_PEEK_E11_LAB) if lab else AS4_PEEK
+    kind, c = t["kind"], t.get(lever)
+    if name == "ENF" and weight:
+        kind, c = "mmb", 0.0                                # run on the MMB apparatus
+    lw = (LEVER_WEIGHT, lever_centre_of_gravity(c)) if weight and kind == "mmb" else None
+    right = 10.0 if kind == "dcb" else min(10.0, mat["half_span"] - t["a0"] - 0.5)
+    s = DelaminationSpecimen(kind, mat, t["a0"], c=c, eta=eta, window=(1.5, right), lever_weight=lw, p=p)
+    onset, mix = beam_onset(kind, mat, t["a0"], c, eta, lever_weight=lw)
     d0 = onset / s.elastic_stiffness()
     r = s.run(d0 * np.r_[0.4, 0.6, 0.7, np.arange(0.78, 1.2, 0.03), np.arange(1.22, 1.6, 0.05)], stop_drop=0.97)
     return job, r, onset, mix
@@ -58,29 +76,33 @@ def write(path, rows):
 
 
 def peek(pool, plt):
-    jobs = [(n, lever, eta) for n, t in AS4_PEEK_TESTS.items() for lever, eta in ((("test", None), ("test", 2.284), ("model", None))
-                                                                                  if t["kind"] == "mmb" else (("test", None),))]
-    res = {j: (r, on, mix) for j, r, on, mix in pool.map(peek_case, jobs)}
-    rows, fig, ax = [], *plt.subplots(1, 2, figsize=(12, 4.6))
+    res = {}
+    for job, r, onset, mix in pool.map(peek_case, [(n, v) for n in AS4_PEEK_TESTS for v in PEEK_VARIANTS]):
+        res[job] = (r, onset, mix)
+
+    def err(n, v):
+        return 100 * (res[n, v][0]["P"].max() / AS4_PEEK_TESTS[n]["Pmax"] - 1)
+    rows, fig, ax = [], *plt.subplots(1, 2, figsize=(13, 4.8))
     for (n, t), col in zip(AS4_PEEK_TESTS.items(), plt.cm.viridis(np.linspace(0, 0.85, 5))):
-        err = lambda p: round(100 * (p / t["Pmax"] - 1), 1)
-        get = lambda *v: next(res[k][0]["P"].max() for k in [(n,) + v, (n, "test", None)] if k in res)
-        r = res[n, "test", None]
-        rows.append({"test": n, "measured_N": t["Pmax"], "model_N": round(get("test", None), 1), "model_err_%": err(get("test", None)),
-                     "BK_err_%": err(get("test", 2.284)), "NASA_lever_err_%": err(get("model", None)), "NASA_model_err_%": err(t["nasa"]),
-                     "beam_onset_N": round(r[1], 1)})
-        ax[0].plot(r[0]["delta"], r[0]["P"], color=col, label=n)
+        r, onset, _ = res[n, MAIN]
+        rows.append(dict({"test": n, "measured_N": t["Pmax"], "beam_onset_N": round(onset, 1)},
+                         **{v + " err_%": round(err(n, v), 1) for v in PEEK_VARIANTS}, **{"NASA_2002 err_%": round(100 * (t["nasa"] / t["Pmax"] - 1), 1)}))
+        ax[0].plot(r["delta"], r["P"], color=col, label=n)
         ax[0].axhline(t["Pmax"], color=col, ls=":", lw=1)
+    rows.append(dict({"test": "mean absolute error", "measured_N": "", "beam_onset_N": ""},
+                     **{k: round(float(np.mean([abs(r[k]) for r in rows])), 1) for k in rows[0] if k.endswith("%")}))
     write(HERE / "as4_peek_results.csv", rows)
     x = np.arange(5)
     ax[0].set(xlabel="load-point displacement (mm)", ylabel="load (N)", title="AS4/PEEK: prediction (solid), measured peak (dotted)")
     ax[0].legend()
-    ax[1].bar(x - 0.2, [r["model_err_%"] for r in rows], 0.38, label="this model, test lever", color="#2a788e")
-    ax[1].bar(x + 0.2, [r["NASA_model_err_%"] for r in rows], 0.38, label="NASA cohesive model (2002)", color="#bbbbbb")
+    for k, (v, lab, col) in enumerate(((MAIN, "this model, published inputs", "#2a788e"), (AFTER, "same, near-linear softening\n(chosen after seeing the data)", "#9fd3c7"),
+                                       (None, "NASA cohesive model (2002)", "#bbbbbb"))):
+        e = [err(n, v) if v else 100 * (t["nasa"] / t["Pmax"] - 1) for n, t in AS4_PEEK_TESTS.items()]
+        ax[1].bar(x + 0.27 * (k - 1), e, 0.26, label=lab, color=col)
     ax[1].axhline(0, color="k", lw=0.8)
     ax[1].set_xticks(x, list(AS4_PEEK_TESTS))
     ax[1].set(ylabel="error in peak load (%)", title="Error against the measured peak load")
-    ax[1].legend()
+    ax[1].legend(fontsize=8.5, loc="lower right")
     fig.tight_layout()
     fig.savefig(HERE / "as4_peek_validation.png", dpi=130)
 

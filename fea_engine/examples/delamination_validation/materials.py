@@ -12,6 +12,17 @@ DATA = Path(__file__).parent / "data"
 # model, which leaves out the lever weight.
 AS4_PEEK = dict(E11=122700.0, E33=10100.0, G13=5500.0, nu12=0.25, nu13=0.25, nu23=0.45, G_Ic=0.969, G_IIc=1.719, sigma_c=80.0,
                 tau_c=100.0, width=25.4, arm_thickness=1.56, length=102.0, half_span=51.0)
+# From the laboratory that ran the tests: Reeder (1992) NASA TM 104210.  E11 measured in bending (18.7 Msi, Table 1);
+# lever weight 1.85 lb with its centre of gravity at 0.38 in + 0.24 c beyond mid-span (Appendix A).  The ENF test was
+# run on the same apparatus with c = 0.
+AS4_PEEK_E11_LAB = 128900.0
+LEVER_WEIGHT = 8.23
+
+
+def lever_centre_of_gravity(c):
+    return 25.4 * 0.38 + 0.24 * c
+
+
 AS4_PEEK_TESTS = {
     "DCB": dict(kind="dcb", a0=32.9, Pmax=147.11, nasa=153.27),
     "MMB 20%": dict(kind="mmb", a0=33.7, Pmax=108.09, nasa=86.95, c_test=97.4, c_model=109.4),

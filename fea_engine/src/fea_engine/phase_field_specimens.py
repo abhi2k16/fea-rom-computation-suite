@@ -121,10 +121,12 @@ class DelaminationSpecimen:
     growth such as :class:`RCurve`.  ``eta`` selects the B-K mixed-mode law (default: linear).
     ``window = (left, right)``: extent of the fine mesh around the initial tip; ``crack``: slit length if it
     differs from ``a0`` (elastic studies).  ``lever_weight = (weight, c_g)`` (MMB): weight of the lever and distance of
-    its centre of gravity beyond mid-span; displacements are then counted from the state loaded by the weight alone."""
+    its centre of gravity beyond mid-span; displacements are then counted from the state loaded by the weight alone.
+    ``p``: shape of the softening law (> 1).  1.5 has a long tail; values near 1 are close to linear softening and give
+    higher peak loads for the same strength and toughness."""
 
     def __init__(self, kind, mat, a0, c=None, ell=0.33, ell_over_h=5, window=(1.5, 10.0), eta=None, crack=None,
-                 lever_weight=None):
+                 lever_weight=None, p=1.5):
         if kind not in ("dcb", "enf", "mmb"):
             raise ValueError("kind must be 'dcb', 'enf' or 'mmb'")
         if kind == "mmb" and c is None:
@@ -138,7 +140,7 @@ class DelaminationSpecimen:
         ref = [float(np.max(g(np.array([0.0, 1e9])))) for g in G]
         C = orthotropic_plane_strain(*(mat[k] for k in ("E11", "E33", "G13", "nu12", "nu13", "nu23")))
         self.m = m = SharpInterfaceFE(nodes, el, layer, mat["E33"], 0.0, ref[0], mat["sigma_c"], mat["tau_c"], ell,
-                                      G_IIc=ref[1], eta=eta, C=C)
+                                      p=p, G_IIc=ref[1], eta=eta, C=C)
         self.xq, self.h_el = m.N @ nodes[:, 0], t
         m.set_toughness(*(g(self.xq - a0) for g in G))
         m.set_crack(np.r_[faces[0], faces[1]])
