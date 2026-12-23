@@ -1266,6 +1266,83 @@ Runnable examples: `fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.p
 
 ---
 
+<a id="s-17c"></a>
+## 🪓 Phase-field delamination: DCB, ENF and MMB
+
+`fea_engine.phase_field_delamination` grows a crack along a weak interface between two tougher arms and compares the load with
+linear elastic fracture mechanics (LEFM). The reference uses the elastic stiffness of the same mesh family with a sharp slit. Units below are mm and kN.
+
+### A mode I run (DCB)
+
+Checked output, about 90 s on one CPU core:
+
+```python
+import numpy as np
+from fea_engine.phase_field_delamination import run_delamination, apparent_toughness
+
+case = dict(a0=15.0, L=30.0, h=1.5, G_Ic=2.8e-4, model="AT1", split="amor",
+            ell=0.22, ell_over_dy=5, window=(1.5, 6.0),      # element size ell/5 where the crack grows
+            band=1, bulk_factor=10,                          # interface: |y| <= ell, arms 10x tougher
+            effective_gc="williams", gc_strip=True,          # mode I band correction ("mode2" for ENF)
+            row_bias=0.01, irreversibility="bound")
+rec, curves, m = run_delamination("dcb", n_steps=16, amp_max_over_c=1.6, n_fine=9, refine_near=(0.8, 1.2),
+                                  solver="monolithic", tol_res=1e-6, **case)
+r = rec.results
+print(r["failed"], r["peak_force_over_lefm"], r["peak_amp_over_lefm"], r["final_crack_length"])
+g = apparent_toughness(curves, "dcb", a_span=5.5, a_step=0.5, **case)["G_ratio"]
+print(np.round(np.c_[curves["amp"]/r["lefm"]["amp_c"],g],3)[-6:])
+# failed, peak load / LEFM, amplitude at the peak / LEFM, final crack front (mm)
+# False 0.854 0.900 18.9
+# amplitude / LEFM and realised toughness / G_Ic (from the load curve)
+# 1.2 -> 0.788   1.3 -> 0.796   1.4 -> 0.804   1.5 -> 0.819   1.6 -> 0.816
+```
+
+The peak depends on the load steps: 4% steps instead of 10% give 0.88 at 1.00. For an ENF, use `kind="enf"`, `a0=37`, `L=50` (half span) and
+`effective_gc="mode2"`, and drop `L=30`. Keep `a0` above about 0.69 `L`: below that the crack growth is unstable under displacement control.
+
+### Choosing the settings
+
+| Setting | Use | Why |
+|---|---|---|
+| `ell` | as small as you can afford; see the table below | the diffuse crack softens the inner faces of the arms, so they act too thin |
+| `ell_over_dy` | 5 (element size `ell/5`) | coarser meshes raise the dissipated energy |
+| `window=(left, right)` | cover the whole expected growth, in mm from the tip | `grade`/`grade_x` refine only the initial tip; growth on them is not resolved |
+| `band` | 1 | with `band=3` the ENF crack left the interface and cut the arm; Fear & Harvey (2026) report this for `2*band` of about 2.5 and above |
+| `bulk_factor` | 10; 50 for the MMB | with 10 and `ell=0.5` the MMB arm broke in bending |
+| `effective_gc` | `"williams"` for mode I, `"mode2"` for mode II, with `gc_strip=True` | without it a DCB dissipates 1.45 to 1.65 times `G_Ic` |
+| `model` | `"AT1"`, or `"AT2"` | AT1 is about 0.02 closer to LEFM at the same cost and is elastic before growth |
+| `split` | `"amor"` | the corrections are derived for it |
+| `solver` | `"monolithic"` with `irreversibility="bound"` | far faster than `"bfgs"` or `"staggered"` once the crack grows |
+| `row_bias` | 0.01 | otherwise the Newton solver can settle on a higher-energy crack two elements wide |
+| `patch`, `mouth_patch` | 0 (default) | a wide rigid patch clamps the rotation and changes the specimen |
+| `contact` | default (on for ENF/MMB) | without it the arms pass through each other |
+| `GIIc_ratio` | leave unset, unless the material's `G_IIc` really differs | it can hide an `ell` that is too large; staggered solver only |
+
+### How small must `ell` be?
+
+Measured with arm thickness `h = 1.5` mm and the settings above. The energy dissipated per mm of crack was 0.97 to 1.03 times `G_Ic` in every DCB and ENF run
+where it could be measured. The load curve converges much more slowly:
+
+| `ell` (mm) | `h / ell` | DCB, AT1 / AT2 | ENF, AT1 / AT2 |
+|---|---|---|---|
+| 0.33 | 4.5 | 0.72 / 0.70 | 0.63 / 0.61 |
+| 0.22 | 6.8 | 0.80 / 0.78 | 0.72 / 0.70 |
+| 0.15 | 10 | 0.85 / 0.83 | 0.78 / 0.76 |
+| 0.10 | 15 | 0.89 / 0.87 | not run / 0.82 |
+
+Values are the toughness inferred from the load curve, divided by `G_Ic`. ENF values rest on one to three growth steps each.
+
+> [!WARNING]
+> These load curves are not converged. The trend is consistent with LEFM as `ell` goes to 0, but that limit has not been shown.
+> For accurate delamination loads on a known path, use the cohesive models in `delamination.py` or the LEFM reference itself.
+
+### Limits
+
+- The band corrections are for a single pure mode. For an MMB you can pass a number (`effective_gc=0.65`), but there is no derived mixed-mode value yet; an averaged value gave 1.08 times `G_Ic` in one run.
+- The AT1 correction is derived in this package, not taken from a paper. The AT2 mode II correction reproduces Table 7 of Fear & Harvey (2026) within 1.6% at a toughness ratio of 10 and 4.5% at 3.
+- `equiv="mises"` with `rho_c` is implemented but not calibrated for mode II.
+- `kind="mmb"` prescribes a displacement ratio. It is not the lever-loaded test of ASTM D6671.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
