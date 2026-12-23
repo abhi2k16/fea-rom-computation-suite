@@ -64,12 +64,12 @@ class SharpInterfaceFE:
     ``interface``: boolean mask of the interface elements (layer normal = y).
     ``G_arm`` only scales the phase-field equation in the arms.
     ``G_IIc``, ``eta``: mode-dependent toughness (B-K law with ``G_Ic = G_int``).  The local mode ratio is the
-    share of shear work, ``t^2 / (n^2 + t^2)`` with ``n = <s_n>/sigma_c``, ``t = tau/tau_c``; it is updated until it
-    agrees with the converged step and frozen once ``phi`` exceeds ``mix_freeze`` at a point.
+    share of shear in the work done so far on the opening and sliding of the interface at that point; it is
+    updated until it agrees with the converged step.
     State: ``U``, ``phi`` (nodes), ``w``, ``mix``, ``Gq`` (interface Gauss points)."""
 
     def __init__(self, nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm=None, p=1.5,
-                 assumed_shear=True, G_IIc=None, eta=2.0, mix_freeze=0.9):
+                 assumed_shear=True, G_IIc=None, eta=2.0):
         if p <= 1:
             raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
         self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none")
@@ -81,7 +81,9 @@ class SharpInterfaceFE:
         self.sc, self.tc = float(sigma_c), float(tau_c)
         self.mu, self.nup = E / (2 * (1 + nu)), nu / (1 - nu)
         self.En = float(fe.C[1, 1])                   # E' of the paper in plane strain: E(1-nu)/((1+nu)(1-2nu))
-        self.GII, self.eta, self.mix_freeze = None if G_IIc is None else float(G_IIc), float(eta), float(mix_freeze)
+        self.GII, self.eta = None if G_IIc is None else float(G_IIc), float(eta)
+        self._work = np.zeros((2, len(self.iq)))                         # normal / shear work (relative units)
+        self._last = np.zeros((4, len(self.iq)))                         # traction and jump of the last step
         self.layer = np.asarray(interface, bool)
         q = np.arange(fe.ne * fe.ng).reshape(fe.ne, fe.ng)
         self.iq = q[self.layer].ravel()
@@ -104,13 +106,21 @@ class SharpInterfaceFE:
         self.c1 = 2 * self.En * self.Gq / (self.ell * self.sc ** 2)
         self.c2 = 2 * self.mu * self.Gq / (self.ell * self.tc ** 2)
 
-    def _local_mix(self, U, w):
-        """Share of shear work at the interface points (current stress state)."""
+    def _local_work(self, U, w):
+        """``(state, work)``: tractions and jumps (per layer thickness) and the accumulated work of each mode."""
         sb = (self.B @ U).reshape(-1, 3) @ self.fe.C.T
-        n = np.maximum(sb[:, 1], 0.0) / (1 + self.c1 * w) / self.sc
-        t = sb[:, 2] / (1 + self.c2 * w) / self.tc
-        q = n ** 2 + t ** 2
-        return np.where(q > 0, t ** 2 / np.where(q > 0, q, 1.0), 0.0)
+        g1, g2, n = 1 / (1 + self.c1 * w), 1 / (1 + self.c2 * w), np.maximum(sb[:, 1], 0.0)
+        st = np.array([g1 * n, g2 * sb[:, 2], (1 - g1) * n / self.En, (1 - g2) * sb[:, 2] / self.mu])
+        return st, self._work + 0.5 * (st[:2] + self._last[:2]) * (st[2:] - self._last[2:])
+
+    def _local_mix(self, U, w):
+        """Share of shear work; before damage starts, the ratio at which it would start."""
+        st, W = self._local_work(U, w)
+        n2, t2 = (st[0] / self.sc) ** 2, (st[1] / self.tc) ** 2
+        W = np.maximum(W, 0.0)
+        tot, q = W.sum(axis=0), n2 + t2
+        m0 = np.where(q > 0, t2 / np.where(q > 0, q, 1.0), 0.0)
+        return np.where((w > 0) & (tot > 0), W[1] / np.where(tot > 0, tot, 1.0), m0)
 
     def set_crack(self, nodes):
         """Fix ``phi = 1`` on the faces of an existing crack and relax the phase field around it."""
@@ -263,7 +273,6 @@ class SharpInterfaceFE:
             return self._step(pdofs, pvals, tol, max_iter, max_damped, commit)
         start = self.mix.copy()
         U0, p0 = self.U, self.phi
-        live = self.N @ p0 < self.mix_freeze
         its = damped = 0
         ok = False
         for k in range(max_mix):
@@ -272,7 +281,7 @@ class SharpInterfaceFE:
             damped += info["damped"]
             if not info["converged"]:
                 break
-            new = np.where(live, self._local_mix(info["U"], info["w"]), start)
+            new = self._local_mix(info["U"], info["w"])
             old = self.Gq.copy()
             hit = info["w"] > 0
             # start the repeat from the converged state, which is close
@@ -289,6 +298,7 @@ class SharpInterfaceFE:
         if not info["converged"]:
             self._set_mix(start)
         elif commit:
+            self._last, self._work = self._local_work(info["U"], info["w"])
             self.U, self.phi, self.w = info["U"], info["phi"], info["w"]
         return info
 
@@ -377,7 +387,7 @@ def _contact_on(fe, faces, a, E, h):
 
 def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),
                              E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0, precrack_phi=True,
-                             G_IIc=None, eta=2.0, mix_freeze=0.9):
+                             G_IIc=None, eta=2.0):
     """``(model, fixed, load, pattern, info)`` for a DCB, ENF or displacement-ratio MMB specimen.
 
     Same geometry and loading as ``phase_field_delamination.build_delamination`` (point loads; ``L`` is the
@@ -386,7 +396,7 @@ def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_o
     tip and the first ``ell`` of growth is too tough."""
     nodes, el, layer, xs, t, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
     m = SharpInterfaceFE(nodes, el, layer, E, nu, G_int, sigma_c, sigma_c if tau_c is None else tau_c, ell, G_arm, p,
-                         G_IIc=G_IIc, eta=eta, mix_freeze=mix_freeze)
+                         G_IIc=G_IIc, eta=eta)
     if kind != "dcb":
         _contact_on(m.fe, faces, a0, E, h)
     if precrack_phi:
