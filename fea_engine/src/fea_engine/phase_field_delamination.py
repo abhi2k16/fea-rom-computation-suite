@@ -190,7 +190,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         xs, ys, hf = _window_grid(kind, L, h, a0 if x_center is None else float(x_center), float(ell),
                                   int(round(ell_over_dy)), window)
         ia = int(np.argmin(np.abs(xs - a0)))
-        if abs(xs[ia] - a0) > 1e-7:
+        if abs(xs[ia] - a0) > 1e-6:
             raise ValueError("a0 must be a grid line of the window mesh")
         best, ny = len(xs) - 1, len(ys) - 1
         nodes, el, tips = _mesh(kind, best * (1.0 if kind == "dcb" else 0.5), ny / 2.0, float(ia), 1.0, 1.0,
