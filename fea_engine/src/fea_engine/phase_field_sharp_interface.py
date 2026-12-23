@@ -86,6 +86,18 @@ class SharpInterfaceFE:
         Ke = fe._Ke_d(gx / ell, gx * ell)
         self.Kp = sp.coo_matrix((Ke.ravel(), (fe._Id, fe._Jd)), shape=(self.nn,) * 2).tocsr()
         self.U, self.phi, self.w = np.zeros(2 * self.nn), np.zeros(self.nn), np.zeros(len(self.iq))
+        self._pf = np.arange(self.nn)                                    # free phase-field nodes
+        self._visc = np.bincount(fe.elems.ravel(), np.repeat(fe.detw.sum(axis=1) / fe.npe, fe.npe), self.nn) / ell
+
+    def set_crack(self, nodes):
+        """Fix ``phi = 1`` on the faces of an existing crack and relax the phase field around it."""
+        mask = np.ones(self.nn, bool)
+        mask[nodes] = False
+        self._pf = np.flatnonzero(mask)
+        self.phi = np.zeros(self.nn)
+        self.phi[nodes] = 1.0
+        rhs = -(self.Kp @ self.phi)[self._pf]
+        self.phi[self._pf] = splu(self.Kp[self._pf][:, self._pf].tocsc()).solve(rhs)
 
     # ------------------------------------------------------------------ interface law
     def _law(self, eps, ph, wold, tangent=True):
@@ -157,107 +169,86 @@ class SharpInterfaceFE:
         Kpp = self.Kp - self.N.T @ sp.diags(srp * self.wq) @ self.N
         return f, r, out, Kuu, Kup, Kpu, Kpp
 
-    @staticmethod
-    def _merit(f, r, free, fs, ps):
-        return float(np.sqrt(np.sum((f[free] / fs) ** 2) + np.sum((r / ps) ** 2)))
+    def _newton(self, U, ph, free, tol, max_iter, du0=None, visc=0.0):
+        """Coupled Newton with residual line search.  ``du0``: prescribed increment still to be applied;
+        ``visc``: damping ``visc * M (phi - phi_start)`` of the phase-field equation."""
+        nu, pf, ph0 = len(free), self._pf, ph.copy()
+        V = visc * self._visc
 
-    def _scales(self, f, ph):
-        return max(np.abs(f).max(), 1e-300), max(np.abs(self.Kp @ ph).max(), 1e-6)
-
-    def _newton(self, U, ph, free, tol, max_iter, du0=None):
-        """Coupled Newton with residual line search; ``du0``: prescribed increment still to be applied."""
-        nu = len(free)
+        def merit(f, r, fs, ps):
+            return float(np.sqrt(np.sum((f[free] / fs) ** 2) + np.sum((r[pf] / ps) ** 2)))
         for it in range(max_iter + 1):
             f, r, out, Kuu, Kup, Kpu, Kpp = self._residual(U, ph)
-            fs, ps = self._scales(f, ph)
-            m0 = self._merit(f, r, free, fs, ps)
+            r = r + V * (ph - ph0)
+            fs, ps = max(np.abs(f).max(), 1e-300), max(np.abs((self.Kp @ ph)[pf]).max(), 1e-6)
+            m0 = merit(f, r, fs, ps)
             if du0 is None and m0 <= tol * np.sqrt(len(f)):
                 return True, U, ph, it, f, out
             if it == max_iter or not np.isfinite(m0):
                 break
-            ru, rp = f[free], r
+            ru, rp = f[free], r[pf]
             if du0 is not None:
-                ru, rp = ru + (Kuu @ du0)[free], rp + Kpu @ du0
-            K = sp.bmat([[Kuu[free][:, free], Kup[free]], [Kpu[:, free], Kpp]], format="csc")
+                ru, rp = ru + (Kuu @ du0)[free], rp + (Kpu @ du0)[pf]
+            K = sp.bmat([[Kuu[free][:, free], Kup[free][:, pf]], [Kpu[pf][:, free], (Kpp + sp.diags(V))[pf][:, pf]]], format="csc")
             x = splu(K).solve(-np.r_[ru, rp])
             if not np.all(np.isfinite(x)):
                 break
-            dU = np.zeros_like(U)
-            dU[free] = x[:nu]
+            dU, dp = np.zeros_like(U), np.zeros_like(ph)
+            dU[free], dp[pf] = x[:nu], x[nu:]
             if du0 is not None:
-                U, ph, du0 = U + du0 + dU, np.clip(ph + x[nu:], 0.0, 1.0), None
+                U, ph, du0 = U + du0 + dU, np.clip(ph + dp, 0.0, 1.0), None
                 continue
             al, best = 1.0, None
             for _ in range(8):
-                Un, pn = U + al * dU, np.clip(ph + al * x[nu:], 0.0, 1.0)
+                Un, pn = U + al * dU, np.clip(ph + al * dp, 0.0, 1.0)
                 fn, rn, _o = self._residual(Un, pn, tangent=False)
-                mn = self._merit(fn, rn, free, fs, ps)
+                mn = merit(fn, rn + V * (pn - ph0), fs, ps)
                 if best is None or mn < best[0]:
                     best = (mn, Un, pn)
                 if mn < (1 - 0.1 * al) * m0:
                     break
                 al *= 0.5
             if best[0] > 0.98 * m0 and it > 3:
-                break                                              # stagnation: leave it to the alternating scheme
+                break                                              # stagnation
             U, ph = best[1], best[2]
         return False, U, ph, it, None, None
 
-    def _sweep(self, U, ph, free):
-        """One alternation: displacement at fixed phase field, then phase field at fixed ``w``."""
-        for _ in range(40):
-            f, r, out, Kuu, *_k = self._residual(U, ph)
-            g = f[free]
-            if np.linalg.norm(g) <= 1e-8 * np.linalg.norm(f) + 1e-14:
-                break
-            dU = splu(Kuu[free][:, free].tocsc()).solve(-g)
-            s0, al = abs(float(g @ dU)), 1.0
-            for _ls in range(12):                                  # convex in u: derivative line search
-                Un = U.copy()
-                Un[free] += al * dU
-                if float(self._residual(Un, ph, False)[0][free] @ dU) <= 0.1 * s0:
-                    break
-                al *= 0.5
-            U = Un
-        w = self._residual(U, ph, False)[2][0]
-        a, p, pn = 2 * self.p / self.ell, self.p, ph.copy()
-        for _ in range(40):
-            z = np.clip(1 - self.N @ pn, 1e-7, None)
-            r = self.Kp @ pn - self.N.T @ (a * z ** (2 * p - 1) * w * self.wq)
-            K = self.Kp + self.N.T @ sp.diags(a * (2 * p - 1) * z ** (2 * p - 2) * w * self.wq) @ self.N
-            d = splu(K.tocsc()).solve(-r)
-            pn = np.clip(pn + d, 0.0, 1.0)
-            if np.abs(d).max() < 1e-9:
-                break
-        return U, pn
-
-    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_sweeps=400, commit=True):
+    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True):
         """One load step (prescribed displacements ``pvals`` on ``pdofs``).
 
-        Coupled Newton first; if it fails (the cohesive zone snaps open), alternating sweeps with a
-        Newton attempt after every growing block of sweeps.  ``info["sweeps"]`` counts them."""
+        Coupled Newton first.  If it fails or jumps (the cohesive zone snaps open), the step is relaxed
+        with a damped phase-field equation whose damping is reduced until the undamped Newton converges.
+        ``info["damped"]`` counts the damped solves; the converged state has no damping."""
         pdofs = np.asarray(pdofs, int)
         free = self.fe._free(pdofs)
         du0 = np.zeros_like(self.U)
         du0[pdofs] = np.asarray(pvals, float) - self.U[pdofs]
         ok, U, ph, it, f, out = self._newton(self.U, self.phi, free, tol, max_iter, du0)
-        sweeps, block = 0, 5
+        n, v, d = 0, 10.0, du0
         if not ok:
-            Ua, pa = self.U + du0, self.phi.copy()
-            while sweeps < max_sweeps:
-                for _ in range(block):
-                    Ua, pa = self._sweep(Ua, pa, free)
-                sweeps += block
-                block = min(2 * block, 40)
-                ok, U, ph, k, f, out = self._newton(Ua, pa, free, tol, max_iter)
+            Ua, pa = self.U, self.phi
+            while n < max_damped:
+                n += 1
+                good, Ub, pb, k, f, out = self._newton(Ua, pa, free, 100 * tol, 15, d, visc=v)
                 it += k
-                # accept only if Newton stayed close to the alternating path
-                if ok and np.abs(ph - pa).max() < 0.5:
-                    break
-                ok = False
+                if not good:
+                    v *= 4.0
+                    if v > 1e6:
+                        break
+                    continue
+                moved = np.abs(pb - pa).max()
+                Ua, pa, d = Ub, pb, None
+                v *= 0.4
+                if moved < 0.02 or v < 0.05:
+                    ok, U, ph, k, f, out = self._newton(Ua, pa, free, tol, max_iter)
+                    it += k
+                    if ok:
+                        break
+                    v = max(v, 0.05)
             if not ok:
-                return {"converged": False, "iterations": it, "sweeps": sweeps, "reason": "no convergence"}
+                return {"converged": False, "iterations": it, "damped": n, "reason": "no convergence"}
         w, en = out[0], out[3]
-        info = {"converged": True, "iterations": it, "sweeps": sweeps, "reaction": f,
+        info = {"converged": True, "iterations": it, "damped": n, "reaction": f,
                 "elastic": float(0.5 * U @ (self.K0 @ U) + np.sum(en * self.wq)), "U": U, "phi": ph, "w": w}
         if commit:
             self.U, self.phi, self.w = U, ph, w
@@ -300,15 +291,19 @@ def _contact_on(fe, faces, a, E, h):
 
 
 def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),
-                             E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0):
+                             E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0, precrack_phi=True):
     """``(model, fixed, load, pattern, info)`` for a DCB, ENF or displacement-ratio MMB specimen.
 
     Same geometry and loading as ``phase_field_delamination.build_delamination`` (point loads; ``L`` is the
-    half span for ENF/MMB; frictionless contact of the crack faces for ENF/MMB)."""
+    half span for ENF/MMB; frictionless contact of the crack faces for ENF/MMB).  ``precrack_phi`` sets
+    ``phi = 1`` on the faces of the initial crack; without it the phase field leaks into the arms behind the
+    tip and the first ``ell`` of growth is too tough."""
     nodes, el, layer, xs, t, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
     m = SharpInterfaceFE(nodes, el, layer, E, nu, G_int, sigma_c, sigma_c if tau_c is None else tau_c, ell, G_arm, p)
     if kind != "dcb":
         _contact_on(m.fe, faces, a0, E, h)
+    if precrack_phi:
+        m.set_crack(np.r_[faces[0], faces[1]])
     fixed, load, pat, _ = _bcs(kind, nodes, L, h + t / 2, 0.0, ratio)
     return m, fixed, load, pat, {"kind": kind, "a0": a0, "dy": t, "ell": ell, "ne": len(el), "xs": xs}
 
@@ -355,7 +350,7 @@ def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutba
     G = kw.get("G_int", 2.8e-4)
     xq = m.N @ m.nodes[:, 0]
     cur, Fold, W = 0.0, 0.0, 0.0
-    out = {k: [] for k in ("amp", "force", "front", "work", "elastic", "iterations", "sweeps")}
+    out = {k: [] for k in ("amp", "force", "front", "work", "elastic", "iterations", "damped")}
     failed = False
     for target in amps:
         todo = [(target - cur, 0)]
@@ -373,7 +368,7 @@ def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutba
             cur, Fold = cur + inc, F
             on = (m.N @ m.phi) > front
             for k, v in (("amp", cur), ("force", F / tab["force_c"]), ("front", float(xq[on].max()) if on.any() else kw.get("a0", 15.0)),
-                         ("work", W), ("elastic", r["elastic"]), ("iterations", r["iterations"]), ("sweeps", r["sweeps"])):
+                         ("work", W), ("elastic", r["elastic"]), ("iterations", r["iterations"]), ("damped", r["damped"])):
                 out[k].append(v)
             if callback:
                 callback(m, {k: v[-1] for k, v in out.items()})
