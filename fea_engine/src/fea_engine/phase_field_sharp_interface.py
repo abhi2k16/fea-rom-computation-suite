@@ -1,0 +1,388 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""Sharp-diffusive phase-field model for a weak interface (Omega^2 / p-model).
+
+Two fields share the work that a single damage field does in AT1/AT2:
+
+- ``w`` (omega >= 0, one value per Gauss point) degrades the stiffness, and only in the
+  one-element-thick interface layer.  ``w = 0`` intact, ``w -> inf`` broken.
+- ``phi`` in [0, 1] is the phase field.  It spreads over ``ell`` into the arms and carries the fracture
+  energy, but it does *not* soften the arms.
+
+Energy (p-model, ``xi = (1 - phi)^p``)::
+
+    Gc / (2 ell) (phi^2 + ell^2 |grad phi|^2) + Gc / ell xi^2 w
+      + 1/2 eps:C:eps - (1 - g1) <s_n>^2 / (2 E') - (1 - g2) tau^2 / (2 mu),   g_i = 1 / (1 + c_i w)
+
+    c1 = 2 E' G_int / (ell sigma_c^2) ,   c2 = 2 mu G_int / (ell tau_c^2)
+
+An interfacial source term replaces ``G_int`` by the toughness of the arms in the ``w`` term of the
+``phi`` equation, which makes the interface toughness independent of the arms.  In the limit of a thin
+layer the interface obeys the cohesive law ::
+
+    sigma_eff / sigma_c = (1 - phi)^p ,   jump_eff / (2 G_int / sigma_c) = phi (1 - phi)^(1 - p) / p
+
+whose area is ``G_int``, with ``sigma_eff^2 = <s_n>^2 + (sigma_c / tau_c)^2 tau^2``.
+
+Differences from the paper: the crack normal is fixed to the interface normal (y) instead of being
+optimised, the arms are elastic (no bulk cracking), ``w`` is condensed at the Gauss points, and
+``(u, phi)`` are solved together by Newton's method instead of a staggered scheme.
+One ``G_int`` serves both modes.
+
+References (methods in this module are adopted from)
+----------------------------------------------------
+- Qin & Feng (2026) arXiv:2604.10623 (interfacial source term, unified model).
+- Feng & Hai (2025); Feng & Li (2023, 2026), as cited there (Omega^2 model, directional split).
+"""
+from __future__ import annotations
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import splu
+
+from .phase_field import PhaseFieldFE
+from .phase_field_delamination import _bcs, _window_grid, _fill
+
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+
+
+def cohesive_law(phi, sigma_c, G, p=1.5):
+    """``(jump, traction)`` of the p-model for phase-field values ``phi``."""
+    phi = np.asarray(phi, float)
+    return 2.0 * G / sigma_c * phi * (1 - phi) ** (1 - p) / p, sigma_c * (1 - phi) ** p
+
+
+class SharpInterfaceFE:
+    """Elastic arms joined by a one-element interface layer (plane strain, Quad4).
+
+    ``interface``: boolean mask of the interface elements (layer normal = y).
+    ``G_arm`` only scales the phase-field equation in the arms.
+    State: ``U``, ``phi`` (nodes), ``w`` (interface Gauss points)."""
+
+    def __init__(self, nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm=None, p=1.5,
+                 assumed_shear=True):
+        if p <= 1:
+            raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
+        self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none")
+        if assumed_shear:
+            self.fe.use_assumed_shear()
+        fe = self.fe
+        self.nodes, self.elems, self.nn = fe.nodes, fe.elems, fe.nn
+        self.G, self.Garm, self.ell, self.p = float(G_int), float(10 * G_int if G_arm is None else G_arm), float(ell), float(p)
+        self.sc, self.tc = float(sigma_c), float(tau_c)
+        self.mu, self.nup = E / (2 * (1 + nu)), nu / (1 - nu)
+        self.En = float(fe.C[1, 1])                   # E' of the paper in plane strain: E(1-nu)/((1+nu)(1-2nu))
+        self.c1 = 2 * self.En * self.G / (ell * sigma_c ** 2)
+        self.c2 = 2 * self.mu * self.G / (ell * tau_c ** 2)
+        self.layer = np.asarray(interface, bool)
+        q = np.arange(fe.ne * fe.ng).reshape(fe.ne, fe.ng)
+        self.iq = q[self.layer].ravel()
+        self.B = fe._opB[(3 * self.iq[:, None] + np.arange(3)).ravel()]
+        self.N = fe._opN[self.iq]
+        self.wq = fe.detw.ravel()[self.iq]
+        # constant parts (scaled by 1/G_arm in the phase-field equation)
+        self._f0, self.K0 = fe.assemble_u(np.zeros(2 * self.nn), np.zeros(self.nn))
+        gx = np.where(self.layer, self.G, self.Garm)[:, None] / self.Garm * np.ones((1, fe.ng))
+        Ke = fe._Ke_d(gx / ell, gx * ell)
+        self.Kp = sp.coo_matrix((Ke.ravel(), (fe._Id, fe._Jd)), shape=(self.nn,) * 2).tocsr()
+        self.U, self.phi, self.w = np.zeros(2 * self.nn), np.zeros(self.nn), np.zeros(len(self.iq))
+
+    # ------------------------------------------------------------------ interface law
+    def _law(self, eps, ph, wold, tangent=True):
+        """Stress correction, phase-field source and tangents at the interface Gauss points."""
+        C, c1, c2, p = self.fe.C, self.c1, self.c2, self.p
+        sb = eps @ C.T
+        sn, tau = np.maximum(sb[:, 1], 0.0), sb[:, 2]
+        Y1, Y2 = sn ** 2 / (2 * self.En), tau ** 2 / (2 * self.mu)
+        z = np.clip(1.0 - ph, 1e-7, None)
+        R = self.G / self.ell * z ** (2 * p)
+        w = wold.copy()
+        f = c1 * Y1 / (1 + c1 * w) ** 2 + c2 * Y2 / (1 + c2 * w) ** 2 - R
+        load = f > 0
+        for _ in range(80):                       # f is convex and decreasing in w: Newton from the left is monotone
+            df = -2 * (c1 ** 2 * Y1 / (1 + c1 * w) ** 3 + c2 ** 2 * Y2 / (1 + c2 * w) ** 3)
+            dw = np.where(load, -f / np.where(load, df, 1.0), 0.0)
+            w = w + dw
+            f = c1 * Y1 / (1 + c1 * w) ** 2 + c2 * Y2 / (1 + c2 * w) ** 2 - R
+            if np.all(np.abs(dw) <= 1e-13 * (1 + w)):
+                break
+        g1, g2 = 1 / (1 + c1 * w), 1 / (1 + c2 * w)
+        ds = np.stack([-(1 - g1) * self.nup * sn, -(1 - g1) * sn, -(1 - g2) * tau], axis=1)
+        src = 2 * p / self.ell * z ** (2 * p - 1) * w
+        en = -(1 - g1) * Y1 - (1 - g2) * Y2
+        if not tangent:
+            return w, ds, src, en
+        on = (sb[:, 1] > 0).astype(float)
+        dsn, dta = on[:, None] * C[1], np.broadcast_to(C[2], eps.shape)
+        dF = (c1 * g1 ** 2 * sn / self.En)[:, None] * dsn + (c2 * g2 ** 2 * tau / self.mu)[:, None] * dta
+        Fw = -2 * (c1 ** 2 * Y1 * g1 ** 3 + c2 ** 2 * Y2 * g2 ** 3)
+        Fp = 2 * p * self.G / self.ell * z ** (2 * p - 1)
+        inv = np.where(load, -1.0 / np.where(load, Fw, 1.0), 0.0)
+        we, wp = inv[:, None] * dF, inv * Fp
+        sw = np.stack([-c1 * g1 ** 2 * self.nup * sn, -c1 * g1 ** 2 * sn, -c2 * g2 ** 2 * tau], axis=1)
+        D = sw[:, :, None] * we[:, None, :]
+        D[:, 0] -= ((1 - g1) * self.nup)[:, None] * dsn
+        D[:, 1] -= (1 - g1)[:, None] * dsn
+        D[:, 2] -= (1 - g2)[:, None] * dta
+        a = 2 * p / self.ell
+        src_w = a * z ** (2 * p - 1)
+        src_p = -a * (2 * p - 1) * z ** (2 * p - 2) * w + src_w * wp
+        return w, ds, src, en, D, sw * wp[:, None], src_w[:, None] * we, src_p
+
+    def _residual(self, U, ph, tangent=True):
+        n3 = 3 * len(self.iq)
+        out = self._law((self.B @ U).reshape(-1, 3), self.N @ ph, self.w, tangent)
+        w, ds, src = out[:3]
+        w3 = np.repeat(self.wq, 3)
+        f = self.K0 @ U + self.B.T @ (ds.ravel() * w3)
+        r = self.Kp @ ph - self.N.T @ (src * self.wq)
+        contact = self.fe._contact is not None
+        if contact:
+            _, fc, Kc = self.fe._contact_terms(U, tangent)
+            f = f + fc
+        if not tangent:
+            return f, r, out
+        D, dsp, sre, srp = out[4:]
+        i = np.arange(n3).reshape(-1, 3)
+        q = np.arange(len(self.iq))
+        Dm = sp.csr_matrix(((D * self.wq[:, None, None]).ravel(),
+                            (np.repeat(i, 3, axis=1).ravel(), np.tile(i, (1, 3)).ravel())), shape=(n3, n3))
+        Kuu = self.K0 + self.B.T @ Dm @ self.B
+        if contact:
+            Kuu = Kuu + Kc
+        up = sp.csr_matrix(((dsp * self.wq[:, None]).ravel(), (i.ravel(), np.repeat(q, 3))), shape=(n3, len(q)))
+        pu = sp.csr_matrix(((sre * self.wq[:, None]).ravel(), (np.repeat(q, 3), i.ravel())), shape=(len(q), n3))
+        Kup = self.B.T @ up @ self.N
+        Kpu = -(self.N.T @ pu @ self.B)
+        Kpp = self.Kp - self.N.T @ sp.diags(srp * self.wq) @ self.N
+        return f, r, out, Kuu, Kup, Kpu, Kpp
+
+    @staticmethod
+    def _merit(f, r, free, fs, ps):
+        return float(np.sqrt(np.sum((f[free] / fs) ** 2) + np.sum((r / ps) ** 2)))
+
+    def _scales(self, f, ph):
+        return max(np.abs(f).max(), 1e-300), max(np.abs(self.Kp @ ph).max(), 1e-6)
+
+    def _newton(self, U, ph, free, tol, max_iter, du0=None):
+        """Coupled Newton with residual line search; ``du0``: prescribed increment still to be applied."""
+        nu = len(free)
+        for it in range(max_iter + 1):
+            f, r, out, Kuu, Kup, Kpu, Kpp = self._residual(U, ph)
+            fs, ps = self._scales(f, ph)
+            m0 = self._merit(f, r, free, fs, ps)
+            if du0 is None and m0 <= tol * np.sqrt(len(f)):
+                return True, U, ph, it, f, out
+            if it == max_iter or not np.isfinite(m0):
+                break
+            ru, rp = f[free], r
+            if du0 is not None:
+                ru, rp = ru + (Kuu @ du0)[free], rp + Kpu @ du0
+            K = sp.bmat([[Kuu[free][:, free], Kup[free]], [Kpu[:, free], Kpp]], format="csc")
+            x = splu(K).solve(-np.r_[ru, rp])
+            if not np.all(np.isfinite(x)):
+                break
+            dU = np.zeros_like(U)
+            dU[free] = x[:nu]
+            if du0 is not None:
+                U, ph, du0 = U + du0 + dU, np.clip(ph + x[nu:], 0.0, 1.0), None
+                continue
+            al, best = 1.0, None
+            for _ in range(8):
+                Un, pn = U + al * dU, np.clip(ph + al * x[nu:], 0.0, 1.0)
+                fn, rn, _o = self._residual(Un, pn, tangent=False)
+                mn = self._merit(fn, rn, free, fs, ps)
+                if best is None or mn < best[0]:
+                    best = (mn, Un, pn)
+                if mn < (1 - 0.1 * al) * m0:
+                    break
+                al *= 0.5
+            if best[0] > 0.98 * m0 and it > 3:
+                break                                              # stagnation: leave it to the alternating scheme
+            U, ph = best[1], best[2]
+        return False, U, ph, it, None, None
+
+    def _sweep(self, U, ph, free):
+        """One alternation: displacement at fixed phase field, then phase field at fixed ``w``."""
+        for _ in range(40):
+            f, r, out, Kuu, *_k = self._residual(U, ph)
+            g = f[free]
+            if np.linalg.norm(g) <= 1e-8 * np.linalg.norm(f) + 1e-14:
+                break
+            dU = splu(Kuu[free][:, free].tocsc()).solve(-g)
+            s0, al = abs(float(g @ dU)), 1.0
+            for _ls in range(12):                                  # convex in u: derivative line search
+                Un = U.copy()
+                Un[free] += al * dU
+                if float(self._residual(Un, ph, False)[0][free] @ dU) <= 0.1 * s0:
+                    break
+                al *= 0.5
+            U = Un
+        w = self._residual(U, ph, False)[2][0]
+        a, p, pn = 2 * self.p / self.ell, self.p, ph.copy()
+        for _ in range(40):
+            z = np.clip(1 - self.N @ pn, 1e-7, None)
+            r = self.Kp @ pn - self.N.T @ (a * z ** (2 * p - 1) * w * self.wq)
+            K = self.Kp + self.N.T @ sp.diags(a * (2 * p - 1) * z ** (2 * p - 2) * w * self.wq) @ self.N
+            d = splu(K.tocsc()).solve(-r)
+            pn = np.clip(pn + d, 0.0, 1.0)
+            if np.abs(d).max() < 1e-9:
+                break
+        return U, pn
+
+    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_sweeps=400, commit=True):
+        """One load step (prescribed displacements ``pvals`` on ``pdofs``).
+
+        Coupled Newton first; if it fails (the cohesive zone snaps open), alternating sweeps with a
+        Newton attempt after every growing block of sweeps.  ``info["sweeps"]`` counts them."""
+        pdofs = np.asarray(pdofs, int)
+        free = self.fe._free(pdofs)
+        du0 = np.zeros_like(self.U)
+        du0[pdofs] = np.asarray(pvals, float) - self.U[pdofs]
+        ok, U, ph, it, f, out = self._newton(self.U, self.phi, free, tol, max_iter, du0)
+        sweeps, block = 0, 5
+        if not ok:
+            Ua, pa = self.U + du0, self.phi.copy()
+            while sweeps < max_sweeps:
+                for _ in range(block):
+                    Ua, pa = self._sweep(Ua, pa, free)
+                sweeps += block
+                block = min(2 * block, 40)
+                ok, U, ph, k, f, out = self._newton(Ua, pa, free, tol, max_iter)
+                it += k
+                # accept only if Newton stayed close to the alternating path
+                if ok and np.abs(ph - pa).max() < 0.5:
+                    break
+                ok = False
+            if not ok:
+                return {"converged": False, "iterations": it, "sweeps": sweeps, "reason": "no convergence"}
+        w, en = out[0], out[3]
+        info = {"converged": True, "iterations": it, "sweeps": sweeps, "reaction": f,
+                "elastic": float(0.5 * U @ (self.K0 @ U) + np.sum(en * self.wq)), "U": U, "phi": ph, "w": w}
+        if commit:
+            self.U, self.phi, self.w = U, ph, w
+        return info
+
+    def jump(self, height):
+        """Crack part of the opening and sliding ``(x, dn, dt)`` of the layer (thickness ``height``), at Gauss points."""
+        sb = (self.B @ self.U).reshape(-1, 3) @ self.fe.C.T
+        x = self.N @ self.nodes[:, 0]
+        g1, g2 = 1 / (1 + self.c1 * self.w), 1 / (1 + self.c2 * self.w)
+        return x, height * (1 - g1) * np.maximum(sb[:, 1], 0) / self.En, height * (1 - g2) * sb[:, 2] / self.mu
+
+
+# ---------------------------------------------------------------------------- DCB / ENF / MMB
+def _sharp_mesh(kind, L, h, xc, ell, ell_over_h, window, a):
+    """Two arms of thickness ``h`` joined by a layer of thickness ``ell/ell_over_h`` for ``x > a``."""
+    xs, _, t = _window_grid(kind, L, max(h, 2.5 * ell), xc, ell, int(ell_over_h), window)
+    n = int(round(min(2 * ell, 0.8 * h) / t))
+    yf = t * np.arange(n + 1)
+    yp = np.r_[yf, yf[-1] + np.cumsum(_fill(h - yf[-1], t, 1.3, h / 4))]
+    yp[-1] = h
+    ys = np.r_[-(yp[::-1] + t / 2), yp + t / 2]
+    nx, ny = len(xs), len(ys)
+    X, Y = np.meshgrid(xs, ys, indexing="ij")
+    nodes = np.c_[X.ravel(), Y.ravel()]
+    idx = np.arange(nx * ny).reshape(nx, ny)
+    el = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], axis=-1).reshape(-1, 4)
+    cen = nodes[el].mean(axis=1)
+    layer = np.abs(cen[:, 1]) < t / 4
+    keep = ~(layer & (cen[:, 0] < a))
+    j = len(yp) - 1
+    crack = np.flatnonzero(xs < a - 1e-9)
+    return nodes, el[keep], layer[keep], xs, t, (idx[crack, j + 1], idx[crack, j], xs[crack])
+
+
+def _contact_on(fe, faces, a, E, h):
+    up, lo, x = faces
+    seg = np.diff(np.r_[x, a])
+    fe.set_contact(up, lo, 0.5 * (seg + np.r_[0.0, seg[:-1]]), 10.0 * E / h)
+
+
+def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),
+                             E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0):
+    """``(model, fixed, load, pattern, info)`` for a DCB, ENF or displacement-ratio MMB specimen.
+
+    Same geometry and loading as ``phase_field_delamination.build_delamination`` (point loads; ``L`` is the
+    half span for ENF/MMB; frictionless contact of the crack faces for ENF/MMB)."""
+    nodes, el, layer, xs, t, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
+    m = SharpInterfaceFE(nodes, el, layer, E, nu, G_int, sigma_c, sigma_c if tau_c is None else tau_c, ell, G_arm, p)
+    if kind != "dcb":
+        _contact_on(m.fe, faces, a0, E, h)
+    fixed, load, pat, _ = _bcs(kind, nodes, L, h + t / 2, 0.0, ratio)
+    return m, fixed, load, pat, {"kind": kind, "a0": a0, "dy": t, "ell": ell, "ne": len(el), "xs": xs}
+
+
+def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0), E=135.0, nu=0.0,
+                     G_int=2.8e-4, ratio=1.0, spacing=0.4, **_):
+    """Elastic stiffness against crack length on the same mesh: ``a, K, dK`` plus ``amp_c, force_c`` at ``a0``."""
+    _, _, _, xs, t, _ = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
+    n = max(1, int(round(spacing / t)))
+    lo, hi = int(window[0] / t / n), int(window[1] / t / n)
+    a = a0 + t * n * np.arange(-lo, hi + 1)
+    K = []
+    for ai in a:
+        nodes, el, layer, _, _, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, ai)
+        fe = PhaseFieldFE(nodes, el, E, nu, G_int, ell, model="AT2", split="none")
+        fe.use_assumed_shear()
+        if kind != "dcb":
+            _contact_on(fe, faces, ai, E, h)
+        fixed, load, pat, _ = _bcs(kind, nodes, L, h + t / 2, 0.0, ratio)
+        pd = np.r_[fixed, load]
+        U = np.zeros(2 * fe.nn)
+        U[pd] = np.r_[np.zeros(len(fixed)), pat]
+        U, _, ok = fe._newton_u(U, np.zeros(fe.nn), pd, fe._free(pd), 1e-7, 100)
+        if not ok:
+            raise RuntimeError("elastic contact solve did not converge")
+        K.append(float(fe.assemble_u(U, np.zeros(fe.nn), want_K=False)[load] @ pat))
+    K = np.array(K)
+    c = np.polynomial.Polynomial.fit(a, K, min(5, len(a) - 1))
+    dK = c.deriv()(a)
+    amp = float(np.sqrt(-2 * G_int / c.deriv()(a0)))
+    return {"a": a, "K": K, "dK": dK, "amp_c": amp, "force_c": float(c(a0)) * amp}
+
+
+def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutbacks=3, callback=None, **kw):
+    """Run one specimen through ``amps`` (multiples of the LEFM critical amplitude).
+
+    Returns ``(curves, model, table)``; ``curves`` has ``amp`` and ``force`` (relative to LEFM), ``front`` (last
+    x with phi > ``front`` in the layer), ``work`` (external work), ``elastic`` and ``G_ratio`` (toughness from
+    the load curve by the compliance method, relative to ``G_int``)."""
+    tab = sharp_lefm_table(kind, **kw)
+    m, fixed, load, pat, info = build_sharp_delamination(kind, **kw)
+    amps = np.r_[0.5, 0.7, np.arange(0.8, 1.601, 0.04)] if amps is None else np.asarray(amps, float)
+    pd = np.r_[fixed, load]
+    G = kw.get("G_int", 2.8e-4)
+    xq = m.N @ m.nodes[:, 0]
+    cur, Fold, W = 0.0, 0.0, 0.0
+    out = {k: [] for k in ("amp", "force", "front", "work", "elastic", "iterations", "sweeps")}
+    failed = False
+    for target in amps:
+        todo = [(target - cur, 0)]
+        while todo:
+            inc, depth = todo.pop()
+            r = m.step(pd, np.r_[np.zeros(len(fixed)), (cur + inc) * tab["amp_c"] * pat], tol=tol)
+            if not r["converged"]:
+                if depth >= max_cutbacks:
+                    failed = True
+                    break
+                todo += [(inc / 2, depth + 1)] * 2
+                continue
+            F = float(r["reaction"][load] @ pat)
+            W += 0.5 * (F + Fold) * inc * tab["amp_c"]
+            cur, Fold = cur + inc, F
+            on = (m.N @ m.phi) > front
+            for k, v in (("amp", cur), ("force", F / tab["force_c"]), ("front", float(xq[on].max()) if on.any() else kw.get("a0", 15.0)),
+                         ("work", W), ("elastic", r["elastic"]), ("iterations", r["iterations"]), ("sweeps", r["sweeps"])):
+                out[k].append(v)
+            if callback:
+                callback(m, {k: v[-1] for k, v in out.items()})
+        if failed:
+            break
+    out = {k: np.array(v) for k, v in out.items()}
+    Km = out["force"] * tab["force_c"] / (out["amp"] * tab["amp_c"])
+    ae = np.interp(-Km, -tab["K"], tab["a"], left=np.nan, right=np.nan)
+    out["a_eff"] = ae
+    out["G_ratio"] = -0.5 * (out["amp"] * tab["amp_c"]) ** 2 * np.interp(ae, tab["a"], tab["dK"]) / G
+    out["failed"] = failed
+    return out, m, tab
