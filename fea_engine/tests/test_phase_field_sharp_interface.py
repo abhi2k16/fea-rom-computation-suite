@@ -85,3 +85,42 @@ def test_dcb_load_curve_and_dissipation_match_the_interface_toughness():
 def test_argument_checks():
     with pytest.raises(ValueError):
         build_sharp_delamination("dcb", p=1.0)
+
+
+def test_mixed_toughness_laws():
+    from fea_engine.phase_field_sharp_interface import bk_toughness, mixed_toughness
+    for eta in (None, 2.0):
+        assert mixed_toughness(0.0, 1.0, 3.0, eta) == pytest.approx(1.0)
+        assert mixed_toughness(1.0, 1.0, 3.0, eta) == pytest.approx(3.0)
+    g = mixed_toughness(0.4, 1.0, 3.0)
+    assert 0.6 * g / 1.0 + 0.4 * g / 3.0 == pytest.approx(1.0)
+    assert bk_toughness(0.5, 1.0, 3.0, 2.0) == pytest.approx(1.5)
+
+
+@pytest.mark.parametrize("eta", [None, 2.0])
+@pytest.mark.parametrize("angle", [0.0, 30.0, 60.0, 90.0])
+def test_mixed_mode_bar_dissipates_the_toughness_at_its_mode_ratio(angle, eta):
+    """Open and slide the interface along a straight path; work done = Gc(shear share of the work)."""
+    from fea_engine.phase_field_sharp_interface import mixed_toughness
+    GII, n, k = 7.9e-4, 5, 60
+    t = ELL / n
+    ys = np.r_[-t / 2 - t * np.arange(k, -1, -1), t / 2 + t * np.arange(k + 1)]
+    ny = len(ys)
+    X = np.array([[x, y] for y in ys for x in (0.0, t)])
+    el = np.array([[2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2] for j in range(ny - 1)])
+    m = SharpInterfaceFE(X, el, np.abs(X[el].mean(1)[:, 1]) < t / 4, 135e3, 0.0, G, 0.1, 0.1, ELL, G_IIc=GII, eta=eta)
+    # periodic-like strip: both columns move together is not enforced; the shear bar is held by the end nodes
+    bot, top = np.array([0, 1]), np.array([2 * ny - 2, 2 * ny - 1])
+    lat = np.arange(2, 2 * ny - 2) * 2 + 1 if angle == 90.0 else np.zeros(0, int)
+    pd = np.r_[2 * bot, 2 * bot + 1, 2 * top, 2 * top + 1, lat]
+    c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
+    W, last, share = np.zeros(2), np.zeros(4), 0.0
+    for q in np.geomspace(2e-4, 1.6, 90):
+        d = q * np.array([s, c])
+        r = m.step(pd, np.r_[np.zeros(4), d[0], d[0], d[1], d[1], np.zeros(len(lat))])
+        assert r["converged"]
+        T = np.array([r["reaction"][2 * top].sum(), r["reaction"][2 * top + 1].sum()]) / t
+        W += 0.5 * (T + last[:2]) * (d - last[2:])
+        last = np.r_[T, d]
+    share = W[0] / W.sum()
+    assert W.sum() == pytest.approx(float(mixed_toughness(share, G, GII, eta)), rel=0.06)
