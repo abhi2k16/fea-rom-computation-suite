@@ -34,15 +34,16 @@ a wrapper around a commercial solver.
 | 4 | 🚀 [Quick start](#s-3) |
 | 5 | 🔄 [A typical workflow](#s-4) |
 | 6 | 🧲 [Contact module](#contact) |
-| 7 | 🖼️ [Example gallery](#gallery) |
-| 8 | 🧪 [Examples](#s-6) |
-| 9 | ⚡ [Important note: batched kernels and vectorised assembly](#batched) |
-| 10 | 🖥️ [CPU, multi-core and GPU](#s-5) |
-| 11 | 📚 [Documentation](#s-7) |
-| 12 | 🗂️ [Repository layout](#s-8) |
-| 13 | ✅ [Tests](#s-9) |
-| 14 | ⚠️ [Notes and limits](#s-10) |
-| 15 | 📄 [License](#s-11) |
+| 7 | 💥 [Fracture and delamination](#fracture) |
+| 8 | 🖼️ [Example gallery](#gallery) |
+| 9 | 🧪 [Examples](#s-6) |
+| 10 | ⚡ [Important note: batched kernels and vectorised assembly](#batched) |
+| 11 | 🖥️ [CPU, multi-core and GPU](#s-5) |
+| 12 | 📚 [Documentation](#s-7) |
+| 13 | 🗂️ [Repository layout](#s-8) |
+| 14 | ✅ [Tests](#s-9) |
+| 15 | ⚠️ [Notes and limits](#s-10) |
+| 16 | 📄 [License](#s-11) |
 
 ---
 
@@ -74,6 +75,7 @@ flowchart TB
         SYS --> A3["Harmonic<br/>Random vibration"]
         SYS --> A4["Transient"]
         SYS --> A5["Nonlinear<br/>Newton · arc-length<br/>plasticity · contact"]
+        MSH --> A6["Fracture<br/>cohesive · phase field<br/>delamination"]
     end
     subgraph RE["📉 rom_engine - reduced model"]
         direction TB
@@ -94,7 +96,7 @@ flowchart TB
     classDef torch fill:#ee4c2c,stroke:#b91c1c,color:#fff
     class SYS,MAT,MSH,ELM fea
     class POD,PRJ,SSM,NLR,IDN rom
-    class A1,A2,A3,A4,A5 out
+    class A1,A2,A3,A4,A5,A6 out
     class TCH torch
 ```
 
@@ -115,6 +117,10 @@ mindmap
         Large displacement
         Plasticity, Hyperelasticity
         Arc-length, Contact
+      Fracture
+        Stress intensity, Cohesive
+        Phase field
+        Delamination tests
       Tools
         Meshing and grading
         Adaptive refinement
@@ -185,7 +191,7 @@ run time (the `fea` extra only installs it for the examples and tests).
 - **Elements:** trusses (linear, large-displacement, plastic); 2-D and 3-D beams (Euler-Bernoulli, corotational, geometrically exact Reissner); plane stress/strain triangles and quadrilaterals (linear and quadratic); 3-D solids (hexahedra and tetrahedra, linear and quadratic, B-bar); Mindlin plates; MITC shells (linear, corotational, director-based); contact elements (gap, node-to-segment, with friction).
 - **Analyses:** static, linear buckling, modal, harmonic / frequency sweep, random vibration (PSD), implicit and explicit transient, nonlinear static with load stepping, displacement control, arc-length and Koiter-Newton, nonlinear transient (Newmark-Newton).
 - **Nonlinearity:** large displacement and rotation, J2 plasticity (isotropic and kinematic hardening), Neo-Hookean hyperelasticity, penalty and Lagrange-multiplier contact.
-- **Fracture and interfaces:** linear-elastic fracture tools, cohesive-interface elements and cohesive laws, adaptive interface insertion, and mixed explicit subcycling; phase-field AT1/AT2/PF-CZM models cover static, staggered/monolithic, dynamic, adaptive and delamination workflows.
+- **Fracture and delamination:** stress intensity factors and J-integral, cohesive elements and laws with adaptive insertion, phase-field models (AT1, AT2, PF-CZM; static, dynamic, adaptive), and a sharp-interface delamination model compared with DCB, ENF and MMB experiments. See [Fracture and delamination](#fracture).
 - **Mesh and loads:** structured mesh generators (lines, rectangles, boxes, with holes and notches), graded meshes, multi-block meshes, mesh file I/O (`meshio`), 3-D contour, deformed-shape, animation, slice and full-vs-reduced comparison plots (`pyvista`, optional), edge and face pressure loads by quadrature, adaptive refinement with error estimators.
 - **Performance and GPU:** opt-in batched nonlinear element kernels (Quad4/Hex8/Hex20/Tet10 total-Lagrangian), sparse Newton path, batched contact sets and hyper-reduction hooks (`fea_engine/docs/batched_nonlinear_kernels_plan.md`), vectorised assembly, sparse and iterative solvers (CG with Jacobi/SSOR preconditioning), batched multi-load solves, torch CPU/GPU solve backends, autograd tangents, topology optimisation.
 
@@ -402,6 +408,53 @@ Times come from one run on one machine and are not asserted by any test; the gal
 
 All of these passed on the author's machine. In the full-suite runs there, `fea_engine` had 0 failures; `rom_engine` had the known operator-inference failure and one `test_domain_partition.py` failure that was a rounding-sensitive assertion and has since been rewritten (that file passes).
 
+<a id="fracture"></a>
+
+## 💥 Fracture and delamination
+
+`fea_engine` covers cracks from classical fracture mechanics to phase-field models. All of it is 2-D.
+
+| Module | Use it for |
+|---|---|
+| `fracture.py` | Stress intensity factors and J-integral of a given crack (linear elastic) |
+| `elements/cohesive.py`, `materials/cohesive_laws.py`, `delamination.py`, `interface_insertion.py` | Cohesive interface elements and laws, DCB models, interfaces inserted while the crack grows |
+| `phase_field.py` | Cracks that choose their own path: AT1, AT2 and cohesive (PF-CZM) models; staggered, Newton or BFGS solvers |
+| `phase_field_dynamic.py`, `phase_field_adaptive.py`, `phase_field_benchmarks.py` | Dynamic fracture, adaptive refinement, standard benchmarks |
+| `phase_field_delamination.py`, `phase_field_effective_toughness.py` | DCB, ENF and MMB with a weak band, and the band toughness that gives the right energy |
+| `phase_field_sharp_interface.py`, `phase_field_condensed.py` | Delamination along a known interface: accurate load curves, separate mode I and mode II toughness, fast solver |
+| `phase_field_specimens.py` | Real test specimens: orthotropic arms, MMB lever, toughness that rises with crack growth |
+
+**Which one?** For a crack on a known interface, such as a delamination, use the sharp-interface model. For a crack path you do not know, use `phase_field.py`. For the load at which a given crack starts to grow, `fracture.py` is enough.
+
+```python
+import numpy as np
+from fea_engine import DelaminationSpecimen
+
+mat = dict(E11=122700., E33=10100., G13=5500., nu12=.25, nu13=.25, nu23=.45, G_Ic=0.969, G_IIc=1.719, sigma_c=80., tau_c=100.,
+           width=25.4, arm_thickness=1.56, length=102., half_span=51.)        # AS4/PEEK; N, mm, MPa
+s = DelaminationSpecimen("enf", mat, a0=39.3)
+r = s.run(np.arange(0.5, 4.0, 0.1), stop_drop=0.97)
+print(r["P"].max())                                                           # 657 N (measured: 734 N)
+```
+
+### How accurate is it?
+
+| Check | Result |
+|---|---|
+| Interface law in a bar test, mode I and II | within 0.5% of the exact cohesive law |
+| DCB, ENF, MMB against fracture mechanics, `ell` = 0.33 mm | toughness from the load curve 2 to 5% high; AT2 with a corrected band 30 to 39% low (DCB, ENF) |
+| AS4/PEEK experiments, 5 tests, nothing fitted | peak loads 1 to 11% low, mean error 7.1% |
+| Carbon/epoxy fabric experiments, 12 tests | constant onset toughness: peaks 15 to 34% low; with a mode I toughness curve fitted to the DCB: DCB peak 9% low, MMB still 28 to 31% low |
+
+<table>
+<tr>
+<td align="center"><a href="fea_engine/examples/delamination_validation/"><img src="fea_engine/examples/delamination_validation/as4_peek_validation.png" width="480"></a><br><sub><b>AS4/PEEK</b>: predicted load curves and measured peaks</sub></td>
+<td align="center"><a href="fea_engine/examples/delamination_validation/"><img src="fea_engine/examples/delamination_validation/carbon_epoxy_validation.png" width="480"></a><br><sub><b>Carbon/epoxy fabric</b>: model against 12 measured curves</sub></td>
+</tr>
+</table>
+
+Limits: 2-D, small displacements; the sharp-interface crack stays on the given interface; sudden crack jumps (stick-slip) are not modelled. Details: [User Guide](USER_GUIDE.md#s-17c), [validation example](fea_engine/examples/delamination_validation/README.md).
+
 <a id="gallery"></a>
 
 ## 🖼️ Example gallery
@@ -563,6 +616,7 @@ Details, measured examples and a "when does a GPU help" table are in the
 | File | Contents |
 |---|---|
 | [USER_GUIDE.md](USER_GUIDE.md) | Getting started, concepts, a tour of every capability with worked examples, multi-core and GPU usage, performance numbers. |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, with measured results and corrections. |
 | [API_REFERENCE.md](API_REFERENCE.md) | Every public class, function and method with signature and purpose, a task-to-API map, and eight executed examples. |
 | `fea_engine/README.md`, `rom_engine/README.md` | Full module references and validation records. |
 | `fea_engine/docs/` | Roadmaps and implementation notes (nonlinear FEM, shells, mesh grading, meshing alternatives, TensorMesh analysis). |
@@ -583,6 +637,7 @@ computation-suite/
   run.py                 run any script with a chosen number of CPU cores
   USER_GUIDE.md
   API_REFERENCE.md
+  CHANGELOG.md
   module_review_*.md
   *_Technical_Notes.*
 ```
@@ -598,7 +653,10 @@ cd fea_engine  && pytest tests/ -q
 cd rom_engine  && pytest tests/ -q
 ```
 
-Tests that need PyTorch skip themselves when it is not installed. The test
+Last full run (2026-12-23, Linux, 4 processes, without PyTorch): `fea_engine` 1,657 passed, 114 skipped, 2 expected failures; `rom_engine` 709 passed, 62 skipped.
+No test failed. `fea_engine` took about 17 minutes, `rom_engine` just over one (`pytest -n 4` needs `pytest-xdist`).
+
+Tests that need PyTorch or another optional package skip themselves when it is not installed. The test
 suites compare against analytic solutions, independent implementations and
 theorems (for example passivity and certified bounds); `rom_engine/docs/testing_methodology.md`
 describes the approach.

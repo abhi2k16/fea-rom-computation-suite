@@ -345,7 +345,21 @@ rom_engine/
 │   ├── subspace_nnm.py    # nnm_backbone_in_subspace()
 │   ├── parametric_modes.py  # mode_sensitivities(), updated_modes()
 │   ├── torch_system_bases.py  # torch_* counterparts of the system-driven-basis code
-│   └── random_vibration.py     # psd_response()
+│   ├── random_vibration.py     # psd_response()
+│   ├── intrusive_nonlinear_rom.py  # IntrusiveNonlinearROM (full reduced matrices), pod_rm_analysis()
+│   ├── attractor.py       # stroboscopic sampling, steady-state amplitudes, frequency/amplitude sweeps
+│   ├── membrane_expansion.py   # MembraneBasis: membrane recovery for ICE models
+│   ├── cubature.py        # EmpiricalCubature: few integration points with positive weights
+│   ├── rom_diagnostics.py # decompose_rom_error(): basis, dynamics or force model to blame?
+│   ├── dataset_diagnostics.py  # parameter coverage, PCA dimension, Gaussian-process surrogate, Sobol indices
+│   ├── torch_linalg.py    # torch versions of the dense Lyapunov/Sylvester/balancing routines
+│   ├── ensemble_uq.py     # (research) spread of repeated trainings as an uncertainty estimate
+│   ├── differentiable_correction.py  # (research) calibrate a correction of the reduced equation
+│   ├── neural_operator.py # (research) residual of an excitation-to-response operator
+│   ├── parameterized_latent_ode.py   # (research) latent ODE over a parameter sweep
+│   ├── reduced_basis_operator.py     # (research) RegularizedProjectionEncoder
+│   ├── cross_configuration_validation.py  # (research) cross-checks of the three modules above
+│   └── contact_*.py, complementarity.py, domain_partition.py, friction_contact_models.py, torch_contact_bases.py  # see "Contact module"
 ├── tests/
 │   ├── fea_fixtures.py    # fea_engine-based fixtures (cantilever, damped cantilever, clamped-clamped nonlinear beam, ...)
 │   ├── loewner_fixtures.py  # synthetic mass-spring-damper fixture for loewner/screening
@@ -625,7 +639,7 @@ pip install -e ".[fea,dev]"
 pytest tests/ -v
 ```
 
-The suite has 593 tests. With PyTorch installed (2.7.0+cu126), 590 pass, 1 skips (it checks the no-torch error path, so it can only run without torch) and 2 currently fail (`test_domain_partition.py::test_indicator_separates_linear_and_hardening_elements` and `test_operator_inference.py::test_static_coupling_is_more_accurate_than_the_data_fitted_coupling`, both threshold assertions, under investigation); without PyTorch the torch-backend tests skip instead. The intrusive modules (below) are validated against
+The suite has 771 tests. In the last full run (2026-12-23, Linux, without PyTorch) 709 passed, 62 skipped and none failed, in just over a minute on 4 processes. The skipped tests need PyTorch or another optional package. The intrusive modules (below) are validated against
 real fea_engine models (not synthetic matrices); the non-intrusive
 `loewner`/`screening` modules are validated against BOTH a synthetic
 mass-spring fixture and two real, materially different structural

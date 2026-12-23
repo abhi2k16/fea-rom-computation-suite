@@ -36,13 +36,14 @@ doubles as a regression test.
 | 3 | 🔀 [How a problem flows through the modules](#s-2) |
 | 4 | 🧩 [Working with the interface: names, fields, options, units, series, export](#interface) |
 | 5 | 🧲 [Contact module](#contact) |
-| 6 | 🖼️ [Example gallery](#gallery) |
-| 7 | ⚡ [Important note: batched kernels and vectorised assembly](#batched) |
-| 8 | 🪜 [Implementation steps](#s-4) |
-| 9 | 📚 [Module reference](#s-3) |
-| 10 | 🧰 [General-purpose extensions (Phases 1-7)](#s-5) |
-| 11 | ⚠️ [Known limitations (by design, not oversights)](#s-6) |
-| 12 | 📄 [License](#license) |
+| 6 | 💥 [Fracture and delamination](#fracture) |
+| 7 | 🖼️ [Example gallery](#gallery) |
+| 8 | ⚡ [Important note: batched kernels and vectorised assembly](#batched) |
+| 9 | 🪜 [Implementation steps](#s-4) |
+| 10 | 📚 [Module reference](#s-3) |
+| 11 | 🧰 [General-purpose extensions (Phases 1-7)](#s-5) |
+| 12 | ⚠️ [Known limitations (by design, not oversights)](#s-6) |
+| 13 | 📄 [License](#license) |
 
 ---
 
@@ -55,7 +56,7 @@ cd fea_engine
 pip install -e .                 # NumPy and SciPy are the only required dependencies (Python 3.9+)
 pip install -e ".[plot]"         # optional: matplotlib plots
 pip install -e ".[viz]"          # optional: PyVista plots and animations (pyvista, imageio)
-python -m pytest tests -q        # optional: the test suite
+python -m pytest tests -q        # optional: 1,773 tests, about 17 minutes on 4 processes with pytest-xdist (-n 4)
 ```
 
 PyTorch is optional (GPU, automatic differentiation, the torch kernels); the NumPy path is the default everywhere. A first run, a plane-stress cantilever loaded at its tip:
@@ -162,8 +163,13 @@ fea_engine/                     (project root)
 │                        script from the original layout (same checks,
 │                        same asserts, now pytest-collected)
 └── examples/           Module 5 — validation driver / example pipelines
-                         (main.py, hex8_convergence.py)
+                         (main.py, hex8_convergence.py, gallery/,
+                         delamination_validation/)
 ```
+
+The tree shows the original core. Modules added since then are listed in
+[Contact module](#contact), [Fracture and delamination](#fracture) and
+[Further modules by task](#further-modules).
 
 Numbering follows the order the modules were introduced in, not their
 position in the pipeline — `loads.py` and `postprocess.py` were added
@@ -348,6 +354,49 @@ Times come from one run on one machine and are not asserted by any test; the gal
 | `tests/test_contact_dynamics_bdf2.py` | 14 | order of accuracy, contact conditions at every step, impact, input checks |
 
 All of these passed on the author's machine. In the full-suite runs there, `fea_engine` had 0 failures; `rom_engine` had the known operator-inference failure and one `test_domain_partition.py` failure that was a rounding-sensitive assertion and has since been rewritten (that file passes).
+
+<a id="fracture"></a>
+
+## 💥 Fracture and delamination
+
+| Module | Use it for |
+|---|---|
+| `fracture.py` | Stress intensity factors and J-integral of a given crack (linear elastic) |
+| `elements/cohesive.py`, `materials/cohesive_laws.py`, `delamination.py`, `interface_insertion.py` | Cohesive interface elements and laws, DCB models, interfaces inserted while the crack grows |
+| `phase_field.py` | Cracks that choose their own path: AT1, AT2 and cohesive (PF-CZM) models; staggered, Newton or BFGS solvers |
+| `phase_field_dynamic.py`, `phase_field_adaptive.py`, `phase_field_benchmarks.py` | Dynamic fracture, adaptive refinement, standard benchmarks |
+| `phase_field_delamination.py`, `phase_field_effective_toughness.py` | DCB, ENF and MMB with a weak band, and the band toughness that gives the right energy |
+| `phase_field_sharp_interface.py`, `phase_field_condensed.py` | Delamination along a known interface: accurate load curves, separate mode I and mode II toughness, fast solver |
+| `phase_field_specimens.py` | Real test specimens: orthotropic arms, MMB lever, toughness that rises with crack growth |
+
+For a crack on a known interface use the sharp-interface model; for an unknown crack path use `phase_field.py`.
+
+```python
+import numpy as np
+from fea_engine import DelaminationSpecimen
+
+mat = dict(E11=122700., E33=10100., G13=5500., nu12=.25, nu13=.25, nu23=.45, G_Ic=0.969, G_IIc=1.719, sigma_c=80., tau_c=100.,
+           width=25.4, arm_thickness=1.56, length=102., half_span=51.)        # AS4/PEEK; N, mm, MPa
+s = DelaminationSpecimen("enf", mat, a0=39.3)
+r = s.run(np.arange(0.5, 4.0, 0.1), stop_drop=0.97)
+print(r["P"].max())                                                           # 657 N (measured: 734 N)
+```
+
+| Check | Result |
+|---|---|
+| Interface law in a bar test, mode I and II | within 0.5% of the exact cohesive law |
+| DCB, ENF, MMB against fracture mechanics, `ell` = 0.33 mm | toughness from the load curve 2 to 5% high; AT2 with a corrected band 30 to 39% low (DCB, ENF) |
+| AS4/PEEK experiments, 5 tests, nothing fitted | peak loads 1 to 11% low, mean error 7.1% |
+| Carbon/epoxy fabric experiments, 12 tests | constant onset toughness: peaks 15 to 34% low; with a mode I toughness curve fitted to the DCB: DCB peak 9% low, MMB still 28 to 31% low |
+
+<table>
+<tr>
+<td align="center"><a href="examples/delamination_validation/"><img src="examples/delamination_validation/as4_peek_validation.png" width="480"></a><br><sub><b>AS4/PEEK</b>: predicted load curves and measured peaks</sub></td>
+<td align="center"><a href="examples/delamination_validation/"><img src="examples/delamination_validation/carbon_epoxy_validation.png" width="480"></a><br><sub><b>Carbon/epoxy fabric</b>: model against 12 measured curves</sub></td>
+</tr>
+</table>
+
+Limits: 2-D, small displacements; the sharp-interface crack stays on the given interface; sudden crack jumps (stick-slip) are not modelled. See the [User Guide](../USER_GUIDE.md#s-17c) for the choice of settings and [`examples/delamination_validation/`](examples/delamination_validation/README.md) for the comparison with experiments.
 
 <a id="gallery"></a>
 
@@ -823,9 +872,30 @@ The following modules extend the package beyond the linear and nonlinear solid/e
 | `phase_field_benchmarks.py` | `build_sent`, `run_sent`, `griffith_reference`, `convergence_study`, `PhaseFieldBenchmarkRecord` | SENT tension/shear benchmarks, Griffith references and JSON-ready benchmark records. |
 | `phase_field_dynamic.py` | `lumped_mass`, `stable_dt`, `phase_field_solve_dynamic_explicit`, `kalthoff_winkler` | Explicit central-difference phase-field fracture with CFL selection, dynamic damage updates and Kalthoff-Winkler setup. |
 | `phase_field_adaptive.py` | `mark_for_damage`, `phase_field_refine_model`, `phase_field_run_adaptive` | Damage/crack-front-driven Rivara refinement and solution restart on the refined mesh. |
-| `phase_field_delamination.py` | `phase_field_build_delamination`, `phase_field_lefm_reference`, `phase_field_run_delamination` | DCB, ENF and MMB phase-field delamination benchmarks with compliance-based LEFM references. |
+| `phase_field_delamination.py` | `phase_field_build_delamination`, `phase_field_lefm_reference`, `phase_field_run_delamination` | DCB, ENF and MMB phase-field delamination benchmarks (weak band, crack-face contact) with compliance-based LEFM references. |
+| `phase_field_effective_toughness.py` | `effective_toughness` | Toughness to give a weak band so that a diffuse crack dissipates the intended energy: mode I, mode II and mixed mode, AT1 and AT2. |
+| `phase_field_sharp_interface.py` | `phase_field_run_sharp_delamination`, `SharpInterfaceFE`, `cohesive_law`, `mixed_toughness` | Delamination model that softens one element layer only; separate mode I and mode II toughness (linear or Benzeggagh-Kenane law). |
+| `phase_field_condensed.py` | `CondensedSolver` | Fast solver for that model: the elastic arms are eliminated once. |
+| `phase_field_specimens.py` | `DelaminationSpecimen`, `RCurve`, `beam_onset`, `dcb_toughness` | DCB, ENF and lever-loaded MMB specimens with orthotropic arms, and toughness that rises with crack growth. |
 
-The phase-field implementation is currently 2-D; plane strain is supported, plane stress is available for the unsplit energy, and PF-CZM is not staggered or dynamic.
+The phase-field models are 2-D. Plane strain works with every energy split, plane stress with `split="none"` or `"stress"`. AT1, AT2 and PF-CZM run in the staggered, monolithic and explicit dynamic solvers; `split="stress"` and `GIIc_ratio` need the staggered (or, for `split="stress"`, the dynamic) one.
+
+<a id="further-modules"></a>
+
+### Further modules by task
+
+These modules are not covered in the detailed sections below. The [API reference](../API_REFERENCE.md) lists their functions, except those marked *, which are described in the [User Guide](../USER_GUIDE.md) or their docstrings.
+
+| Task | Modules |
+|---|---|
+| Meshes and refinement | `mesh_io.py` (Abaqus, Nastran, VTK and other files through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py`* (tie non-matching 2-D meshes) |
+| Loads, supports, materials | `boundary.py`* (springs, elastic foundations, linear constraints), `facet_loads.py` (edge and face tractions), `coefficients.py`* (properties that vary in space), `constraint_elimination.py` (linear constraints in nonlinear analysis) |
+| Results | `fields.py`* (solution vectors with named components), `recovery.py` (stress, strain, von Mises, reactions), `series.py`* (load and time histories), `units.py`* (unit labels), `export.py`* (ParaView `.vtu`/`.pvd`) |
+| Linear solves | `linear_system.py`* (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |
+| Nonlinear options and speed | `newton_options.py`* (one options object for the Newton drivers), `vectorized_assembly.py`, `beam2d_reissner_vectorized.py` and `beam2d_reissner_vectorized_torch.py` (batched assembly) |
+| Shell elements | `elements/shells_director.py` (director-based shell), `elements/shells_marguerre.py` (shallow shell for moderate deflections) |
+| Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
+| Differentiation and design | `autograd_tangent.py` (check tangents with PyTorch), `differentiable.py` (calibrate corrections of a model), `topopt.py` (topology optimisation) |
 
 ### `config.py` — materials, sections, constitutive matrices, damping
 
@@ -1457,8 +1527,9 @@ for explicitly: self-contact, a real spatial-hash/BVH broad phase
 (`find_contact_pairs_2d()` is a documented exhaustive distance filter,
 adequate for small-to-moderate contact zones, not large-scale contact),
 segment-to-segment (vs. node-to-segment) discretization, 3-D
-node-to-segment (the new elements are 2-D only), adhesive/cohesive
-contact, surface roughness/tribology, and dynamic/explicit impact
+node-to-segment (the new elements are 2-D only), adhesion in the contact
+elements (cohesive interfaces are separate elements, see [Fracture and
+delamination](#fracture)), surface roughness/tribology, and dynamic/explicit impact
 integration (the matching penalty formula exists but nothing drives it
 through an explicit time-stepping scheme). One contact pair per
 element, monotonic engagement within a pair (mirrors `GapContactPenalty`'s
@@ -2531,7 +2602,8 @@ Phases 8-10's own later additions.
   is a documented exhaustive O(n·m) distance filter (not a spatial-hash/
   BVH broad phase — adequate for small-to-moderate contact zones only),
   no 3-D node-to-segment (2-D only, same as every other contact element
-  in this package), no adhesive/cohesive contact, no surface
+  in this package), no adhesion in the contact elements (cohesive
+  interfaces are separate elements), no surface
   roughness/tribology model, and no dynamic (impact/crash) contact
   analysis — the matching penalty formula exists but nothing drives it
   through an explicit time-stepping scheme. **Enforcement**: penalty

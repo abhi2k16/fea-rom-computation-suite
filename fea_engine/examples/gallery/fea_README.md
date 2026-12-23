@@ -59,3 +59,7 @@ was found and fixed while developing this script), and how to run it.
   contact and plasticity examples so the deformation/plastic zone is
   visible at a reasonable magnification) -- not tuned to hide or
   exaggerate any result beyond what's needed for a readable plot.
+
+## See also
+
+[`../delamination_validation/`](../delamination_validation/README.md) compares delamination predictions (DCB, ENF, MMB) with two published experimental data sets.
