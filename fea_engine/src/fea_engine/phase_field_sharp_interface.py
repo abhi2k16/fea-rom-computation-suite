@@ -99,6 +99,7 @@ class SharpInterfaceFE:
         self.B = fe._opB[(3 * self.iq[:, None] + np.arange(3)).ravel()]
         self.N = fe._opN[self.iq]
         self.wq = fe.detw.ravel()[self.iq]
+        self._f_floor = 1e-3 * min(self.sc, self.tc) * float(np.sqrt(4 * self.wq.max()))     # after separation f -> 0
         # constant parts (scaled by 1/G_arm in the phase-field equation)
         self._f0, self.K0 = fe.assemble_u(np.zeros(2 * self.nn), np.zeros(self.nn))
         gx = np.where(self.layer, self.G, self.Garm)[:, None] / self.Garm * np.ones((1, fe.ng))
@@ -227,7 +228,7 @@ class SharpInterfaceFE:
         for it in range(max_iter + 1):
             f, r, out, Kuu, Kup, Kpu, Kpp = self._residual(U, ph)
             r = r + V * (ph - ph0)
-            fs, ps = max(np.abs(f).max(), 1e-300), max(np.abs((self.Kp @ ph)[pf]).max(), 1e-6)
+            fs, ps = max(np.abs(f).max(), self._f_floor), max(np.abs((self.Kp @ ph)[pf]).max(), 1e-6)
             m0 = merit(f, r, fs, ps)
             if du0 is None and m0 <= tol * np.sqrt(len(f)):
                 return True, U, ph, it, f, out
