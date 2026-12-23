@@ -886,15 +886,15 @@ The phase-field models are 2-D. Plane strain works with every energy split, plan
 
 ### Further modules by task
 
-These modules are not covered in the detailed sections below. The [API reference](../API_REFERENCE.md) lists their functions, except those marked *, which are described in the [User Guide](../USER_GUIDE.md) or their docstrings.
+These modules are not covered in the detailed sections below. The [API reference](../API_REFERENCE.md) lists all their functions.
 
 | Task | Modules |
 |---|---|
-| Meshes and refinement | `mesh_io.py` (Abaqus, Nastran, VTK and other files through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py`* (tie non-matching 2-D meshes) |
-| Loads, supports, materials | `boundary.py`* (springs, elastic foundations, linear constraints), `facet_loads.py` (edge and face tractions), `coefficients.py`* (properties that vary in space), `constraint_elimination.py` (linear constraints in nonlinear analysis) |
-| Results | `fields.py`* (solution vectors with named components), `recovery.py` (stress, strain, von Mises, reactions), `series.py`* (load and time histories), `units.py`* (unit labels), `export.py`* (ParaView `.vtu`/`.pvd`) |
-| Linear solves | `linear_system.py`* (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |
-| Nonlinear options and speed | `newton_options.py`* (one options object for the Newton drivers), `vectorized_assembly.py`, `beam2d_reissner_vectorized.py` and `beam2d_reissner_vectorized_torch.py` (batched assembly) |
+| Meshes and refinement | `mesh_io.py` (Abaqus, Nastran, VTK and other files through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py` (tie non-matching 2-D meshes) |
+| Loads, supports, materials | `boundary.py` (springs, elastic foundations, linear constraints), `facet_loads.py` (edge and face tractions), `coefficients.py` (properties that vary in space), `constraint_elimination.py` (linear constraints in nonlinear analysis) |
+| Results | `fields.py` (solution vectors with named components), `recovery.py` (stress, strain, von Mises, reactions), `series.py` (load and time histories), `units.py` (unit labels), `export.py` (ParaView `.vtu`/`.pvd`) |
+| Linear solves | `linear_system.py` (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |
+| Nonlinear options and speed | `newton_options.py` (one options object for the Newton drivers), `vectorized_assembly.py`, `beam2d_reissner_vectorized.py` and `beam2d_reissner_vectorized_torch.py` (batched assembly) |
 | Shell elements | `elements/shells_director.py` (director-based shell), `elements/shells_marguerre.py` (shallow shell for moderate deflections) |
 | Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
 | Differentiation and design | `autograd_tangent.py` (check tangents with PyTorch), `differentiable.py` (calibrate corrections of a model), `topopt.py` (topology optimisation) |
@@ -1524,12 +1524,14 @@ via `NodeToSegmentContact2D`/`NodeToSegmentContact2DFriction` and
 `find_contact_pairs_2d()` -- see "Node-to-segment contact" below;
 `GapContactPenalty`/`GapContactCurvedFriction` above remain untouched
 and are still the right, cheaper tool when the obstacle genuinely IS
-fixed/analytic. Still NOT implemented, and out of scope unless asked
-for explicitly: self-contact, a real spatial-hash/BVH broad phase
+fixed/analytic. Added later: a 3-D node-to-triangle element
+(`NodeToSurfaceContact3D`), a KD-tree pair search (`contact_batch.py`) and
+exact contact including dynamics (`contact_solvers.py`), see [Contact
+module](#contact). Still NOT implemented for these elements, and out of
+scope unless asked for explicitly: self-contact, a real spatial-hash/BVH broad phase
 (`find_contact_pairs_2d()` is a documented exhaustive distance filter,
 adequate for small-to-moderate contact zones, not large-scale contact),
-segment-to-segment (vs. node-to-segment) discretization, 3-D
-node-to-segment (the new elements are 2-D only), adhesion in the contact
+segment-to-segment (vs. node-to-segment) discretization, adhesion in the contact
 elements (cohesive interfaces are separate elements, see [Fracture and
 delamination](#fracture)), surface roughness/tribology, and dynamic/explicit impact
 integration (the matching penalty formula exists but nothing drives it
@@ -2603,11 +2605,10 @@ Phases 8-10's own later additions.
   node-to-segment) contact, no self-contact, `find_contact_pairs_2d()`
   is a documented exhaustive O(n·m) distance filter (not a spatial-hash/
   BVH broad phase — adequate for small-to-moderate contact zones only),
-  no 3-D node-to-segment (2-D only, same as every other contact element
-  in this package), no adhesion in the contact elements (cohesive
+  no adhesion in the contact elements (cohesive
   interfaces are separate elements), no surface
-  roughness/tribology model, and no dynamic (impact/crash) contact
-  analysis — the matching penalty formula exists but nothing drives it
+  roughness/tribology model, and no dynamic (impact/crash) analysis
+  with these penalty elements — the matching penalty formula exists but nothing drives it
   through an explicit time-stepping scheme. **Enforcement**: penalty
   (all four elements), exact bordered-KKT Lagrange multiplier
   (`solve_contact_lagrange_static()`, `GapContactPenalty`'s flat-wall

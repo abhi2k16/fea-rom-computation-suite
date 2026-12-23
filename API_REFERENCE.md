@@ -4,8 +4,8 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-62_classes_%C2%B7_158_functions-2563eb?style=for-the-badge)
-![rom_engine](https://img.shields.io/badge/rom__engine-43_classes_%C2%B7_77_functions-7c3aed?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-102_classes_%C2%B7_309_functions-2563eb?style=for-the-badge)
+![rom_engine](https://img.shields.io/badge/rom__engine-92_classes_%C2%B7_211_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
 ![license](https://img.shields.io/badge/license-MIT-16a34a?style=for-the-badge)
@@ -41,8 +41,8 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 72 | 201 | 286 | 45 |
-| **`rom_engine`** | 55 | 114 | 183 | 44 |
+| **`fea_engine`** | 102 | 309 | 434 | 74 |
+| **`rom_engine`** | 92 | 211 | 258 | 69 |
 
 > [!NOTE]
 > The inventory (Part 3) is generated from the source code, so signatures are exact. Purposes are the first sentence of each docstring; module descriptions and the task table are hand-written. ★ marks names importable straight from the package. The examples in Part 2 were all executed and show real output. For explanations and more worked examples see [`USER_GUIDE.md`](USER_GUIDE.md).
@@ -56,9 +56,9 @@ flowchart LR
 | 📚 [Part 3](#part3) | Full inventory by module |
 | ⚠️ [Part 4](#part4) | Conventions and gotchas |
 
-**🏗️ `fea_engine` modules:** [adaptivity.py](#mod-adaptivity-py) &#183; [autograd_tangent.py](#mod-autograd-tangent-py) &#183; [backend_dispatch.py](#mod-backend-dispatch-py) &#183; [batched_kernels.py](#mod-batched-kernels-py) &#183; [batched_solve.py](#mod-batched-solve-py) &#183; [batched_kernels_torch.py](#mod-batched-kernels-torch-py) &#183; [constraint_elimination.py](#mod-constraint-elimination-py) &#183; [contact_batch.py](#mod-contact-batch-py) &#183; [beam2d_reissner_vectorized.py](#mod-beam2d-reissner-vectorized-py) &#183; [beam2d_reissner_vectorized_torch.py](#mod-beam2d-reissner-vectorized-torch-py) &#183; [build_mesh.py](#mod-build-mesh-py) &#183; [damping.py](#mod-damping-py) &#183; [differentiable.py](#mod-differentiable-py) &#183; [elements/base.py](#mod-elements-base-py) &#183; [elements/beams.py](#mod-elements-beams-py) &#183; [elements/beams3d.py](#mod-elements-beams3d-py) &#183; [elements/cohesive.py](#mod-elements-cohesive-py) &#183; [elements/contact.py](#mod-elements-contact-py) &#183; [elements/hex_tl.py](#mod-elements-hex-tl-py) &#183; [elements/nonlinear_solids.py](#mod-elements-nonlinear-solids-py) &#183; [elements/plates.py](#mod-elements-plates-py) &#183; [elements/scalar.py](#mod-elements-scalar-py) &#183; [elements/shells.py](#mod-elements-shells-py) &#183; [elements/shells_director.py](#mod-elements-shells-director-py) &#183; [elements/solids.py](#mod-elements-solids-py) &#183; [elements/trusses.py](#mod-elements-trusses-py) &#183; [facet_loads.py](#mod-facet-loads-py) &#183; [fracture.py](#mod-fracture-py) &#183; [interface_insertion.py](#mod-interface-insertion-py) &#183; [subcycling.py](#mod-subcycling-py) &#183; [phase_field.py](#mod-phase-field-py) &#183; [phase_field_benchmarks.py](#mod-phase-field-benchmarks-py) &#183; [phase_field_dynamic.py](#mod-phase-field-dynamic-py) &#183; [phase_field_adaptive.py](#mod-phase-field-adaptive-py) &#183; [phase_field_delamination.py](#mod-phase-field-delamination-py) &#183; [phase_field_effective_toughness.py](#mod-phase-field-effective-toughness-py) &#183; [phase_field_sharp_interface.py](#mod-phase-field-sharp-interface-py) &#183; [phase_field_condensed.py](#mod-phase-field-condensed-py) &#183; [phase_field_specimens.py](#mod-phase-field-specimens-py) &#183; [geometry/shapes.py](#mod-geometry-shapes-py) &#183; [grading.py](#mod-grading-py) &#183; [iterative_solvers.py](#mod-iterative-solvers-py) &#183; [loads.py](#mod-loads-py) &#183; [material.py](#mod-material-py) &#183; [materials/cohesive_laws.py](#mod-materials-cohesive-laws-py) &#183; [mesh.py](#mod-mesh-py) &#183; [mesh_io.py](#mod-mesh-io-py) &#183; [mesh_transform.py](#mod-mesh-transform-py) &#183; [mixed_assembly.py](#mod-mixed-assembly-py) &#183; [nonlinear_solver.py](#mod-nonlinear-solver-py) &#183; [postprocess.py](#mod-postprocess-py) &#183; [solver.py](#mod-solver-py) &#183; [topopt.py](#mod-topopt-py) &#183; [torch_sparse_solver.py](#mod-torch-sparse-solver-py) &#183; [vectorized_assembly.py](#mod-vectorized-assembly-py) &#183; [visualization/pyvista_animation.py](#mod-visualization-pyvista-animation-py) &#183; [visualization/pyvista_comparison.py](#mod-visualization-pyvista-comparison-py) &#183; [visualization/pyvista_plot.py](#mod-visualization-pyvista-plot-py) &#183; [visualization/pyvista_sections.py](#mod-visualization-pyvista-sections-py)
+**🏗️ `fea_engine` modules:** [adaptivity.py](#mod-adaptivity-py) &#183; [autograd_tangent.py](#mod-autograd-tangent-py) &#183; [backend_dispatch.py](#mod-backend-dispatch-py) &#183; [batch.py](#mod-batch-py) &#183; [batched_kernels.py](#mod-batched-kernels-py) &#183; [batched_solve.py](#mod-batched-solve-py) &#183; [batched_kernels_torch.py](#mod-batched-kernels-torch-py) &#183; [boundary.py](#mod-boundary-py) &#183; [coefficients.py](#mod-coefficients-py) &#183; [constraint_elimination.py](#mod-constraint-elimination-py) &#183; [contact_batch.py](#mod-contact-batch-py) &#183; [beam2d_reissner_vectorized.py](#mod-beam2d-reissner-vectorized-py) &#183; [beam2d_reissner_vectorized_torch.py](#mod-beam2d-reissner-vectorized-torch-py) &#183; [build_mesh.py](#mod-build-mesh-py) &#183; [contact_solvers.py](#mod-contact-solvers-py) &#183; [convergence.py](#mod-convergence-py) &#183; [damping.py](#mod-damping-py) &#183; [delamination.py](#mod-delamination-py) &#183; [differentiable.py](#mod-differentiable-py) &#183; [elements/base.py](#mod-elements-base-py) &#183; [elements/beams.py](#mod-elements-beams-py) &#183; [elements/beams3d.py](#mod-elements-beams3d-py) &#183; [elements/cohesive.py](#mod-elements-cohesive-py) &#183; [elements/contact.py](#mod-elements-contact-py) &#183; [elements/hex_tl.py](#mod-elements-hex-tl-py) &#183; [elements/nonlinear_solids.py](#mod-elements-nonlinear-solids-py) &#183; [elements/plates.py](#mod-elements-plates-py) &#183; [elements/scalar.py](#mod-elements-scalar-py) &#183; [elements/shells.py](#mod-elements-shells-py) &#183; [elements/shells_director.py](#mod-elements-shells-director-py) &#183; [elements/shells_marguerre.py](#mod-elements-shells-marguerre-py) &#183; [elements/solids.py](#mod-elements-solids-py) &#183; [elements/trusses.py](#mod-elements-trusses-py) &#183; [export.py](#mod-export-py) &#183; [facet_loads.py](#mod-facet-loads-py) &#183; [fields.py](#mod-fields-py) &#183; [fracture.py](#mod-fracture-py) &#183; [interface_insertion.py](#mod-interface-insertion-py) &#183; [linear_system.py](#mod-linear-system-py) &#183; [mortar.py](#mod-mortar-py) &#183; [newton_options.py](#mod-newton-options-py) &#183; [recovery.py](#mod-recovery-py) &#183; [series.py](#mod-series-py) &#183; [subcycling.py](#mod-subcycling-py) &#183; [phase_field.py](#mod-phase-field-py) &#183; [phase_field_benchmarks.py](#mod-phase-field-benchmarks-py) &#183; [phase_field_dynamic.py](#mod-phase-field-dynamic-py) &#183; [phase_field_adaptive.py](#mod-phase-field-adaptive-py) &#183; [phase_field_delamination.py](#mod-phase-field-delamination-py) &#183; [phase_field_effective_toughness.py](#mod-phase-field-effective-toughness-py) &#183; [phase_field_sharp_interface.py](#mod-phase-field-sharp-interface-py) &#183; [phase_field_condensed.py](#mod-phase-field-condensed-py) &#183; [phase_field_specimens.py](#mod-phase-field-specimens-py) &#183; [geometry/shapes.py](#mod-geometry-shapes-py) &#183; [grading.py](#mod-grading-py) &#183; [iterative_solvers.py](#mod-iterative-solvers-py) &#183; [loads.py](#mod-loads-py) &#183; [material.py](#mod-material-py) &#183; [materials/cohesive_laws.py](#mod-materials-cohesive-laws-py) &#183; [mesh.py](#mod-mesh-py) &#183; [mesh_io.py](#mod-mesh-io-py) &#183; [mesh_transform.py](#mod-mesh-transform-py) &#183; [mixed_assembly.py](#mod-mixed-assembly-py) &#183; [nonlinear_solver.py](#mod-nonlinear-solver-py) &#183; [postprocess.py](#mod-postprocess-py) &#183; [solver.py](#mod-solver-py) &#183; [topopt.py](#mod-topopt-py) &#183; [torch_sparse_solver.py](#mod-torch-sparse-solver-py) &#183; [units.py](#mod-units-py) &#183; [vectorized_assembly.py](#mod-vectorized-assembly-py) &#183; [visualization/pyvista_animation.py](#mod-visualization-pyvista-animation-py) &#183; [visualization/pyvista_comparison.py](#mod-visualization-pyvista-comparison-py) &#183; [visualization/pyvista_plot.py](#mod-visualization-pyvista-plot-py) &#183; [visualization/pyvista_sections.py](#mod-visualization-pyvista-sections-py)
 
-**📉 `rom_engine` modules:** [affine.py](#mod-affine-py) &#183; [attractor.py](#mod-attractor-py) &#183; [balanced_truncation.py](#mod-balanced-truncation-py) &#183; [cms.py](#mod-cms-py) &#183; [dataset_diagnostics.py](#mod-dataset-diagnostics-py) &#183; [differentiable_correction.py](#mod-differentiable-correction-py) &#183; [dual_modes.py](#mod-dual-modes-py) &#183; [ensemble_uq.py](#mod-ensemble-uq-py) &#183; [exact_step.py](#mod-exact-step-py) &#183; [frequency.py](#mod-frequency-py) &#183; [galerkin.py](#mod-galerkin-py) &#183; [greedy.py](#mod-greedy-py) &#183; [hankel_norm.py](#mod-hankel-norm-py) &#183; [hyper_reduction.py](#mod-hyper-reduction-py) &#183; [domain_split.py](#mod-domain-split-py) &#183; [explicit_reduced_dynamics.py](#mod-explicit-reduced-dynamics-py) &#183; [adaptive_rom.py](#mod-adaptive-rom-py) &#183; [history_recovery.py](#mod-history-recovery-py) &#183; [intrusive_nonlinear_rom.py](#mod-intrusive-nonlinear-rom-py) &#183; [krylov.py](#mod-krylov-py) &#183; [linear_dynamics.py](#mod-linear-dynamics-py) &#183; [loewner.py](#mod-loewner-py) &#183; [membrane_condensation.py](#mod-membrane-condensation-py) &#183; [membrane_expansion.py](#mod-membrane-expansion-py) &#183; [metrics.py](#mod-metrics-py) &#183; [modal_derivatives.py](#mod-modal-derivatives-py) &#183; [mode_correction.py](#mod-mode-correction-py) &#183; [neural_operator.py](#mod-neural-operator-py) &#183; [nnm.py](#mod-nnm-py) &#183; [nonlinear_dynamics.py](#mod-nonlinear-dynamics-py) &#183; [nonlinear_rom.py](#mod-nonlinear-rom-py) &#183; [output_mode_selection.py](#mod-output-mode-selection-py) &#183; [parameterized_latent_ode.py](#mod-parameterized-latent-ode-py) &#183; [parametric_modes.py](#mod-parametric-modes-py) &#183; [passivity.py](#mod-passivity-py) &#183; [pod.py](#mod-pod-py) &#183; [quadratic_manifold.py](#mod-quadratic-manifold-py) &#183; [random_vibration.py](#mod-random-vibration-py) &#183; [reduced_basis_operator.py](#mod-reduced-basis-operator-py) &#183; [rom_diagnostics.py](#mod-rom-diagnostics-py) &#183; [sampling.py](#mod-sampling-py) &#183; [scm.py](#mod-scm-py) &#183; [scm_lp.py](#mod-scm-lp-py) &#183; [screening.py](#mod-screening-py) &#183; [slow_fast.py](#mod-slow-fast-py) &#183; [soar.py](#mod-soar-py) &#183; [state_space.py](#mod-state-space-py) &#183; [subspace_nnm.py](#mod-subspace-nnm-py) &#183; [torch_linalg.py](#mod-torch-linalg-py) &#183; [torch_system_bases.py](#mod-torch-system-bases-py) &#183; [validation.py](#mod-validation-py) &#183; [cross_configuration_validation.py](#mod-cross-configuration-validation-py)
+**📉 `rom_engine` modules:** [affine.py](#mod-affine-py) &#183; [attractor.py](#mod-attractor-py) &#183; [balanced_truncation.py](#mod-balanced-truncation-py) &#183; [cms.py](#mod-cms-py) &#183; [complementarity.py](#mod-complementarity-py) &#183; [component_pod.py](#mod-component-pod-py) &#183; [contact_comparison.py](#mod-contact-comparison-py) &#183; [contact_dual_basis.py](#mod-contact-dual-basis-py) &#183; [contact_greedy.py](#mod-contact-greedy-py) &#183; [contact_hyper_reduction.py](#mod-contact-hyper-reduction-py) &#183; [contact_rid.py](#mod-contact-rid-py) &#183; [contact_validation.py](#mod-contact-validation-py) &#183; [cubature.py](#mod-cubature-py) &#183; [dataset_diagnostics.py](#mod-dataset-diagnostics-py) &#183; [differentiable_correction.py](#mod-differentiable-correction-py) &#183; [domain_partition.py](#mod-domain-partition-py) &#183; [dual_modes.py](#mod-dual-modes-py) &#183; [ensemble_uq.py](#mod-ensemble-uq-py) &#183; [exact_step.py](#mod-exact-step-py) &#183; [forced_response_hbm.py](#mod-forced-response-hbm-py) &#183; [frequency.py](#mod-frequency-py) &#183; [friction_contact_models.py](#mod-friction-contact-models-py) &#183; [galerkin.py](#mod-galerkin-py) &#183; [greedy.py](#mod-greedy-py) &#183; [hankel_norm.py](#mod-hankel-norm-py) &#183; [hyper_reduced_hbm.py](#mod-hyper-reduced-hbm-py) &#183; [hyper_reduction.py](#mod-hyper-reduction-py) &#183; [domain_split.py](#mod-domain-split-py) &#183; [explicit_reduced_dynamics.py](#mod-explicit-reduced-dynamics-py) &#183; [adaptive_rom.py](#mod-adaptive-rom-py) &#183; [history_recovery.py](#mod-history-recovery-py) &#183; [interface_reduction.py](#mod-interface-reduction-py) &#183; [intrusive_nonlinear_rom.py](#mod-intrusive-nonlinear-rom-py) &#183; [krylov.py](#mod-krylov-py) &#183; [linear_dynamics.py](#mod-linear-dynamics-py) &#183; [loewner.py](#mod-loewner-py) &#183; [membrane_condensation.py](#mod-membrane-condensation-py) &#183; [membrane_expansion.py](#mod-membrane-expansion-py) &#183; [metrics.py](#mod-metrics-py) &#183; [modal_derivatives.py](#mod-modal-derivatives-py) &#183; [mode_correction.py](#mod-mode-correction-py) &#183; [neural_operator.py](#mod-neural-operator-py) &#183; [nnm.py](#mod-nnm-py) &#183; [nonlinear_dynamics.py](#mod-nonlinear-dynamics-py) &#183; [nonlinear_rom.py](#mod-nonlinear-rom-py) &#183; [operator_inference.py](#mod-operator-inference-py) &#183; [output_mode_selection.py](#mod-output-mode-selection-py) &#183; [parameterized_latent_ode.py](#mod-parameterized-latent-ode-py) &#183; [parametric_modes.py](#mod-parametric-modes-py) &#183; [passivity.py](#mod-passivity-py) &#183; [pod.py](#mod-pod-py) &#183; [quadratic_manifold.py](#mod-quadratic-manifold-py) &#183; [random_vibration.py](#mod-random-vibration-py) &#183; [reduced_basis_operator.py](#mod-reduced-basis-operator-py) &#183; [rom_diagnostics.py](#mod-rom-diagnostics-py) &#183; [rubin_dual_basis.py](#mod-rubin-dual-basis-py) &#183; [sampling.py](#mod-sampling-py) &#183; [scm.py](#mod-scm-py) &#183; [scm_lp.py](#mod-scm-lp-py) &#183; [screening.py](#mod-screening-py) &#183; [slow_fast.py](#mod-slow-fast-py) &#183; [soar.py](#mod-soar-py) &#183; [state_space.py](#mod-state-space-py) &#183; [subspace_nnm.py](#mod-subspace-nnm-py) &#183; [torch_contact_bases.py](#mod-torch-contact-bases-py) &#183; [torch_linalg.py](#mod-torch-linalg-py) &#183; [torch_system_bases.py](#mod-torch-system-bases-py) &#183; [validation.py](#mod-validation-py) &#183; [cross_configuration_validation.py](#mod-cross-configuration-validation-py)
 
 ---
 
@@ -79,6 +79,14 @@ flowchart LR
 | Time history (implicit / explicit) | `solve_transient_implicit`, `solve_transient_explicit` | `fea_engine.solver` |
 | Large deflection, plasticity, contact, snap-through | `solve_nonlinear_static`, `solve_nonlinear_arc_length`, `solve_nonlinear_displacement_control`, `solve_nonlinear_transient` | `fea_engine.nonlinear_solver` |
 | Pressure on an edge or face | facet-load functions | `fea_engine.facet_loads` |
+| Springs, elastic supports, tied or linked nodes | `FESystem.add_spring`, `add_elastic_foundation`, `add_constraint`, `tie` | `fea_engine.boundary` |
+| Stiffness, density or thickness that varies in space | `by_position`, `by_element`, `from_material` | `fea_engine.coefficients` |
+| Exact frictionless contact (many nodes, static or dynamic) | `solve_contact_static_sparse`, `solve_contact_static`, `solve_contact_dynamics` | `fea_engine.contact_solvers` |
+| Join two meshes that do not match | `MortarTie2D` | `fea_engine.mortar` |
+| Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
+| Read results by name, histories, reactions | `FEField`, `FieldSeries`, `FESystem.stress`, `.reactions` | `fea_engine.fields`, `.series`, `.recovery` |
+| Export to ParaView without extra packages | `write_vtu`, `write_series` | `fea_engine.export` |
+| Mesh-convergence study | `run_study` | `fea_engine.convergence` |
 | Refine the mesh automatically | `adaptive_refine_solve` | `fea_engine.adaptivity` |
 | Many load cases on one stiffness matrix | `solve_batched`, `solve_static_batched` | `fea_engine.batched_solve` |
 | Faster assembly on big meshes | vectorised assembly | `fea_engine.vectorized_assembly` |
@@ -96,6 +104,9 @@ flowchart LR
 | Systems-and-control MOR | `BalancedTruncationROM`, `KrylovROM`, `SOARROM`, `OptimalHankelNormROM` | `rom_engine.balanced_truncation`, `.krylov`, `.soar`, `.hankel_norm` |
 | Identify modes from FRF data only | Loewner identification and screening | `rom_engine.loewner`, `.screening` |
 | Nonlinear structural ROM | `IntrusiveNonlinearROM`, RBF/ICE surrogates, NNM backbones | `rom_engine.intrusive_nonlinear_rom`, `.nonlinear_rom`, `.nnm` |
+| Reduced contact model | `ContactROM`, `greedy_contact_sampling`, `compare_contact_models` | `rom_engine.contact_dual_basis`, `.contact_greedy`, `.contact_comparison` |
+| Cheaper nonlinear reduced models (hyper-reduction) | `ECSW`, `EmpiricalCubature`, `fit_contact_aware_ecsw` | `rom_engine.hyper_reduction`, `.cubature`, `.contact_hyper_reduction` |
+| Forced vibration with friction or local nonlinearity | `ForcedHBM`, `forced_response_continuation`, `JenkinsContact` | `rom_engine.forced_response_hbm`, `.friction_contact_models` |
 | Choose training parameters | Optimal Latin hypercube sampling | `rom_engine.sampling` |
 | Compare full vs reduced results | metrics | `rom_engine.metrics` |
 
@@ -404,6 +415,7 @@ Penalty contact for all pairs at once: `ContactSet2D` (node to segment, same law
 - 🔧 **`candidate_pairs_3d(node_coords, slave_node_ids, master_triangles, search_radius)`** — KD-tree broad phase; same pairs and order as `find_contact_pairs_3d`.
 - 🔧 **`closest_point_on_triangles(p, a, b, c)`** — Array form of `closest_point_on_triangle_3d` (same region precedence); returns weights and points.
 - 🧱 **`class ContactSet3D(pairs, k_p, smoothing_length=0.0, consistent_tangent=True, nearest_only=False)`** — Many 3-D node-to-triangle penalty pairs in array form; same methods as `ContactSet2D` (`from_search`, `gaps`, `active`, `pair_forces`, `pair_tangents`, `internal_force`, `tangent_entries`, `describe`).
+  - `.n_pairs` *(property)* — Number of contact pairs.
 - 🔧 **`candidate_pairs_2d(node_coords, slave_node_ids, master_segments, search_radius)`** — KD-tree broad phase; same pairs and order as `find_contact_pairs_2d`.
 - 🧱 **`class ContactSet2D(pairs, k_p, smoothing_length=0.0)`** — Many 2-D node-to-segment penalty pairs evaluated in array form.
   - `ContactSet2D.from_search(node_coords, slave_node_ids, master_segments, search_radius, k_p, smoothing_length=0.0)`
@@ -411,6 +423,21 @@ Penalty contact for all pairs at once: `ContactSet2D` (node to segment, same law
   - `.pair_forces(nodes, u)`, `.pair_tangents(nodes, u)` — (n, 6) forces and (n, 6, 6) central-difference tangents.
   - `.internal_force(nodes, u, n_dof)`, `.tangent_entries(nodes, u)` — global force vector and COO triplets.
   - `.describe()` — the law in words (names the smoothing when it is on).
+  - `.n_pairs` *(property)* — Number of contact pairs.
+
+</details>
+
+<a id="mod-batch-py"></a>
+
+### 📦 `batch.py`
+
+
+Run many independent jobs (parameter sweeps, load cases, datasets), serially or with a process or thread pool. Import it as `from fea_engine.batch import map as fe_map`; results keep the input order.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+
+- 🧱 **`class BatchError(index, item, cause)`** (extends `RuntimeError`) — Raised by `map` (`on_error="raise"`) naming the failing item.
+- 🔧 **`map(fn, items, n_jobs=1, backend='process', on_error='raise', progress=None)`** — Apply `fn` to every element of `items` and return the results in order.
 
 </details>
 
@@ -437,9 +464,17 @@ Infrastructure for opt-in batched nonlinear element kernels: the batch-method pr
 - 🔧 **`build_sparse_pattern(dofs, n_dof)`** — CSR pattern and entry-to-data position map for element matrices scattered through `dofs` (E, ndof).
 - 🔧 **`scatter_add_csr_data(data, pattern, sl, Ke)`** — Add element matrices of the elements in slice `sl` into a CSR data array in place (bincount over the cached positions).
 - 🧱 **`class SparsePattern(indices, indptr, pos, dofs, n_dof)`** — CSR sparsity pattern of one block's tangent plus the position map.
+  - `.nnz` *(property)* — Number of stored entries.
+  - `.nbytes` *(property)* — Memory in bytes.
 - 🧱 **`class SparsePatternCache()`** — Per-block `SparsePattern` store; rebuilt when the element-to-DOF map changes.
+  - `.clear()` — Empty the cache.
+  - `.nbytes` *(property)* — Memory in bytes.
 - 🧱 **`class BlockGeometry(shape_grad, JxW, dofs, connectivity, gauss_order, nodes_copy)`** — Reference-configuration data of one block (dN/dX, det(J0)*w, DOF map) plus the inputs it was built from.
+  - `.nbytes` *(property)* — Memory in bytes.
+  - `.is_current(nodes, connectivity, gauss_order)` — True if built from exactly these nodes, connectivity and Gauss order.
 - 🧱 **`class BlockGeometryCache()`** — Per-block `BlockGeometry` store with exact invalidation (rebuilt when nodes, connectivity or Gauss order change).
+  - `.clear(key='__all__')` — Empty the cache.
+  - `.nbytes` *(property)* — Memory in bytes.
 
 </details>
 
@@ -491,6 +526,22 @@ Torch (CPU/GPU) version of the vectorised Reissner-beam force and tangent evalua
 
 </details>
 
+<a id="mod-boundary-py"></a>
+
+### 📦 `boundary.py`
+
+
+Springs, elastic foundations and general linear constraints (equal displacements, ties, prescribed combinations). Normally used through `FESystem.add_spring`, `add_elastic_foundation`, `add_constraint` and `tie`; the functions here build and apply the matrices.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 4 functions</summary>
+
+- 🔧 **`facets_on(system, nodes)`** — Element facets (edges in 2-D, faces in 3-D) all of whose nodes are in `nodes`.
+- 🔧 **`spring_blocks(system, nodes, dofs, k)`** — [(global dof array, 1x1 matrix)] for grounded springs; `k` scalar or one value per selected node.
+- 🔧 **`foundation_blocks(system, facets, dofs, k, thickness=1.0, quad_order=2)`** — [(global dofs, matrix)] for the Robin term `integral k u v` on each facet, one block per DOF.
+- 🔧 **`reduce_constraints(rows, values, fixed_values, tol=1e-10)`** — Eliminate linear constraints `sum_j rows[i][j] u_j = values[i]`.
+
+</details>
+
 <a id="mod-build-mesh-py"></a>
 
 ### 📦 `build_mesh.py`
@@ -503,6 +554,72 @@ Single entry point that decides from a feature list whether to grade a mesh, pic
 - 🧱 **`class RectangleWithHole(Lx, Ly, hole_center=None, hole_radius=None, n_ring=12)`** ★ — The one geometry this dispatcher currently understands end-to-end on BOTH mesh-generation front ends: a rectangle [0,Lx] x [0,Ly] with at most one circular hole.
   - `.detect_features()`
 - 🔧 **`build_mesh(geometry, target_size, element_formulation, growth_ratio=None, nr=8, n_extend=None)`** ★ — The Phase 4 dispatcher: always calls `geometry.detect_features()` and decides FOR ITSELF whether/how to grade, instead of requiring the caller to notice "this geometry is complex" and reach for a differently-named function.
+
+</details>
+
+<a id="mod-coefficients-py"></a>
+
+### 📦 `coefficients.py`
+
+
+Material, density and thickness that vary in space. Pass a `Coefficient` wherever `assemble_stiffness`, `assemble_mass` or `assemble_lumped_mass` take one constant value.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 9 functions</summary>
+
+- 🧱 **`class Coefficient(fn=None, values=None, at='centroid')`** — A value (matrix or scalar) that depends on the element or on position.
+  - `.gauss` *(property)* — True when the value is evaluated at every Gauss point instead of the element centroid.
+  - `.element_value(i, coords)` — Piecewise-constant value for element `i` (position in its block) with node coords.
+  - `.point_value(x)` — Value at the coordinates `x`.
+- 🔧 **`by_position(fn, at='centroid')`** — Coefficient `fn(x) -> value` where `x` is the coordinate vector of the evaluation point.
+- 🔧 **`by_element(values)`** — Coefficient with one value per element of a block, in connectivity order.
+- 🔧 **`from_material(material_fn, builder, at='centroid')`** — Coefficient `builder(material_fn(x))`, e.g. `from_material(fn, D_plane_stress)`.
+- 🔧 **`has_coefficient(*objs)`** — True when any argument (or any value of a dict argument) is a Coefficient.
+- 🔧 **`check_supported(formulation, what)`** — Raise `NotImplementedError` if the element type cannot use Gauss-point coefficients.
+- 🔧 **`quadrature(formulation, purpose='stiffness')`** — List of `(natural_point, weight)` with the simplex area/volume factor folded into the weight, so `sum(f * abs(detJ) * w)` is the element integral.
+- 🔧 **`resolve_centroid(arg, i, coords)`** — Value of a possibly-Coefficient argument for element `i` (centroid / per-element mode).
+- 🔧 **`stiffness(formulation, coords, D, kwargs, i, method='full')`** — Element stiffness when `D` and/or `kwargs['thickness']` may be Coefficients.
+- 🔧 **`mass(formulation, coords, rho, kwargs, i, element_matrix, kind='mass')`** — Element (consistent or lumped) mass when `rho` and/or `thickness` may be Coefficients.
+
+</details>
+
+<a id="mod-contact-solvers-py"></a>
+
+### 📦 `contact_solvers.py`
+
+
+Exact frictionless contact with Lagrange multipliers on plain arrays: linear complementarity solvers, static problems (dense and sparse), nonlinear residuals and implicit dynamics. No element class needed. Convention: `K u = f + B^T lam`, `g = B u - c >= 0`, `lam >= 0`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 9 functions</summary>
+
+- 🧱 **`class ContactResult(u, lam, gap, iterations, converged, route=None, reason=None, message=None, suggestion=None, ...)`** ★ — u: displacements, lam: multipliers (contact forces), gap.
+  - `.ok` *(property)* — Same as `converged`.
+- 🔧 **`contact_complementarity_residual(lam, gap)`** ★ — Max violation of the three conditions: gap >= 0, lam >= 0, lam*gap = 0 (a scalar, 0 = satisfied).
+- 🔧 **`lcp_lemke(A, q, max_iter=None, tol=1e-12)`** ★ — Lemke's algorithm for w = A z + q, z >= 0, w >= 0, z.w = 0.
+- 🔧 **`lcp_projected_gauss_seidel(A, q, max_iter=20000, tol=1e-10)`** ★ — Projected Gauss-Seidel for symmetric positive (semi)definite A with positive diagonal.
+- 🔧 **`lcp_active_set(A, q, max_iter=100, tol=1e-12)`** ★ — Primal-dual active-set method for the LCP of a symmetric positive definite A (Hintermueller-Ito-Kunisch).
+- 🔧 **`solve_lcp(A, q, method='active_set')`** ★ — Dispatch: 'active_set' (default), 'lemke' or 'pgs'.
+- 🔧 **`solve_contact_static(K, f, B, c, method='active_set')`** ★ — Static unilateral contact K u = f + B^T lam, B u >= c, lam >= 0, complementarity.
+- 🔧 **`solve_contact_static_sparse(K, f, B, c, route='auto', active0=None, fallback=False, max_iter=100, tol=1e-10, max_dense_bytes=1000000000.0)`** ★ — Static unilateral contact K u = f + B^T lam, B u - c >= 0, lam >= 0, lam . (B u - c) = 0 for a sparse symmetric positive definite K, without forming B K^-1 B^T (primal-dual active set, i.e. a semismooth Newton method).
+- 🧱 **`class ContactDynamicsInfo(scheme)`** ★ — Extra output of `solve_contact_dynamics(..., return_info=True)`: scheme, ok (False when a contact solve failed), failed_step (1-based, None when ok), reason, message and suggestion of the failing solve, V (velocities, (n_steps + ...
+- 🔧 **`solve_contact_dynamics(M, K, force, B, c, h, n_steps, u0=None, v0=None, ...)`** ★ — Implicit unilateral-contact dynamics M u'' + K u = f(t) + B^T lam, B u >= c, lam >= 0, lam . (B u - c) = 0.
+- 🔧 **`solve_contact_newton(residual, tangent, B, c, u0, tol=1e-10, max_iter=50, method='active_set')`** ★ — Nonlinear internal force with unilateral constraints, by sequential linearisation: at iterate u_k solve K_t du = -R(u_k) + B^T lam, B (u_k + du) >= c, lam >= 0 (a linear contact problem, via the LCP route), then u_{k+1} = u_k + ...
+
+</details>
+
+<a id="mod-convergence-py"></a>
+
+### 📦 `convergence.py`
+
+
+Mesh-convergence studies: run a function at several resolutions and get the errors and the observed order.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 4 functions</summary>
+
+- 🔧 **`pairwise_orders(h, errors)`** — Observed order between consecutive levels.
+- 🔧 **`observed_order(h, errors)`** — Least-squares slope of `log(error)` against `log(h)`.
+- 🔧 **`richardson(h1, u1, h2, u2, order)`** — Extrapolate to `h -> 0` from two levels assuming `u(h) = u0 + c h^order`.
+- 🧱 **`class ConvergenceStudy(resolutions: np.ndarray, h: np.ndarray, values: np.ndarray, errors: np.ndarray, orders: np.ndarray=field(default=None), order: float=float('nan'), reference: float=float('nan'))`** — Result of `run_study`: errors, pairwise orders and fitted order; `print` shows a table.
+- 🔧 **`run_study(fn, resolutions, exact=None, h_of=None)`** — Evaluate `fn(resolution)` on each resolution and return a `ConvergenceStudy`.
 
 </details>
 
@@ -521,6 +638,28 @@ Damping models for dynamics (Rayleigh C = alpha M + beta K, with calibration to 
 - 🧱 **`class ModalDamping(zeta: float)`** ★ — A damping ratio (or array of ratios, one per retained mode) applied directly to the decoupled modal equations in solver.solve_modal_superposition() -- no global C matrix is ever assembled for this path, since modal superposition ...
 - 🧱 **`class FieldDamping(coefficients: object)`** ★ — a field-wise ("per DOF-type") consistent viscous damping matrix, the damping model Georgiou 2005 actually uses (its Eqs. 1-3, 24, 35 apply ONE scalar D uniformly to every field -- u1, u2, theta -- NOT a Rayleigh alpha*M+beta*K ...
   - `.assemble(fesystem, **kwargs)` — Build and return the global field-damping matrix (same storage format -- dense ndarray or scipy.sparse.lil_matrix -- as fesystem's own K/M) by ...
+
+</details>
+
+<a id="mod-delamination-py"></a>
+
+### 📦 `delamination.py`
+
+
+Cohesive-element DCB models, with beam-theory compliance, energy release rate and critical load for DCB and ENF specimens. For load curves of real tests see `phase_field_specimens.py`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 10 functions</summary>
+
+- 🔧 **`dcb_compliance(a, E, h, B=1.0)`** — Opening-displacement compliance (total opening / load) of a DCB with arm thickness h.
+- 🔧 **`dcb_energy_release_rate(P, a, E, h, B=1.0)`**
+- 🔧 **`dcb_critical_load(G_c, a, E, h, B=1.0)`**
+- 🔧 **`enf_compliance(a, L, E, h, B=1.0)`** — Mid-span deflection / load of an ENF specimen (total thickness 2h, half span L, crack length a).
+- 🔧 **`enf_energy_release_rate(P, a, E, h, B=1.0)`**
+- 🔧 **`enf_critical_load(G_c, a, E, h, B=1.0)`**
+- 🔧 **`dcb_model(length=50.0, h=1.5, a0=25.0, n_x=100, n_y=3, E=135000.0, nu=0.0, G_Ic=0.28, t_n=60.0, ...)`** — DCB: arms clamped at x = length; the pre-crack-face nodes at x = 0 are the loaded nodes.
+- 🔧 **`graded_x(length, a0, h_fine, front=5.0, reach=35.0, n_coarse_left=4, h_coarse_right=3.0)`** — x coordinates: coarse up to `a0 - front`, uniform `h_fine` on `[a0 - front, a0 + reach]` (`a0` is a node), coarse again to `length`.
+- 🔧 **`run_dcb(fes, mat, info, openings, tol=1e-06, max_iter=40, **kwargs)`** — Opening-controlled DCB: prescribes `u_top = -u_bottom = opening / 2` through a linear constraint and returns `(U, P)` with the displacement history in the constraint-reduced coordinates (use the returned `es.expand`) -- here ...
+- 🔧 **`cohesive_zone_report(fes, block='if', d_lo=0.01, d_hi=0.99)`** — Measured size of the cohesive (process) zone from the committed states: the interface points with damage in `(d_lo, d_hi)`.
 
 </details>
 
@@ -593,6 +732,9 @@ Abstract element base class and the contract every element implements (shape fun
   - `.geometric_stiffness(elem_coords, N, thickness=1.0, **kwargs)`
   - `.mass(elem_coords, rho_matrix, thickness=1.0)` — Generic consistent mass matrix: me = sum_gp Nmᵀ rho_matrix Nm \|J\| w * thickness, where rho_matrix (dofs_per_node x dofs_per_node) lets rotational ...
   - `.lumped_mass(elem_coords, rho_matrix, thickness=1.0)` — HRZ (Hinton-Rock-Zienkiewicz) diagonal scaling: take the DIAGONAL of the consistent mass matrix (always positive, since a consistent mass matrix is ...
+  - `.local_dof_names()` — Per-node DOF names in local order (what fix_dofs / add_nodal_force accept instead of an integer index), or None if this element's DOFs have no standard names.
+  - `.local_dof_aliases()` — {alternative spelling: canonical name}: the element's own aliases plus the common u/v/w -> ux/uy/uz shorthand (only where the canonical name exists).
+  - `.dof_index(name)` — Local index of a DOF given by name (case-insensitive, aliases and 'x'/'y'/'z' shorthand accepted) or integer; ValueError listing the valid names otherwise.
 
 </details>
 
@@ -660,9 +802,66 @@ Abstract element base class and the contract every element implements (shape fun
 
 Zero-thickness 2-D cohesive interface element.
 
-- **`Cohesive2D(integration="lobatto", finite_rotation=False)`**: 4 nodes, 2 DOFs each; nodes 0, 1 on the minus face, nodes 2, 3 on the plus face (node 2 paired with 0, node 3 with 1); tangent from node 0 to 1, normal = tangent rotated +90 degrees. `mat` is a `CohesiveLaw` (or `{"law": law}`); `thickness` is the out-of-plane width. `integration` is `"lobatto"` (nodal, default) or `"gauss"`. `finite_rotation=True` rebuilds the frame from the current mid-surface and uses a finite-difference tangent. `internal_force`, `tangent_stiffness`, `commit_state`, `init_state` follow the contact-element protocol; use it as a block of a `MultiBlockMesh` in `FESystem`. Mass is zero; `critical_stiffness(coords, law)` gives the largest undamaged stiffness; `damage(state)`, `separation(coords, u)` and `dissipated_energy(coords, state)` are post-processing helpers; **`cohesive_dissipated_energy(fesystem)`** sums the dissipation of all cohesive blocks (pass it as `dissipation=` to the explicit driver's energy ledger).
+- **`Cohesive2D(integration="lobatto", finite_rotation=False)`**: 4 nodes, 2 DOFs each; nodes 0, 1 on the minus face, nodes 2, 3 on the plus face (node 2 paired with 0, node 3 with 1); tangent from node 0 to 1, normal = tangent rotated +90 degrees. `mat` is a `CohesiveLaw` (or `{"law": law}`); `thickness` is the out-of-plane width. `integration` is `"lobatto"` (nodal, default) or `"gauss"`. `finite_rotation=True` rebuilds the frame from the current mid-surface and uses a finite-difference tangent. `internal_force`, `tangent_stiffness`, `commit_state`, `init_state` follow the contact-element protocol; use it as a block of a `MultiBlockMesh` in `FESystem`. Mass is zero; `critical_stiffness(coords, law)` gives the largest undamaged stiffness; `mass` and `lumped_mass` return zeros; `damage(state)`, `separation(coords, u)` and `dissipated_energy(coords, state)` are post-processing helpers; **`cohesive_dissipated_energy(fesystem)`** sums the dissipation of all cohesive blocks (pass it as `dissipation=` to the explicit driver's energy ledger).
 
 **`delamination.py`**: `graded_x(length, a0, h_fine)` (graded x coordinates), `cohesive_zone_report(fes)` (measured zone length and element count), `dcb_model(..., x_coords=, t_n=)` (`info['l_cz']`, `info['ligament']`) / `run_dcb(fes, mat, info, openings)` (opening-controlled DCB, returns eliminated system, displacements, load P), beam-theory `dcb_*` and `enf_*` compliance, energy release rate and critical load. Explicit driver: `solve_transient_explicit_nonlinear(..., callback=fn(step, t, u, v, fesystem), ledger=True, dissipation=fn)` returns `(t, U, ledger)`.
+
+<a id="mod-export-py"></a>
+
+### 📦 `export.py`
+
+
+Write meshes and results for ParaView or VisIt (`.vtu`, and `.pvd` for series). Needs only NumPy.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🔧 **`write_vtu(path, fields=None, mesh=None, point_data=None, cell_data=None, high_order='linear', binary=False)`** — Write a mesh plus results to a VTK XML unstructured-grid file (open it in ParaView).
+- 🔧 **`write_series(basename, series, mesh=None, extra=None, high_order='linear', binary=False)`** — Write a `FieldSeries` as `<basename>_0000.vtu` ... plus `<basename>.pvd` (ParaView time series).
+
+</details>
+
+<a id="mod-fields-py"></a>
+
+### 📦 `fields.py`
+
+
+`FEField`: the solution vector the solvers return. It behaves like a NumPy array but knows its degrees of freedom, so you can ask for `U.component("uy", nodes="tip")` instead of computing indices.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
+
+- 🧱 **`class FEField()`** ★ (extends `np.ndarray`) — ndarray of nodal DOF values with names.
+  - `.dof_names` *(property)* — Per-node DOF names in local order, e.g. ('ux', 'uy') (None if unknown).
+  - `.is_nodal` *(property)* — True while the array still has the full (n_nodes * dofs_per_node) leading length.
+  - `.nodal` *(property)* — Plain ndarray view with shape (n_nodes, dofs_per_node[, n_columns]).
+  - `.component(name, nodes=None)` — Values of one DOF (by name such as 'uy', alias, 'x'/'y'/'z' shorthand, or integer index).
+  - `.at(nodes)` — All DOFs at the given nodes: shape (n_selected, dofs_per_node[, n_columns]).
+  - `.magnitude(nodes=None)` — Euclidean norm of the TRANSLATIONAL DOFs at each node (rotations excluded).
+  - `.to_dataframe(column=0)` — pandas DataFrame with one row per node: node id, coordinates (if a mesh is attached) and one column per DOF name.
+  - `.unit_of(component)` — Unit label of one DOF: the field's length unit for translations, `"rad"` for rotations, None when the field is unlabelled.
+  - `.plot(component=None, mode=0, ax=None, deform=False, scale=1.0, cmap='viridis', colorbar=True, show_mesh=False, title=None)` — Plot one nodal quantity on the attached mesh and return the Matplotlib axes.
+
+</details>
+
+<a id="mod-linear-system-py"></a>
+
+### 📦 `linear_system.py`
+
+
+The constrained linear system as an object, from `FESystem.form_linear_system()`. Use it to plug in your own solver, preconditioner or reduced model.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
+
+- 🧱 **`class ReducedSystem(K: object, F: np.ndarray, free: np.ndarray, fixed: np.ndarray, u_fixed: np.ndarray, n_dof: int, slave: np.ndarray=field(default=None, repr=False, compare=False), slave_C: object=field(default=None, repr=False, compare=False), slave_g: np.ndarray=field(default=None, repr=False, compare=False))`** ★ — Constrained linear system `K u_free = F` and the maps to and from the full DOF vector.
+  - `.n_free` *(property)* — Number of free degrees of freedom.
+  - `.restrict(v)` — Full vector (or matrix of column vectors) -> free-DOF part.
+  - `.reduce_matrix(A)` — Free-free block of another full matrix (e.g. `M`, `C`, a geometric stiffness).
+  - `.expand(u_free, include_prescribed=True)` — Free-DOF vector (or `(n_free, k)` columns) -> full-size array, zeros at constrained DOFs.
+  - `.recover(u_free, label='displacement', include_prescribed=True)` — Like `expand`, but returns an `FEField` when the parent system is known.
+  - `.solve(label='displacement', backend='scipy', device='cpu', method='auto', tol=1e-08, max_iter=None)` — Solve and recover.
+  - `.to_torch(device='cpu', dtype=None, sparse=None)` — `(K, F)` as torch tensors on `device` (float64 by default) for your own torch solver or differentiable pipeline.
+  - `.residual(u_free)` — `K u_free - F` for a candidate reduced solution.
+
+</details>
 
 <a id="mod-materials-cohesive-laws-py"></a>
 
@@ -673,6 +872,7 @@ Traction-separation laws `traction(delta, state) -> (T, trial_state)`, `tangent(
 - **`BilinearCohesiveLaw(K, t_n, t_s, G_Ic, G_IIc, onset="quadratic"|"max_stress", propagation="bk"|"power", eta=1, alpha=1)`**: linear softening, `D = d_f (d_max - d_0) / (d_max (d_f - d_0))`, irreversible, penalty spring in compression. Raises when `t^2/(2K) >= G_c` (snap-back).
 - **`ExponentialCohesiveLaw(t_max, d_c, beta=1, K_c=None)`**: `T = t_max (d/d_c) exp(1 - d/d_c)`, secant unloading, `G_c = e t_max d_c`.
 - `BilinearCohesiveLaw` also takes `residual_stiffness` (fraction of K kept after failure), `viscosity` (damage relaxes toward the rate-independent value, `r = 1/(1+viscosity)` per committed step; it made the DCB converge but shifts the peak load) and `tangent_mode` (`consistent`, `secant`, `adaptive`, `clipped` with `tangent_floor`). Its state tracks dissipated energy `G`. Newton robustness options (item 228): `smoothing` (C1 onset rounding), `closure_width` (C1 closure ramp), `irreversibility_smoothing` (smooth loading/unloading switch inside iterations; `traction(..., commit=True)` keeps the sharp maximum). `dcb_model(robust=True)` selects a combination that completes the 50 mm DCB only (partial remedy; see the changelog for the diagnosis).
+- **`ExtrinsicCohesiveLaw(t_n, t_s, G_c, K_pen, blend=0.02)`**: linear softening without an elastic branch, for interfaces inserted during a run; `state_from_traction(T_n, T_s)` creates the state of a new interface, so the force does not jump.
 - **`UserCohesiveLaw(fun, init=None, penalty_stiffness=1)`**; **`energy_check(law, mode="I"|"II")`** returns the area under the single-mode curve and the curve.
 
 <a id="mod-elements-contact-py"></a>
@@ -682,7 +882,7 @@ Traction-separation laws `traction(delta, state) -> (T, trial_state)`, `tangent(
 
 Contact elements (penalty and Lagrange-multiplier formulations).
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 4 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 5 classes &nbsp;·&nbsp; 🔧 4 functions</summary>
 
 - 🧱 **`class GapContactPenalty()`** ★ (extends `Element`)
   - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, **kwargs)` — Unilateral spring: zero force while delta<=0 (gap open or just touching), f = k_p*delta*n_hat once delta>0 -- the gradient of the one-sided potential ...
@@ -706,6 +906,12 @@ Contact elements (penalty and Lagrange-multiplier formulations).
   - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, state=None, **kwargs)` — Central-difference tangent -- see the class docstring.
   - `.commit_state(elem_coords, u_elem, mat, state, thickness=1.0, **kwargs)` — Called once per CONVERGED load step. Resets the stick anchor to None on separation, matching GapContactCurvedFriction's commit_state() exactly.
   - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Initial (zero-displacement) tangent -- interface completeness, matching every other nonlinear/contact element's stiffness().
+- 🔧 **`closest_point_on_triangle_3d(p, a, b, c)`** ★ — Closest point of the triangle (a, b, c) to the point p (all length-3 array-likes), by the region test of Ericson, "Real-Time Collision Detection" (2005).
+- 🔧 **`find_contact_pairs_3d(slave_node_ids, master_triangles, node_coords, search_radius)`** ★ — Exhaustive distance filter, the 3-D counterpart of find_contact_pairs_2d (same scope note.
+- 🧱 **`class NodeToSurfaceContact3D()`** ★ (extends `Element`) — Frictionless penalty contact between one SLAVE node and a MASTER TRIANGLE of three mesh nodes, the 3-D counterpart of NodeToSegmentContact2D and the discretisation of Algorithm 1 of Nikiema et al. (2026): closest- point ...
+  - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, **kwargs)`
+  - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, consistent=True, **kwargs)`
+  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)`
 
 </details>
 
@@ -840,7 +1046,7 @@ Shell elements with membrane-bending coupling (MITC family, corotational variant
 
 <a id="mod-elements-shells-marguerre-py"></a>
 
-### `elements/shells_marguerre.py`
+### 📦 `elements/shells_marguerre.py`
 
 **`Quad4Marguerre()`** is an experimental four-node geometrically nonlinear shallow shell.
 It uses Marguerre–von Kármán membrane kinematics, Reissner–Mindlin bending and MITC4 transverse shear.
@@ -881,6 +1087,23 @@ and curved-strip refinement. The point-load roof comparison gave 0.27% RMS load-
 using the first tied reference marker. Using the midpoint of the two tied markers gives 1.8%.
 The fixed-patch roof check converged, and the package regression exercises checkerboard stiffness
 under compression. Full panel transient qualification is pending.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
+
+- 🧱 **`class Quad4Marguerre()`** ★ (extends `Element`) — Four-node shallow shell with nonlinear membrane strain and MITC4 shear.
+  - `.shape_and_derivs(natural_coords)`
+  - `.idx(component)`
+  - `.stiffness(elem_coords, D, thickness=1.0, **kwargs)`
+  - `.strain_energy(elem_coords, u_elem, D, thickness=1.0)`
+  - `.internal_force(elem_coords, u_elem, D, thickness=1.0, **kwargs)`
+  - `.tangent_stiffness(elem_coords, u_elem, D, thickness=1.0, **kwargs)`
+  - `.surface_strain_points(elem_coords, u_elem, h)` — At the 2x2 Gauss points.
+  - `.cubature_data(coords, mat)` — Return (area weights, linear blocks, force callback, tangent callback).
+  - `.internal_force_batch(coords, u, mat, thickness=1.0, geometry=None, **kwargs)` — (E, 20) internal forces of a block of elements; coords (E, 4, 3), u (E, 20).
+  - `.tangent_stiffness_batch(coords, u, mat, thickness=1.0, geometry=None, **kwargs)` — (E, 20, 20) tangent stiffnesses (material + geometric membrane part + linear bending/shear).
+  - `.mass(elem_coords, rho_matrix, thickness=1.0)`
+
+</details>
 
 <a id="mod-elements-shells-director-py"></a>
 
@@ -995,12 +1218,13 @@ Truss and bar elements (linear and geometrically nonlinear).
 
 Pressure and traction loads on element edges/faces by quadrature. Use it for distributed pressure instead of lumping forces onto nodes by hand.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 4 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 5 functions</summary>
 
 - 🔧 **`list_facets(formulation)`** — Returns the list of (local_node_indices, family, natural_coord_ map) triples for every facet (edge for a 2-D parent, face for a 3-D solid parent) of `formulation`'s own type -- the lookup a caller uses to turn one mesh element's ...
 - 🔧 **`facet_family(parent_dim, n_facet_nodes)`** — Resolves a facet's own shape-function family from (parent_dim, facet-node count) -- e.g. (2, 3) is unambiguous as line3 (a 2-D parent's quadratic edge) even though 3 nodes ALSO describes tri3 (a 3-D parent's linear face); ...
 - 🔧 **`facet_quadrature(family, order=2)`** — Returns (points, weights) on the facet's own natural domain, weights already scaled to the SAME 'final, ready to multiply directly by the physical measure' convention gauss_product()/ tri_quadrature()'s own callers use (see ...
 - 🔧 **`consistent_facet_load_shares(parent_dim, facet_coords, traction, quad_order=2)`** — Returns an (n_facet_nodes,) array of consistent nodal load 'shares' for a uniform scalar traction/pressure MAGNITUDE over one facet, via real Gauss quadrature restricted to that facet -- the generalization of ...
+- 🔧 **`consistent_facet_mass(parent_dim, facet_coords, coefficient=1.0, quad_order=2)`** — (n_facet, n_facet) matrix `integral over the facet of c(x) N_a N_b`: the scalar building block of a Robin / elastic-foundation boundary term (`c` = foundation stiffness per area/length).
 
 </details>
 
@@ -1039,7 +1263,86 @@ Fracture parameters from a 2-D linear-elastic finite-element solution (Quad4, Qu
 ### 📦 `interface_insertion.py`
 
 - **`insert_interfaces(nodes, elements, edges="all")`** returns an `InsertionResult` (`nodes`, `elements`, `interfaces` as `[minus a, minus b, plus a, plus b]`, `parent`, `edges`, `interface_elements`; `to_multiblock(bulk, interface)`, `expand(vector, npn)`). `edges` is `"all"`, a list of node pairs or `callable(p0, p1)`. **`interior_edges(elements)`**.
-- **`AdaptiveInterfaceInserter(nodes, elements, candidates, sigma_n, sigma_s, edge_traction_fn, npn=2)`**: `check(u)` returns `(edge, traction)` pairs with `beta >= 1`; `insert(u, v, passed)` returns a dict with the new `nodes`, `elements`, cumulative `interfaces`, `u`, `v`, the insertion `tractions` and the `InsertionResult`. `ExtrinsicCohesiveLaw` (in `materials/cohesive_laws.py`) is the matching law (`state_from_traction`).
+- **`AdaptiveInterfaceInserter(nodes, elements, candidates, sigma_n, sigma_s, edge_traction_fn, npn=2)`**: `criterion(T_n, T_s)` is the insertion criterion `beta`; `check(u)` returns `(edge, traction)` pairs with `beta >= 1`; `insert(u, v, passed)` returns a dict with the new `nodes`, `elements`, cumulative `interfaces`, `u`, `v`, the insertion `tractions` and the `InsertionResult`. `ExtrinsicCohesiveLaw` (in `materials/cohesive_laws.py`) is the matching law (`state_from_traction`).
+
+<a id="mod-mortar-py"></a>
+
+### 📦 `mortar.py`
+
+
+Tie two independently meshed 2-D bodies along a straight interface where the nodes do not match (dual mortar method).
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+
+- 🔧 **`dual_mortar_operator(slave_coords, master_coords, tol=1e-09)`** ★ — Dual mortar operator for two node lists on a common straight line.
+- 🧱 **`class MortarTie2D(slave_nodes, master_nodes, node_coords, n_dof_total, dofs_per_node=2, tol=1e-09)`** ★ — Tied mortar coupling of a slave interface to a master interface inside a model with `n_dof_total` DOFs.
+  - `.transformation()` — Sparse T with u = T u_independent (independent = every DOF except the slave interface DOFs).
+  - `.condense(K, f)` — (T^T K T, T^T f): the condensed stiffness (sparse) and load.
+  - `.expand(u_independent)` — Full displacement vector from the independent unknowns.
+  - `.tie_residual(u)` — Weak tie violation u_slave - P u_master on the interface (zero for any u in the range of T).
+  - `.normal_gap_constraints(normal, initial_gap)` — Weighted normal-gap constraints of UNILATERAL contact on this interface, in the form `contact_solvers.solve_contact_static(K, f, B, c)` takes (B u >= c, K u = f + B^T lam, lam >= 0).
+
+</details>
+
+<a id="mod-newton-options-py"></a>
+
+### 📦 `newton_options.py`
+
+
+One options object for all nonlinear drivers. Fields left at `None` keep each driver's own default.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+
+- 🧱 **`class NewtonOptions(tol: Optional[float]=None, max_iter: Optional[int]=None, du_tol: Optional[float]=None, energy_tol: Optional[float]=None, line_search: Optional[bool]=None, verbose: Optional[bool]=None, sparse_tangent: Optional[bool]=None, lu_ordering: Optional[str]=None, reuse_factorization: Optional[bool]=None)`** ★ — Shared Newton-iteration settings.
+  - `.updated(**changes)` — Return a copy with some fields changed (the object itself is frozen).
+  - `.as_kwargs(accepted=None)` — Non-`None` fields as a dict, optionally restricted to the names in `accepted`.
+- 🔧 **`accepts_options(func)`** — Decorator: add a keyword-only `options=None` to a nonlinear driver.
+
+</details>
+
+<a id="mod-recovery-py"></a>
+
+### 📦 `recovery.py`
+
+
+Strain, stress, von Mises stress and support reactions as named fields. Normally used through `FESystem.stress(U)`, `.strain(U)`, `.von_mises(U)` and `.reactions(U)`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 6 functions</summary>
+
+- 🔧 **`stress_tensor(system, U, D=None, device='cpu', at='nodes')`** — Differentiable stress as a torch tensor `(n_nodes, ncomp)` (`at="elements"`.
+- 🔧 **`von_mises_tensor(system, U, D=None, device='cpu', plane='stress', nu=None, at='nodes')`** — Differentiable von Mises stress as a torch tensor; see `stress_tensor`.
+- 🔧 **`stress(system, U, D=None, at='nodes', vectorized=True, backend='numpy', device='cpu')`** — Stress components; see the module docstring.
+- 🔧 **`strain(system, U, at='nodes', vectorized=True, backend='numpy', device='cpu')`** — Strain components (engineering shear), same layout as `stress`.
+- 🔧 **`von_mises(system, U, D=None, plane='stress', nu=None, at='nodes', vectorized=True, backend='numpy', device='cpu')`** — Von Mises equivalent stress. 2-D: `plane="stress"` (default) or `"strain"` (needs `nu`).
+- 🔧 **`reactions(system, U=None)`** — Support reactions `R = K U - F` at the constrained DOFs (zero elsewhere) as an FEField.
+
+</details>
+
+<a id="mod-series-py"></a>
+
+### 📦 `series.py`
+
+
+`FieldSeries`: one container for load, time and mode histories, with access by step, node set and component.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
+
+- 🧱 **`class FieldSeries(data, template, steps=None, step_name='step', step_unit=None, label=None)`** ★ — An ordered sequence of `FEField` snapshots with a step coordinate.
+  - `.first` *(property)* — First step as an `FEField`.
+  - `.last` *(property)* — Last step as an `FEField`.
+  - `.dof_names` *(property)* — Names of the degrees of freedom per node.
+  - `.units` *(property)* — Unit label of the displacements.
+  - `.index_of(value, tol=None)` — Index of the step closest to `value`.
+  - `.at(value, tol=None)` — The `FEField` of the step nearest to `value` (see `index_of`).
+  - `.component(name, nodes=None)` — Values of one DOF at the selected nodes for every step: shape (n_steps, n_nodes_selected).
+  - `.magnitude(nodes=None)` — Translation magnitude per step and node: shape (n_steps, n_nodes_selected).
+  - `.history(name, node, reduce=None)` — One curve against the steps: shape (n_steps,).
+  - `.peak(name, nodes=None)` — Maximum absolute value over all steps, per node: shape (n_nodes_selected,).
+  - `.to_array(layout='steps_first')` — Plain ndarray of the whole series.
+  - `.to_dataframe(component, nodes=None)` — pandas DataFrame indexed by the steps, one column per selected node (`node<id>`).
+  - `.plot_history(component, nodes=None, ax=None, reduce=None, title=None)` — Plot component-vs-step curves and return the Matplotlib axes: one line per selected node, or a single line when `reduce` is given (see `history`).
+
+</details>
 
 <a id="mod-subcycling-py"></a>
 
@@ -1053,7 +1356,7 @@ Fracture parameters from a 2-D linear-elastic finite-element solution (Quad4, Qu
 
 Phase-field fracture finite element (items 229, 230, 232): Tri3/Quad4, AT1/AT2/PF-CZM, splits `none`/`amor`/`spectral`, history field or bound irreversibility.
 
-- **`PhaseFieldFE(nodes, elements, E, nu, Gc, ell, model="AT2", split="spectral", plane="strain", irreversibility="history", k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None, equiv="rankine", rho_c=None)`**: `Gc` is a scalar or one value per element. State `U`, `d`, `H`, `d_prev`; `assemble_u(U, d)`, `split_state(eps)`, `psi_plus(U)`, `elastic_energy`, `fracture_energy`, `total_energy`, `damage_system(H)`, `solve_damage(H, lb, fixed, fixed_vals)`, `rebuilt(nodes, elements)`, and **`step(pdofs, pvals, solver="staggered"|"monolithic"|"bfgs", tol_energy, tol_d, tol_res, max_iter, commit=True)`** returning `{converged, iterations, newton_u, energy, elastic, fracture, reaction}` (monolithic also `safeguard_sweeps`). `ft` is required for `PFCZM` (staggered, monolithic or bfgs; bfgs needs `ell <= E Gc / (3 ft^2)`). Plane stress needs `split="none"` or `"stress"`.
+- **`PhaseFieldFE(nodes, elements, E, nu, Gc, ell, model="AT2", split="spectral", plane="strain", irreversibility="history", k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None, equiv="rankine", rho_c=None)`**: `Gc` is a scalar or one value per element. State `U`, `d`, `H`, `d_prev`; `assemble_u(U, d)`, `split_state(eps)`, `psi_plus(U)`, `elastic_energy`, `fracture_energy`, `total_energy`, `driving_force(eps)`, `damage_system(H)`, `solve_damage(H, lb, fixed, fixed_vals)`, `rebuilt(nodes, elements)`, and **`step(pdofs, pvals, solver="staggered"|"monolithic"|"bfgs", tol_energy, tol_d, tol_res, max_iter, commit=True)`** returning `{converged, iterations, newton_u, energy, elastic, fracture, reaction}` (monolithic also `safeguard_sweeps`). `ft` is required for `PFCZM` (staggered, monolithic or bfgs; bfgs needs `ell <= E Gc / (3 ft^2)`). Plane stress needs `split="none"` or `"stress"`.
 - **Driving-force options (staggered solver only):** `GIIc_ratio` divides the mode II part of the driving force by `G_IIc / G_Ic`; `split="stress"` uses an equivalent stress, `equiv="rankine"` or `"mises"` (modified von Mises, `rho_c = fc / ft > 1`).
 - **Other methods:** `initialize_crack(p0, p1, tol)` (phase-field pre-crack that cannot heal), `crack_surface(d)` (crack length from the crack density), `set_contact(upper, lower, weights, kn, smooth)` (frictionless crack-face contact), `use_assumed_shear()` (removes bending locking of long Quad4 elements), `commit_step(info)`.
 - **`run_displacement_control(model, fixed_dofs, load_dofs, load_pattern, amplitudes, solver, fixed_vals, callback, max_cutbacks, adaptive, jump, d_low, restart_factor)`** returns arrays `amp, force, elastic, fracture, iters`, plus `failed` and `restarts`; `adaptive=True` redoes one sudden damage jump in smaller steps. **`solve_bounded_spd(A, b, lb, x0, fixed, fixed_vals)`** primal-dual active-set solver. **`analytic_homogeneous_response(eps, Ep, Gc, ell, model)`**.
@@ -1131,7 +1434,7 @@ Fast solver for the sharp-interface model: the elastic arms are eliminated once 
 
 DCB, ENF and lever-loaded MMB specimens with orthotropic arms, for comparison with experiments. Worked example: `fea_engine/examples/delamination_validation/`.
 
-- **`DelaminationSpecimen(kind, mat, a0, c=None, ell, ell_over_h, window, eta=None, crack=None)`**: `run(deltas, stop_drop, max_growth, cutbacks, callback)` returns `delta, P, front` and can be continued; `elastic_stiffness()`, `front()`, `work_mix()`, `stopped`.
+- **`DelaminationSpecimen(kind, mat, a0, c=None, ell, ell_over_h, window, eta=None, crack=None)`**: `run(deltas, stop_drop, max_growth, cutbacks, callback)` returns `delta, P, front` and can be continued; `result()` (the curve so far), `elastic_stiffness()`, `front()`, `work_mix()`, `stopped`.
 - **`RCurve(G0, G1, length)`**: toughness that rises with crack growth; `RCurve.fit(da, G)`, `scaled(factor)`. Pass it as `mat["G_Ic"]` or `mat["G_IIc"]`.
 - **`dcb_toughness(P, delta, a, width)`** (modified beam theory), **`beam_onset(kind, mat, a, c, eta, Gc)`** (LEFM onset load and mode ratio), **`crack_length_correction(E11, E33, G13)`**, **`orthotropic_plane_strain(...)`**.
 
@@ -1488,6 +1791,24 @@ Torch dense and sparse-CG static solves on CPU or GPU behind `FESystem(backend="
 
 </details>
 
+<a id="mod-units-py"></a>
+
+### 📦 `units.py`
+
+
+Unit labels for results, plots and tables. Labels only: nothing is converted.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🧱 **`class UnitSystem(length: str='m', force: str='N', mass: str='kg', time: str='s', stress: str='')`** — A consistent set of unit labels.
+  - `.density` *(property)* — Label of mass per volume.
+  - `.frequency` *(property)* — `Hz`, or one over the time unit.
+  - `.unit_of(quantity)` — Label for a named quantity: length, displacement, force, mass, time, stress, modulus, density, frequency, rotation (`"rad"`).
+- 🔧 **`resolve(units)`** — None, a UnitSystem, or a preset name ('SI', 'MM_N_TONNE') -> UnitSystem or None.
+- 🔧 **`check_consistent(*labelled, who='check_consistent')`** — Raise ValueError if two objects that carry a `units` attribute disagree.
+
+</details>
+
 <a id="mod-vectorized-assembly-py"></a>
 
 ### 📦 `vectorized_assembly.py`
@@ -1681,6 +2002,184 @@ Component mode synthesis: Guyan static condensation and Craig-Bampton substructu
 
 </details>
 
+<a id="mod-complementarity-py"></a>
+
+### 📦 `complementarity.py`
+
+
+Small dense linear complementarity solvers and the reduced contact solve. `rom_engine` does not import `fea_engine`, so it carries its own copies. Problem: `w = A z + q >= 0`, `z >= 0`, `z . w = 0`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 5 functions</summary>
+
+- 🔧 **`complementarity_violation(lam, gap)`** ★ — Max violation of gap >= 0, lam >= 0, lam * gap = 0 (0 means all three hold).
+- 🔧 **`lcp_lemke(A, q, max_iter=None, tol=1e-12)`** ★ — Lemke's algorithm for w = A z + q, z >= 0, w >= 0, z.w = 0.
+- 🔧 **`lcp_active_set(A, q, max_iter=100, tol=1e-12, active0=None)`** ★ — Primal-dual active-set method for the LCP of a symmetric positive definite A (Hintermueller-Ito-Kunisch).
+- 🔧 **`solve_lcp(A, q, method='active_set', active0=None)`** ★ — Dispatch: 'active_set' (default, optional warm start `active0`) or 'lemke'.
+- 🔧 **`solve_reduced_contact(A_r, b_r, B_r, c_r, method='active_set')`** ★ — Solve the reduced unilateral contact problem A_r u = b_r + B_r^T lam, B_r u >= c_r, lam >= 0, lam . (B_r u - c_r) = 0 with A_r symmetric positive definite (p x p), B_r (m x p), c_r (m,).
+
+</details>
+
+<a id="mod-component-pod-py"></a>
+
+### 📦 `component_pod.py`
+
+
+POD per component for assemblies of non-matching parts joined by a mortar operator. A component basis does not depend on its neighbour, so it can be reused in other assemblies.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🔧 **`legendre_interface_parametrisation(s, degree, dofs_per_node=1)`** ★ — Smooth interface displacement fields.
+- 🔧 **`component_snapshots(solve_fn, n_params, n_samples, scale=1.0, rng=None, include_extremes=True)`** ★ — Snapshots of one component from `solve_fn(p) -> u` over an optimal Latin hypercube of parameters p in [-scale, scale]^n_params (interface-data coefficients, plus load factors if the caller appends them).
+- 🧱 **`class ComponentBasis(snapshots, interface, rank=None, tol=1e-08, unreduced_interface=False)`** ★ — POD basis of one component.
+  - `.size` *(property)* — Number of reduced unknowns, including an unreduced interface.
+- 🧱 **`class ReducedAssemblyResult(x, u, residual_norm, iterations, converged, n_reduced, n_full)`** ★ — Reduced solution `x`, full displacements `u` and solver information.
+- 🧱 **`class ReducedAssembly(basis_a, basis_b, P, interface_a=None, interface_b=None)`** ★ — Master component `a` (reduced POD basis), slave component `b` (interior POD basis, interface eliminated through the mortar operator P of shape (n_slave_interface, n_master_interface)).
+  - `.expand(x)` — Full displacements from the reduced unknowns.
+  - `.solve(residual, tangent, x0=None, tol=1e-09, max_iter=30)` — Newton on T^T R(T x) = 0. residual(u) -> R (n_full,) = internal force - external force; tangent(u) -> K_t (n_full, n_full), dense or sparse.
+
+</details>
+
+<a id="mod-contact-comparison-py"></a>
+
+### 📦 `contact_comparison.py`
+
+
+Run several reduced contact models on the same held-out inputs and tabulate their errors, sizes, times and effective speed-up.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🔧 **`compare_contact_models(fom, variants, test_inputs, n_queries=None, repeats=1)`** ★ — Run `fom` and every variant on `test_inputs`. variants : dict name -> dict(predict=callable, offline_time=0.0, size=None, n_elements=None).
+- 🔧 **`format_contact_comparison(table)`** ★ — Plain-text table of `compare_contact_models` output.
+
+</details>
+
+<a id="mod-contact-dual-basis-py"></a>
+
+### 📦 `contact_dual_basis.py`
+
+
+Reduced contact with a non-negative basis for the contact forces, so that the reduced model cannot pull on a surface. Static and dynamic.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 4 classes &nbsp;·&nbsp; 🔧 4 functions</summary>
+
+- 🧱 **`class NMFBasis(U, V, rel_error, n_iter)`** ★ — U (n x r, columns of unit 2-norm, >= 0), V (r x m, >= 0), rel_error (Frobenius, relative), n_iter.
+  - `.rank` *(property)* — Number of basis vectors.
+- 🔧 **`nonneg_dual_basis(snapshots, rank, n_iter=500, tol=1e-09, seed=None)`** ★ — NMF X ~ U V of non-negative multiplier snapshots (columns), by hierarchical alternating least squares.
+- 🔧 **`svd_dual_basis(snapshots, rank)`** ★ — Leading left singular vectors of the multiplier snapshots (no positivity).
+- 🔧 **`active_snapshot_columns(multiplier_snapshots, tol=0.0)`** ★ — Indices of snapshot columns with any multiplier above `tol`: contact-free steps give an all-zero column that adds nothing to the dual basis (Balajewicz et al. 2015, Section 4.4).
+- 🧱 **`class ContactROMResult(u, lam, u_r, lam_r, gap, ok)`** ★ — u (full displacements), lam (full multipliers, >= 0 when the dual basis is non-negative), lam_r, u_r, gap (B u - c on the full constraints), ok (LCP solved).
+- 🧱 **`class ContactROMDynamicResult(u_r, lam_r, v_r, u, lam, gap, ok, failed_step, message, iterations)`** ★ — Output of `ContactROM.solve_dynamic`. u_r, lam_r, v_r: reduced displacements, multipliers and velocities, (n_steps + 1, p), (n_steps + 1, p_lam), (n_steps + 1, p). u, lam, gap: the lifted full-order displacements (n_steps + 1, ...
+- 🧱 **`class ContactROM(K, B, U, U_lam, method='active_set', M=None)`** ★ — Reduced unilateral contact model with a primal basis U (n x p) and a dual basis U_lam (m x p_lam).
+  - `.sizes` *(property)* — `(displacement modes, contact-force modes)`.
+  - `.solve(f, c)` — Static reduced contact solve for load `f` and gap offset `c`; returns a `ContactROMResult`.
+  - `.solve_dynamic(force, c, dt, n_steps, u0=None, v0=None, scheme='bdf2', warm_start=True, lift=True)` — Reduced contact dynamics M_r u_r'' + A_r u_r = U^T f(t) + B_r^T lam_r, B_r u_r >= c_r, lam_r >= 0, complementarity, stepped with BDF2 (a BDF1 first step; the same scheme as `fea_engine.solve_contact_dynamics(scheme="bdf2")`, ...
+  - `.inf_sup_report()` — Rank diagnostic of the reduced constraint matrix B_r = U_lam^T B U (Fauque et al. 2018): the saddle-point problem is well posed only if B_r has full row rank, which needs p >= p_lam.
+- 🔧 **`sparse_dictionary_fit(dictionary, target, n_atoms, tol=1e-12)`** ★ — Approximate `target` (m,) by a NON-NEGATIVE combination of at most `n_atoms` columns of `dictionary` (m x N): greedy atom selection by correlation with the residual, then non-negative least squares on the selected set.
+
+</details>
+
+<a id="mod-contact-greedy-py"></a>
+
+### 📦 `contact_greedy.py`
+
+
+Choose the snapshots of a parametric contact ROM greedily, driven by how much the reduced solution violates the contact conditions (no full-order solve needed for the indicator).
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 4 functions</summary>
+
+- 🔧 **`contact_condition_indicator(K, B, f, c, u, weights=(1.0, 0.0, 0.0))`** ★ — Violation of the contact conditions by a (reduced) displacement u, per the formula above.
+- 🧱 **`class ContactConditionIndicator(K, B, f, weights=(1.0, 0.0, 0.0), max_dense_bytes=1000000000.0)`** ★ — The contact-condition indicator of `contact_condition_indicator` with the force estimate lam_hat = (B^T)^+ (K u - f) prepared once.
+  - `.for_parameter(c_of_p)` — `indicator(p, u)` for `greedy_contact_sampling`: the offset of parameter p is `c_of_p(p)`.
+- 🧱 **`class GreedyContactHistory()`** ★ — selected (indices into the candidate list, in order), indicator_max (maximum indicator over the remaining candidates after each round), n_snapshots (parameters sampled), n_columns (snapshot columns collected: n_snapshots for ...
+  - `.n_snapshots` *(property)* — Number of selected snapshots.
+- 🔧 **`trajectory_indicator(step_indicator)`** ★ — Turn an indicator for one state, `step_indicator(p, u)` with u of shape (n,), into one for a trajectory: for a ROM output of shape (n, T) it returns the sum of the indicator over the T columns (the source's indicator sums over ...
+- 🔧 **`linear_basis_schedule(p_first, p_last, n_last)`** ★ — Basis size as a function of the round number n = 1, 2, ...: p(n) = floor(p_first + (n - 1) (p_last - p_first) / (n_last - 1)), growing linearly from p_first at round 1 to p_last at round n_last (and beyond, clipped to p_last).
+- 🔧 **`greedy_contact_sampling(candidates, fom_solve, make_rom, indicator, max_snapshots, tol=0.0, first=0, rel_tol=None, pass_round=False)`** ★ — Weak greedy loop.
+
+</details>
+
+<a id="mod-contact-hyper-reduction-py"></a>
+
+### 📦 `contact_hyper_reduction.py`
+
+
+Element-weighted hyper-reduction (ECSW) for contact: elements at the contact zone stay exact, every constraint keeps the elements it needs, and contact forces outside the selection are rebuilt.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 7 functions</summary>
+
+- 🔧 **`ecsw_weights_with_required(G, b, required, tol=1e-06, max_elements=None)`** ★ — ECSW weights with the elements in `required` pinned at weight one: the remaining columns are fitted to b - G[:, required].sum(1) by the same sparse non-negative least squares as `ecsw_weights`.
+- 🔧 **`fit_contact_aware_ecsw(V, snapshots, elem_dofs, elem_force_fn, required_elements, elem_tangent_fn=None, tol=1e-06, max_elements=None)`** ★ — `ECSW.fit` with `required_elements` (for instance every element touching a potential contact DOF) kept at weight one.
+- 🔧 **`complete_constraint_elements(selected, constraint_elements)`** ★ — Complete a selected element set so that every constraint it touches can be evaluated.
+- 🔧 **`reconstruct_contact_forces(S_lam, inside, lam_inside, gap)`** ★ — Contact forces on ALL constraints from the values on the `inside` ones (Fauque et al. 2018, Eq. 41).
+- 🔧 **`rank_deficiency(B, V, rows=None, tol=1e-10)`** ★ — Number of reduced constraints that are linearly dependent: rows - rank(B[rows] V).
+- 🔧 **`enrich_basis_for_constraints(V, B, rows=None, tol=1e-10)`** ★ — Append unit vectors at constraint DOFs until B[rows] V' has full row rank (hybrid reduced / full-order basis, Fauque et al. 2018).
+- 🧱 **`class ReducedContactNewtonResult(q, u, lam_r, lam, iterations, converged)`** ★ — q (reduced coordinates), u (lifted displacements), lam_r, lam (lifted multipliers when U_lam is given), iterations, converged.
+- 🔧 **`solve_reduced_contact_newton(ecsw, f_ext, V, B, c, U_lam=None, q0=None, tol=1e-09, max_iter=60, method='active_set')`** ★ — Unilateral contact with a hyper-reduced nonlinear internal force.
+
+</details>
+
+<a id="mod-contact-rid-py"></a>
+
+### 📦 `contact_rid.py`
+
+
+Hybrid hyper-reduction of contact on a reduced integration domain: the equations are written on a small part of the mesh, where the contact forces stay finite-element unknowns. **Sign convention differs** from `contact_solvers`: here `K U + B^T Lam = F`, `B U <= D`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 10 functions</summary>
+
+- 🔧 **`pod_by_information_rate(S, eps_tol)`** ★ — POD basis of the snapshot matrix S (N x Ns) truncated by the information rate (Eq. 18 of Fauque et al.): the smallest l with sum_{j<=l} sigma_j^2 / sum_j sigma_j^2 >= 1 - eps_tol.
+- 🔧 **`deim_rid_indices(*bases)`** ★ — Union of the DEIM interpolation indices of several bases (paper Sec. 4.2: apply DEIM to the primal basis AND to the multiplier basis so the RID also contains the important contact zones).
+- 🔧 **`rid_elements(elem_dofs, n_dof, dof_indices, layers=0, previous=None)`** ★ — RID = every element in the support of the shape functions of `dof_indices` (paper Eq. 20), plus `layers` rings of neighbouring elements (an element is a neighbour if it shares a DOF with the current set), plus the elements of ...
+- 🔧 **`rid_dofs(elem_dofs, n_dof, rid_elems)`** ★ — Split the DOFs for the RID. P : DOFs ALL of whose incident elements lie in the RID. The balance equation of such a DOF can be written exactly on the RID (the set Gamma-hat-sub-A of the source). ext : every DOF of every RID ...
+- 🔧 **`contact_rows_in_rid(B, P)`** ★ — Rows of the potential-contact matrix B whose gap can be evaluated with DOFs of P only (every nonzero column of the row lies in P).
+- 🧱 **`class HybridHRResult(u, lam, gamma, ok)`** ★ — u (N,) reconstructed displacement V gamma; lam (len(rows),) multipliers on the RID contacts; gamma; ok.
+- 🧱 **`class HybridHRContact(V, B, P, ext, rows, enrich=True)`** ★ — Hybrid hyper-reduced contact model (Eq. 38 of the source).
+  - `.n_unknowns` *(property)* — Primal reduced unknowns + RID multipliers (the 'total number of unknowns' of the source's Table 1).
+  - `.inf_sup_deficiency()` — 0 when B_r = B[rows] V has full row rank (extended LBB condition of Property 1).
+  - `.solve(K_Pext, F_P, D_rows)` — Solve (V_P^T K[P,ext] V_ext) gamma + BV^T Lam = V_P^T F_P , BV gamma <= D_rows, Lam >= 0, complementarity.
+- 🔧 **`restricted_fom_solve(K_PP, K_PI, F_P, u_I, B_P, D, B_I=None)`** ★ — Full-order contact problem written ONLY on the RID, with the interface DOFs imposed (paper Sec. 5.4).
+- 🔧 **`snapshot_interpolator(params, values)`** ★ — Interpolate snapshot columns in the parameter space: values (n x Ns) at params (Ns x d) -> callable mu -> (n,).
+- 🔧 **`h1_norm(x, M_H1)`** ★ — sqrt(x^T M x) with M the H1 Gram (mass + stiffness) matrix of the primal space.
+- 🔧 **`dual_h1_norm(x, M_H1)`** ★ — (H1)' norm of a dual vector: sqrt(x^T M^-1 x) (paper Sec. 2, notation: <v,v'>_F = xi^T M_E^-1 xi').
+- 🔧 **`interpolation_indicator(u_hr, lam_hr, u_ref, lam_ref, M_H1_P, M_H1_rows)`** ★ — eta = eta_u + eta_lam (paper Eq. 43), the relative discrepancy between the hyper-reduced solution and the FOM solved on the RID with interpolated interface data (u_ref, lam_ref from `restricted_fom_solve`): eta_u = \|\|u_hr - ...
+
+</details>
+
+<a id="mod-contact-validation-py"></a>
+
+### 📦 `contact_validation.py`
+
+
+Error measures for reduced contact models, normalised by the largest reference value.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 3 functions</summary>
+
+- 🔧 **`max_normalised_error(approx, reference)`** ★ — max \|approx - reference\| / max \|reference\| (0 if both vanish).
+- 🧱 **`class ContactErrors(displacement, gap, force, complementarity, active_agreement)`** ★ — displacement, gap, force: max-normalised errors; complementarity: max violation of gap>=0, lam>=0, lam*gap=0 of the approximation; active_agreement.
+  - `.as_dict()` — The errors as a dictionary.
+- 🔧 **`contact_set_agreement(lam_a, lam_b, tol=0.0)`** ★ — Jaccard index of {lam_a > tol} and {lam_b > tol}; 1 if both are empty.
+- 🔧 **`contact_errors(u, lam, gap, u_ref, lam_ref, gap_ref)`** ★ — Compare a reduced solution (u, lam, gap) to a full-order reference.
+
+</details>
+
+<a id="mod-cubature-py"></a>
+
+### 📦 `cubature.py`
+
+
+Empirical cubature: a few integration points with positive weights that reproduce the reduced internal force and integrate the volume exactly.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+
+- 🔧 **`cubature_weights(G, b=None, tol=1e-06, *, weights=None, n_modes=None, max_points=None, block_size=None)`** ★ — Return physical weights and diagnostics for scalar or stacked vector integrands.
+- 🧱 **`class EmpiricalCubature(*args, linear_stiffness=None, **kwargs)`** ★ (extends `ECSW`) — ECSW-compatible projection with one DOF map per point (repeat as needed).
+  - `.fit(V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None, tol=1e-06, max_points=None, *, weights=None, ...)` *(classmethod)* — Train the rule from displacement snapshots; the callbacks return the force and tangent of one point.
+  - `.fit_batched(V, snapshots, point_dofs, point_forces_fn, point_tangents_fn=None, tol=1e-06, max_points=None, *, weights=None, ...)` *(classmethod)* — Same as `fit`, with callbacks that evaluate many points at once.
+  - `.reduced_force(q, chunk=None)` — Reduced internal force at the reduced coordinates `q`.
+  - `.reduced_tangent(q, chunk=None)` — Reduced tangent stiffness at `q`.
+
+</details>
+
 <a id="mod-dataset-diagnostics-py"></a>
 
 ### 📦 `dataset_diagnostics.py`
@@ -1714,6 +2213,26 @@ Trainable correction term added to a reduced equilibrium residual, calibrated th
   - `.torch_value(q_t)`
   - `.parameters()`
 - 🔧 **`calibrate_reduced_correction_explicit(q_reference, Lambda, F_nl_fn, F_ext, correction, n_epochs=500, lr=0.01, optimizer_cls=None, verbose=False)`** ★ — ROM-level counterpart of fea_engine.differentiable.calibrate_ correction_explicit() -- minimizes
+
+</details>
+
+<a id="mod-domain-partition-py"></a>
+
+### 📦 `domain_partition.py`
+
+
+Split a model into a nonlinear zone and a linear rest, and condense the linear part onto the interface. Includes an indicator that finds the nonlinear zone.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 3 functions</summary>
+
+- 🔧 **`nonlinearity_indicator(elem_dofs, elem_force_fn, elem_tangent_fn, states)`** ★ — kappa_e (see module docstring) for every element.
+- 🔧 **`nonlinearity_indicator_batched(elem_dofs, elem_forces_fn, elem_tangents_fn, states)`** ★ — `nonlinearity_indicator` with batched callbacks.
+- 🔧 **`select_nonlinear_elements(kappa, threshold, always=())`** ★ — Indices of elements with kappa > threshold, plus the `always` set (for example elements at contact DOFs).
+- 🧱 **`class PartitionedModel(elem_dofs, nonlinear_elements, K_linear, n_dof, fixed_dofs=())`** ★ — Nonlinear zone + condensed linear zone.
+  - `.condensed_load(f_full)` — The external load on the nonlinear zone, (n_nl,), with the loads applied to the linear interior condensed onto the interface: f*_B = f_B - K_BI K_II^-1 f_I.
+  - `.residual(u_N, f_int_NL, f_ext_N)` — R_N(u_N) = f_int^NL(u_N) + E_B^T K* E_B u_N - f_ext_N, with `f_int_NL` the nonlinear elements' internal force scattered onto the nonlinear zone's DOFs (an (n_nl,) vector) and `f_ext_N = condensed_load(...)`.
+  - `.tangent(Kt_NL)` — Tangent of the partitioned residual.
+  - `.expand(u_N, f_full=None)` — Full displacement vector from the nonlinear-zone solution: interior by u_I = K_II^-1 (f_I - K_IB u_B).
 
 </details>
 
@@ -1760,6 +2279,33 @@ Closed-form enforced-displacement (STEP) identification of an exactly cubic redu
 
 </details>
 
+<a id="mod-forced-response-hbm-py"></a>
+
+### 📦 `forced_response_hbm.py`
+
+
+Forced, damped steady-state response of a reduced model with local nonlinearities, followed along frequency through folds (harmonic balance with arc-length continuation). For free vibration use `nnm.py`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 3 functions</summary>
+
+- 🧱 **`class PolynomialForce(n_dof, terms)`** ★ — f_nl = sum over terms (dof, coefficient, power) of coefficient * q[dof]**power on that DOF (e.g. a cubic spring).
+  - `.force(q_time)` — Nonlinear force at every time sample, shape `(NT, n)`.
+  - `.jacobian(q_time)` — Derivative of that force with respect to the motion over the whole period.
+- 🧱 **`class ForcedHBM(M, C, K, n_harmonics=3, n_time_samples=None)`** ★ — Harmonic-balance operator of M q'' + C q' + K q = F with H harmonics (+ mean) and NT time samples.
+  - `.A(w)` — Linear harmonic-balance matrix at frequency `w`.
+  - `.dA_dw(w)` — Its derivative with respect to frequency.
+  - `.nl_coefficients(z, force_model)` — Harmonic coefficients of the nonlinear force, and the motion in time.
+  - `.residual(z, w, F, force_model=None)` — Harmonic-balance residual at coefficients `z` and frequency `w`.
+  - `.jacobian_z(z, w, force_model=None)` — Derivative of the residual with respect to `z`.
+  - `.harmonic_amplitude(z, dof, k=1)` — Amplitude of harmonic `k` at one degree of freedom.
+  - `.forcing(f_cos, f_sin=None, harmonic=1)` — Excitation coefficient array (NC, n): f_cos cos(k w t) + f_sin sin(k w t) at the given harmonic.
+- 🧱 **`class ForcedResponse(omega, Z, amplitude, iterations, completed, dof)`** ★ — omega (n_pts,), Z (n_pts, NC, n), amplitude (n_pts,) of the monitored DOF's first harmonic, plus the number of corrector iterations per point and whether the run reached the end of the range.
+- 🔧 **`forced_response_continuation(hbm, force_model, F, w_start, w_end, dof=0, ds=None, ds_min=None, ds_max=None, ...)`** ★ — Trace the forced response from w_start to w_end (either order) by pseudo-arclength continuation.
+- 🔧 **`equivalent_resonance(omega, amplitude)`** ★ — Equivalent resonance frequency, peak amplitude and half-power damping ratio of one response curve.
+- 🔧 **`equivalent_properties_vs_force(hbm, force_model, F_unit, levels, w_start, w_end, dof=0, **kwargs)`** ★ — Equivalent resonance frequency and damping versus response amplitude: run the continuation for each force level (F = level * F_unit) and apply `equivalent_resonance`.
+
+</details>
+
 <a id="mod-frequency-py"></a>
 
 ### 📦 `frequency.py`
@@ -1777,6 +2323,23 @@ Frequency-domain ROM: modal/POD projection of the dynamic stiffness, frequency r
   - `.error_estimate(omega, F)` — Backward-compatible alias for residual_norm() -- kept under its original name since it predates residual_norm() and existing callers/docs refer to ...
   - `.hierarchical_error_indicator(omega, F, comparison_rom)` — \|\|self.frequency_response([omega], F) - comparison_rom.frequency_response([omega], F)\|\| -- the DISAGREEMENT between this ROM and a second ...
 - 🔧 **`build_pod_basis_from_frf_snapshots(training_omegas, M, K, F, C=None, n_modes=None, energy_threshold=None)`** ★ — Full-order-solve A(omega) x = F at each of a handful of TRAINING frequencies and POD the resulting (complex) snapshot matrix -- an alternative to a modal (undamped-eigenmode) basis for FrequencyROM, better suited to capturing the ...
+
+</details>
+
+<a id="mod-friction-contact-models-py"></a>
+
+### 📦 `friction_contact_models.py`
+
+
+Dry-friction contact elements (Jenkins, stick-slip with lift-off) for harmonic balance.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+
+- 🧱 **`class JenkinsContact(n_dof, tangential_dofs, k_t, mu, N0, normal_dofs=None, k_n=0.0)`** ★ — A set of Jenkins macro-slip contact elements acting on an n-DOF reduced (or physical) model.
+  - `.force(q_time)` — Friction and normal contact forces at every time sample, shape `(NT, n)`.
+  - `.jacobian(q_time)` — Their derivative with respect to the motion over the period.
+  - `.tangential_force_and_load(q_time, element=0)` — (f_t, N) time histories of one element, for hysteresis plots and energy checks.
+- 🔧 **`jenkins_hysteresis_energy(vt, ft)`** ★ — Energy dissipated per period, the area of the closed (v_t, f_t) loop, by the trapezoid rule over the periodic sample sequence.
 
 </details>
 
@@ -1846,13 +2409,32 @@ Optimal Hankel-norm approximation (best reduced model in the Hankel norm) for st
 
 ### 📦 `adaptive_rom.py`
 
-- **`AdaptiveROMController(full_step, snapshot_fn, builder, *, train_steps, snapshot_interval=1, refresh_steps=None, window=None, policy=None, xi=None)`**; `run(state, n_steps)`; attributes `log`, `n_full`, `n_reduced`, `n_builds`, `parameters`. Policies `FixedInterval(n_upd)`, `IndicatorPolicy(fn, threshold, min_gap)`, `CallablePolicy(fn)`. **`pod_ecsw_builder(elem_dofs, elem_force_fn, make_step, ...)`** builds POD + ECSW from the snapshots.
+- **`AdaptiveROMController(full_step, snapshot_fn, builder, *, train_steps, snapshot_interval=1, refresh_steps=None, window=None, policy=None, xi=None)`**; `run(state, n_steps)`; attributes `log`, `n_full`, `n_reduced`, `n_builds`, `parameters`. Policies `FixedInterval(n_upd)`, `IndicatorPolicy(fn, threshold, min_gap)`, `CallablePolicy(fn)`; write your own by subclassing `RefreshPolicy` with `should_refresh(step, since_refresh, state)`. **`pod_ecsw_builder(elem_dofs, elem_force_fn, make_step, ...)`** builds POD + ECSW from the snapshots.
 
 <a id="mod-history-recovery-py"></a>
 
 ### 📦 `history_recovery.py`
 
 - **`GappyRecovery(U, indices)`** (`recover`, `cost`), **`CatchUpRecovery(update_fn, left_out, rate)`** (`step`, `cost`), **`RefreshRecovery(interval)`** (`needs_full_step`, `cost`), **`recovery_error(recovered, reference)`**.
+
+<a id="mod-hyper-reduced-hbm-py"></a>
+
+### 📦 `hyper_reduced_hbm.py`
+
+
+Hyper-reduction of joint elements in harmonic balance, trained without time integration, and an error indicator that needs no full-order solution.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 3 functions</summary>
+
+- 🧱 **`class JointElementSet(n_dof, elements)`** ★ — A list of joint elements with global DOFs.
+- 🔧 **`harmonic_training_matrix(hbm, joints, W, orbits)`** ★ — (G, b) of the harmonic ECSW training. hbm is the REDUCED `ForcedHBM` (coefficient layout of the orbits); `orbits` an iterable of reduced coefficient arrays Q of shape (NC, r).
+- 🔧 **`fit_harmonic_ecsw(hbm, joints, W, orbits, tau=0.01, max_elements=None)`** ★ — Sparse non-negative weights for the joint elements.
+- 🧱 **`class HyperReducedJointForce(joints, W, weights=None)`** ★ — Reduced joint force for `ForcedHBM` on the reduced coordinates q (n = r): sum_e xi_e W_e^T f_e(W_e q).
+  - `.force(q_time)` — Weighted joint force of the selected elements, in reduced coordinates, at every time sample.
+  - `.jacobian(q_time)` — Its derivative with respect to the motion over the period.
+- 🔧 **`residual_error_indicator(hbm_full, joints, W, Q, omega, F_full, excitation_dof)`** ★ — Error indicator E of Eq. 50 for a reduced orbit Q (NC, r) at excitation frequency `omega`.
+
+</details>
 
 <a id="mod-hyper-reduction-py"></a>
 
@@ -1886,6 +2468,34 @@ Hyper-reduction for nonlinear ROMs: ECSW (weighted element subset), DEIM/QDEIM a
 - 🧱 **`class HyperReducedNonlinearROM(V, M, C, load_fn, K0, ecsw)`** ★ (extends `IntrusiveNonlinearROM`) — `IntrusiveNonlinearROM` whose reduced internal force/tangent come from an ECSW element subset.
   - `.reduced_internal_force(q)`
   - `.reduced_tangent(q)`
+
+</details>
+
+<a id="mod-interface-reduction-py"></a>
+
+### 📦 `interface_reduction.py`
+
+
+Component mode synthesis for structures with joints: dual Craig-Bampton assembly, joint interface modes and other ways to reduce the interface. Builds on `cms.py`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 12 functions</summary>
+
+- 🧱 **`class DualCraigBamptonModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, omega_free: np.ndarray, interface: np.ndarray, n_modes: int)`** ★ — T (n, n_modes + n_interface_force_modes), reduced K and M, free-interface frequencies and the interface DOFs.
+  - `.expand(coords)` — Full displacements from the reduced coordinates.
+- 🔧 **`dual_craig_bampton(K, M, interface, n_modes)`** ★ — Dual Craig-Bampton reduction.
+- 🔧 **`couple_dual(models, pairs)`** ★ — Couple dual Craig-Bampton substructures by displacement compatibility.
+- 🔧 **`joint_interface_modes(cb, joint, n_modes)`** ★ — Joint interface modes of a Craig-Bampton model `cb`.
+- 🧱 **`class InterfaceReducedBasis(T: np.ndarray, K: np.ndarray, M: np.ndarray, S: np.ndarray, interface_modes: np.ndarray, n_modes: int)`** ★ — T (n, n_kept + n_modes), reduced K and M, the coordinate transformation S from the Craig-Bampton coordinates, and the interface modes used.
+  - `.expand(coords)` — Full displacements from the reduced coordinates.
+- 🔧 **`jim_craig_bampton(K, M, interface, joint, n_modes, n_joint_modes)`** ★ — Craig-Bampton reduction with joint interface modes: fixed-interface modes (`n_modes`), physical non-joint interface DOFs, and `n_joint_modes` joint interface modes replacing the `joint` DOFs (positions within `interface`).
+- 🔧 **`gram_schmidt_interface_modes(mode_sets, interface, tol=1e-08, weights=None, n_keep=None)`** ★ — Interface modes from several mode sets by Gram-Schmidt on their interface rows.
+- 🔧 **`interface_reduced_craig_bampton(K, M, interface, n_modes, interface_modes)`** ★ — Craig-Bampton model whose interface coordinates are the amplitudes of `interface_modes` (n_interface, k).
+- 🔧 **`fourier_interface_basis(angles, n_harmonics)`** ★ — Cos/sin basis (n_nodes, 2H+1) of one scalar field on a ring: [1, cos t, sin t, ..., cos Ht, sin Ht], columns scaled to unit Euclidean norm for uniformly spaced angles.
+- 🔧 **`multistage_fourier_basis(ring_index, angles, n_harmonics, snapshots=None, n_ring_modes=None, tol=1e-10)`** ★ — Multi-stage Fourier reduction of a scalar field on a set of rings.
+- 🔧 **`trial_vector_derivative_basis(K, modes, tangent_fn=None, dK=None, M=None, tol=1e-08, max_vectors=None, u0=None)`** ★ — Trial vector derivatives of a mode basis: static modal derivatives (`modal_derivatives`) of `modes`, orthogonalised against them and filtered by the Gram eigenvalue cut-off.
+- 🔧 **`natural_frequency_errors(K, M, T, n=None)`** ★ — Relative error of the lowest `n` natural frequencies of the model reduced by the basis T (n_dof, r) against the unreduced pair (K, M).
+- 🔧 **`mac_matrix(A, B)`** ★ — Modal assurance criterion between the columns of A and B.
+- 🔧 **`mac_diagonal(K, M, T, n=None)`** ★ — MAC between the lowest full-order modes and the reduced modes expanded back by T (diagonal entries).
 
 </details>
 
@@ -1983,6 +2593,7 @@ Exact full-order static condensation of the in-plane DOFs of a thin structure ag
   - `.force(eta)` — Exactly condensed reduced force `T^T f_t(a*(eta), T eta)` (linear part included).
   - `.project(u)` — Reduced coordinates `T^T M_tt u_t` of a free-DOF state.
   - `.frequencies_hz(inertia=True)` — Linear natural frequencies of the condensed model, with or without the in-plane inertia term.
+  - `.size` *(property)* — Number of reduced coordinates.
 
 </details>
 
@@ -2138,6 +2749,27 @@ Surrogate nonlinear structural ROMs: RBF surrogate of the nonlinear force (MFS-N
 
 - 🔧 **`enhanced_enforced_displacement_rom(V, tangent_fn, amplitudes, max_distinct=2, K_r=None, mode_scales=None)`** ★ — Identify a `PolynomialModalROM` from reduced TANGENT stiffness probes instead of force probes (Perez, Wang and Mignolet 2014; Tiso, Karamooz Mahdiabadi and Marconi 2021, Section 4.5.5.2).
 - 🔧 **`EnhancedEnforcedDisplacementROM(V, tangent_fn, amplitudes, max_distinct=2, mode_scales=None)`** ★ — Name matching `ICEROM` / `EnforcedDisplacementROM`: a fitted `PolynomialModalROM` from tangent probes.
+
+</details>
+
+<a id="mod-operator-inference-py"></a>
+
+### 📦 `operator_inference.py`
+
+
+Learn reduced mass and stiffness matrices from data (states, accelerations, forces) without the full matrices, keeping contact degrees of freedom physical, then use them in contact dynamics.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 5 functions</summary>
+
+- 🔧 **`static_coupling(solve_interior, n_boundary)`** ★ — Psi from static solves.
+- 🔧 **`lstsq_coupling(U_interior, U_boundary, Phi)`** ★ — Psi minimising the part of the interior data not spanned by Phi.
+- 🔧 **`craig_bampton_transformation(boundary, n_full, Phi, Psi)`** ★ — T (n_full, n_b + r) with u = T [u_b; q]; `Phi` and `Psi` are given on the interior DOFs (ascending order of the DOFs not in `boundary`).
+- 🔧 **`fit_spd_operators(X, A, F, tol=1e-12, max_nfev=200, floor=1e-08)`** ★ — Fit symmetric positive definite (M, K) to M A + K X = F (columns are time samples) in the least-squares sense.
+- 🧱 **`class OperatorInferenceModel(M, K, T, boundary, info=None)`** ★ — Reduced operators M, K in the coordinates x = [u_b; q] and the transformation T to the full state.
+  - `.expand(x)` — Full displacements from the reduced coordinates.
+  - `.reduced_state(U)` — Project full states (n_full, nt) onto the reduced coordinates by least squares.
+  - `.simulate_contact(force, B, c, h, n_steps, u0=None, v0=None, method='active_set')` — Contact dynamics in reduced coordinates. force(t) -> full load vector; B (m, n_full) gap map (or (m, n_boundary) acting on the boundary coordinates when its width equals n_boundary); c offsets (B u >= c).
+- 🔧 **`infer_contact_operators(U, A, F, boundary, Phi, Psi, **kw)`** ★ — Fit the Craig-Bampton-structured model from full-order data.
 
 </details>
 
@@ -2301,10 +2933,32 @@ Error decomposition of a surrogate-force nonlinear ROM: representability of the 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 1 function</summary>
 
 - 🧱 **`class SurrogateForceROM(galerkin_rom, force_model, model_returns="nonlinear", fd_step=1e-6)`** ★ (extends `IntrusiveNonlinearROM`) — Reuses the matrices, load projection and NumPy integrators of an exact-force `IntrusiveNonlinearROM`; only the restoring force differs (`K_r q + F_nl(q)` from `force_model.force` or `.predict`, or the whole force with `model_returns="total"`). Jacobian from `force_model.jacobian`, else central differences. Torch integrators refused.
+  - `.reduced_internal_force(q)` — Reduced internal force (linear part plus surrogate).
+  - `.f_nl(q)` — Surrogate nonlinear force at the reduced coordinates.
+  - `.reduced_tangent(q)` — Its tangent.
 - 🧱 **`class ErrorDecomposition`** (dataclass) — `t`, `q_fe`, `q_g`, `q_s`; `relative_rms` and `relative_max` per component (`representability`, `dynamics`, `force`, `total`, `in_span`); `modal_rms` (normalised modal error per coordinate); `identity_residual`; `pythagoras_residual` (mass norm); `outputs` (when `output_fn` is given).
   - `.component_history(component, u_fe)` — Reconstruct one component history `(T, n_dof)`.
   - `.summary()` — Text summary.
 - 🔧 **`decompose_rom_error(galerkin_rom, surrogate_rom, u_fe, dt, u0=None, v0=None, q0=None, qdot0=None, integrator="newton_newmark", integrator_kwargs=None, norm="mass", output_fn=None)`** ★ — `u_FE - u_S = (u_FE - V q_FE) + (V q_FE - u_G) + (u_G - u_S)` with `q_FE` the mass-weighted projection of the reference; both reduced models start from the same reduced state and use the same integrator. Telescoping, so exact for any norm and any output; in the mass norm `||total||^2 = ||representability||^2 + ||in_span||^2`. The dynamics / force split is path dependent, not orthogonal.
+
+</details>
+
+<a id="mod-rubin-dual-basis-py"></a>
+
+### 📦 `rubin_dual_basis.py`
+
+
+Free-interface (Rubin) basis enriched with dual modes for structures with a contact patch, and re-identification of the reduced polynomial force from a time history.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 4 functions</summary>
+
+- 🔧 **`select_by_representation_error(candidates, snapshots, base, M, n_select)`** ★ — Greedy forward selection of columns of `candidates` that most reduce the M-norm representation error of `snapshots` (n, s) in span([base, selected]).
+- 🔧 **`rubin_dual_basis(K, M, contact_dofs, n_modes, fom_solver, amplitudes, p=None, dominant=None, n_dual=None, ...)`** ★ — Rubin basis plus dual modes.
+- 🔧 **`physical_contact_basis(T, contact_dofs)`** ★ — Basis spanning the same subspace as T whose first len(contact_dofs) columns equal the identity on the contact DOFs (contact DOFs are physical coordinates), followed by columns that vanish on the contact DOFs.
+- 🧱 **`class PolynomialForceFit(monomials, coeff, r)`** ★ — g(q) = sum over monomials (index tuples) coeff[m, :] * prod q[idx]; force(q) for a single state (r,) or a history (nt, r); jacobian(q) for a single state.
+  - `.force(q)` — Fitted polynomial force at `q` (one state or many).
+  - `.jacobian(q)` — Its derivative at one state `q`.
+- 🔧 **`reidentify_polynomial_force(M_r, C_r, K_r, q, qd, qdd, f_ext, orders=(2, 3), ridge=0.0)`** ★ — Fit quadratic/cubic reduced force coefficients from a reduced time history.
 
 </details>
 
@@ -2437,6 +3091,23 @@ NNM backbone of a reduced model in an augmented subspace: diagonalises the basis
 
 - 🔧 **`diagonalize_basis(V, K, M)`** ★ — Rotate basis V so that V^T M V = I and V^T K V = diag(omega^2).
 - 🔧 **`nnm_backbone_in_subspace(V, K, M, tangent_fn, eed_amplitudes, q_amplitude_range, n_points=6, n_harmonics=3, master_mode=0, max_distinct=2)`** ★ — Backbone of the reduced model on span(V).
+
+</details>
+
+<a id="mod-torch-contact-bases-py"></a>
+
+### 📦 `torch_contact_bases.py`
+
+
+PyTorch versions of the dense, differentiable parts of the contact modules. Import this module explicitly; its functions are not exported by the package.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 5 functions &nbsp;·&nbsp; 🔥 uses PyTorch</summary>
+
+- 🔧 **`torch_nonneg_dual_basis(snapshots, rank, n_iter=500, tol=1e-09, device='cpu')`** — Torch HALS NMF with the NNDSVDa start.
+- 🔧 **`torch_fit_spd_operators(X, A, F, max_iter=200, floor=1e-08, device='cpu')`** — Torch counterpart of `operator_inference.fit_spd_operators`: unconstrained least squares first; if that is not SPD, Cholesky-parametrised refinement by L-BFGS on the data residual.
+- 🔧 **`torch_joint_interface_modes(Kbb, Mbb, joint, n_modes, device='cpu')`** — Torch counterpart of `interface_reduction.joint_interface_modes` on the boundary block of a Craig-Bampton model.
+- 🔧 **`torch_gram_schmidt_interface_modes(mode_sets, interface, tol=1e-08, weights=None, n_keep=None, device='cpu')`** — Torch counterpart of `interface_reduction.gram_schmidt_interface_modes`.
+- 🔧 **`torch_reidentify_polynomial_force(M_r, C_r, K_r, q, qd, qdd, f_ext, orders=(2, 3), device='cpu')`** — Torch counterpart of `rubin_dual_basis.reidentify_polynomial_force` (least squares; differentiable).
 
 </details>
 
