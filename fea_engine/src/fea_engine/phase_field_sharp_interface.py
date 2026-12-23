@@ -27,7 +27,8 @@ whose area is ``G_int``, with ``sigma_eff^2 = <s_n>^2 + (sigma_c / tau_c)^2 tau^
 Differences from the paper: the crack normal is fixed to the interface normal (y) instead of being
 optimised, the arms are elastic (no bulk cracking), ``w`` is condensed at the Gauss points, and
 ``(u, phi)`` are solved together by Newton's method instead of a staggered scheme.
-One ``G_int`` serves both modes.
+With ``G_IIc`` the toughness follows the
+B-K law with the local mode ratio (not in the paper); otherwise one ``G_int`` serves both modes.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -52,15 +53,23 @@ def cohesive_law(phi, sigma_c, G, p=1.5):
     return 2.0 * G / sigma_c * phi * (1 - phi) ** (1 - p) / p, sigma_c * (1 - phi) ** p
 
 
+def bk_toughness(mix, G_Ic, G_IIc, eta=2.0):
+    """Benzeggagh-Kenane toughness ``G_Ic + (G_IIc - G_Ic) mix^eta`` for ``mix = G_II / G``."""
+    return G_Ic + (G_IIc - G_Ic) * np.clip(mix, 0.0, 1.0) ** eta
+
+
 class SharpInterfaceFE:
     """Elastic arms joined by a one-element interface layer (plane strain, Quad4).
 
     ``interface``: boolean mask of the interface elements (layer normal = y).
     ``G_arm`` only scales the phase-field equation in the arms.
-    State: ``U``, ``phi`` (nodes), ``w`` (interface Gauss points)."""
+    ``G_IIc``, ``eta``: mode-dependent toughness (B-K law with ``G_Ic = G_int``).  The local mode ratio is the
+    share of shear work, ``t^2 / (n^2 + t^2)`` with ``n = <s_n>/sigma_c``, ``t = tau/tau_c``; it is updated until it
+    agrees with the converged step and frozen once ``phi`` exceeds ``mix_freeze`` at a point.
+    State: ``U``, ``phi`` (nodes), ``w``, ``mix``, ``Gq`` (interface Gauss points)."""
 
     def __init__(self, nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm=None, p=1.5,
-                 assumed_shear=True):
+                 assumed_shear=True, G_IIc=None, eta=2.0, mix_freeze=0.9):
         if p <= 1:
             raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
         self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none")
@@ -68,12 +77,11 @@ class SharpInterfaceFE:
             self.fe.use_assumed_shear()
         fe = self.fe
         self.nodes, self.elems, self.nn = fe.nodes, fe.elems, fe.nn
-        self.G, self.Garm, self.ell, self.p = float(G_int), float(10 * G_int if G_arm is None else G_arm), float(ell), float(p)
+        self.G, self.Garm, self.ell, self.p = float(G_int), float(10 * max(G_int, G_IIc or 0.0) if G_arm is None else G_arm), float(ell), float(p)
         self.sc, self.tc = float(sigma_c), float(tau_c)
         self.mu, self.nup = E / (2 * (1 + nu)), nu / (1 - nu)
         self.En = float(fe.C[1, 1])                   # E' of the paper in plane strain: E(1-nu)/((1+nu)(1-2nu))
-        self.c1 = 2 * self.En * self.G / (ell * sigma_c ** 2)
-        self.c2 = 2 * self.mu * self.G / (ell * tau_c ** 2)
+        self.GII, self.eta, self.mix_freeze = None if G_IIc is None else float(G_IIc), float(eta), float(mix_freeze)
         self.layer = np.asarray(interface, bool)
         q = np.arange(fe.ne * fe.ng).reshape(fe.ne, fe.ng)
         self.iq = q[self.layer].ravel()
@@ -86,8 +94,23 @@ class SharpInterfaceFE:
         Ke = fe._Ke_d(gx / ell, gx * ell)
         self.Kp = sp.coo_matrix((Ke.ravel(), (fe._Id, fe._Jd)), shape=(self.nn,) * 2).tocsr()
         self.U, self.phi, self.w = np.zeros(2 * self.nn), np.zeros(self.nn), np.zeros(len(self.iq))
+        self._set_mix(np.zeros(len(self.iq)))
         self._pf = np.arange(self.nn)                                    # free phase-field nodes
         self._visc = np.bincount(fe.elems.ravel(), np.repeat(fe.detw.sum(axis=1) / fe.npe, fe.npe), self.nn) / ell
+
+    def _set_mix(self, mix):
+        self.mix = mix
+        self.Gq = np.full(len(mix), self.G) if self.GII is None else bk_toughness(mix, self.G, self.GII, self.eta)
+        self.c1 = 2 * self.En * self.Gq / (self.ell * self.sc ** 2)
+        self.c2 = 2 * self.mu * self.Gq / (self.ell * self.tc ** 2)
+
+    def _local_mix(self, U, w):
+        """Share of shear work at the interface points (current stress state)."""
+        sb = (self.B @ U).reshape(-1, 3) @ self.fe.C.T
+        n = np.maximum(sb[:, 1], 0.0) / (1 + self.c1 * w) / self.sc
+        t = sb[:, 2] / (1 + self.c2 * w) / self.tc
+        q = n ** 2 + t ** 2
+        return np.where(q > 0, t ** 2 / np.where(q > 0, q, 1.0), 0.0)
 
     def set_crack(self, nodes):
         """Fix ``phi = 1`` on the faces of an existing crack and relax the phase field around it."""
@@ -107,7 +130,7 @@ class SharpInterfaceFE:
         sn, tau = np.maximum(sb[:, 1], 0.0), sb[:, 2]
         Y1, Y2 = sn ** 2 / (2 * self.En), tau ** 2 / (2 * self.mu)
         z = np.clip(1.0 - ph, 1e-7, None)
-        R = self.G / self.ell * z ** (2 * p)
+        R = self.Gq / self.ell * z ** (2 * p)
         w = wold.copy()
         f = c1 * Y1 / (1 + c1 * w) ** 2 + c2 * Y2 / (1 + c2 * w) ** 2 - R
         load = f > 0
@@ -128,7 +151,7 @@ class SharpInterfaceFE:
         dsn, dta = on[:, None] * C[1], np.broadcast_to(C[2], eps.shape)
         dF = (c1 * g1 ** 2 * sn / self.En)[:, None] * dsn + (c2 * g2 ** 2 * tau / self.mu)[:, None] * dta
         Fw = -2 * (c1 ** 2 * Y1 * g1 ** 3 + c2 ** 2 * Y2 * g2 ** 3)
-        Fp = 2 * p * self.G / self.ell * z ** (2 * p - 1)
+        Fp = 2 * p * self.Gq / self.ell * z ** (2 * p - 1)
         inv = np.where(load, -1.0 / np.where(load, Fw, 1.0), 0.0)
         we, wp = inv[:, None] * dF, inv * Fp
         sw = np.stack([-c1 * g1 ** 2 * self.nup * sn, -c1 * g1 ** 2 * sn, -c2 * g2 ** 2 * tau], axis=1)
@@ -233,7 +256,43 @@ class SharpInterfaceFE:
             U = Un
         return U
 
-    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True):
+    def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True, mix_tol=0.01, max_mix=12):
+        """One load step, see :meth:`_step`.  With a mode-dependent toughness the step is repeated with the
+        updated local mode ratio until ``Gq`` changes by less than ``mix_tol`` (relative) at the active points."""
+        if self.GII is None:
+            return self._step(pdofs, pvals, tol, max_iter, max_damped, commit)
+        start = self.mix.copy()
+        U0, p0 = self.U, self.phi
+        live = self.N @ p0 < self.mix_freeze
+        its = damped = 0
+        ok = False
+        for k in range(max_mix):
+            info = self._step(pdofs, pvals, tol, max_iter, max_damped, False)
+            its += info["iterations"]
+            damped += info["damped"]
+            if not info["converged"]:
+                break
+            new = np.where(live, self._local_mix(info["U"], info["w"]), start)
+            old = self.Gq.copy()
+            hit = info["w"] > 0
+            # start the repeat from the converged state, which is close
+            self.U, self.phi = info["U"], info["phi"]
+            self._set_mix(new if k < 3 else 0.5 * (new + self.mix))
+            err = np.abs(self.Gq - old)[hit] / old[hit] if hit.any() else np.zeros(1)
+            if err.max() <= mix_tol:
+                ok = True
+                break
+        self.U, self.phi = U0, p0
+        info = dict(info, iterations=its, damped=damped, mix_iterations=k + 1, mix_error=float(err.max()) if info["converged"] else None)
+        # an unconverged mode ratio is accepted if only a few points still move
+        info["converged"] = info["converged"] and (ok or float(np.mean(err)) <= 5 * mix_tol)
+        if not info["converged"]:
+            self._set_mix(start)
+        elif commit:
+            self.U, self.phi, self.w = info["U"], info["phi"], info["w"]
+        return info
+
+    def _step(self, pdofs, pvals, tol, max_iter, max_damped, commit):
         """One load step (prescribed displacements ``pvals`` on ``pdofs``).
 
         Coupled Newton first.  If it fails or jumps (the cohesive zone snaps open), the step is relaxed
@@ -317,7 +376,8 @@ def _contact_on(fe, faces, a, E, h):
 
 
 def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),
-                             E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0, precrack_phi=True):
+                             E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0, precrack_phi=True,
+                             G_IIc=None, eta=2.0, mix_freeze=0.9):
     """``(model, fixed, load, pattern, info)`` for a DCB, ENF or displacement-ratio MMB specimen.
 
     Same geometry and loading as ``phase_field_delamination.build_delamination`` (point loads; ``L`` is the
@@ -325,7 +385,8 @@ def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_o
     ``phi = 1`` on the faces of the initial crack; without it the phase field leaks into the arms behind the
     tip and the first ``ell`` of growth is too tough."""
     nodes, el, layer, xs, t, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
-    m = SharpInterfaceFE(nodes, el, layer, E, nu, G_int, sigma_c, sigma_c if tau_c is None else tau_c, ell, G_arm, p)
+    m = SharpInterfaceFE(nodes, el, layer, E, nu, G_int, sigma_c, sigma_c if tau_c is None else tau_c, ell, G_arm, p,
+                         G_IIc=G_IIc, eta=eta, mix_freeze=mix_freeze)
     if kind != "dcb":
         _contact_on(m.fe, faces, a0, E, h)
     if precrack_phi:
@@ -335,13 +396,17 @@ def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_o
 
 
 def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0), E=135.0, nu=0.0,
-                     G_int=2.8e-4, ratio=1.0, spacing=0.4, **_):
-    """Elastic stiffness against crack length on the same mesh: ``a, K, dK`` plus ``amp_c, force_c`` at ``a0``."""
+                     G_int=2.8e-4, ratio=1.0, spacing=0.4, G_IIc=None, eta=2.0, **_):
+    """Elastic stiffness against crack length on the same mesh: ``a, K, dK`` plus ``amp_c, force_c`` at ``a0``.
+
+    ``mix`` is G_II/G for each ``a`` (superposition of the pure DCB and ENF stiffness for the MMB) and ``Gc``
+    the toughness at that mode ratio (B-K law if ``G_IIc`` is given)."""
+    base = dict(L=L, h=h, a0=a0, ell=ell, ell_over_h=ell_over_h, window=window, E=E, nu=nu, G_int=G_int, spacing=spacing)
     _, _, _, xs, t, _ = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
     n = max(1, int(round(spacing / t)))
     lo, hi = int(window[0] / t / n), int(window[1] / t / n)
     a = a0 + t * n * np.arange(-lo, hi + 1)
-    K = []
+    K, Fm, Fo = [], [], []
     for ai in a:
         nodes, el, layer, _, _, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, ai)
         fe = PhaseFieldFE(nodes, el, E, nu, G_int, ell, model="AT2", split="none")
@@ -355,12 +420,25 @@ def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5,
         U, _, ok = fe._newton_u(U, np.zeros(fe.nn), pd, fe._free(pd), 1e-7, 100)
         if not ok:
             raise RuntimeError("elastic contact solve did not converge")
-        K.append(float(fe.assemble_u(U, np.zeros(fe.nn), want_K=False)[load] @ pat))
+        fl = fe.assemble_u(U, np.zeros(fe.nn), want_K=False)[load]
+        K.append(float(fl @ pat))
+        if kind == "mmb":
+            Fm.append(float(fl[0]))
+            Fo.append(float(fl[1]))
     K = np.array(K)
     c = np.polynomial.Polynomial.fit(a, K, min(5, len(a) - 1))
     dK = c.deriv()(a)
-    amp = float(np.sqrt(-2 * G_int / c.deriv()(a0)))
-    return {"a": a, "K": K, "dK": dK, "amp_c": amp, "force_c": float(c(a0)) * amp}
+    mix = np.full(len(a), 1.0 if kind == "enf" else 0.0)
+    if kind == "mmb":
+        # opening pair = mouth force minus a quarter of the mid-span load (support reaction on the lower arm)
+        I, II = sharp_lefm_table("dcb", **base), sharp_lefm_table("enf", **base)
+        PI, PII = np.maximum(np.array(Fo) + 0.25 * np.array(Fm), 0.0), np.array(Fm)
+        GI = -0.5 * (2 * PI / I["K"]) ** 2 * I["dK"]
+        GII = -0.5 * (PII / II["K"]) ** 2 * II["dK"]
+        mix = GII / (GI + GII)
+    Gc = np.full(len(a), G_int) if G_IIc is None else bk_toughness(mix, G_int, G_IIc, eta)
+    amp = float(np.sqrt(-2 * np.interp(a0, a, Gc) / c.deriv()(a0)))
+    return {"a": a, "K": K, "dK": dK, "mix": mix, "Gc": Gc, "amp_c": amp, "force_c": float(c(a0)) * amp}
 
 
 def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutbacks=3, callback=None, **kw):
@@ -368,12 +446,11 @@ def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutba
 
     Returns ``(curves, model, table)``; ``curves`` has ``amp`` and ``force`` (relative to LEFM), ``front`` (last
     x with phi > ``front`` in the layer), ``work`` (external work), ``elastic`` and ``G_ratio`` (toughness from
-    the load curve by the compliance method, relative to ``G_int``)."""
+    the load curve by the compliance method, relative to the toughness at the mode ratio ``mix`` = G_II/G there)."""
     tab = sharp_lefm_table(kind, **kw)
     m, fixed, load, pat, info = build_sharp_delamination(kind, **kw)
     amps = np.r_[0.5, 0.7, np.arange(0.8, 1.601, 0.04)] if amps is None else np.asarray(amps, float)
     pd = np.r_[fixed, load]
-    G = kw.get("G_int", 2.8e-4)
     xq = m.N @ m.nodes[:, 0]
     cur, Fold, W = 0.0, 0.0, 0.0
     out = {k: [] for k in ("amp", "force", "front", "work", "elastic", "iterations", "damped")}
@@ -404,6 +481,7 @@ def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutba
     Km = out["force"] * tab["force_c"] / (out["amp"] * tab["amp_c"])
     ae = np.interp(-Km, -tab["K"], tab["a"], left=np.nan, right=np.nan)
     out["a_eff"] = ae
-    out["G_ratio"] = -0.5 * (out["amp"] * tab["amp_c"]) ** 2 * np.interp(ae, tab["a"], tab["dK"]) / G
+    out["G_ratio"] = -0.5 * (out["amp"] * tab["amp_c"]) ** 2 * np.interp(ae, tab["a"], tab["dK"]) / np.interp(ae, tab["a"], tab["Gc"])
+    out["mix"] = np.interp(ae, tab["a"], tab["mix"])
     out["failed"] = failed
     return out, m, tab
