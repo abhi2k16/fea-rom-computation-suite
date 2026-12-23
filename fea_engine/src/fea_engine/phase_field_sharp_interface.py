@@ -83,7 +83,7 @@ class SharpInterfaceFE:
                  assumed_shear=True, G_IIc=None, eta=None):
         if p <= 1:
             raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
-        self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none")
+        self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none", k=0.0)
         if assumed_shear:
             self.fe.use_assumed_shear()
         fe = self.fe
@@ -437,7 +437,7 @@ def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5,
     K, Fm, Fo = [], [], []
     for ai in a:
         nodes, el, layer, _, _, faces = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, ai)
-        fe = PhaseFieldFE(nodes, el, E, nu, G_int, ell, model="AT2", split="none")
+        fe = PhaseFieldFE(nodes, el, E, nu, G_int, ell, model="AT2", split="none", k=0.0)
         fe.use_assumed_shear()
         if kind != "dcb":
             _contact_on(fe, faces, ai, E, h)
