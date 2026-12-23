@@ -62,7 +62,7 @@ def mixed_toughness(mix, G_Ic, G_IIc=None, eta=None):
     """Toughness at ``mix = G_II / G``: linear law ``G_I/G_Ic + G_II/G_IIc = 1`` or, with ``eta``, B-K."""
     mix = np.clip(np.asarray(mix, float), 0.0, 1.0)
     if G_IIc is None:
-        return np.full(mix.shape, float(G_Ic))
+        return np.broadcast_to(np.asarray(G_Ic, float), mix.shape).copy() if np.ndim(G_Ic) else np.full(mix.shape, float(G_Ic))
     if eta is None:
         return 1.0 / ((1.0 - mix) / G_Ic + mix / G_IIc)
     return bk_toughness(mix, G_Ic, G_IIc, eta)
@@ -77,20 +77,24 @@ class SharpInterfaceFE:
     sliding with ``G_IIc``, which gives ``G_I/G_Ic + G_II/G_IIc = 1`` exactly, with constant parameters.
     ``eta`` switches to the B-K law: both scales are multiplied by ``lam = G_BK(mix) / G_linear(mix)``, where
     ``mix`` is the share of shear in the work done so far at that point, iterated until it agrees with the step.
+    ``C``: optional 3x3 plane-strain stiffness of the arms (orthotropic, see ``phase_field_specimens``); it
+    replaces ``E`` and ``nu``.
     State: ``U``, ``phi`` (nodes), ``w``, ``mix``, ``lam`` (interface Gauss points)."""
 
     def __init__(self, nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm=None, p=1.5,
-                 assumed_shear=True, G_IIc=None, eta=None):
+                 assumed_shear=True, G_IIc=None, eta=None, C=None):
         if p <= 1:
             raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
         self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none", k=0.0)
         if assumed_shear:
             self.fe.use_assumed_shear()
         fe = self.fe
+        if C is not None:
+            fe.C = np.asarray(C, float)
         self.nodes, self.elems, self.nn = fe.nodes, fe.elems, fe.nn
         self.G, self.Garm, self.ell, self.p = float(G_int), float(10 * max(G_int, G_IIc or 0.0) if G_arm is None else G_arm), float(ell), float(p)
         self.sc, self.tc = float(sigma_c), float(tau_c)
-        self.mu, self.nup = E / (2 * (1 + nu)), nu / (1 - nu)
+        self.mu, self.nup = float(fe.C[2, 2]), float(fe.C[0, 1] / fe.C[1, 1])
         self.En = float(fe.C[1, 1])                   # E' of the paper in plane strain: E(1-nu)/((1+nu)(1-2nu))
         self.GII, self.eta = None if G_IIc is None else float(G_IIc), None if eta is None else float(eta)
         self.layer = np.asarray(interface, bool)
@@ -110,7 +114,27 @@ class SharpInterfaceFE:
         self._work = np.zeros((2, len(self.iq)))                         # normal / shear work (relative units)
         self._last = np.zeros((4, len(self.iq)))                         # traction and jump of the last step
         self._pf = np.arange(self.nn)                                    # free phase-field nodes
+        self._b = None                                                   # optional load constraint, see constrain()
         self._visc = np.bincount(fe.elems.ravel(), np.repeat(fe.detw.sum(axis=1) / fe.npe, fe.npe), self.nn) / ell
+
+    def set_toughness(self, G_Ic, G_IIc=None):
+        """Toughness as a function of position: arrays (one value per interface Gauss point, at
+        ``x = N @ nodes[:, 0]``) or scalars.  Use it for a resistance curve along the crack path."""
+        n = len(self.iq)
+        self.G = np.broadcast_to(np.asarray(G_Ic, float), (n,)).copy()
+        self.GII = None if G_IIc is None else np.broadcast_to(np.asarray(G_IIc, float), (n,)).copy()
+        self._set_mix(self.mix)
+
+    def constrain(self, dofs, coef, stiffness):
+        """Load through ``coef . U[dofs] = delta`` (set ``self.delta``), for example a lever.  The constraint is a
+        spring of the given (large) stiffness; :meth:`load_value` returns its force, the applied load."""
+        self._b = np.zeros(2 * self.nn)
+        self._b[dofs] = coef
+        s = sp.csr_matrix(self._b)
+        self._Kb, self._kb, self.delta = stiffness * (s.T @ s).tocsr(), stiffness, 0.0
+
+    def load_value(self, U=None):
+        return self._kb * (self.delta - self._b @ (self.U if U is None else U))
 
     def _set_mix(self, mix):
         self.mix = mix
@@ -130,7 +154,7 @@ class SharpInterfaceFE:
     def _local_mix(self, U, w):
         """Share of shear work; before damage starts, the ratio at which it would start."""
         st, W = self._local_work(U, w)                                  # W: up to a common factor
-        n2, t2 = self.G * (st[0] / self.sc) ** 2, (self.GII or self.G) * (st[1] / self.tc) ** 2
+        n2, t2 = self.G * (st[0] / self.sc) ** 2, (self.G if self.GII is None else self.GII) * (st[1] / self.tc) ** 2
         W = np.maximum(W, 0.0)
         tot, q = W.sum(axis=0), n2 + t2
         m0 = np.where(q > 0, t2 / np.where(q > 0, q, 1.0), 0.0)
@@ -200,6 +224,8 @@ class SharpInterfaceFE:
         if contact:
             _, fc, Kc = self.fe._contact_terms(U, tangent)
             f = f + fc
+        if self._b is not None:
+            f = f - self.load_value(U) * self._b
         if not tangent:
             return f, r, out
         D, dsp, sre, srp = out[4:]
@@ -210,6 +236,8 @@ class SharpInterfaceFE:
         Kuu = self.K0 + self.B.T @ Dm @ self.B
         if contact:
             Kuu = Kuu + Kc
+        if self._b is not None:
+            Kuu = Kuu + self._Kb
         up = sp.csr_matrix(((dsp * self.wq[:, None]).ravel(), (i.ravel(), np.repeat(q, 3))), shape=(n3, len(q)))
         pu = sp.csr_matrix(((sre * self.wq[:, None]).ravel(), (np.repeat(q, 3), i.ravel())), shape=(len(q), n3))
         Kup = self.B.T @ up @ self.N
@@ -470,8 +498,11 @@ def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5,
     return {"a": a, "K": K, "dK": dK, "mix": mix, "Gc": Gc, "amp_c": amp, "force_c": float(c(a0)) * amp}
 
 
-def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutbacks=3, callback=None, **kw):
+def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutbacks=3, callback=None, solver="condensed", **kw):
     """Run one specimen through ``amps`` (multiples of the LEFM critical amplitude).
+
+    ``solver``: ``"condensed"`` (elastic arms eliminated, much faster) or ``"full"`` (``SharpInterfaceFE.step``);
+    both solve the same equations.
 
     Returns ``(curves, model, table)``; ``curves`` has ``amp`` and ``force`` (relative to LEFM), ``front`` (last
     x with phi > ``front`` in the layer), ``work`` (external work), ``elastic`` and ``G_ratio`` (toughness from
@@ -479,6 +510,11 @@ def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutba
     tab = sharp_lefm_table(kind, **kw)
     m, fixed, load, pat, info = build_sharp_delamination(kind, **kw)
     amps = np.r_[0.5, 0.7, np.arange(0.8, 1.601, 0.04)] if amps is None else np.asarray(amps, float)
+    if solver not in ("condensed", "full"):
+        raise ValueError("solver must be 'condensed' or 'full'")
+    if solver == "condensed":
+        from .phase_field_condensed import CondensedSolver
+        fast = CondensedSolver(m, fixed, load, pat)
     pd = np.r_[fixed, load]
     xq = m.N @ m.nodes[:, 0]
     cur, Fold, W = 0.0, 0.0, 0.0
@@ -488,14 +524,17 @@ def run_sharp_delamination(kind="dcb", amps=None, front=0.9, tol=1e-7, max_cutba
         todo = [(target - cur, 0)]
         while todo:
             inc, depth = todo.pop()
-            r = m.step(pd, np.r_[np.zeros(len(fixed)), (cur + inc) * tab["amp_c"] * pat], tol=tol)
+            if solver == "condensed":
+                r = fast.step((cur + inc) * tab["amp_c"], tol=tol)
+            else:
+                r = m.step(pd, np.r_[np.zeros(len(fixed)), (cur + inc) * tab["amp_c"] * pat], tol=tol)
             if not r["converged"]:
                 if depth >= max_cutbacks:
                     failed = True
                     break
                 todo += [(inc / 2, depth + 1)] * 2
                 continue
-            F = float(r["reaction"][load] @ pat)
+            F = r["load"] if solver == "condensed" else float(r["reaction"][load] @ pat)
             W += 0.5 * (F + Fold) * inc * tab["amp_c"]
             cur, Fold = cur + inc, F
             on = (m.N @ m.phi) > front
