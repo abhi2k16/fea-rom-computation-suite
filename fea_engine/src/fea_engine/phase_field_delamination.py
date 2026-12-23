@@ -244,7 +244,7 @@ def build_delamination(kind="dcb", L=50.0, h=1.5, a0=None, dy_div=8, aspect=1.1,
         from .phase_field_effective_toughness import effective_toughness
         if isinstance(effective_gc, str):
             G_band = effective_toughness(G_Ic, bulk_factor * G_Ic, ell, band * ell, nu=nu, method=effective_gc,
-                                         strip=dy if gc_strip else 0.0)
+                                         strip=dy if gc_strip else 0.0, model=model.upper())
         else:
             G_band = float(effective_gc) * G_Ic
     Gc = np.where(np.abs(cen[:, 1]) <= band * ell + 1e-12, G_band, bulk_factor * G_Ic)

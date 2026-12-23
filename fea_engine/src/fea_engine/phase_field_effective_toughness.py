@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Effective interface toughness for the AT2 phase-field model (modes I and II).
+"""Effective interface toughness for AT2 and AT1 phase-field models (modes I and II).
 
 A diffuse phase-field crack on a weak interface band of half-width ``b`` leaks
 into the tougher bulk and carries a history of tensile strain energy, so its
@@ -33,6 +33,13 @@ volumetric/deviatoric split the two sides of the crack differ: the full energy d
 ``tr(eps) > 0`` and only the deviatoric part where ``tr(eps) < 0``.  Since s(0) = 0 the halves
 decouple and the balance is the sum of two half-profiles.  The method assumes the crack stays on the
 interface; in the paper it kinks for ``2 b / ell`` of about 2.5 and above (depending on the toughness ratio).
+
+AT1 (``model="AT1"``; derived here by the same argument, not in the papers).  The surface energy is
+``3/8 Gc (d/ell + ell d'^2)`` and the damage has compact support, so the 1-D problem is the obstacle problem ::
+
+    (3/4) ell (Gc d')' - (3/8) Gc/ell + 2 G_int A / x = 0  where 0 < d < 1 ,  0 <= d <= 1,  d(0) = 1
+
+with the same history ``H = G_int A / (x s)``; the balance uses the AT1 surface energy.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -132,7 +139,49 @@ def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600, coef=No
     return x, s, E + G_eff * x0 / ell                      # strip: 2 * Gc * x0 * S(s = 0), S = 1 / (2 ell)
 
 
-def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0):
+def _half_dissipation_at1(G_eff, G_int, G_bulk, ell, b, coef, x_cut, X, x0=0.0, n0=600):
+    """``(x, d, E)``: AT1 damage profile on one side of the crack and its dissipation ``int Gc S dx``."""
+    from scipy.linalg import solve_banded
+    x = np.unique(np.r_[x0, np.linspace(0.0, X, n0 * 2), np.geomspace(1e-3 * ell, X, n0), b])
+    x = x[x >= x0]
+    x = x[np.r_[True, np.diff(x) > 1e-9 * X]]
+    n, h = len(x), np.diff(x)
+    g = np.where(0.5 * (x[:-1] + x[1:]) <= b, G_eff, G_bulk)
+    V, w = np.zeros(n), np.zeros(n)
+    V[:-1] += 0.5 * h * g; V[1:] += 0.5 * h * g
+    w[:-1] += 0.5 * h; w[1:] += 0.5 * h
+    cf = 0.75 * ell * g / h
+    dia = np.zeros(n); dia[:-1] += cf; dia[1:] += cf
+    rhs = 2.0 * G_int * coef * w / np.maximum(x, x_cut) - 0.375 * V / ell      # K d = rhs (+ bound reactions)
+    lo, up = np.zeros(n, bool), np.zeros(n, bool)
+    up[0] = True
+    lo[-1] = True
+    d, prev = None, None
+    for _ in range(200):                                                        # primal-dual active set
+        fix = lo | up
+        ab = np.zeros((3, n))
+        ab[1] = np.where(fix, 1.0, dia)
+        ab[0, 1:] = np.where(fix[:-1], 0.0, -cf)
+        ab[2, :-1] = np.where(fix[1:], 0.0, -cf)
+        d = solve_banded((1, 1), ab, np.where(fix, up.astype(float), rhs))
+        Kd = dia * d
+        Kd[:-1] -= cf * d[1:]; Kd[1:] -= cf * d[:-1]
+        lam = Kd - rhs                                                          # > 0: held up at d = 0; < 0: held at d = 1
+        c = dia
+        lo_n, up_n = lam - c * d > 0, lam + c * (1.0 - d) < 0
+        up_n[0], lo_n[0], lo_n[-1], up_n[-1] = True, False, True, False
+        if prev is not None and np.array_equal(lo_n, prev[0]) and np.array_equal(up_n, prev[1]):
+            break
+        lo, up = lo_n, up_n
+        prev = (lo, up)
+    else:
+        raise RuntimeError("AT1 profile: active set did not converge")
+    dm = 0.5 * (d[:-1] + d[1:])
+    E = float(np.sum(g * 0.375 * (dm / ell + ell * (np.diff(d) / h) ** 2) * h)) + 0.375 * G_eff * x0 / ell
+    return x, d, E
+
+
+def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2"):
     """Effective band toughness ``Gc_eff`` (same units as ``G_int``).
 
     ``method``: ``"closed"`` (eq. 42), ``"none"`` (numerical profile, zero history,
@@ -143,6 +192,10 @@ def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=
     quadratic ones (paper).  ``x_cut`` is the cutoff of the 1/|x| history singularity (default
     ``ell/5``, i.e. the element size at h = ell/5).  Returns ``Gc_eff``.
     """
+    if model not in ("AT1", "AT2"):
+        raise ValueError("model must be AT1 or AT2")
+    if method == "closed" and model == "AT1":
+        raise ValueError("the closed form is for AT2")
     if method == "closed":
         return float(effective_toughness_closed_form(G_int, G_bulk, ell, b))
     x_cut = 0.2 * ell if x_cut is None else float(x_cut)
@@ -157,6 +210,10 @@ def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=
         raise ValueError("method must be closed, none, williams or mode2")
 
     def balance(ge):
+        if model == "AT1":
+            co = (0.0, 0.0) if method == "none" else A2
+            return sum(_half_dissipation_at1(ge, 1.0, gb, ell, b, a, x_cut, X, x0=x0)[2]
+                       for a, x0 in zip(co, (strip, 0.0))) - 1.0
         if method != "none":
             return sum(0.5 * _profile(ge, 1.0, gb, ell, b, nu, method, x_cut, X, coef=a, x0=x0)[2]
                        for a, x0 in zip(A2, (strip, 0.0))) - 1.0
