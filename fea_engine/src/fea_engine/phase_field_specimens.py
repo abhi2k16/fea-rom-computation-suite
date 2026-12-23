@@ -7,8 +7,10 @@ plane strain across the width (2).  All tests are driven by the load-point displ
 
 - DCB: ``delta`` = opening of the arms; far end clamped.
 - ENF: ``delta`` = mid-span deflection.
-- MMB: rigid weightless lever, load ``P`` at distance ``c`` beyond mid-span (``L`` = half span), so
-  ``P_mid = P (1 + c/L)`` down, ``P_end = P c/L`` up and ``delta = (1 + c/L) v_mid + (c/L) u_end``.
+- MMB: rigid lever, load ``P`` at distance ``c`` beyond mid-span (``L`` = half span), so
+  ``P_mid = P (1 + c/L)`` down, ``P_end = P c/L`` up and ``delta = (1 + c/L) v_mid + (c/L) u_end``.  The lever weight can be
+  included (``lever_weight``); it loads the specimen but is not part of the measured load ``P``.  ``c = 0`` is an
+  ENF test on the MMB apparatus.
 
 ``RCurve`` describes a toughness that rises with crack growth (fibre bridging, crack-surface waviness),
 ``G(da) = G0 + (G1 - G0) (1 - exp(-da / length))``.  It is applied as a function of position ahead of the
@@ -18,12 +20,14 @@ References (methods in this module are adopted from)
 ----------------------------------------------------
 - Reeder & Crews (1990) AIAA J. 28:1270 (MMB test).
 - ASTM D5528 (modified beam theory), ASTM D6671 (crack-length correction, MMB energy release rates).
+- Reeder (1992) NASA TM 104210, Appendix A (effect of the lever weight; weight and centre of gravity of the lever).
 - Camanho & Davila (2002) NASA/TM-2002-211737 (AS4/PEEK validation set).
 - Qin & Feng (2026) arXiv:2604.10623 (interface model).
 """
 from __future__ import annotations
 
 import numpy as np
+from scipy.optimize import brentq
 
 from .phase_field_condensed import CondensedSolver
 from .phase_field_sharp_interface import SharpInterfaceFE, _contact_on, _sharp_mesh, mixed_toughness
@@ -81,16 +85,32 @@ def crack_length_correction(E11, E33, G13):
     return float(np.sqrt(E11 / (11 * G13) * (3 - 2 * (g / (1 + g)) ** 2)))
 
 
-def beam_onset(kind, mat, a, c=None, eta=None, Gc=None):
-    """``(P, G_II/G)`` at crack onset from corrected beam theory, independent of the finite-element model."""
+def beam_onset(kind, mat, a, c=None, eta=None, Gc=None, lever_weight=None):
+    """``(P, G_II/G)`` at crack onset from corrected beam theory, independent of the finite-element model.
+
+    ``lever_weight = (weight, c_g)`` as in :class:`DelaminationSpecimen`."""
     E, h, b, L = (mat[k] for k in ("E11", "arm_thickness", "width", "half_span"))
     chi = crack_length_correction(E, mat["E33"], mat["G13"])
-    PI, PII = {"dcb": (1.0, 0.0), "enf": (0.0, 1.0)}.get(kind) or ((3 * c - L) / (4 * L), (c + L) / L)
-    GI = 12 * PI ** 2 * (a + chi * h) ** 2 / (b ** 2 * h ** 3 * E)
-    GII = 9 * PII ** 2 * (a + 0.42 * chi * h) ** 2 / (16 * b ** 2 * h ** 3 * E)
-    mix = GII / (GI + GII)
-    Gc = float(mixed_toughness(mix, mat["G_Ic"], mat["G_IIc"], eta)) if Gc is None else Gc
-    return float(np.sqrt(Gc / (GI + GII))), float(mix)
+    def lever(x):                                     # mode I and mode II part of a unit load at distance x
+        return (3 * x - L) / (4 * L), (x + L) / L
+    pI, pII = {"dcb": (1.0, 0.0), "enf": (0.0, 1.0)}.get(kind) or lever(c)
+    wI, wII = (0.0, 0.0) if lever_weight is None or kind != "mmb" else (lever_weight[0] * v for v in lever(lever_weight[1]))
+
+    def energy(P):
+        PI, PII = max(P * pI + wI, 0.0), P * pII + wII              # a closing mode I load is carried by contact
+        return (12 * PI ** 2 * (a + chi * h) ** 2 / (b ** 2 * h ** 3 * E),
+                9 * PII ** 2 * (a + 0.42 * chi * h) ** 2 / (16 * b ** 2 * h ** 3 * E))
+
+    def excess(P):
+        GI, GII = energy(P)
+        G = GI + GII
+        return G - (Gc if Gc is not None else float(mixed_toughness(GII / G, mat["G_Ic"], mat["G_IIc"], eta))) if G > 0 else -1.0
+    hi = 1.0
+    while excess(hi) < 0:
+        hi *= 2.0
+    P = brentq(excess, 0.0, hi, xtol=1e-9 * hi)
+    GI, GII = energy(P)
+    return float(P), float(GII / (GI + GII))
 
 
 class DelaminationSpecimen:
@@ -100,9 +120,11 @@ class DelaminationSpecimen:
     half_span`` and, for the DCB, ``length``.  ``G_Ic`` and ``G_IIc`` may be numbers or functions of the crack
     growth such as :class:`RCurve`.  ``eta`` selects the B-K mixed-mode law (default: linear).
     ``window = (left, right)``: extent of the fine mesh around the initial tip; ``crack``: slit length if it
-    differs from ``a0`` (elastic studies)."""
+    differs from ``a0`` (elastic studies).  ``lever_weight = (weight, c_g)`` (MMB): weight of the lever and distance of
+    its centre of gravity beyond mid-span; displacements are then counted from the state loaded by the weight alone."""
 
-    def __init__(self, kind, mat, a0, c=None, ell=0.33, ell_over_h=5, window=(1.5, 10.0), eta=None, crack=None):
+    def __init__(self, kind, mat, a0, c=None, ell=0.33, ell_over_h=5, window=(1.5, 10.0), eta=None, crack=None,
+                 lever_weight=None):
         if kind not in ("dcb", "enf", "mmb"):
             raise ValueError("kind must be 'dcb', 'enf' or 'mmb'")
         if kind == "mmb" and c is None:
@@ -138,18 +160,35 @@ class DelaminationSpecimen:
             if kind == "mmb":
                 dofs, coef = [dofs[0], 2 * top0 + 1], [-(1 + c / L), c / L]
         m.constrain(dofs, coef, 1e4 * mat["E33"])
+        self.offset = 0.0
+        if lever_weight is not None:
+            if kind != "mmb":
+                raise ValueError("lever_weight applies to the MMB only")
+            W, cg = lever_weight[0] / self.width, lever_weight[1]
+            m.set_dead_load([2 * node(L, H) + 1, 2 * top0 + 1], [-W * (1 + cg / L), W * cg / L])
         self.solver = CondensedSolver(m, self.fixed)
+        if lever_weight is not None:
+            self.offset = self._weight_displacement()
         self.curve = {"delta": [0.0], "P": [0.0], "front": [float(a0)]}
         self.stopped = None
 
-    def elastic_stiffness(self, delta=0.01):
-        """Load per load-point displacement of the undamaged specimen (full width)."""
+    def _elastic_load(self, delta):
         s, m = self.solver, self.m
         m.delta, old = delta, m.delta
         u = s._solve_u(np.zeros(len(s.R)), np.zeros(len(s.Q)), delta)
-        P = m._kb * (delta - s.b @ u) * self.width
         m.delta = old
-        return P / delta
+        return m._kb * (delta - s.b @ u) * self.width
+
+    def _weight_displacement(self):
+        """Load-point displacement at which the test load is zero and only the lever weight acts."""
+        hi = 1e-3
+        while self._elastic_load(hi) < 0:
+            hi *= 2.0
+        return float(brentq(self._elastic_load, 0.0, hi, xtol=1e-9))
+
+    def elastic_stiffness(self, delta=0.01):
+        """Load per load-point displacement of the undamaged specimen (full width)."""
+        return self._elastic_load(self.offset + delta) / delta
 
     def front(self, level=0.9):
         """Last position with ``phi > level``."""
@@ -169,7 +208,7 @@ class DelaminationSpecimen:
             todo = [(target - cur, 0)]
             while todo:
                 inc, k = todo.pop()
-                r = self.solver.step(cur + inc)
+                r = self.solver.step(self.offset + cur + inc)
                 if not r["converged"]:
                     if k >= cutbacks:
                         self.stopped = "no convergence"

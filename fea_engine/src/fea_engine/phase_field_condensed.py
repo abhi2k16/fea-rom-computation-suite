@@ -70,6 +70,8 @@ class CondensedSolver:
         keep[np.r_[2 * n, 2 * n + 1]] = True
         if m._b is not None:
             keep[m._b != 0] = True
+        if m._dead is not None:
+            keep[m._dead != 0] = True
         if m.fe._contact is not None:
             keep[np.r_[m.fe._contact[0], m.fe._contact[1]]] = True
         keep &= free
@@ -101,6 +103,8 @@ class CondensedSolver:
         f = self.S @ u + self.BR.T @ (out[1].ravel() * self.w3) + (amp * self.gu if self.prescribed else 0.0)
         if m._b is not None:
             f = f - m._kb * m.delta * self.b
+        if m._dead is not None:
+            f = f - m._dead[self.R]
         r = self.Sp @ ph + self.gp - self.NQ.T @ (out[2] * m.wq)
         Kc = None
         if m.fe._contact is not None:

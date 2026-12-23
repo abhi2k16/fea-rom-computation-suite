@@ -115,6 +115,7 @@ class SharpInterfaceFE:
         self._last = np.zeros((4, len(self.iq)))                         # traction and jump of the last step
         self._pf = np.arange(self.nn)                                    # free phase-field nodes
         self._b = None                                                   # optional load constraint, see constrain()
+        self._dead = None                                                # optional constant nodal forces, see set_dead_load()
         self._visc = np.bincount(fe.elems.ravel(), np.repeat(fe.detw.sum(axis=1) / fe.npe, fe.npe), self.nn) / ell
 
     def set_toughness(self, G_Ic, G_IIc=None):
@@ -132,6 +133,11 @@ class SharpInterfaceFE:
         self._b[dofs] = coef
         s = sp.csr_matrix(self._b)
         self._Kb, self._kb, self.delta = stiffness * (s.T @ s).tocsr(), stiffness, 0.0
+
+    def set_dead_load(self, dofs, forces):
+        """Constant nodal forces (for example a weight) that act in every step, in addition to the test load."""
+        self._dead = np.zeros(2 * self.nn)
+        self._dead[dofs] = forces
 
     def load_value(self, U=None):
         return self._kb * (self.delta - self._b @ (self.U if U is None else U))
@@ -226,6 +232,8 @@ class SharpInterfaceFE:
             f = f + fc
         if self._b is not None:
             f = f - self.load_value(U) * self._b
+        if self._dead is not None:
+            f = f - self._dead
         if not tangent:
             return f, r, out
         D, dsp, sre, srp = out[4:]

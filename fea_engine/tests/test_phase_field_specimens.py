@@ -70,6 +70,29 @@ def test_lever_transfers_the_statically_correct_forces():
     assert right * 2 * L == pytest.approx(P * (L + c), rel=1e-5)
 
 
+def test_lever_weight_loads_the_specimen_but_is_not_part_of_the_test_load():
+    c, cg, W, L = 42.2, 19.8, 200.0, MAT["half_span"]                 # exaggerated weight
+    s = DelaminationSpecimen("mmb", MAT, 34.1, c=c, lever_weight=(W, cg), **FAST)
+    assert s.offset > 0 and abs(s._elastic_load(s.offset)) < 1e-3
+    r = s.run([0.5], stop_drop=0.0)
+    m, P = s.m, r["P"][-1]
+    b, dead, m._b, m._dead = m._b, m._dead, None, None
+    f = m._residual(m.U, m.phi, False)[0] * s.width                   # nodal forces of the specimen alone
+    n = np.flatnonzero(b)
+    want = [-(P * (1 + c / L) + W * (1 + cg / L)), P * c / L + W * cg / L]
+    assert sorted(f[n]) == pytest.approx(sorted(want), rel=1e-4)
+    left, right = f[s.fixed[0]], f[s.fixed[1]]
+    assert left + right == pytest.approx(P + W, rel=1e-4)
+    # beam theory: with the weight the crack starts at a lower test load; without weight nothing changes
+    light, heavy = beam_onset("mmb", MAT, 34.1, c), beam_onset("mmb", MAT, 34.1, c, lever_weight=(8.23, cg))
+    assert heavy[0] < light[0] and beam_onset("mmb", MAT, 34.1, c, lever_weight=(0.0, cg))[0] == pytest.approx(light[0])
+
+
+def test_mmb_without_lever_arm_is_an_enf_test():
+    a = DelaminationSpecimen("mmb", MAT, 39.3, c=0.0, **FAST).elastic_stiffness()
+    assert a == pytest.approx(DelaminationSpecimen("enf", MAT, 39.3, **FAST).elastic_stiffness(), rel=1e-6)
+
+
 def test_as4_peek_enf_peak_load_regression():
     """Example ``examples/delamination_validation``: predicted 657.6 N, measured 733.96 N (NASA/TM-2002-211737)."""
     s = DelaminationSpecimen("enf", MAT, 39.3, window=(1.5, 5.0))
