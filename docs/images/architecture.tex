@@ -16,27 +16,30 @@
   % fea_engine lane
   \node[fe] (inp)  {\textbf{Model definition}\\[1pt]\cls{Material, Mesh,}\\\cls{Element, named sets}};
   \node[fe, right=9mm of inp] (sys) {\textbf{\texttt{FESystem}}\\[1pt]assembly, loads,\\constraints, BCs};
-  \node[fe, right=9mm of sys] (ana) {\textbf{Analyses}\\[1pt]static, modal, harmonic,\\transient, nonlinear};
+  \node[fe, right=9mm of sys] (ana) {\textbf{Analyses}\\[1pt]static, modal, harmonic,\\transient, nonlinear, contact};
   \node[fe, right=9mm of ana] (res) {\textbf{Results}\\[1pt]\cls{FEField, FieldSeries,}\\stress / von Mises};
+  \node[fe, fill=red!9, draw=red!65!black, below=5mm of ana.south west, anchor=north west, xshift=14mm, minimum width=64mm] (frac) {\textbf{Fracture and delamination}\\[1pt]stress intensity, cohesive elements,\\phase field, DCB / ENF / MMB tests};
   % rom_engine lane
-  \node[rm, below=24mm of inp] (snap) {\textbf{Snapshots}\\[1pt]full-order solves\\over loads / parameters};
+  \node[rm, below=42mm of inp] (snap) {\textbf{Snapshots}\\[1pt]full-order solves\\over loads / parameters};
   \node[rm, right=9mm of snap] (basis) {\textbf{Reduced basis}\\[1pt]\cls{PodBasis}, Krylov,\\balanced trunc., CMS};
   \node[rm, right=9mm of basis] (rom) {\textbf{Reduced models}\\[1pt]Galerkin, affine, \cls{FrequencyROM},\\ECSW/DEIM, NNM, ICE};
   \node[outb, right=9mm of rom] (on) {\textbf{Fast online use}\\[1pt]sweeps, optimisation,\\UQ, real-time};
   % lane backgrounds
   \begin{scope}[on background layer]
-    \node[draw=blue!50!black, dashed, rounded corners=5pt, fill=blue!3, inner sep=5mm, fit=(inp)(sys)(ana)(res), label={[blue!50!black, font=\sffamily\small\bfseries, anchor=north west]north west:\fea{}}] (lane1) {};
+    \node[draw=blue!50!black, dashed, rounded corners=5pt, fill=blue!3, inner sep=5mm, fit=(inp)(sys)(ana)(res)(frac), label={[blue!50!black, font=\sffamily\small\bfseries, anchor=north west]north west:\fea{}}] (lane1) {};
     \node[draw=violet!60!black, dashed, rounded corners=5pt, fill=violet!3, inner sep=5mm, fit=(snap)(basis)(rom)(on), label={[violet!60!black, font=\sffamily\small\bfseries, anchor=north west]north west:\rom{}}] (lane2) {};
   \end{scope}
   % flows
   \draw[flow] (inp) -- (sys);
   \draw[flow] (sys) -- (ana);
   \draw[flow] (ana) -- (res);
-  \draw[flow] (sys.south) |- ($(sys.south)+(0,-8mm)$) -| node[lab, pos=0.25, xshift=-2mm] {$\K,\M,\C,\F$ (plain arrays)} (snap.north);
+  \draw[flow, red!65!black] ($(inp.south)+(-6mm,0)$) |- (frac.west);
+  \draw[flow, red!65!black] (frac.north -| res.south) -- (res.south);
+  \draw[flow] (sys.south) |- ($(sys.south)+(0,-26mm)$) -| node[lab, pos=0.25, xshift=-2mm] {$\K,\M,\C,\F$ (plain arrays)} (snap.north);
   \draw[flow] (snap) -- node[lab, above=1pt] {$\bm S$} (basis);
   \draw[flow] (basis) -- node[lab, above=1pt] {$\bm V$} (rom);
   \draw[flow] (rom) -- (on);
-  \draw[flow, dashed] (rom.north) -- node[lab, pos=0.5, xshift=11mm] {\cls{validate\_rom}} (ana.south);
+  \draw[flow, dashed] ($(ana.south west |- rom.north)+(6mm,0)$) -- node[lab, pos=0.2, xshift=9mm] {\cls{validate\_rom}} ($(ana.south west)+(6mm,0)$);
   % offline / online brackets
   \draw[decorate, decoration={brace, amplitude=4pt, mirror}] ($(snap.south west)+(0,-6mm)$) -- node[below=4pt, font=\sffamily\scriptsize] {offline: once} ($(basis.south east)+(0,-6mm)$);
   \draw[decorate, decoration={brace, amplitude=4pt, mirror}] ($(rom.south west)+(0,-6mm)$) -- node[below=4pt, font=\sffamily\scriptsize] {online: per query} ($(on.south east)+(0,-6mm)$);
