@@ -109,18 +109,17 @@ def test_mixed_mode_bar_dissipates_the_toughness_at_its_mode_ratio(angle, eta):
     X = np.array([[x, y] for y in ys for x in (0.0, t)])
     el = np.array([[2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2] for j in range(ny - 1)])
     m = SharpInterfaceFE(X, el, np.abs(X[el].mean(1)[:, 1]) < t / 4, 135e3, 0.0, G, 0.1, 0.1, ELL, G_IIc=GII, eta=eta)
-    # periodic-like strip: both columns move together is not enforced; the shear bar is held by the end nodes
-    bot, top = np.array([0, 1]), np.array([2 * ny - 2, 2 * ny - 1])
-    lat = np.arange(2, 2 * ny - 2) * 2 + 1 if angle == 90.0 else np.zeros(0, int)
-    pd = np.r_[2 * bot, 2 * bot + 1, 2 * top, 2 * top + 1, lat]
+    # rigid arms: every node is prescribed except the two (stress-free) top ones, so only the layer deforms
+    low, upp = np.arange(2 * (k + 2)), np.arange(2 * (k + 2), 2 * ny - 2)
+    pd = np.r_[2 * low, 2 * low + 1, 2 * upp, 2 * upp + 1]
     c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
     W, last, share = np.zeros(2), np.zeros(4), 0.0
-    for q in np.geomspace(2e-4, 1.6, 90):
+    for q in np.geomspace(1e-7, 0.4, 160):
         d = q * np.array([s, c])
-        r = m.step(pd, np.r_[np.zeros(4), d[0], d[0], d[1], d[1], np.zeros(len(lat))])
+        r = m.step(pd, np.r_[np.zeros(2 * len(low)), np.full(len(upp), d[0]), np.full(len(upp), d[1])])
         assert r["converged"]
-        T = np.array([r["reaction"][2 * top].sum(), r["reaction"][2 * top + 1].sum()]) / t
+        T = np.array([r["reaction"][2 * upp].sum(), r["reaction"][2 * upp + 1].sum()]) / t
         W += 0.5 * (T + last[:2]) * (d - last[2:])
         last = np.r_[T, d]
     share = W[0] / W.sum()
-    assert W.sum() == pytest.approx(float(mixed_toughness(share, G, GII, eta)), rel=0.06)
+    assert W.sum() == pytest.approx(float(mixed_toughness(share, G, GII, eta)), rel=0.03)
