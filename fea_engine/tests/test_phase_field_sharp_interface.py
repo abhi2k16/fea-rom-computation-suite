@@ -1,0 +1,87 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+import numpy as np
+import pytest
+
+from fea_engine.phase_field_sharp_interface import (SharpInterfaceFE, build_sharp_delamination, cohesive_law,
+                                                    run_sharp_delamination, sharp_lefm_table)
+
+G, ELL = 2.8e-4, 0.33
+
+
+def _bar(mode, sigma_c=0.2, tau_c=0.15, nu=0.0, G_arm=2.8e-3, E=13500.0, n=5):
+    """Stiff bar with one interface layer, pulled (I) or sheared (II) through the softening branch."""
+    t = ELL / n
+    k = 12 * n
+    ys = np.r_[-t / 2 - t * np.arange(k, -1, -1), t / 2 + t * np.arange(k + 1)]
+    ny = len(ys)
+    X = np.array([[x, y] for y in ys for x in (0.0, t)])
+    el = np.array([[2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2] for j in range(ny - 1)])
+    m = SharpInterfaceFE(X, el, np.abs(X[el].mean(1)[:, 1]) < t / 4, E, nu, G, sigma_c, tau_c, ELL, G_arm)
+    lat, c = (0, 1) if mode == "I" else (1, 0)
+    fixed = np.r_[2 * np.arange(2 * ny) + lat, 2 * np.array([0, 1]) + c]
+    top = 2 * np.array([2 * ny - 2, 2 * ny - 1]) + c
+    s = sigma_c if mode == "I" else tau_c
+    stiff = (m.fe.C[1, 1] if mode == "I" else m.mu) / (ys[-1] - ys[0])
+    phi = np.linspace(0, 0.9999, 100001)
+    dj, tt = cohesive_law(phi, s, G)
+    J, T = [], []
+    for q in np.r_[0.02, np.linspace(0.1, 3, 25)] * 2 * G / s:
+        d = q + np.interp(q, dj, tt) / stiff
+        r = m.step(np.r_[fixed, top], np.r_[np.zeros(len(fixed)), d, d])
+        assert r["converged"]
+        T.append(r["reaction"][top].sum() / t)
+        J.append(d - T[-1] / stiff)
+    return np.array(J), np.array(T), np.interp(J, dj, tt), s
+
+
+def test_cohesive_law_area_is_the_toughness():
+    d, t = cohesive_law(np.linspace(0, 1 - 1e-7, 2000001), 0.1, G)
+    assert np.sum(0.5 * (t[1:] + t[:-1]) * np.diff(d)) == pytest.approx(G, rel=1e-3)
+
+
+@pytest.mark.parametrize("mode,nu,G_arm", [("I", 0.0, 2.8e-3), ("I", 0.0, 2.8e-2), ("I", 0.3, 2.8e-3), ("II", 0.0, 2.8e-3)])
+def test_bar_follows_the_cohesive_law_independently_of_the_arm_toughness(mode, nu, G_arm):
+    _, T, th, s = _bar(mode, nu=nu, G_arm=G_arm)
+    assert np.abs(T - th).max() < 0.01 * s
+
+
+def test_tangent_of_the_interface_law():
+    m, *_ = build_sharp_delamination("dcb", ell=0.5, window=(1.0, 1.0), nu=0.3, tau_c=0.07)
+    rng = np.random.default_rng(1)
+    n = len(m.iq)
+    eps = np.abs(rng.standard_normal((n, 3))) * 5e-3
+    ph = rng.uniform(0.05, 0.8, n)
+    w0 = np.zeros(n)
+    w, ds, src, en, D, dsp, sre, srp = m._law(eps, ph, w0)
+    assert np.any(w > 0)
+    h = 1e-7
+    for k in range(3):
+        de = np.zeros(3); de[k] = h * 5e-3
+        a, b = m._law(eps + de, ph, w0, False), m._law(eps - de, ph, w0, False)
+        assert np.allclose((a[1] - b[1]) / (2 * de[k]), D[:, :, k], atol=1e-4 * np.abs(D).max())
+        assert np.allclose((a[2] - b[2]) / (2 * de[k]), sre[:, k], atol=1e-4 * np.abs(sre).max())
+    a, b = m._law(eps, ph + h, w0, False), m._law(eps, ph - h, w0, False)
+    assert np.allclose((a[1] - b[1]) / (2 * h), dsp, atol=1e-4 * np.abs(dsp).max())
+    assert np.allclose((a[2] - b[2]) / (2 * h), srp, atol=1e-4 * np.abs(srp).max())
+
+
+def test_reference_table_matches_beam_theory():
+    from fea_engine.delamination import enf_critical_load
+    t = sharp_lefm_table("enf", L=50.0, a0=37.0, ell=0.5, window=(1.5, 4.0))
+    assert t["force_c"] / enf_critical_load(G, 37.0, 135.0, 1.5) == pytest.approx(1.0, abs=0.03)
+
+
+def test_dcb_load_curve_and_dissipation_match_the_interface_toughness():
+    c, m, tab = run_sharp_delamination("dcb", amps=[0.5, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5], ell=0.5, sigma_c=0.1, window=(1.5, 5.0))
+    assert not c["failed"]
+    q = c["front"] > 15.4
+    assert q.sum() >= 2
+    assert np.all(np.abs(c["G_ratio"][q] - 1) < 0.12)
+    d = (c["work"] - c["elastic"])[q] / G
+    assert (d[-1] - d[0]) / (c["front"][q][-1] - c["front"][q][0]) == pytest.approx(1.0, abs=0.06)
+
+
+def test_argument_checks():
+    with pytest.raises(ValueError):
+        build_sharp_delamination("dcb", p=1.0)

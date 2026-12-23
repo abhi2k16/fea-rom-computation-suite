@@ -213,6 +213,26 @@ class SharpInterfaceFE:
             U, ph = best[1], best[2]
         return False, U, ph, it, None, None
 
+    def _solve_u(self, U, ph, free, tol=1e-6, max_iter=80):
+        """Displacement at fixed phase field: convex, Newton with a derivative line search (settles the contact)."""
+        for _ in range(max_iter):
+            f, r, out, Kuu, *_k = self._residual(U, ph)
+            g = f[free]
+            if np.linalg.norm(g) <= tol * np.linalg.norm(f) + 1e-14:
+                break
+            dU = splu(Kuu[free][:, free].tocsc()).solve(-g)
+            s0, lo, hi, al = abs(float(g @ dU)), 0.0, 1.0, 1.0
+            for _ls in range(20):
+                Un = U.copy()
+                Un[free] += al * dU
+                sl = float(self._residual(Un, ph, False)[0][free] @ dU)
+                if sl <= 0.1 * s0 and (al == 1.0 or sl >= -0.1 * s0):
+                    break
+                lo, hi = (lo, al) if sl > 0 else (al, hi)
+                al = 0.5 * (lo + hi)
+            U = Un
+        return U
+
     def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True):
         """One load step (prescribed displacements ``pvals`` on ``pdofs``).
 
@@ -223,10 +243,16 @@ class SharpInterfaceFE:
         free = self.fe._free(pdofs)
         du0 = np.zeros_like(self.U)
         du0[pdofs] = np.asarray(pvals, float) - self.U[pdofs]
-        ok, U, ph, it, f, out = self._newton(self.U, self.phi, free, tol, max_iter, du0)
-        n, v, d = 0, 10.0, du0
+        start, d0 = self.U, du0
+        if self.fe._contact is not None:
+            scale = float(np.dot(self.U[pdofs], pvals) / max(np.dot(self.U[pdofs], self.U[pdofs]), 1e-300)) if np.any(self.U) else 1.0
+            start = self.U * scale                                 # proportional loading: scaled state is a good guess
+            start[pdofs] = pvals
+            start, d0 = self._solve_u(start, self.phi, free), None
+        ok, U, ph, it, f, out = self._newton(start, self.phi, free, tol, max_iter, d0)
+        n, v, d = 0, 10.0, d0
         if not ok:
-            Ua, pa = self.U, self.phi
+            Ua, pa = start, self.phi
             while n < max_damped:
                 n += 1
                 good, Ub, pb, k, f, out = self._newton(Ua, pa, free, 100 * tol, 15, d, visc=v)
@@ -287,7 +313,7 @@ def _sharp_mesh(kind, L, h, xc, ell, ell_over_h, window, a):
 def _contact_on(fe, faces, a, E, h):
     up, lo, x = faces
     seg = np.diff(np.r_[x, a])
-    fe.set_contact(up, lo, 0.5 * (seg + np.r_[0.0, seg[:-1]]), 10.0 * E / h)
+    fe.set_contact(up, lo, 0.5 * (seg + np.r_[0.0, seg[:-1]]), 10.0 * E / h, smooth=1e-5)
 
 
 def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),

@@ -1348,9 +1348,37 @@ Values are the toughness inferred from the load curve, divided by `G_Ic`. ENF va
 
 > [!WARNING]
 > These load curves are not converged. The trend is consistent with LEFM as `ell` goes to 0, but that limit has not been shown.
-> For accurate delamination loads on a known path, use the cohesive models in `delamination.py` or the LEFM reference itself.
+> For delamination loads on a known interface use the sharp-interface model below.
 
-### Limits
+### Sharp-interface model: use this for load curves
+
+`fea_engine.phase_field_sharp_interface` softens only a one-element-thick interface layer. A separate phase field spreads over `ell` and carries
+the fracture energy without softening the arms, so no band correction is needed (after Qin & Feng 2026, arXiv:2604.10623).
+
+```python
+import numpy as np
+from fea_engine.phase_field_sharp_interface import run_sharp_delamination
+
+amps = np.r_[0.5, 0.8, 0.96, np.arange(1.0, 1.21, 0.04)]          # multiples of the LEFM critical amplitude
+c, model, table = run_sharp_delamination("mmb", amps, L=50.0, h=1.5, a0=37.0, ratio=1.0,
+                                         G_int=2.8e-4, sigma_c=0.1, ell=0.33, window=(1.5, 8.0))
+print(c["failed"], c["force"].max().round(3), c["amp"][c["force"].argmax()].round(2))
+print(np.c_[c["amp"], c["front"], c["G_ratio"]].round(3)[-3:])
+# failed, peak load / LEFM, amplitude at the peak:  False 0.975 1.08
+# amplitude, crack front (mm), toughness / G_int:   1.12 39.10 1.037 | 1.16 40.42 1.038 | 1.20 41.74 1.037   (about 2 minutes)
+```
+
+| `ell = 0.33` mm | AT2 with band correction | Sharp interface (`sigma_c` = 100 MPa) |
+|---|---|---|
+| DCB, toughness from the load curve / `G` | 0.70 | 1.05 |
+| ENF | 0.61 | 1.02 |
+| MMB, `G_II/G` about 0.2 / 0.5 / 0.8 | not measured this way | 1.05 / 1.03 / 1.02 |
+
+- The remaining excess comes from the element size, not from `ell`: for the DCB it is about 5% at 0.066 mm, 3% at 0.044 mm and 2% at 0.033 mm.
+- `sigma_c` and `tau_c` set the length of the cohesive zone. Between 60 and 200 MPa the DCB toughness hardly changes (1.04 to 1.05), but the peak load does (0.90 to 0.97 of LEFM).
+- Limits: the crack stays on the interface, the arms are elastic, one `G_int` serves both modes, and contact is frictionless.
+
+### Limits of the AT1/AT2 band model
 
 - The mixed-mode setting (`gc_offset_rows=1`) was checked only for `G_Ic = G_IIc`, `nu = 0`, `bulk_factor=50`, `band=1` and elements of `ell/5`. With a different band or mesh, check which element row breaks (d near 1) before using it.
 - The AT1 correction is derived in this package, not taken from a paper. The AT2 mode II correction reproduces Table 7 of Fear & Harvey (2026) within 1.6% at a toughness ratio of 10 and 4.5% at 3.
