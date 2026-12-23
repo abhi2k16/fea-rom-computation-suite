@@ -37,8 +37,13 @@ DCB_GEOMETRY = {"dcb1_2": (48.9, 19.72), "dcb2_2": (48.6, 19.64), "dcb3_2": (48.
 
 def read_curve(name):
     """Columns load (N), deflection (mm) and, in the ``_2`` files, crack length (mm)."""
+    path = DATA / ("specimen_%s.csv" % name)
+    if not path.exists():
+        raise FileNotFoundError("%s is missing. The raw curves are not stored in the repository: download the supplementary data of "
+                                "Bru et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4773377/, and copy its specimen_*.csv files to %s"
+                                % (path.name, DATA))
     rows = []
-    for line in (DATA / ("specimen_%s.csv" % name)).read_text(encoding="latin1").splitlines()[1:]:
+    for line in path.read_text(encoding="latin1").splitlines()[1:]:
         try:
             rows.append([float(x) for x in line.split(";") if x.strip()])
         except ValueError:

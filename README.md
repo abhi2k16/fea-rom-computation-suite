@@ -451,6 +451,7 @@ Click an image to open the script that produced it. `fea_08` also writes two ani
 | `fea_engine/examples/main.py` | Eight problems run end to end against closed-form references. |
 | `fea_engine/examples/gallery/` | Cantilever beam, hyperelasticity, Hertzian contact, plasticity, modal analysis, topology optimisation (with a README). |
 | `fea_engine/examples/` | Buckling, arc-length snap-through, 3-D frames, shells, higher-order elements, sparse vs dense timing, SciPy vs torch benchmark. |
+| `fea_engine/examples/delamination_validation/` | DCB, ENF and MMB delamination predictions against two published experimental data sets (with a README). |
 | `rom_engine/examples/gallery/` | POD basis, parametric Galerkin ROM, greedy frequency training, balanced truncation, nonlinear modal ROM, dataset diagnostics (with a README). |
 | `rom_engine/examples/` | Two-region beam affine sweep, frequency sweep, certified bounds, mode-shape recovery, plate modal identification. |
 

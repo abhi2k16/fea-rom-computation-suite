@@ -70,6 +70,14 @@ def test_lever_transfers_the_statically_correct_forces():
     assert right * 2 * L == pytest.approx(P * (L + c), rel=1e-5)
 
 
+def test_as4_peek_enf_peak_load_regression():
+    """Example ``examples/delamination_validation``: predicted 657.6 N, measured 733.96 N (NASA/TM-2002-211737)."""
+    s = DelaminationSpecimen("enf", MAT, 39.3, window=(1.5, 5.0))
+    r = s.run(np.arange(3.0, 3.95, 0.1), stop_drop=0.97)
+    assert r["P"].max() == pytest.approx(657.6, rel=0.01)
+    assert r["P"].argmax() < len(r["P"]) - 1
+
+
 def test_rcurve_fit_and_dcb_data_reduction():
     r = RCurve(0.15, 0.3, 8.0)
     da = np.linspace(0, 35, 40)

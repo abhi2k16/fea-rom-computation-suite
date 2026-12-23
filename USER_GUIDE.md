@@ -1391,6 +1391,33 @@ Compute the energy your material needs with `mixed_toughness(mix, G_Ic, G_IIc, e
 - With `G_IIc / G_Ic = 5` the linear law gave 1.02 (`G_II/G` about 0.55). The B-K run became too slow to reach steady growth.
 - This extension is not in the paper.
 
+### Comparing with experiments
+
+`DelaminationSpecimen` models a real test: orthotropic arms, full specimen width, and an MMB loaded through its lever. Units here are N, mm and MPa.
+
+```python
+import numpy as np
+from fea_engine import DelaminationSpecimen, RCurve
+
+mat = dict(E11=122700., E33=10100., G13=5500., nu12=.25, nu13=.25, nu23=.45, G_Ic=0.969, G_IIc=1.719, sigma_c=80., tau_c=100.,
+           width=25.4, arm_thickness=1.56, length=102., half_span=51.)
+s = DelaminationSpecimen("enf", mat, a0=39.3)
+r = s.run(np.arange(0.5, 4.0, 0.1), stop_drop=0.97)
+print(r["P"].max())                       # 657 N; measured 734 N (AS4/PEEK, NASA/TM-2002-211737)
+```
+
+If the toughness rises as the crack grows, pass `RCurve(G0, G1, length)` instead of a number. `RCurve.fit` takes it from DCB data.
+
+The example `fea_engine/examples/delamination_validation/` compares the model with two published data sets:
+
+| Data | Inputs | Result |
+|---|---|---|
+| AS4/PEEK, 5 tests | published values, nothing fitted | peak loads 1 to 11% low; mean error 7.1% (NASA cohesive model 10.1%, but with a different lever length; 11.1% with theirs) |
+| Carbon/epoxy fabric, 12 tests | constant onset toughness | peaks 15 to 34% low |
+| Carbon/epoxy fabric, 12 tests | mode I toughness rising with growth, fitted to the DCB only | DCB peak 9% low and right on average during growth; MMB peak still 28 to 31% low |
+
+The model has no mechanism for sudden crack jumps (stick-slip), so it cannot reach the highest measured peaks of the fabric.
+
 ### Limits of the AT1/AT2 band model
 
 - The mixed-mode setting (`gc_offset_rows=1`) was checked only for `G_Ic = G_IIc`, `nu = 0`, `bulk_factor=50`, `band=1` and elements of `ell/5`. With a different band or mesh, check which element row breaks (d near 1) before using it.
@@ -2430,6 +2457,8 @@ Contact examples: `fea_03_hertzian_contact.py` (penalty contact), `fea_09_sparse
 - **Arc-length snap-through** — through-a-limit-point nonlinear statics.
 - **Plasticity and hyperelasticity** — path-dependent and large-strain
   material examples.
+- **Delamination against experiments** — `fea_engine/examples/delamination_validation/`
+  compares DCB, ENF and MMB predictions with two published data sets.
 - **Shells and 3-D frames** — `Shell4MITC` and `Beam3DEulerBernoulli`
   worked models.
 - **Sparse vs. dense timing, higher-order elements** — direct
