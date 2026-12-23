@@ -139,43 +139,31 @@ def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600, coef=No
     return x, s, E + G_eff * x0 / ell                      # strip: 2 * Gc * x0 * S(s = 0), S = 1 / (2 ell)
 
 
-def _half_dissipation_at1(G_eff, G_int, G_bulk, ell, b, coef, x_cut, X, x0=0.0, n0=600):
-    """``(x, d, E)``: AT1 damage profile on one side of the crack and its dissipation ``int Gc S dx``."""
-    from scipy.linalg import solve_banded
-    x = np.unique(np.r_[x0, np.linspace(0.0, X, n0 * 2), np.geomspace(1e-3 * ell, X, n0), b])
+def _half_dissipation_at1(G_eff, G_int, G_bulk, ell, b, coef, x_cut, X, x0=0.0, n0=4000):
+    """``(x, d, E)``: AT1 damage profile on one side of the crack and its dissipation ``int Gc S dx``.
+
+    With the flux ``q = (3/4) ell Gc d'`` the equation is ``q' = f(x)`` and ``q = 0`` at the damage
+    edge ``x2`` (d = d' = 0), so ``d`` follows by two quadratures and ``x2`` from ``max d = 1``.
+    If the maximum is not at ``x0``, d = 1 between ``x0`` and the maximum."""
+    x = np.unique(np.r_[x0, np.linspace(0.0, X, n0), np.geomspace(1e-4 * ell, X, n0), b, x_cut])
     x = x[x >= x0]
-    x = x[np.r_[True, np.diff(x) > 1e-9 * X]]
-    n, h = len(x), np.diff(x)
+    h = np.diff(x)
     g = np.where(0.5 * (x[:-1] + x[1:]) <= b, G_eff, G_bulk)
-    V, w = np.zeros(n), np.zeros(n)
-    V[:-1] += 0.5 * h * g; V[1:] += 0.5 * h * g
-    w[:-1] += 0.5 * h; w[1:] += 0.5 * h
-    cf = 0.75 * ell * g / h
-    dia = np.zeros(n); dia[:-1] += cf; dia[1:] += cf
-    rhs = 2.0 * G_int * coef * w / np.maximum(x, x_cut) - 0.375 * V / ell      # K d = rhs (+ bound reactions)
-    lo, up = np.zeros(n, bool), np.zeros(n, bool)
-    up[0] = True
-    lo[-1] = True
-    d, prev = None, None
-    for _ in range(200):                                                        # primal-dual active set
-        fix = lo | up
-        ab = np.zeros((3, n))
-        ab[1] = np.where(fix, 1.0, dia)
-        ab[0, 1:] = np.where(fix[:-1], 0.0, -cf)
-        ab[2, :-1] = np.where(fix[1:], 0.0, -cf)
-        d = solve_banded((1, 1), ab, np.where(fix, up.astype(float), rhs))
-        Kd = dia * d
-        Kd[:-1] -= cf * d[1:]; Kd[1:] -= cf * d[:-1]
-        lam = Kd - rhs                                                          # > 0: held up at d = 0; < 0: held at d = 1
-        c = dia
-        lo_n, up_n = lam - c * d > 0, lam + c * (1.0 - d) < 0
-        up_n[0], lo_n[0], lo_n[-1], up_n[-1] = True, False, True, False
-        if prev is not None and np.array_equal(lo_n, prev[0]) and np.array_equal(up_n, prev[1]):
-            break
-        lo, up = lo_n, up_n
-        prev = (lo, up)
-    else:
-        raise RuntimeError("AT1 profile: active set did not converge")
+    phi = 0.375 / ell * (G_eff * np.minimum(x, b) + G_bulk * np.maximum(x - b, 0.0)) \
+        - 2.0 * G_int * coef * (np.minimum(x, x_cut) / x_cut + np.log(np.maximum(x, x_cut) / x_cut))
+    k = h / (0.75 * ell * g)
+    R = np.r_[0.0, np.cumsum(k)]
+    P = np.r_[0.0, np.cumsum(0.5 * (phi[:-1] + phi[1:]) * k)]
+    i_min = int(np.argmin(phi))                       # the edge lies where q' > 0
+
+    def profile(x2):
+        f2, r2, p2 = (np.interp(x2, x, v) for v in (phi, R, P))
+        return np.where(x <= x2, f2 * (r2 - R) - (p2 - P), 0.0)
+
+    x2 = brentq(lambda z: float(np.max(profile(z))) - 1.0, x[i_min], X, xtol=1e-10 * ell)
+    d = profile(x2)
+    top = int(np.argmax(d))
+    d[:top] = 1.0
     dm = 0.5 * (d[:-1] + d[1:])
     E = float(np.sum(g * 0.375 * (dm / ell + ell * (np.diff(d) / h) ** 2) * h)) + 0.375 * G_eff * x0 / ell
     return x, d, E
