@@ -110,7 +110,7 @@ def test_mixed_mode_bar_dissipates_the_toughness_at_its_mode_ratio(angle, eta):
     el = np.array([[2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2] for j in range(ny - 1)])
     m = SharpInterfaceFE(X, el, np.abs(X[el].mean(1)[:, 1]) < t / 4, 135e3, 0.0, G, 0.1, 0.1, ELL, G_IIc=GII, eta=eta)
     # rigid arms: every node is prescribed except the two (stress-free) top ones, so only the layer deforms
-    low, upp = np.arange(2 * (k + 2)), np.arange(2 * (k + 2), 2 * ny - 2)
+    low, upp = np.arange(2 * (k + 1)), np.arange(2 * (k + 1), 2 * ny - 2)
     pd = np.r_[2 * low, 2 * low + 1, 2 * upp, 2 * upp + 1]
     c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
     W, last, share = np.zeros(2), np.zeros(4), 0.0
