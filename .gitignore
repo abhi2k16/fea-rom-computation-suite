@@ -14,6 +14,7 @@ dist/
 *.pdf
 *.log
 *.tmp
+*.csv
 
 # OS / editor
 .DS_Store
