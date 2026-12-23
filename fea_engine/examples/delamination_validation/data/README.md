@@ -8,4 +8,4 @@ data from the link below and copy its `specimen_*.csv` files here. `run_validati
   carbon fibre/epoxy non-crimp fabric composite", Data in Brief 6 (2016) 680-695, https://pmc.ncbi.nlm.nih.gov/articles/PMC4773377/.
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The files are unchanged copies of the supplementary data; `specimen_dcb4_1.csv`
   is left out because it is identical to `specimen_dcb3_1.csv`.
-- The AS4/PEEK numbers in `materials.py` are from Camanho and Davila, NASA/TM-2002-211737 (2002), Tables 2-5.
+- The AS4/PEEK numbers in `materials.py` are from Camanho and Davila, NASA/TM-2002-211737 (2002), Tables 2-5; the bending stiffness and the lever weight are from Reeder, NASA TM 104210 (1992).

@@ -1416,11 +1416,17 @@ The example `fea_engine/examples/delamination_validation/` compares the model wi
 
 | Data | Inputs | Result |
 |---|---|---|
-| AS4/PEEK, 5 tests | published values, nothing fitted | peak loads 1 to 11% low; mean error 7.1% (NASA cohesive model 10.1%, but with a different lever length; 11.1% with theirs) |
+| AS4/PEEK, 5 tests | published values and the lever weight, nothing fitted | peak loads 0 to 10% low; mean error 6.1% |
+| AS4/PEEK, 5 tests | the same with near-linear softening (`p=1.1`), chosen after seeing the results | errors between -4% and +4%; mean 2.4% |
 | Carbon/epoxy fabric, 12 tests | constant onset toughness | peaks 15 to 34% low |
 | Carbon/epoxy fabric, 12 tests | mode I toughness rising with growth, fitted to the DCB only | DCB peak 9% low and right on average during growth; MMB peak still 28 to 31% low |
 
 ![Carbon/epoxy fabric: model against measured curves](fea_engine/examples/delamination_validation/carbon_epoxy_validation.png)
+
+Two inputs are easy to overlook:
+
+- **Lever weight.** Pass `lever_weight=(weight, c_g)` for an MMB. It loads the specimen but is not in the measured load; here 8.2 N lowers the predicted peaks by 1 to 2%.
+- **Shape of the softening law.** Strength and toughness do not fix the peak load. The default `p=1.5` has a long tail; `p` close to 1 is nearly linear and raises the AS4/PEEK peaks by 4 to 9%.
 
 The model has no mechanism for sudden crack jumps (stick-slip), so it cannot reach the highest measured peaks of the fabric.
 
