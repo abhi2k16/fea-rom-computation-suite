@@ -1323,6 +1323,7 @@ g = apparent_toughness(curves, "enf", a_span=7.5, a_step=0.5, **case)["G_ratio"]
 | `band` | 1 | with `band=3` the ENF crack left the interface and cut the arm; Fear & Harvey (2026) report this for `2*band` of about 2.5 and above |
 | `bulk_factor` | 10; 50 for the MMB | with 10 and `ell=0.5` the MMB arm broke in bending |
 | `effective_gc` | `"williams"` for mode I, `"mode2"` for mode II, with `gc_strip=True` | without it a DCB dissipates 1.45 to 1.65 times `G_Ic` |
+| `gc_offset_rows` | 1 for the MMB, 0 (default) for DCB and ENF | a mixed-mode crack runs one element row off the band centre; without this it dissipates 5 to 8% too much, with it 0.99 to 1.00 times `G_Ic` for `G_II/G` from 0.17 to 0.85. Use with `effective_gc="williams"`, `gc_strip=True` |
 | `model` | `"AT1"`, or `"AT2"` | AT1 is about 0.02 closer to LEFM at the same cost and is elastic before growth |
 | `split` | `"amor"` | the corrections are derived for it |
 | `solver` | `"monolithic"` with `irreversibility="bound"` | far faster than `"bfgs"` or `"staggered"` once the crack grows |
@@ -1351,7 +1352,7 @@ Values are the toughness inferred from the load curve, divided by `G_Ic`. ENF va
 
 ### Limits
 
-- The band corrections are for a single pure mode. For an MMB you can pass a number (`effective_gc=0.65`), but there is no derived mixed-mode value yet; an averaged value gave 1.08 times `G_Ic` in one run.
+- The mixed-mode setting (`gc_offset_rows=1`) was checked only for `G_Ic = G_IIc`, `nu = 0`, `bulk_factor=50`, `band=1` and elements of `ell/5`. With a different band or mesh, check which element row breaks (d near 1) before using it.
 - The AT1 correction is derived in this package, not taken from a paper. The AT2 mode II correction reproduces Table 7 of Fear & Harvey (2026) within 1.6% at a toughness ratio of 10 and 4.5% at 3.
 - `equiv="mises"` with `rho_c` is implemented but not calibrated for mode II.
 - `kind="mmb"` prescribes a displacement ratio. It is not the lever-loaded test of ASTM D6671.

@@ -91,3 +91,15 @@ def test_at1_profile_and_band_toughness():
     assert np.abs(np.interp(xg, x, d) - r.x).max() < 5e-3
     with pytest.raises(ValueError):
         effective_toughness(1.0, 10.0, 1.0, 1.0, method="closed", model="AT1")
+
+
+@pytest.mark.parametrize("model", ["AT2", "AT1"])
+@pytest.mark.parametrize("method", ["williams", "mode2"])
+def test_offcentre_crack_needs_a_lower_band_toughness(method, model):
+    kw = dict(method=method, strip=0.2, model=model)
+    centred = effective_toughness(1.0, 50.0, 1.0, 1.0, **kw)
+    assert effective_toughness(1.0, 50.0, 1.0, 1.0, offset=0.0, **kw) == centred
+    shifted = effective_toughness(1.0, 50.0, 1.0, 1.0, offset=0.2, **kw)
+    assert 0.8 * centred < shifted < centred
+    with pytest.raises(ValueError):
+        effective_toughness(1.0, 50.0, 1.0, 1.0, offset=0.9, **kw)
