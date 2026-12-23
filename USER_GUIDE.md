@@ -1297,8 +1297,21 @@ print(np.round(np.c_[curves["amp"]/r["lefm"]["amp_c"],g],3)[-6:])
 # 1.2 -> 0.788   1.3 -> 0.796   1.4 -> 0.804   1.5 -> 0.819   1.6 -> 0.816
 ```
 
-The peak depends on the load steps: 4% steps instead of 10% give 0.88 at 1.00. For an ENF, use `kind="enf"`, `a0=37`, `L=50` (half span) and
-`effective_gc="mode2"`, and drop `L=30`. Keep `a0` above about 0.69 `L`: below that the crack growth is unstable under displacement control.
+The peak depends on the load steps: 4% steps instead of 10% give 0.88 at 1.00. 
+
+For an ENF, pass `"enf"` and change these settings (`L` is then the half span, default 50):
+
+```python
+case.update(a0=37.0, window=(1.5, 8.0), effective_gc="mode2"); case.pop("L")
+rec, curves, m = run_delamination("enf", n_steps=5, amp_max_over_c=0.96, n_fine=5, refine_near=(0.8, 0.96),
+                                  solver="monolithic", tol_res=1e-6, **case)
+g = apparent_toughness(curves, "enf", a_span=7.5, a_step=0.5, **case)["G_ratio"]
+# peak load / LEFM 0.793 at 0.84; toughness / G_Ic 0.692 at 0.84 and 0.719 at 0.88; about 8 minutes
+```
+
+- Keep `a0` above about 0.69 `L`. Below that, crack growth is unstable under displacement control.
+- Stop at about 1.0 times the LEFM amplitude. The crack grows fast, and results beyond the fine window or near the load point are not meaningful.
+- `apparent_toughness` returns NaN once the effective crack length leaves the range set by `a_span`.
 
 ### Choosing the settings
 
