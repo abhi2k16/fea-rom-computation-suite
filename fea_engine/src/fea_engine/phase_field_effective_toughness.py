@@ -94,6 +94,31 @@ def mode2_history_coefficients(nu=0.0, plane="strain"):
     return tuple(float(np.max(np.sin(t) * S)) / (4 * np.pi) for S in (tot, dev))
 
 
+def mixed_mode_history_coefficients(mode_mix, nu=0.0):
+    """``(A_strong, A_weak)`` of ``H = G_int A / (x s)`` on the two sides of a mixed-mode crack.
+
+    ``mode_mix = G_II / G``.  Maximum energy envelope of the full Williams field (K_I, K_II and their
+    cross term) with the Amor split, plane strain.  The strong side is the tensile-shear side."""
+    p = float(mode_mix)
+    if not 0.0 <= p <= 1.0:
+        raise ValueError("mode_mix = G_II / G must lie in [0, 1]")
+    k1, k2 = np.sqrt(1.0 - p), np.sqrt(p)
+    mu, kap = 0.5 / (1 + nu), 1.0 / (3 * (1 - 2 * nu))
+    out = []
+    for sign in (1.0, -1.0):
+        t = sign * np.linspace(0.0, np.pi, 20001)
+        a, c, s3, c3 = np.sin(t / 2), np.cos(t / 2), np.sin(1.5 * t), np.cos(1.5 * t)
+        sx = k1 * c * (1 - a * s3) - k2 * a * (2 + c * c3)
+        sy = k1 * c * (1 + a * s3) + k2 * a * c * c3
+        exy = (k1 * a * c * c3 + k2 * c * (1 - a * s3)) / (2 * mu)
+        ex = (1 - nu ** 2) * sx - nu * (1 + nu) * sy
+        ey = (1 - nu ** 2) * sy - nu * (1 + nu) * sx
+        tr = ex + ey
+        dens = mu * (ex ** 2 + ey ** 2 + 2 * exy ** 2 - tr ** 2 / 3) + 0.5 * kap * np.maximum(tr, 0.0) ** 2
+        out.append(float(np.max(np.abs(np.sin(t)) * dens)) / (2 * np.pi * (1 - nu ** 2)))
+    return max(out), min(out)
+
+
 def _profile(G_eff, G_int, G_bulk, ell, b, nu, method, x_cut, X, n0=600, coef=None, x0=0.0):
     """Damage profile s(x) on [0, X] (finite volumes) and dissipated energy ``2 int Gc S dx``.
 
@@ -169,12 +194,13 @@ def _half_dissipation_at1(G_eff, G_int, G_bulk, ell, b, coef, x_cut, X, x0=0.0, 
     return x, d, E
 
 
-def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2", offset=0.0):
+def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2", offset=0.0, mode_mix=None):
     """Effective band toughness ``Gc_eff`` (same units as ``G_int``).
 
     ``method``: ``"closed"`` (eq. 42), ``"none"`` (numerical profile, zero history,
     equals the closed form), ``"williams"`` (mode I, history from the smeared sharp-crack
-    field) or ``"mode2"`` (mode II, maximum energy envelope; ``plane`` selects the split).
+    field) or ``"mode2"`` (mode II, maximum energy envelope; ``plane`` selects the split) or
+    ``"mixed"`` (any ``mode_mix = G_II / G``, full near-tip field, plane strain).
     ``strip`` (williams, mode2): width of the fully broken strip on one side (mode II: the tensile side),
     which the mesh forces to the node spacing: one element row for linear elements, Delta/2 for
     quadratic ones (paper).
@@ -196,8 +222,12 @@ def effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=
         A2 = mode2_history_coefficients(nu, plane)
     elif method == "williams":
         A2 = ((11.0 - 5.0 * nu) / (32.0 * np.pi),) * 2
+    elif method == "mixed":
+        if mode_mix is None:
+            raise ValueError("method='mixed' needs mode_mix = G_II / G")
+        A2 = mixed_mode_history_coefficients(mode_mix, nu)
     elif method not in ("none", "williams"):
-        raise ValueError("method must be closed, none, williams or mode2")
+        raise ValueError("method must be closed, none, williams, mode2 or mixed")
 
     if offset and method == "closed" or not 0.0 <= offset < b - strip + 1e-12:
         raise ValueError("offset needs 0 <= offset <= b - strip")

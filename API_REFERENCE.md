@@ -1090,7 +1090,7 @@ Phase-field DCB / ENF / displacement-ratio MMB with a weak interface band and an
 
 - **`build_delamination(kind, L, h, a0, ..., **options)`** returns `(model, fixed, load, pattern, info, record)`; `kind` is `"dcb"`, `"enf"` or `"mmb"`. Options by group:
   - *Mesh:* `ell` with `window=(left, right)` (uniform `ell/ell_over_dy` over the growth zone, recommended), or `dy_div`, `aspect`, `grade`, `grade_x`, `nx` (refine the initial tip only); `x_center`, `assumed_shear=True`.
-  - *Interface:* `G_Ic`, `bulk_factor`, `band` (half-width in `ell`), `effective_gc` (`"williams"`, `"mode2"`, `"none"`, `"closed"` or a number `G_band / G_Ic`), `gc_strip`, `gc_offset_rows` (1 for mixed mode), `row_bias`.
+  - *Interface:* `G_Ic`, `bulk_factor`, `band` (half-width in `ell`), `effective_gc` (`"williams"`, `"mode2"`, `"mixed"` with `mode_mix`, `"none"`, `"closed"` or a number `G_band / G_Ic`), `gc_strip`, `gc_offset_rows` (1 for mixed mode), `row_bias`.
   - *Model:* `model`, `split`, `irreversibility`, `ft`, `GIIc_ratio`, `equiv`, `rho_c`, `k`, `precrack` (`"slit"` or `"phase"`).
   - *Loading:* `ratio` (MMB opening), `patch`, `mouth_patch` (rigid patch half-width / width, default 0), `contact` (default on for ENF/MMB), `protect_width`, `protect_factor` (tougher elements near loads and supports).
 - **`lefm_reference(kind, da_cells, ...)`** returns `K`, `dK_da`, `a_phys`, `amp_c`, `force_c` (and `beam_force_c` for DCB/ENF; for MMB `P_mouth`, `P_mid`, `GI`, `GII`, `G_cross`, `mode_ratio_GII_over_G`).
@@ -1103,8 +1103,8 @@ Phase-field DCB / ENF / displacement-ratio MMB with a weak interface band and an
 
 Band toughness that makes a diffuse crack on a weak interface dissipate the intended energy (Fear, Wang & Harvey 2025; Fear & Harvey 2026).
 
-- **`effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2", offset=0.0)`** returns the band toughness. `method`: `"williams"` (mode I), `"mode2"` (mode II, maximum energy envelope), `"none"` (no strain history), `"closed"` (AT2 only). `strip` is the width of the fully broken element row, `offset` the distance of the crack from the band centre. `model="AT1"` uses this package's own derivation.
-- **`mode2_history_coefficients(nu, plane)`**, **`effective_toughness_closed_form(G_int, G_bulk, ell, b)`**.
+- **`effective_toughness(G_int, G_bulk, ell, b, nu=0.0, method="williams", x_cut=None, X=None, plane="strain", strip=0.0, model="AT2", offset=0.0, mode_mix=None)`** returns the band toughness. `method`: `"williams"` (mode I), `"mode2"` (mode II, maximum energy envelope), `"mixed"` (any `mode_mix = G_II / G`, with the K_I K_II cross term; plane strain), `"none"` (no strain history), `"closed"` (AT2 only). `strip` is the width of the fully broken element row, `offset` the distance of the crack from the band centre. `model="AT1"` uses this package's own derivation.
+- **`mode2_history_coefficients(nu, plane)`**, **`mixed_mode_history_coefficients(mode_mix, nu)`**, **`effective_toughness_closed_form(G_int, G_bulk, ell, b)`**.
 
 <a id="mod-grading-py"></a>
 

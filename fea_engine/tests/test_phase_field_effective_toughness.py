@@ -103,3 +103,18 @@ def test_offcentre_crack_needs_a_lower_band_toughness(method, model):
     assert 0.8 * centred < shifted < centred
     with pytest.raises(ValueError):
         effective_toughness(1.0, 50.0, 1.0, 1.0, offset=0.9, **kw)
+
+
+def test_mixed_mode_envelope_limits_and_weak_dependence_on_the_mode_ratio():
+    from fea_engine.phase_field_effective_toughness import mixed_mode_history_coefficients, mode2_history_coefficients
+    for nu in (0.0, 0.3):
+        assert mixed_mode_history_coefficients(1.0, nu) == pytest.approx(mode2_history_coefficients(nu), rel=1e-6)
+        a, b = mixed_mode_history_coefficients(0.0, nu)
+        assert a == pytest.approx(b, rel=1e-6)                       # pure mode I is symmetric
+    a, b = mixed_mode_history_coefficients(0.5)
+    assert a > 2 * b                                                 # strongly one-sided in mixed mode ...
+    kw = dict(strip=0.2)
+    g = [effective_toughness(1.0, 50.0, 1.0, 1.0, method="mixed", mode_mix=p, **kw) for p in (0.0, 0.2, 0.5, 0.8, 1.0)]
+    assert max(g) / min(g) < 1.02                                    # ... but the band value hardly changes
+    with pytest.raises(ValueError):
+        effective_toughness(1.0, 50.0, 1.0, 1.0, method="mixed")
