@@ -146,6 +146,8 @@ from .interface_insertion import (insert_interfaces, interior_edges, InsertionRe
 from .subcycling import solve_transient_explicit_subcycled
 from .phase_field import (PhaseFieldFE, solve_bounded_spd, analytic_homogeneous_response,
                           run_displacement_control as phase_field_run_displacement_control)
+from .homogenization import (UnitCell, engineering_constants, fibre_cell_mesh, hashin_shtrikman, laminate_stiffness,
+                             orthotropic_solid, voigt_reuss)
 from .phase_field_anisotropic import (orthotropic_stiffness, fibre_tensor, surface_energy as phase_field_surface_energy,
                                       kink_angle as phase_field_kink_angle)
 from .phase_field_benchmarks import (BenchmarkRecord as PhaseFieldBenchmarkRecord, build_sent,
@@ -179,6 +181,7 @@ __all__ = [
     "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",
     "phase_field_lumped_mass", "phase_field_stable_dt", "phase_field_solve_dynamic_explicit", "kalthoff_winkler",
     "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination", "phase_field_run_sharp_delamination", "DelaminationSpecimen", "RCurve",
+    "UnitCell", "engineering_constants", "fibre_cell_mesh", "hashin_shtrikman", "laminate_stiffness", "orthotropic_solid", "voigt_reuss",
     "orthotropic_stiffness", "fibre_tensor", "phase_field_surface_energy", "phase_field_kink_angle",
     "ExtrinsicCohesiveLaw", "CohesiveLaw", "BilinearCohesiveLaw", "ExponentialCohesiveLaw", "UserCohesiveLaw", "cohesive_energy_check",
     "Material", "Section", "Section3D", "PlasticMaterial1D", "D_plane_stress", "D_plane_strain",
