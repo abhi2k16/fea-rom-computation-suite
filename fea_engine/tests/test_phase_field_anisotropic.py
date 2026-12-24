@@ -92,12 +92,13 @@ def test_gradient_and_hessian_match_finite_differences(model):
 
 @pytest.mark.parametrize("angle", [0, 30, 60, 90])
 def test_cost_of_a_straight_crack_depends_on_the_fibre_direction(angle):
-    nodes, el = _grid(200, 4, 2.0, 0.1)
-    A = fibre_tensor(angle, 3.0)
-    m = PhaseFieldFE(nodes, el, 1, 0.3, 1.0, 0.1, model="AT2", split="none", A=A)
-    size = m.initialize_crack((1.0, 0.0), (1.0, 0.1))                      # vertical crack, normal along x
-    assert size / 0.1 == pytest.approx(surface_energy(90, A), rel=0.03)
-    assert m.fracture_energy(m.d) == pytest.approx(size)
+    A, size = fibre_tensor(angle, 3.0), []
+    for height in (1.0, 2.0):                                             # the difference removes the effect of the free edges
+        nodes, el = _grid(100, int(50 * height), 2.0, height)
+        m = PhaseFieldFE(nodes, el, 1, 0.3, 1.0, 0.1, model="AT2", split="none", A=A)
+        size.append(m.initialize_crack((1.0, 0.0), (1.0, height)))         # vertical crack, normal along x
+        assert m.fracture_energy(m.d) == pytest.approx(size[-1])
+    assert size[1] - size[0] == pytest.approx(surface_energy(90, A), rel=0.01)
 
 
 def test_surface_energy_and_kink_direction():
