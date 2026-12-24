@@ -34,7 +34,7 @@ class _Condensed:
     def __init__(self, K, I, R, g):
         K = K.tocsc()
         self.I, self.KIR = I, K[I][:, R]
-        self.lu = splu(K[I][:, I].tocsc())
+        self.lu = splu(K[I][:, I].tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
         S = K[R][:, R].toarray()
         for i in range(0, len(R), 200):
             S[:, i:i + 200] -= self.KIR.T @ self.lu.solve(self.KIR[:, i:i + 200].toarray())
@@ -44,6 +44,52 @@ class _Condensed:
 
     def recover(self, xR, factor=1.0):
         return -self.lu.solve(self.KIR @ xR) - factor * self.g_I
+
+
+def solve_elastic_contact(fe, dofs, values, tol=1e-10, max_iter=200):
+    """``(U, f)`` of an undamaged linear elastic ``PhaseFieldFE`` with frictionless contact and ``U[dofs] = values``;
+    ``f`` = internal force.  One sparse factorisation; the contact iterations involve the crack faces only."""
+    n, zero, contact = 2 * fe.nn, np.zeros(fe.nn), fe._contact
+    fe._contact = None
+    try:
+        K = fe.assemble_u(np.zeros(n), zero)[1].tocsr()
+    finally:
+        fe._contact = contact
+    free = np.ones(n, bool)
+    free[dofs] = False
+    keep = np.zeros(n, bool)
+    if contact is not None:
+        keep[np.r_[contact[0], contact[1]]] = True
+    keep &= free
+    U = np.zeros(n)
+    U[dofs] = values
+    I, R = np.flatnonzero(free & ~keep), np.flatnonzero(keep)
+    c = _Condensed(K, I, R, np.asarray(K @ U).ravel())
+    u = np.zeros(len(R))
+
+    def residual(v, tangent=True):
+        U[R] = v
+        _, fc, Kc = fe._contact_terms(U, tangent)
+        return c.S @ v + c.g + fc[R], fc, Kc
+    if contact is not None:
+        for _ in range(max_iter):
+            f, fc, Kc = residual(u)
+            if np.linalg.norm(f) <= tol * np.linalg.norm(c.g):
+                break
+            du = np.linalg.solve(c.S + Kc[R][:, R].toarray(), -f)
+            s0, lo, hi, al = abs(f @ du), 0.0, 1.0, 1.0
+            for _ls in range(25):
+                sl = residual(u + al * du, False)[0] @ du
+                if sl <= 0.1 * s0 and (al == 1.0 or sl >= -0.1 * s0):
+                    break
+                lo, hi = (lo, al) if sl > 0 else (al, hi)
+                al = 0.5 * (lo + hi)
+            u = u + al * du
+        else:
+            raise RuntimeError("elastic contact solve did not converge")
+    U[R] = u
+    U[I] = c.recover(u)
+    return U, np.asarray(K @ U).ravel() + (fc if contact is not None else 0.0)
 
 
 class CondensedSolver:
@@ -118,8 +164,12 @@ class CondensedSolver:
     def _Kuu(self, out, Kc):
         ij, _i, _q, k, _n = self._ij
         D = sp.csr_matrix(((out[4] * self.m.wq[:, None, None]).ravel(), ij), shape=(k, k))
-        K = self.S + (self.BR.T @ D @ self.BR).toarray()
-        return K if Kc is None else K + Kc.toarray()
+        P = self.BR.T @ D @ self.BR
+        P = (P if Kc is None else P + Kc).tocoo()
+        P.sum_duplicates()
+        K = self.S.copy()
+        K[P.row, P.col] += P.data                                     # a few entries per row: much cheaper than a dense sum
+        return K
 
     def _solve_u(self, u, ph, amp):
         """Displacement at fixed ``phi``: convex, Newton with a line search on the directional derivative."""

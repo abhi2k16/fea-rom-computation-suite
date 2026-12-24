@@ -468,6 +468,7 @@ def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=12
 
     ``mix`` is G_II/G for each ``a`` (superposition of the pure DCB and ENF stiffness for the MMB) and ``Gc``
     the toughness at that mode ratio (:func:`mixed_toughness`)."""
+    from .phase_field_condensed import solve_elastic_contact
     base = dict(L=L, h=h, a0=a0, ell=ell, ell_over_h=ell_over_h, window=window, E=E, nu=nu, G_int=G_int, spacing=spacing)
     _, _, _, xs, t, _ = _sharp_mesh(kind, L, h, a0, ell, ell_over_h, window, a0)
     n = max(1, int(round(spacing / t)))
@@ -481,13 +482,7 @@ def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=12
         if kind != "dcb":
             _contact_on(fe, faces, ai, E, h)
         fixed, load, pat, _ = _bcs(kind, nodes, L, h + t / 2, 0.0, ratio)
-        pd = np.r_[fixed, load]
-        U = np.zeros(2 * fe.nn)
-        U[pd] = np.r_[np.zeros(len(fixed)), pat]
-        U, _, ok = fe._newton_u(U, np.zeros(fe.nn), pd, fe._free(pd), 1e-7, 100)
-        if not ok:
-            raise RuntimeError("elastic contact solve did not converge")
-        fl = fe.assemble_u(U, np.zeros(fe.nn), want_K=False)[load]
+        fl = solve_elastic_contact(fe, np.r_[fixed, load], np.r_[np.zeros(len(fixed)), pat])[1][load]
         K.append(float(fl @ pat))
         if kind == "mmb":
             Fm.append(float(fl[0]))
