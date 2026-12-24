@@ -84,7 +84,7 @@ def test_dcb_load_curve_and_dissipation_match_the_interface_toughness():
 
 def test_argument_checks():
     with pytest.raises(ValueError):
-        build_sharp_delamination("dcb", p=1.0)
+        build_sharp_delamination("dcb", p=0.9)
 
 
 def test_mixed_toughness_laws():
@@ -123,3 +123,35 @@ def test_mixed_mode_bar_dissipates_the_toughness_at_its_mode_ratio(angle, eta):
         last = np.r_[T, d]
     share = W[0] / W.sum()
     assert W.sum() == pytest.approx(float(mixed_toughness(share, G, GII, eta)), rel=0.03)
+
+
+@pytest.mark.parametrize("eta", [None, 2.0])
+@pytest.mark.parametrize("angle", [0.0, 45.0, 90.0])
+def test_linear_softening_breaks_completely_and_dissipates_the_toughness(angle, eta):
+    """p = 1 with the condensed solver: exact linear law, zero load beyond the final opening."""
+    from fea_engine.phase_field_condensed import CondensedSolver
+    from fea_engine.phase_field_sharp_interface import mixed_toughness
+    GII, n, k = 7.9e-4, 5, 40
+    t = ELL / n
+    ys = np.r_[-t / 2 - t * np.arange(k, -1, -1), t / 2 + t * np.arange(k + 1)]
+    ny = len(ys)
+    X = np.array([[x, y] for y in ys for x in (0.0, t)])
+    el = np.array([[2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2] for j in range(ny - 1)])
+    m = SharpInterfaceFE(X, el, np.abs(X[el].mean(1)[:, 1]) < t / 4, 135e3, 0.0, G, 0.1, 0.1, ELL, G_IIc=GII, eta=eta, p=1.0)
+    low, upp = np.arange(2 * k), np.arange(2 * k + 4, 2 * ny)             # rigid arms, only the layer deforms
+    c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
+    fixed = np.r_[2 * low, 2 * low + 1]
+    solver = CondensedSolver(m, fixed, np.r_[2 * upp, 2 * upp + 1], np.r_[np.full(len(upp), s), np.full(len(upp), c)])
+    W, last, q0 = 0.0, 0.0, 0.0
+    for q in np.r_[np.geomspace(1e-6, 0.03, 80), 0.05]:
+        r = solver.step(q)
+        assert r["converged"]
+        W += 0.5 * (r["load"] + last) * (q - q0) / t
+        last, q0 = r["load"], q
+        if angle == 0.0:
+            d, T = cohesive_law(np.linspace(0, 1, 101), 0.1, G, 1.0)
+            assert r["load"] / t == pytest.approx(np.interp(q, d, T, right=0.0), abs=1.5e-3)
+    assert W == pytest.approx(float(mixed_toughness(m.mix.mean(), G, GII, eta)), rel=0.02)
+    assert abs(last) / t < 1e-6
+    with pytest.raises(ValueError):
+        m.step(fixed, np.zeros(len(fixed)))

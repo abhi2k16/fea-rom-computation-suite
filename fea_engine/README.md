@@ -386,7 +386,7 @@ print(r["P"].max())                                                           # 
 |---|---|
 | Interface law in a bar test, mode I and II | within 0.5% of the exact cohesive law |
 | DCB, ENF, MMB against fracture mechanics, `ell` = 0.33 mm | toughness from the load curve 2 to 5% high; AT2 with a corrected band 30 to 39% low (DCB, ENF) |
-| AS4/PEEK experiments, 5 tests, published inputs including the lever weight, nothing fitted | peak loads 0 to 10% low, mean error 6.1% |
+| AS4/PEEK experiments, 5 tests, published inputs, nothing fitted | mean error in peak load 3.1% with linear softening, 7.3% with the default long-tail law |
 | Carbon/epoxy fabric experiments, 12 tests | constant onset toughness: peaks 15 to 34% low; with a mode I toughness curve fitted to the DCB: DCB peak 9% low, MMB still 28 to 31% low |
 
 <table>

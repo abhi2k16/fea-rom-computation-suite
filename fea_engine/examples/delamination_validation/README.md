@@ -4,7 +4,7 @@ Predicts DCB, ENF and lever-loaded MMB tests with the sharp-interface phase-fiel
 published data sets.
 
 ```
-python run_validation.py peek             # AS4/PEEK, about 9 minutes on 4 cores, no data files needed
+python run_validation.py peek             # AS4/PEEK, about 15 minutes on 4 cores, no data files needed; finished cases are kept in cache/
 python run_validation.py carbon           # carbon/epoxy fabric, about 10 minutes
 python run_validation.py carbon --quick   # coarser mesh, about 3 minutes
 ```
@@ -15,24 +15,33 @@ python run_validation.py carbon --quick   # coarser mesh, about 3 minutes
 
 ![AS4/PEEK](as4_peek_validation.png)
 
-Error in peak load. The fourth column is the prediction: published inputs only, nothing fitted.
+Error in peak load. All inputs are published values and nothing is fitted: elastic constants, toughness and strengths from the 2002 report, bending stiffness E11 = 128.9 GPa and
+lever weight (8.23 N) from the report of the laboratory that ran the tests (Reeder 1992).
 
-| Test | Measured peak (N) | 2002 report's inputs, no lever weight | **With lever weight and the laboratory's E11** | Same, B-K law | Same, near-linear softening *(chosen afterwards)* | NASA cohesive model (2002) |
-|---|---|---|---|---|---|---|
-| DCB | 147.1 | -8.6% | **-6.5%** | -6.5% | -1.9% | +4.2% |
-| MMB 20% | 108.1 | -4.6% | **-4.3%** | -8.0% | +0.2% | -19.6% |
-| MMB 50% | 275.4 | -1.2% | **-0.1%** | -3.5% | +4.4% | -14.1% |
-| MMB 80% | 518.7 | -10.9% | **-9.9%** | -11.1% | -3.7% | -7.5% |
-| ENF | 734.0 | -10.4% | **-9.8%** | -9.8% | -1.9% | -5.2% |
-| Mean absolute error | | 7.1% | **6.1%** | 7.8% | 2.4% | 10.1% |
+| Test | Measured peak (N) | **Linear softening, B-K law** | Linear softening, linear mixing | Default long-tail law (`p = 1.5`), linear mixing | NASA cohesive model (2002) |
+|---|---|---|---|---|---|
+| DCB | 147.1 | **-3.7%** | -3.7% | -8.4% | +4.2% |
+| MMB 20% | 108.1 | **-4.6%** | -2.0% | -5.9% | -19.6% |
+| MMB 50% | 275.4 | **-0.7%** | +4.0% | -1.3% | -14.1% |
+| MMB 80% | 518.7 | **-5.5%** | -3.5% | -10.7% | -7.5% |
+| ENF | 734.0 | **-0.9%** | -0.9% | -10.4% | -5.2% |
+| Mean absolute error | | **3.1%** | 2.8% | 7.3% | 10.1% |
 
-- **Lever weight.** The laboratory's report (Reeder 1992) gives 1.85 lb (8.23 N) and its centre of gravity. The weight loads the specimen but is not in the measured load, so it
-  lowers the predicted peaks by 1 to 2%. Alone it makes the agreement worse (mean error 8.2%).
-- **Stiffness.** The same report gives E11 = 128.9 GPa, measured in bending on this material. The 2002 report uses 122.7 GPa. The higher value raises the peaks by about 2.3%.
-- **Softening law.** The remaining error is mostly the long tail of the default law (`p = 1.5`). With nearly linear softening (`p = 1.1`), the type of law the NASA model uses, the mean
-  error is 2.4%. This was found after comparing with the tests, so it is an explanation, not a prediction. On the carbon/epoxy data below, which played no part in finding it, `p = 1.1`
-  brings five of six peak loads closer to the tests by 1 to 7 percentage points and moves one away by 2 (coarser mesh, not part of the script).
-- **NASA's model** used a longer lever and no weight. With that lever and no weight this model has a mean error of 11.1%, so the two are about equally accurate on equal terms.
+**Against NASA's own prediction.** With the inputs and laws of the 2002 report (its longer lever, no lever weight, E11 = 122.7 GPa, linear softening, B-K) the two models should agree:
+
+| | DCB | MMB 20% | MMB 50% | MMB 80% | ENF |
+|---|---|---|---|---|---|
+| NASA (N) | 153.3 | 87.0 | 236.6 | 479.9 | 695.9 |
+| This model (N) | 138.4 | 91.2 | 253.5 | 465.6 | 720.3 |
+| Difference | -9.7% | +4.9% | +7.1% | -3.0% | +3.5% |
+
+They agree to 5.6% on average. With these inputs this model misses the tests by 8.3% on average, so most of its better result above comes from the better inputs, not from the model.
+Corrected beam theory gives 138.5 N for this DCB, close to this model.
+
+- **Why linear softening?** It is the law of the 2002 report, whose strengths (80 and 100 MPa) were used with it. Its importance was noticed only after a first comparison with `p = 1.5`,
+  so this is a like-for-like choice, but not a blind prediction.
+- **Mesh.** These runs use 12 elements per `ell`; going to 16 changes the peaks by up to 0.3%. An earlier version used 5, which gave peaks up to 4% too high with linear softening and up
+  to 2% with `p = 1.5`. The mean error of 2.4% once quoted here for `p = 1.1` came partly from that coarse mesh and is withdrawn.
 - One specimen per mode ratio is reported, so the scatter is unknown.
 
 ## HTS45/LY556 carbon/epoxy fabric
@@ -54,6 +63,7 @@ Measured load divided by model load at the same crack length: DCB 1.25 (constant
 - The ENF peak agrees only under the assumption that mode II toughness rises like mode I. The data do not test that assumption: the real cracks jumped to the load point.
 - The MMB peaks remain far too low. The specimens kept loading with little crack growth and then failed in one jump. The model has a smooth toughness and no stick-slip mechanism.
 - The paper does not give the span and the MMB lever. 50 mm and 43.7 mm were inferred from the measured stiffness, loads and reported toughness.
+- These runs use the default law (`p = 1.5`) and 5 elements per `ell`. With 12 elements the constant-toughness peaks are 1 to 2.5% lower, which does not change the conclusions.
 - The model is 5 to 25% stiffer than the tests. Test-rig compliance is a likely reason, but it was not reported.
 
 ## Sources

@@ -6,7 +6,7 @@ run_validation.py -- worked example: delamination tests against experiments.
 Predicts DCB, ENF and lever-loaded MMB tests on two composites with the sharp-interface phase-field model:
 
   python run_validation.py peek            AS4/PEEK: five peak loads from published inputs, two softening laws,
-                                           and a comparison with NASA's own prediction           (~10 min)
+                                           and a comparison with NASA's own prediction           (~15 min)
   python run_validation.py carbon          carbon/epoxy: full load curves; a rising mode I toughness is
                                            fitted to the DCB crack-growth data only, then ENF and MMB are
                                            predicted                                              (~10 min)
