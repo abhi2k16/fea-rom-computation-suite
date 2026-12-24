@@ -1364,8 +1364,8 @@ c, model, table = run_sharp_delamination("mmb", amps, L=50.0, h=1.5, a0=37.0, ra
                                          G_int=2.8e-4, sigma_c=0.1, ell=0.33, window=(1.5, 8.0))
 print(c["failed"], c["force"].max().round(3), c["amp"][c["force"].argmax()].round(2))
 print(np.c_[c["amp"], c["front"], c["G_ratio"]].round(3)[-3:])
-# failed, peak load / LEFM, amplitude at the peak:  False 0.975 1.08
-# amplitude, crack front (mm), toughness / G_int:   1.12 39.10 1.037 | 1.16 40.42 1.038 | 1.20 41.74 1.037   (about 2 minutes)
+# failed, peak load / LEFM, amplitude at the peak:  False 0.96 1.04
+# amplitude, crack front (mm), toughness / G_int:   1.12 39.52 1.010 | 1.16 40.82 1.012 | 1.20 42.12 1.012   (about 5 minutes; 1 minute with ell_over_h=5)
 ```
 
 | `ell = 0.33` mm | AT2 with band correction | Sharp interface (`sigma_c` = 100 MPa) |
@@ -1373,6 +1373,8 @@ print(np.c_[c["amp"], c["front"], c["G_ratio"]].round(3)[-3:])
 | DCB, toughness from the load curve / `G` | 0.70 | 1.05 |
 | ENF | 0.61 | 1.02 |
 | MMB, `G_II/G` about 0.2 / 0.5 / 0.8 | not measured this way | 1.05 / 1.03 / 1.02 |
+
+The tables in this part were made with 5 elements per `ell`. The default is now 12, which gives 1.01 for the DCB and 1.01 for the MMB run above.
 
 ![Stiffness left around a crack and load curves: sharp interface against AT2](fea_engine/examples/gallery/fea_12_delamination.png)
 
@@ -1407,7 +1409,7 @@ mat = dict(E11=122700., E33=10100., G13=5500., nu12=.25, nu13=.25, nu23=.45, G_I
            width=25.4, arm_thickness=1.56, length=102., half_span=51.)
 s = DelaminationSpecimen("enf", mat, a0=39.3)
 r = s.run(np.arange(0.5, 4.0, 0.1), stop_drop=0.97)
-print(r["P"].max())                       # 657 N; measured 734 N (AS4/PEEK, NASA/TM-2002-211737)
+print(r["P"].max())                       # 654 N; measured 734 N (AS4/PEEK, NASA/TM-2002-211737)
 ```
 
 If the toughness rises as the crack grows, pass `RCurve(G0, G1, length)` instead of a number. `RCurve.fit` takes it from DCB data.
@@ -1427,7 +1429,7 @@ Three things are easy to overlook:
 
 - **Shape of the softening law.** Strength and toughness do not fix the peak load. The default `p=1.5` has a long tail; `p=1` is linear softening, the law behind many published cohesive
   strengths. Use the law that belongs to your strength data. On AS4/PEEK, linear softening raises the peaks by 1 to 10%.
-- **Element size.** For peak loads use `ell_over_h=12`. The default of 5 gave values up to 2% too high with `p=1.5` and up to 4% with `p=1`.
+- **Element size.** The default is `ell_over_h=12`. A value of 5 is about six times faster and fine for a first look, but peak loads come out up to 2% too high with `p=1.5` and up to 4% with `p=1`.
 - **Lever weight.** Pass `lever_weight=(weight, c_g)` for an MMB. It loads the specimen but is not in the measured load; here 8.2 N lowers the predicted peaks by 1 to 2%.
 
 The model has no mechanism for sudden crack jumps (stick-slip), so it cannot reach the highest measured peaks of the fabric. A version with tough strips at the weft spacing was tried and not adopted; see the validation example.

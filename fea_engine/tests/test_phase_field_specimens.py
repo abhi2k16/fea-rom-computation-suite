@@ -17,7 +17,7 @@ FAST = dict(ell=0.5, window=(1.5, 3.0))
                                                  ("mmb", 50.0, 37.0, [0.5, 0.9, 1.0, 1.06], {}),
                                                  ("mmb", 50.0, 37.0, [0.5, 0.9, 1.05, 1.15], dict(G_IIc=7.9e-4, eta=2.0))])
 def test_condensed_solver_matches_the_full_solver(kind, L, a0, amp, extra):
-    kw = dict(L=L, a0=a0, ell=0.5, window=(1.5, 4.0), sigma_c=0.1, **extra)
+    kw = dict(L=L, a0=a0, ell=0.5, ell_over_h=5, window=(1.5, 4.0), sigma_c=0.1, **extra)
     a, fx, ld, pt, _ = build_sharp_delamination(kind, **kw)
     b = build_sharp_delamination(kind, **kw)[0]
     fast = CondensedSolver(b, fx, ld, pt)
@@ -94,10 +94,10 @@ def test_mmb_without_lever_arm_is_an_enf_test():
 
 
 def test_as4_peek_enf_peak_load_regression():
-    """Example ``examples/delamination_validation``: predicted 657.6 N, measured 733.96 N (NASA/TM-2002-211737)."""
+    """Example ``examples/delamination_validation``: predicted 653.5 N on the default mesh, measured 733.96 N (NASA/TM-2002-211737)."""
     s = DelaminationSpecimen("enf", MAT, 39.3, window=(1.5, 5.0))
     r = s.run(np.arange(3.0, 3.95, 0.1), stop_drop=0.97)
-    assert r["P"].max() == pytest.approx(657.6, rel=0.01)
+    assert r["P"].max() == pytest.approx(653.5, rel=0.004)
     assert r["P"].argmax() < len(r["P"]) - 1
 
 
@@ -115,7 +115,7 @@ def test_rcurve_fit_and_dcb_data_reduction():
 
 
 def test_rising_toughness_lies_between_the_constant_limits():
-    kw = dict(ell=0.5, window=(1.5, 6.5))
+    kw = dict(ell=0.5, ell_over_h=5, window=(1.5, 6.5))
     d = np.r_[2.0, np.arange(3.5, 6.6, 0.3)]
     P = {}
     for name, g in (("low", 0.5), ("high", 1.0), ("rise", RCurve(0.5, 1.0, 1.0))):

@@ -1416,7 +1416,7 @@ Band toughness that makes a diffuse crack on a weak interface dissipate the inte
 Sharp-diffusive phase-field model of a weak interface (Omega^2 / p-model after Qin & Feng 2026): stiffness loss in one element layer, fracture energy in a phase field that does not soften the arms. How to use it: [User Guide](USER_GUIDE.md#s-17c).
 
 - **`run_sharp_delamination(kind, amps, front=0.9, tol, max_cutbacks, callback, solver="condensed", **kw)`** returns `(curves, model, table)` for `"dcb"`, `"enf"` or `"mmb"`; `curves` has `amp`, `force` (relative to LEFM), `front`, `a_eff`, `G_ratio`, `work`, `elastic`, `iterations`, `damped`, `failed`.
-- **`build_sharp_delamination(kind, L, h, a0, ell, ell_over_h, window, E, nu, G_int, sigma_c, tau_c, G_arm, p=1.5, ratio, precrack_phi=True, G_IIc=None, eta=None)`** returns `(model, fixed, load, pattern, info)`. **`sharp_lefm_table(kind, ...)`** returns `a`, `K`, `dK`, `mix` (`G_II/G`), `Gc`, `amp_c`, `force_c` on the same mesh.
+- **`build_sharp_delamination(kind, L, h, a0, ell, ell_over_h, window, E, nu, G_int, sigma_c, tau_c, G_arm, p=1.5, ratio, precrack_phi=True, G_IIc=None, eta=None)`** returns `(model, fixed, load, pattern, info)`; `ell_over_h` = elements per `ell` (default 12). **`sharp_lefm_table(kind, ...)`** returns `a`, `K`, `dK`, `mix` (`G_II/G`), `Gc`, `amp_c`, `force_c` on the same mesh.
 - **`SharpInterfaceFE(nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm, p, assumed_shear, G_IIc, eta, C=None)`** (`C`: orthotropic stiffness of the arms): `set_toughness(G_Ic, G_IIc)` (values along the crack path), `constrain(dofs, coef, stiffness)` and `load_value()` (lever or other load constraint), `set_dead_load(dofs, forces)` (constant forces such as a weight), `step(pdofs, pvals, tol, max_iter, max_damped, commit)`, `set_crack(nodes)`, `jump(height)`; state `U`, `phi`, `w`, `mix`. The interface normal is y.
 - **`cohesive_law(phi, sigma_c, G, p)`** returns the exact `(jump, traction)`; `p = 1` is linear softening (condensed solver only). **`mixed_toughness(mix, G_Ic, G_IIc, eta)`**: linear law, or B-K with `eta`; **`bk_toughness(mix, G_Ic, G_IIc, eta)`**.
 
@@ -1427,6 +1427,7 @@ Sharp-diffusive phase-field model of a weak interface (Omega^2 / p-model after Q
 Fast solver for the sharp-interface model: the elastic arms are eliminated once and only interface unknowns are iterated. Same equations and results as `SharpInterfaceFE.step`, and more robust when the crack jumps.
 
 - **`CondensedSolver(model, fixed, load=None, pattern=None)`** with **`step(amp, tol, max_iter, max_damped)`** returning `converged, iterations, damped, load, elastic`. Without `load` the model must carry a load constraint (`constrain`), and `amp` is its displacement.
+- **`solve_elastic_contact(fe, dofs, values, tol, max_iter)`** returns `(U, f)` of an undamaged elastic model with crack-face contact, iterating on the crack faces only.
 
 <a id="mod-phase-field-specimens-py"></a>
 
@@ -1434,7 +1435,7 @@ Fast solver for the sharp-interface model: the elastic arms are eliminated once 
 
 DCB, ENF and lever-loaded MMB specimens with orthotropic arms, for comparison with experiments. Worked example: `fea_engine/examples/delamination_validation/`.
 
-- **`DelaminationSpecimen(kind, mat, a0, c=None, ell, ell_over_h, window, eta=None, crack=None, lever_weight=None, p=1.5)`** (`lever_weight = (weight, c_g)` for the MMB; `p`: softening law, 1 = linear, 1.5 = long tail): `run(deltas, stop_drop, max_growth, cutbacks, callback)` returns `delta, P, front` and can be continued; `result()` (the curve so far), `elastic_stiffness()`, `front()`, `work_mix()`, `stopped`.
+- **`DelaminationSpecimen(kind, mat, a0, c=None, ell, ell_over_h, window, eta=None, crack=None, lever_weight=None, p=1.5)`** (`lever_weight = (weight, c_g)` for the MMB; `p`: softening law, 1 = linear, 1.5 = long tail; `ell_over_h`: elements per `ell`, default 12): `run(deltas, stop_drop, max_growth, cutbacks, callback)` returns `delta, P, front` and can be continued; `result()` (the curve so far), `elastic_stiffness()`, `front()`, `work_mix()`, `stopped`.
 - **`RCurve(G0, G1, length)`**: toughness that rises with crack growth; `RCurve.fit(da, G)`, `scaled(factor)`. Pass it as `mat["G_Ic"]` or `mat["G_IIc"]`.
 - **`dcb_toughness(P, delta, a, width)`** (modified beam theory), **`beam_onset(kind, mat, a, c, eta, Gc, lever_weight)`** (LEFM onset load and mode ratio), **`crack_length_correction(E11, E33, G13)`**, **`orthotropic_plane_strain(...)`**.
 

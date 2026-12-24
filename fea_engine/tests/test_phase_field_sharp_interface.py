@@ -72,6 +72,25 @@ def test_reference_table_matches_beam_theory():
     assert t["force_c"] / enf_critical_load(G, 37.0, 135.0, 1.5) == pytest.approx(1.0, abs=0.03)
 
 
+def test_condensed_elastic_contact_matches_the_full_newton_solve():
+    from fea_engine.phase_field import PhaseFieldFE
+    from fea_engine.phase_field_condensed import solve_elastic_contact
+    from fea_engine.phase_field_delamination import _bcs
+    from fea_engine.phase_field_sharp_interface import _contact_on, _sharp_mesh
+    nodes, el, _layer, _xs, t, faces = _sharp_mesh("enf", 50.0, 1.5, 37.0, 0.5, 5, (1.5, 4.0), 37.0)
+    fe = PhaseFieldFE(nodes, el, 135.0, 0.0, G, 0.5, model="AT2", split="none", k=0.0)
+    fe.use_assumed_shear()
+    _contact_on(fe, faces, 37.0, 135.0, 1.5)
+    fixed, load, pat, _ = _bcs("enf", nodes, 50.0, 1.5 + t / 2, 0.0, 1.0)
+    pd, d = np.r_[fixed, load], np.zeros(fe.nn)
+    U = np.zeros(2 * fe.nn)
+    U[load] = pat
+    U1, _, ok = fe._newton_u(U.copy(), d, pd, fe._free(pd), 1e-9, 100)
+    U2, f2 = solve_elastic_contact(fe, pd, U[pd])
+    assert ok and np.abs(U1 - U2).max() < 1e-6 * np.abs(U1).max()
+    assert f2[load] @ pat == pytest.approx(fe.assemble_u(U1, d, want_K=False)[load] @ pat, rel=1e-6)
+
+
 def test_dcb_load_curve_and_dissipation_match_the_interface_toughness():
     c, m, tab = run_sharp_delamination("dcb", amps=[0.5, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5], ell=0.5, sigma_c=0.1, window=(1.5, 5.0))
     assert not c["failed"]

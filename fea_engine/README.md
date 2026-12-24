@@ -379,13 +379,13 @@ mat = dict(E11=122700., E33=10100., G13=5500., nu12=.25, nu13=.25, nu23=.45, G_I
            width=25.4, arm_thickness=1.56, length=102., half_span=51.)        # AS4/PEEK; N, mm, MPa
 s = DelaminationSpecimen("enf", mat, a0=39.3)
 r = s.run(np.arange(0.5, 4.0, 0.1), stop_drop=0.97)
-print(r["P"].max())                                                           # 657 N (measured: 734 N)
+print(r["P"].max())                                                           # 654 N (measured: 734 N); about 2 minutes
 ```
 
 | Check | Result |
 |---|---|
 | Interface law in a bar test, mode I and II | within 0.5% of the exact cohesive law |
-| DCB, ENF, MMB against fracture mechanics, `ell` = 0.33 mm | toughness from the load curve 2 to 5% high; AT2 with a corrected band 30 to 39% low (DCB, ENF) |
+| DCB, ENF, MMB against fracture mechanics, `ell` = 0.33 mm | toughness from the load curve about 1% high (DCB, MMB) on the default mesh, 2 to 5% with 5 elements per `ell`; AT2 with a corrected band 30 to 39% low (DCB, ENF) |
 | AS4/PEEK experiments, 5 tests, published inputs, nothing fitted | mean error in peak load 3.1% with linear softening, 7.3% with the default long-tail law |
 | Carbon/epoxy fabric experiments, 12 tests | constant onset toughness: peaks 15 to 34% low; with a mode I toughness curve fitted to the DCB: DCB peak 9% low, MMB still 28 to 31% low |
 

@@ -63,7 +63,7 @@ Measured load divided by model load at the same crack length: DCB 1.25 (constant
 - The ENF peak agrees only under the assumption that mode II toughness rises like mode I. The data do not test that assumption: the real cracks jumped to the load point.
 - The MMB peaks remain far too low. The specimens kept loading with little crack growth and then failed in one jump. The model has a smooth toughness and no stick-slip mechanism.
 - The paper does not give the span and the MMB lever. 50 mm and 43.7 mm were inferred from the measured stiffness, loads and reported toughness.
-- These runs use the default law (`p = 1.5`) and 5 elements per `ell`. With 12 elements the constant-toughness peaks are 1 to 2.5% lower, which does not change the conclusions.
+- These runs use the default law (`p = 1.5`) and 5 elements per `ell` (set in the script; the package default is now 12). With 12 elements the constant-toughness peaks are 1 to 2.5% lower, which does not change the conclusions.
 - The model is 5 to 25% stiffer than the tests. Test-rig compliance is a likely reason, but it was not reported.
 
 ### Do the weft threads explain the crack jumps? (tried, not adopted)
