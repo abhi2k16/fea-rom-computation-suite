@@ -50,6 +50,13 @@ class GlassyPolymerMaterial:
         self.G, self.K = self.E / (2 * (1 + self.nu)), self.E / (3 * (1 - 2 * self.nu))
         self.g_inf = max(1.0 - self.g.sum(), 0.0)
 
+    @classmethod
+    def from_decades(cls, E, nu, slope, g_inf, sigma_0, alpha=0.13, decades=range(-3, 17), a_T=1.0):
+        """One time constant per decade (``10**d`` for ``d`` in ``decades``) with fractions proportional to ``exp(slope * i)`` that add
+        up to ``1 - g_inf``.  Only ``E, slope, g_inf, sigma_0`` need to be fitted.  ``alpha = 0.13`` was found for two epoxies."""
+        w = np.exp(slope * np.arange(len(decades)))
+        return cls(E, nu, list(zip((1 - g_inf) * w / w.sum(), 10.0 ** np.array(decades, float))), sigma_0, alpha, a_T)
+
     @property
     def C(self):
         return MaxwellMaterial._iso(self.K, self.G)
