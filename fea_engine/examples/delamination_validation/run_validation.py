@@ -68,7 +68,7 @@ def peek_case(job):
 def carbon_case(job):
     name, label, G_Ic, G_IIc, quick = job
     t = CARBON_EPOXY_TESTS[name]
-    s = DelaminationSpecimen(t["kind"], dict(CARBON_EPOXY, G_Ic=G_Ic, G_IIc=G_IIc), t["a0"], c=t.get("c"), ell=0.8 if quick else 0.5,
+    s = DelaminationSpecimen(t["kind"], dict(CARBON_EPOXY, G_Ic=G_Ic, G_IIc=G_IIc), t["a0"], c=t.get("c"), ell=0.8 if quick else 0.5, ell_over_h=5,
                              window=(1.5, t["right"]))
     n = {"DCB": 128, "ENF": 68, "MMB": 80}[name] // (2 if quick else 1)
     r = s.run(np.linspace(0, t["end"], n + 1)[1:], stop_drop=0.0)

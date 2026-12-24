@@ -442,7 +442,7 @@ def _contact_on(fe, faces, a, E, h):
     fe.set_contact(up, lo, 0.5 * (seg + np.r_[0.0, seg[:-1]]), 10.0 * E / h, smooth=1e-5)
 
 
-def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0),
+def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=12, window=(1.5, 6.0),
                              E=135.0, nu=0.0, G_int=2.8e-4, sigma_c=0.1, tau_c=None, G_arm=None, p=1.5, ratio=1.0, precrack_phi=True,
                              G_IIc=None, eta=None):
     """``(model, fixed, load, pattern, info)`` for a DCB, ENF or displacement-ratio MMB specimen.
@@ -462,7 +462,7 @@ def build_sharp_delamination(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_o
     return m, fixed, load, pat, {"kind": kind, "a0": a0, "dy": t, "ell": ell, "ne": len(el), "xs": xs}
 
 
-def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=5, window=(1.5, 6.0), E=135.0, nu=0.0,
+def sharp_lefm_table(kind="dcb", L=30.0, h=1.5, a0=15.0, ell=0.33, ell_over_h=12, window=(1.5, 6.0), E=135.0, nu=0.0,
                      G_int=2.8e-4, ratio=1.0, spacing=0.4, G_IIc=None, eta=None, **_):
     """Elastic stiffness against crack length on the same mesh: ``a, K, dK`` plus ``amp_c, force_c`` at ``a0``.
 

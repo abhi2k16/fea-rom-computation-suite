@@ -125,7 +125,7 @@ class DelaminationSpecimen:
     ``p``: shape of the softening law (> 1).  1.5 has a long tail; values near 1 are close to linear softening and give
     higher peak loads for the same strength and toughness."""
 
-    def __init__(self, kind, mat, a0, c=None, ell=0.33, ell_over_h=5, window=(1.5, 10.0), eta=None, crack=None,
+    def __init__(self, kind, mat, a0, c=None, ell=0.33, ell_over_h=12, window=(1.5, 10.0), eta=None, crack=None,
                  lever_weight=None, p=1.5):
         if kind not in ("dcb", "enf", "mmb"):
             raise ValueError("kind must be 'dcb', 'enf' or 'mmb'")

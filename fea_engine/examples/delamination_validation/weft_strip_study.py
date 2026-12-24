@@ -101,7 +101,7 @@ def bending(kind, R, mode_II, D):
     GI = 12 * pI ** 2 * (a + chi * h) ** 2 / (b ** 2 * h ** 3 * E)
     GII = 9 * pII ** 2 * (a + 0.42 * chi * h) ** 2 / (16 * b ** 2 * h ** 3 * E)
     g = GI + GII
-    C = 1 / DelaminationSpecimen(t["kind"], M, a0, c=c, window=(1.5, 4.0)).elastic_stiffness()
+    C = 1 / DelaminationSpecimen(t["kind"], M, a0, c=c, ell_over_h=5, window=(1.5, 4.0)).elastic_stiffness()
     C = C + np.r_[0, np.cumsum((g[1:] + g[:-1]) * b * np.diff(a))]
     rI = R(a - a0)
     rII = rI * M["G_IIc"] / M["G_Ic"] if mode_II == "scaled" else np.full(len(a), M["G_IIc"])
@@ -155,7 +155,7 @@ def main():
                                               *(f([np.nanmax(bending(kind, strips(*q, end), m2, D)) for end in range(1, 10)]) for f in (min, max))))))
     if o.fe:
         t, f = CARBON_EPOXY_TESTS["MMB"], laws["strips"]
-        s = DelaminationSpecimen("mmb", dict(M, G_Ic=f, G_IIc=lambda da: f(da) * M["G_IIc"] / M["G_Ic"]), t["a0"], c=t["c"], ell=0.5, window=(1.5, t["right"]))
+        s = DelaminationSpecimen("mmb", dict(M, G_Ic=f, G_IIc=lambda da: f(da) * M["G_IIc"] / M["G_Ic"]), t["a0"], c=t["c"], ell=0.5, ell_over_h=5, window=(1.5, t["right"]))
         P = s.run(np.linspace(0, t["end"], 81)[1:], stop_drop=0.0)["P"].max()
         print("MMB with the phase-field model, strips at the DCB position: %.1f N" % P)
 
