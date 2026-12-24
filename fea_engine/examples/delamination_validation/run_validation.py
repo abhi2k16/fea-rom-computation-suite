@@ -5,8 +5,8 @@ run_validation.py -- worked example: delamination tests against experiments.
 
 Predicts DCB, ENF and lever-loaded MMB tests on two composites with the sharp-interface phase-field model:
 
-  python run_validation.py peek            AS4/PEEK: five peak loads, with the effect of the lever weight,
-                                           stiffness and softening law                             (~9 min)
+  python run_validation.py peek            AS4/PEEK: five peak loads from published inputs, two softening laws,
+                                           and a comparison with NASA's own prediction           (~10 min)
   python run_validation.py carbon          carbon/epoxy: full load curves; a rising mode I toughness is
                                            fitted to the DCB crack-growth data only, then ENF and MMB are
                                            predicted                                              (~10 min)
@@ -29,31 +29,30 @@ from materials import (AS4_PEEK, AS4_PEEK_E11_LAB, AS4_PEEK_TESTS, CARBON_EPOXY,
 HERE = Path(__file__).parent
 
 
-PEEK_VARIANTS = {                                         # lever, lab stiffness, lever weight, B-K exponent, softening exponent p
-    "published inputs, no lever weight": ("c_test", False, False, None, 1.5),
-    "with lever weight": ("c_test", False, True, None, 1.5),
-    "with lever weight and lab E11": ("c_test", True, True, None, 1.5),
-    "same, B-K law": ("c_test", True, True, 2.284, 1.5),
-    "NASA lever length, no weight": ("c_model", False, False, None, 1.5),
-    "near-linear softening (chosen afterwards)": ("c_test", True, True, None, 1.1),
+PEEK_VARIANTS = {                                         # lever, real test (lab E11, lever weight), B-K exponent, softening exponent p
+    "long-tail softening (p = 1.5), linear mixing": ("c_test", True, None, 1.5),
+    "linear softening, B-K": ("c_test", True, 2.284, 1.0),
+    "linear softening, linear mixing": ("c_test", True, None, 1.0),
+    "NASA's inputs and laws": ("c_model", False, 2.284, 1.0),
 }
-MAIN, AFTER = "with lever weight and lab E11", "near-linear softening (chosen afterwards)"
+TAIL, LINEAR, LINMIX, CODE = PEEK_VARIANTS
+ELEMENTS_PER_ELL = 12                                     # 5 gives peak loads up to 4% too high
 
 
 def peek_case(job):
     name, variant = job
-    lever, lab, weight, eta, p = PEEK_VARIANTS[variant]
+    lever, real, eta, p = PEEK_VARIANTS[variant]
     t = AS4_PEEK_TESTS[name]
-    mat = dict(AS4_PEEK, E11=AS4_PEEK_E11_LAB) if lab else AS4_PEEK
+    mat = dict(AS4_PEEK, E11=AS4_PEEK_E11_LAB) if real else AS4_PEEK
     kind, c = t["kind"], t.get(lever)
-    if name == "ENF" and weight:
+    if name == "ENF" and real:
         kind, c = "mmb", 0.0                                # run on the MMB apparatus
-    lw = (LEVER_WEIGHT, lever_centre_of_gravity(c)) if weight and kind == "mmb" else None
-    right = 10.0 if kind == "dcb" else min(10.0, mat["half_span"] - t["a0"] - 0.5)
-    s = DelaminationSpecimen(kind, mat, t["a0"], c=c, eta=eta, window=(1.5, right), lever_weight=lw, p=p)
+    lw = (LEVER_WEIGHT, lever_centre_of_gravity(c)) if real and kind == "mmb" else None
+    s = DelaminationSpecimen(kind, mat, t["a0"], c=c, eta=eta, ell_over_h=ELEMENTS_PER_ELL, window=(1.5, 4.0), lever_weight=lw, p=p)
     onset, mix = beam_onset(kind, mat, t["a0"], c, eta, lever_weight=lw)
     d0 = onset / s.elastic_stiffness()
-    r = s.run(d0 * np.r_[0.4, 0.6, 0.7, np.arange(0.78, 1.2, 0.03), np.arange(1.22, 1.6, 0.05)], stop_drop=0.97)
+    r = s.run(d0 * np.r_[0.4, 0.6, 0.8, np.arange(0.9, 1.4, 0.03)], stop_drop=0.97)
+    print("  %s, %s: peak %.1f N (%s)" % (name, variant, r["P"].max(), s.stopped), flush=True)
     return job, r, onset, mix
 
 
@@ -76,29 +75,28 @@ def write(path, rows):
 
 
 def peek(pool, plt):
-    res = {}
-    for job, r, onset, mix in pool.map(peek_case, [(n, v) for n in AS4_PEEK_TESTS for v in PEEK_VARIANTS]):
-        res[job] = (r, onset, mix)
+    jobs = [(n, v) for n in AS4_PEEK_TESTS for v in PEEK_VARIANTS if not (v == LINMIX and not n.startswith("MMB"))]
+    res = {job: (r, onset, mix) for job, r, onset, mix in pool.map(peek_case, jobs)}
 
-    def err(n, v):
-        return 100 * (res[n, v][0]["P"].max() / AS4_PEEK_TESTS[n]["Pmax"] - 1)
+    def peak(n, v):                                          # the mixing law does not matter in pure mode I or II
+        return res.get((n, v), res[n, LINEAR])[0]["P"].max()
     rows, fig, ax = [], *plt.subplots(1, 2, figsize=(13, 4.8))
     for (n, t), col in zip(AS4_PEEK_TESTS.items(), plt.cm.viridis(np.linspace(0, 0.85, 5))):
-        r, onset, _ = res[n, MAIN]
-        rows.append(dict({"test": n, "measured_N": t["Pmax"], "beam_onset_N": round(onset, 1)},
-                         **{v + " err_%": round(err(n, v), 1) for v in PEEK_VARIANTS}, **{"NASA_2002 err_%": round(100 * (t["nasa"] / t["Pmax"] - 1), 1)}))
+        r = res[n, LINEAR][0]
+        err = {v + " err_%": round(100 * (peak(n, v) / t["Pmax"] - 1), 1) for v in (TAIL, LINEAR, LINMIX)}
+        rows.append(dict({"test": n, "measured_N": t["Pmax"]}, **err, **{
+            "NASA_2002 err_%": round(100 * (t["nasa"] / t["Pmax"] - 1), 1), "NASA_2002_N": t["nasa"], "same inputs and laws, this model N": round(peak(n, CODE), 1),
+            "difference_%": round(100 * (peak(n, CODE) / t["nasa"] - 1), 1)}))
         ax[0].plot(r["delta"], r["P"], color=col, label=n)
         ax[0].axhline(t["Pmax"], color=col, ls=":", lw=1)
-    rows.append(dict({"test": "mean absolute error", "measured_N": "", "beam_onset_N": ""},
-                     **{k: round(float(np.mean([abs(r[k]) for r in rows])), 1) for k in rows[0] if k.endswith("%")}))
+    rows.append({k: "mean abs" if k == "test" else round(float(np.mean([abs(r[k]) for r in rows])), 1) if k.endswith("%") else "" for k in rows[0]})
     write(HERE / "as4_peek_results.csv", rows)
     x = np.arange(5)
-    ax[0].set(xlabel="load-point displacement (mm)", ylabel="load (N)", title="AS4/PEEK: prediction (solid), measured peak (dotted)")
+    ax[0].set(xlabel="load-point displacement (mm)", ylabel="load (N)", title="AS4/PEEK, linear softening: prediction (solid), measured peak (dotted)")
     ax[0].legend()
-    for k, (v, lab, col) in enumerate(((MAIN, "this model, published inputs", "#2a788e"), (AFTER, "same, near-linear softening\n(chosen after seeing the data)", "#9fd3c7"),
-                                       (None, "NASA cohesive model (2002)", "#bbbbbb"))):
-        e = [err(n, v) if v else 100 * (t["nasa"] / t["Pmax"] - 1) for n, t in AS4_PEEK_TESTS.items()]
-        ax[1].bar(x + 0.27 * (k - 1), e, 0.26, label=lab, color=col)
+    for k, (key, lab, col) in enumerate(((TAIL + " err_%", "this model, long-tail softening", "#9fd3c7"), (LINEAR + " err_%", "this model, linear softening (NASA's laws)", "#2a788e"),
+                                         ("NASA_2002 err_%", "NASA cohesive model (2002)", "#bbbbbb"))):
+        ax[1].bar(x + 0.27 * (k - 1), [r[key] for r in rows[:5]], 0.26, label=lab, color=col)
     ax[1].axhline(0, color="k", lw=0.8)
     ax[1].set_xticks(x, list(AS4_PEEK_TESTS))
     ax[1].set(ylabel="error in peak load (%)", title="Error against the measured peak load")

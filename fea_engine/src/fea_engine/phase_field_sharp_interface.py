@@ -83,8 +83,8 @@ class SharpInterfaceFE:
 
     def __init__(self, nodes, elements, interface, E, nu, G_int, sigma_c, tau_c, ell, G_arm=None, p=1.5,
                  assumed_shear=True, G_IIc=None, eta=None, C=None):
-        if p <= 1:
-            raise ValueError("p must be > 1 (with p = 1 the phase field reaches 1 at a finite opening and Newton's method fails)")
+        if p < 1:
+            raise ValueError("p must be at least 1")
         self.fe = PhaseFieldFE(nodes, elements, E, nu, G_int, ell, model="AT2", split="none", k=0.0)
         if assumed_shear:
             self.fe.use_assumed_shear()
@@ -320,6 +320,8 @@ class SharpInterfaceFE:
     def step(self, pdofs, pvals, tol=1e-7, max_iter=40, max_damped=200, commit=True, mix_tol=0.002, max_mix=12):
         """One load step, see :meth:`_step`.  With the B-K law the step is repeated with the
         updated local mode ratio until ``lam`` changes by less than ``mix_tol`` (relative) at the active points."""
+        if self.p == 1:
+            raise ValueError("p = 1 (linear softening) breaks at a finite opening and needs the condensed solver")
         if self.GII is None or self.eta is None:
             info = self._step(pdofs, pvals, tol, max_iter, max_damped, commit)
             if info["converged"] and commit:
