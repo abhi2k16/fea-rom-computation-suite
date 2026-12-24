@@ -305,8 +305,10 @@ def _random_centres(n, fraction, radius, min_gap, seed):
     pts = np.array([[(i + 0.5) / nx, (j + 0.5) / ny] for j in range(ny) for i in range(nx)])[:n] * L
     pts = (pts + rng.uniform(-0.15, 0.15, pts.shape) * radius) % L
     dmin = 2 * radius + min_gap
-    # push apart if initial rectangular grid has any overlap
-    for _ in range(200):
+    # push apart if initial rectangular grid has any overlap; shake now and then, because a dense grid can lock
+    for it in range(20000):
+        if it % 200 == 199:
+            pts = (pts + rng.uniform(-0.1, 0.1, pts.shape) * radius) % L
         diff = pts[:, None, :] - pts[None, :, :]
         diff -= L * np.round(diff / L)
         dist = np.linalg.norm(diff, axis=2) + np.eye(n) * L
