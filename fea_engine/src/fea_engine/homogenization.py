@@ -330,6 +330,18 @@ def _random_centres(n, fraction, radius, min_gap, seed):
             diff[k] = L
             if np.linalg.norm(diff, axis=1).min() >= dmin:
                 pts[k] = cand
+    diff = pts[:, None, :] - pts[None, :, :]
+    diff -= L * np.round(diff / L)
+    if (np.linalg.norm(diff, axis=2) + np.eye(n) * 2 * L).min() < dmin - 1e-9 * L:
+        raise RuntimeError("could not place the fibres without overlap; use a smaller fraction or min_gap, or another seed")
+    # a fibre that just grazes a side of the cell gives slivers that differ on opposite sides: shift the whole periodic
+    # pattern (the material stays the same) until the fibre outlines keep a distance from the sides
+    for axis in (0, 1):
+        marks = np.sort(np.r_[pts[:, axis] - radius, pts[:, axis] + radius] % L)
+        if np.minimum(marks, L - marks).min() < 0.1 * radius:
+            gaps = np.diff(np.r_[marks, marks[0] + L])
+            i = int(np.argmax(gaps))
+            pts[:, axis] = (pts[:, axis] - marks[i] - 0.5 * gaps[i]) % L
     return np.full(2, L), pts
 
 
@@ -372,7 +384,7 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     for c in centres:
         v = c + R * np.c_[np.cos(t), np.sin(t)]
         if packing == "random":
-            pad = 0.15 * h
+            pad = min(0.15 * h, 0.05 * radius)
             in_box = ((v > pad) & (v < L - pad)).all(axis=1)
         else:
             in_box = ((v > -eps) & (v < L + eps)).all(axis=1)
