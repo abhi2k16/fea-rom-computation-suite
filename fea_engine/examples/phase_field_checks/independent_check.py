@@ -3,7 +3,7 @@
 """
 independent_check.py -- the bulk phase-field model against a second, separately written solver.
 
-  python independent_check.py [--n 16]          notched plate in tension and shear, several splits   (~2 min)
+  python independent_check.py [--n 12]          notched plate in tension and shear, several splits   (~5 min with --n 12)
 
 The reference below shares no code with ``fea_engine.phase_field``: it evaluates the energy with full 3x3 tensors and numerical
 eigenvectors, has its own bilinear element, and minimises displacement and damage in turn with SciPy's L-BFGS-B, which also
@@ -127,12 +127,12 @@ class Reference:
         return U, d
 
 
-def case(name, n, loading, model, split, C=None, A=None, steps=8, tol=1e-8):
+def case(name, n, loading, model, split, C=None, A=None, steps=8, tol=1e-8, scale=1.0):
     nodes, el, _ = slit_rectangle_mesh(0, 1, 0, 1, n, n, (0, 0.5))
     ell = 2.0 / n
     bot, top = np.flatnonzero(nodes[:, 1] < 1e-9), np.flatnonzero(nodes[:, 1] > 1 - 1e-9)
     fixed, load = (np.r_[2 * bot, 2 * bot + 1], 2 * top + 1) if loading == "tension" else (np.r_[2 * bot, 2 * bot + 1, 2 * top + 1], 2 * top)
-    amps = np.linspace(0, {"tension": 7.5e-3, "shear": 14e-3}[loading], steps + 1)[1:]
+    amps = np.linspace(0, {"tension": 7.5e-3, "shear": 14e-3}[loading] * scale, steps + 1)[1:]
     m = PhaseFieldFE(nodes, el, E, NU, GC, ell, model=model, split=split, irreversibility="bound", k=K_RES, C=C, A=A)
     r = run_displacement_control(m, fixed, load, np.ones(len(load)), amps, tol_energy=tol, tol_d=1e-4, max_iter=3000)
     q = Reference(nodes, el, 1.0 / n, ell, model, split, C, A)
@@ -148,7 +148,7 @@ def case(name, n, loading, model, split, C=None, A=None, steps=8, tol=1e-8):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--n", type=int, default=16)
+    p.add_argument("--n", type=int, default=12)
     n = p.parse_args().n
     ply = orthotropic_stiffness(210, 70, 70, 40, 0.3, 0.3, 0.35, 30)
     print("package / independent reference")
@@ -156,8 +156,8 @@ def main():
     case("shear, AT2, spectral", n, "shear", "AT2", "spectral")
     case("shear, AT1, amor", n, "shear", "AT1", "amor")
     case("tension, AT1, none", n, "tension", "AT1", "none")
-    case("tension, ply 30 deg, He-Shao, fibre 2x", n, "tension", "AT2", "he", ply, fibre_tensor(30, 2.0))
-    case("shear, ply 30 deg, He-Shao, fibre 2x", n, "shear", "AT2", "he", ply, fibre_tensor(30, 2.0))
+    case("tension, ply 30 deg, He-Shao, fibre 2x", n, "tension", "AT2", "he", ply, fibre_tensor(30, 2.0), scale=1.7)
+    case("shear, ply 30 deg, He-Shao, fibre 2x", n, "shear", "AT2", "he", ply, fibre_tensor(30, 2.0), scale=1.7)
 
 
 if __name__ == "__main__":
