@@ -84,6 +84,9 @@ def carbon_case(job):
                 setattr(s.m, k, f[k])
             s.m._set_mix(f["mix"])
             s.curve, stopped = {k: f[k].tolist() for k in s.curve}, str(f["stopped"])
+    growth = t["right"] - 2.0                                 # the last steps before the coarse mesh are very slow
+    if not stopped and s.front() > t["a0"] + growth:
+        stopped = "end of fine mesh"
 
     def save(*_):
         tmp = store.with_name("tmp_" + store.name)
@@ -91,7 +94,7 @@ def carbon_case(job):
         tmp.replace(store)
     if not stopped:
         n = {"DCB": 128, "ENF": 68, "MMB": 80}[name] // (2 if quick else 1)
-        s.run(np.linspace(0, t["end"], n + 1)[1:], stop_drop=0.0, callback=save)
+        s.run(np.linspace(0, t["end"], n + 1)[1:], stop_drop=0.0, max_growth=growth, callback=save)
         stopped = s.stopped
         save()
     print("  %s, %s: peak %.1f N (%s)" % (name, label, max(s.curve["P"]), stopped), flush=True)
