@@ -3,7 +3,7 @@
 """
 glassy_polymer_validation.py -- one epoxy model (stress-activated relaxation, pressure) against all three data sets.
 
-  python glassy_polymer_validation.py          stored parameters, writes glassy_polymer_validation.png     (~1.5 min)
+  python glassy_polymer_validation.py          stored parameters, writes glassy_polymer_validation.png     (~50 s)
   python glassy_polymer_validation.py --fit    fits the four numbers of each resin again first              (~4 min)
 
 Per resin four numbers are fitted (E, slope of the spectrum, g_inf, sigma_0); the pressure coefficient 0.13 is taken from the ratio
@@ -69,7 +69,7 @@ def fit(resin):
         def residual(m):
             return np.concatenate([t.error(ViscoplasticCell(POINT, m)) / len(t.t) ** 0.5 for t in cases])
     elif resin == "LY556":
-        def residual(m, cold=None):
+        def residual(m):
             a = [ly_pull(m, r) for r in (1200, 12000)]
             return np.concatenate([(y / s - 1) / len(s) ** 0.5 for _, s, y in a])
     else:

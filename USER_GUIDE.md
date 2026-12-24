@@ -1540,6 +1540,8 @@ Limits: linear elastic, perfect bonding, rectangular cells; no random fibre arra
 <a id="s-17f"></a>
 ## ⏳ Viscoelasticity: creep and relaxation
 
+For epoxy above about 1% strain use the [glassy polymer model](#s-17h) instead.
+
 Polymers such as epoxy keep deforming under constant load (creep) and lose stress at constant strain (relaxation). `fea_engine.viscoelasticity` models this with a generalised Maxwell material:
 the stiffness falls from its sudden-load value to a long-term value, with one or more time constants. Elastic and viscoelastic materials can be mixed.
 
@@ -1592,6 +1594,8 @@ Limits: small strain, linear (creep strain proportional to stress, so no yieldin
 <a id="s-17g"></a>
 ## 🔩 Viscoplasticity: permanent deformation that depends on speed
 
+Meant for metals. For epoxy use the [glassy polymer model](#s-17h).
+
 `fea_engine.viscoplasticity` adds a yield stress to the picture. Below it the material is elastic; above it, it flows permanently, and faster the further the stress exceeds it
 (Lemaitre-Chaboche model). It works for structures and for unit cells of composites.
 
@@ -1643,6 +1647,47 @@ All data in the example are made up for illustration. **Against tests on a real 
 
 Limits: small strain, isotropic elastic part, yield independent of pressure (tests on two epoxies show a tension-to-shear strength ratio of 1.42 instead of the 1.73 of this model, see [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md#e-862-and-pr-520-epoxies-nasa)), no damage or failure: the ply curve keeps rising where a real ply would crack. It
 is a separate solver and does not work through `FESystem` or the phase-field models.
+
+<a id="s-17h"></a>
+## 🧪 Epoxy: relaxation that speeds up with stress
+
+**Use this model for epoxy.** `GlassyPolymerMaterial` relaxes slowly at low stress and faster at high stress. Yielding, its dependence on speed, creep and damping all follow from one set of time constants. Tension speeds
+relaxation up, compression slows it down. It works with `ViscoplasticStructure` and `ViscoplasticCell`, so also inside a ply.
+
+```python
+import numpy as np
+from fea_engine import GlassyPolymerMaterial, ViscoplasticCell
+from fea_engine.mesh import rectangle_mesh
+
+# E-862 epoxy, MPa and s; the four numbers come from examples/epoxy_validation
+epoxy = GlassyPolymerMaterial.from_decades(E=3454, nu=0.38, slope=0.1096, g_inf=0.0, sigma_0=2.209, alpha=0.13, decades=range(-6, 17))
+
+for component, name in ((0, "tension"), (3, "shear")):
+    for rate in (1e-4, 1.0):
+        point = ViscoplasticCell(rectangle_mesh(1, 1, 1, 1), epoxy)
+        strain = lambda t: [rate * t if i == component else np.nan for i in range(6)]          # nan = stress-free
+        _, stress = point.run(np.linspace(0, 0.06 / rate, 31), strain=strain)
+        print(name, rate, stress[-1, component].round(1))
+# tension 0.0001 66.7
+# tension 1.0 83.1
+# shear 0.0001 37.8
+# shear 1.0 46.0
+```
+
+- **Four numbers to fit:** `E`, `slope` and `g_inf` (how relaxation is spread over the decades of time), and `sigma_0` (stress sensitivity). Keep `alpha = 0.13` unless you have shear or compression tests.
+- **What to fit to:** at least one pull to high stress, plus creep, relaxation or vibration tests. Pulls alone do not determine creep.
+- **Temperature:** `a_T` multiplies all times.
+- **`p`** at the Gauss points holds the logarithm of the speed-up: 0 at rest, 2.3 = ten times faster.
+
+![Epoxy model against tests on four resins](fea_engine/examples/epoxy_validation/glassy_polymer_validation.png)
+
+| Resin | Fitted to | Predicted |
+|---|---|---|
+| SR 1500 | creep for 300 s, fastest pull | seven other tests within 1 to 4% |
+| E-862, PR-520 (NASA) | slow pull, stiffness against frequency | relaxation in 1 hour 10.7 / 11.6% (tests 10.0 / 13.1%); shear at 2.5 per s within 1% at large strain, at 700 per s 10 to 14% low |
+| LY556 | two pulls, creep at 50 °C | slowest pull 6%; **loop of a T700 ply in cyclic shear 2 to 3.5 times too small** |
+
+Limits: small strain, isotropic, no softening after yield, no damage or failure, not tested in compression or unloading. The steps are first-order accurate, so check with smaller ones. Details: [validation](fea_engine/examples/epoxy_validation/README.md#one-model-for-all-stress-activated-relaxation).
 
 <a id="s-17b"></a>
 

@@ -5,8 +5,9 @@
 | SR 1500 epoxy, up to 2% strain (below) | viscoplastic model predicts seven tests within 1 to 5% |
 | **LY556 epoxy and T700/LY556 ply ([second part](#ly556-epoxy-and-ply))** | ply stiffness and slow pull predicted; **creep at 50 °C and damping in cyclic shear are far off** |
 | E-862 and PR-520 epoxies, NASA ([third part](#e-862-and-pr-520-epoxies-nasa)) | damping in small vibrations predicted; relaxation half as large as measured; shear does not predict tension |
+| **All of them, one model ([fourth part](#one-model-for-all-stress-activated-relaxation))** | **four numbers per resin; most predictions within 1 to 15%; the ply loop is still 2 to 3.5 times too small** |
 
-**What a better epoxy model needs, from all three data sets:** relaxation that speeds up with stress, yielding that depends on pressure, and a rate dependence that is not a single power law.
+The first three parts test the general viscoelastic and viscoplastic models and show what epoxy needs in addition: relaxation that speeds up with stress and yielding that depends on pressure. The fourth part adds both.
 
 ## SR 1500 epoxy
 
@@ -111,3 +112,41 @@ Data: Gilat, Goldberg & Roberts (2005) NASA/TM-2005-213595, extracted from the v
   probably contains some deformation outside the measured length. That accounts for much of the error of the pull prediction at small strain.
 - **Consequence for the ply in cyclic shear above.** Damping of these epoxies in small vibrations (loss / storage 0.015 to 0.019) is about five times smaller than that of the T700/LY556 loop (about 0.09). So the large loop comes from stress level,
   the ply itself or the measurement, not from ordinary small-strain damping.
+
+## One model for all: stress-activated relaxation
+
+```
+python glassy_polymer_validation.py          # about 50 seconds
+python glassy_polymer_validation.py --fit    # fits again first, about 4 minutes
+```
+
+![Glassy polymer model against all data sets](glassy_polymer_validation.png)
+
+`GlassyPolymerMaterial`: all relaxation times shrink together as the stress grows (Eyring), and tension counts more than compression. Four numbers are fitted per resin; the viscoplastic model above needed seven. The pressure
+coefficient 0.13 is the same for all resins and was derived from the ratio of slow tension and shear strength in the NASA report.
+
+| Resin | Test | | Model | Test result |
+|---|---|---|---|---|
+| SR 1500 | three calibration tests | fitted | 1 to 2% rms error | |
+| | two slower pulls, three relaxation tests | predicted | **1 to 2%** | |
+| | creep 24 h, stepped creep | predicted | **4.2%, 3.8%** | |
+| LY556 | two faster pulls | fitted | 3 to 4% | |
+| | creep strain at 50 °C, 1000 / 3500 s | fitted | 2.38 / 2.53% | 2.14-2.64 / 2.30-2.80% |
+| | slowest pull | predicted | **6%**, end point +1% | |
+| | T700 ply in cyclic shear, area at 6 / 0.01 Hz | predicted | **0.67 / 1.17 MPa%** | 2.37 (frequency not given) |
+| | same, slope at 6 / 0.01 Hz | predicted | 3.86 / 3.27 GPa | 3.33 |
+| E-862 / PR-520 | slow pull | fitted | 1.0 / 3.9% | |
+| | loss modulus | predicted | **15.8 / 26.2 MPa** | 16.5 / 21.5 |
+| | stress lost in 1 h | predicted | **10.7 / 11.6%** | 10.0 / 13.1% |
+| | shear at 15% strain, 1.3e-4 per s | predicted* | +7 / +8% | |
+| | same, 2.5 per s | predicted | **+1 / +1%** | |
+| | same, 700 per s | predicted | **-14 / -10%** | |
+
+\* Not fully independent: the pressure coefficient was derived from this strength.
+
+- **The ply loop was the independent check, and it is not reproduced.** The model that now matches the epoxy still gives 2 to 3.5 times too little energy loss in the ply. So the epoxy alone probably does not explain it. Candidates:
+  sliding or damage at the fibre surface, matrix cracks, friction, or a phase lag in the strain measurement. The paper does not give the test frequency, which matters by a factor of two.
+- **LY556 is the weakest fit.** Its predicted damping in small vibrations (loss / storage 0.048) is about three times that of the NASA resins, which suggests that the fit pushes too much relaxation into short times. A vibration test on
+  LY556 would settle this.
+- **At small shear strains** the model is stiffer than the NASA shear tests, as expected from the measuring method (see above).
+- **Not tested:** unloading, compression, damage.
