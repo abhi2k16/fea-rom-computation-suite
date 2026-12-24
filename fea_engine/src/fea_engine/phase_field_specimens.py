@@ -207,16 +207,23 @@ class DelaminationSpecimen:
         for target in deltas:
             if target <= cur + 1e-12:
                 continue
-            todo = [(target - cur, 0)]
+            todo, first = [(target - cur, 0)], target - cur
             while todo:
                 inc, k = todo.pop()
-                r = self.solver.step(self.offset + cur + inc, max_damped=20 if k < cutbacks else 150)
-                if not r["converged"]:
-                    if k >= cutbacks:
-                        self.stopped = "no convergence"
-                        return self.result()
+                r = self.solver.step(self.offset + cur + inc, max_damped=20)
+                if not r["converged"] and k < cutbacks:
                     todo += [(inc / 2, k + 1)] * 2
                     continue
+                if not r["converged"]:
+                    # the crack snaps here: small steps stop at the snap, so step over it
+                    for inc in (first, 1.5 * first, 2.0 * first):
+                        r = self.solver.step(self.offset + cur + inc, max_damped=60)
+                        if r["converged"]:
+                            break
+                    else:
+                        self.stopped = "no convergence"
+                        return self.result()
+                    todo = []
                 cur += inc
                 P, f = r["load"] * self.width, self.front()
                 out["delta"].append(cur)
