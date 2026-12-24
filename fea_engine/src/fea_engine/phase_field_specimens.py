@@ -210,7 +210,7 @@ class DelaminationSpecimen:
             todo = [(target - cur, 0)]
             while todo:
                 inc, k = todo.pop()
-                r = self.solver.step(self.offset + cur + inc)
+                r = self.solver.step(self.offset + cur + inc, max_damped=20 if k < cutbacks else 150)
                 if not r["converged"]:
                     if k >= cutbacks:
                         self.stopped = "no convergence"

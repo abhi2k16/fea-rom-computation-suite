@@ -218,16 +218,17 @@ class CondensedSolver:
         return False, u, ph, its, n, None
 
     # ------------------------------------------------------------------ one step
-    def step(self, amp, tol=1e-7, max_iter=60, mix_tol=0.002, max_mix=12):
+    def step(self, amp, tol=1e-7, max_iter=60, mix_tol=0.002, max_mix=12, max_damped=150):
         """Advance to ``amp``.  Returns ``converged, iterations, damped, load, elastic`` (``load`` is work-conjugate to
-        ``amp``).  An unconverged step leaves the model unchanged."""
+        ``amp``).  An unconverged step leaves the model unchanged.  ``max_damped`` limits the damped solves; a small
+        value gives up early, which is faster if the caller can cut the step."""
         m = self.m
         old, start = getattr(m, "delta", 0.0), m.mix.copy()
         if not self.prescribed:
             m.delta = float(amp)
         u, ph, its, damped, bk = m.U[self.R].copy(), m.phi[self.Q].copy(), 0, 0, m.GII is not None and m.eta is not None
         for k in range(max_mix if bk else 1):
-            ok, u, ph, it, n, out = self._advance(u, ph, amp, tol, max_iter)
+            ok, u, ph, it, n, out = self._advance(u, ph, amp, tol, max_iter, max_damped)
             its, damped = its + it, damped + n
             if not ok:
                 break
