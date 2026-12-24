@@ -16,6 +16,7 @@ References (methods in this module are adopted from)
 - ASTM D5528, ASTM D6671 (corrected beam theory).
 """
 import argparse
+from functools import lru_cache
 
 import numpy as np
 from scipy.optimize import differential_evolution
@@ -92,6 +93,12 @@ def dcb(R, D, a0, b, cal):
     return follow(a, C, np.sqrt(2 * b * R(GROWTH) * (a + c / m) / (3 * C)), D)[0]
 
 
+@lru_cache(None)
+def initial_compliance(kind):
+    t = CARBON_EPOXY_TESTS[kind]
+    return 1 / DelaminationSpecimen(t["kind"], M, t["a0"], c=t.get("c"), window=(1.5, 4.0)).elastic_stiffness()
+
+
 def bending(kind, R, mode_II, D):
     """MMB or ENF; ``mode_II``: "scaled" = strips raise both toughnesses, "constant" = mode I only."""
     t, (E, h, b, L) = CARBON_EPOXY_TESTS[kind], (M[k] for k in ("E11", "arm_thickness", "width", "half_span"))
@@ -101,8 +108,7 @@ def bending(kind, R, mode_II, D):
     GI = 12 * pI ** 2 * (a + chi * h) ** 2 / (b ** 2 * h ** 3 * E)
     GII = 9 * pII ** 2 * (a + 0.42 * chi * h) ** 2 / (16 * b ** 2 * h ** 3 * E)
     g = GI + GII
-    C = 1 / DelaminationSpecimen(t["kind"], M, a0, c=c, window=(1.5, 4.0)).elastic_stiffness()
-    C = C + np.r_[0, np.cumsum((g[1:] + g[:-1]) * b * np.diff(a))]
+    C = initial_compliance(kind) + np.r_[0, np.cumsum((g[1:] + g[:-1]) * b * np.diff(a))]
     rI = R(a - a0)
     rII = rI * M["G_IIc"] / M["G_Ic"] if mode_II == "scaled" else np.full(len(a), M["G_IIc"])
     Gc = np.array([float(mixed_toughness(x, i, j, None)) for x, i, j in zip(GII / g, rI, rII)])
