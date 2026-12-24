@@ -906,7 +906,7 @@ These modules are not covered in the detailed sections below. The [API reference
 | Shell elements | `elements/shells_director.py` (director-based shell), `elements/shells_marguerre.py` (shallow shell for moderate deflections) |
 | Composites and microstructures | `homogenization.py` (effective stiffness of 2-D and 3-D unit cells: `UnitCell`, `fibre_cell_mesh`, `laminate_stiffness`, bounds), see the [User Guide](../USER_GUIDE.md#s-17e) |
 | Creep and relaxation | `viscoelasticity.py` (`MaxwellMaterial`, `ViscoelasticStructure`, `ViscoelasticCell`, `fit_prony`), see the [User Guide](../USER_GUIDE.md#s-17f) |
-| Rate-dependent plasticity | `viscoplasticity.py` (`ViscoplasticMaterial`, `ViscoplasticStructure`, `ViscoplasticCell`), see the [User Guide](../USER_GUIDE.md#s-17g) |
+| Rate-dependent plasticity | `viscoplasticity.py` (`ViscoplasticMaterial`, `ViscoplasticStructure`, `ViscoplasticCell`), see the [User Guide](../USER_GUIDE.md#s-17g) and the [comparison with epoxy tests](examples/epoxy_validation/README.md) |
 | Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
 | Differentiation and design | `autograd_tangent.py` (check tangents with PyTorch), `differentiable.py` (calibrate corrections of a model), `topopt.py` (topology optimisation) |
 

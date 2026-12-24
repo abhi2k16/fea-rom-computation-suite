@@ -1585,7 +1585,7 @@ print((S[-1].diagonal() / S[0].diagonal()).round(2))          # growth of the st
 | Work = stored + dissipated energy | yes, to the accuracy of the time step |
 | Layered material and fibre ply against the correspondence principle (elastic solves, no time stepping) | within 0.005% |
 
-The epoxy data in the example are made up for illustration. No comparison with measured creep has been made.
+The epoxy data in the example are made up for illustration. [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md) compares the model with tests on a real epoxy: 2 to 8% error, adequate up to about 1% strain, too stiff above.
 
 Limits: small strain, linear (creep strain proportional to stress, so no yielding or damage), no inertia, no ageing. It is a separate solver and does not work through `FESystem` or the phase-field models.
 
@@ -1639,7 +1639,7 @@ print(stress[-1, 0].round(4), ply.p.max().round(3))           # stress at 2% str
 | Thick cylinder, plastic limit pressure `2 sigma_y / sqrt(3) ln(b/a)` | solved at 99.5% of it, refused at 100% |
 | Stable amplitude in cyclic loading, known formula | within 0.3% |
 
-All data in the example are made up for illustration, and no comparison with measured curves has been made.
+All data in the example are made up for illustration. **Against tests on a real epoxy** ([`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md)): fitted to three tests, the model predicted seven others (two slower pulls, three relaxation tests, 24-hour creep, stepped creep) with 1 to 5% rms error. The measured curves were rebuilt from published fits, not taken from raw data, and unloading was not tested.
 
 Limits: small strain, isotropic elastic part, yield independent of pressure (real epoxy yields earlier in tension than in compression), no damage or failure: the ply curve keeps rising where a real ply would crack. It
 is a separate solver and does not work through `FESystem` or the phase-field models.
