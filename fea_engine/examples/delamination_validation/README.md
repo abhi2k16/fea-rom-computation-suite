@@ -66,6 +66,33 @@ Measured load divided by model load at the same crack length: DCB 1.25 (constant
 - These runs use the default law (`p = 1.5`) and 5 elements per `ell`. With 12 elements the constant-toughness peaks are 1 to 2.5% lower, which does not change the conclusions.
 - The model is 5 to 25% stiffer than the tests. Test-rig compliance is a likely reason, but it was not reported.
 
+### Do the weft threads explain the crack jumps? (tried, not adopted)
+
+```
+python weft_strip_study.py                # about 1 minute; --fe adds one phase-field run (about 3 minutes)
+```
+
+![Weft strips](weft_strip_study.png)
+
+Large load drops (above 8, 10 or 15%) in the three DCB tests start about every 10 mm of crack growth, which is the weft spacing in the fabric photograph (Bru et al., Fig. 1). Randomly placed
+jumps line up this well less than 1% of the time. Only 9 drops exceed 10%, and with every drop above 3% included the pattern is no clearer than chance (13%).
+
+A simple model followed: toughness 158 J/m2 with strips of 331 J/m2, 1.5 mm wide, ending every 10 mm. The three numbers were fitted to dcb1 and dcb2; the rest is prediction, by corrected beam theory.
+
+| Prediction | Smooth rising toughness | Weft strips |
+|---|---|---|
+| dcb3, peak load | -16% | **+3%** |
+| dcb3, load error along the curve | **2.5 N** | 3.6 N |
+| MMB mean peak, strips placed as in the DCB | -32% | **-17%** |
+| ENF mean peak, strips raise mode II as well | **-3%** | +20% |
+
+- The strips give the right peak and jump size in the DCB, but two of the four predicted dcb3 jumps are at the wrong opening and the other two did not occur as large drops.
+- The better MMB value needs strips that raise mode II too, which the ENF contradicts. With mode II left constant the MMB error is -24% and the ENF error -1%.
+- In the phase-field model the gain disappears: MMB peak 106 N (-31%), no better than the smooth curve. The cohesive zone is several millimetres long and averages over a 1.5 mm strip.
+- The position of the threads in the MMB specimens is not reported. Other positions give -15% to +6% in beam theory; choosing one afterwards would be fitting.
+
+So the threads are a plausible cause of the jumps, but this model is not a reliable prediction and is not part of the package.
+
 ## Sources
 
 - P. P. Camanho, C. G. Davila, NASA/TM-2002-211737 (2002).

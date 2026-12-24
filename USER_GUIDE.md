@@ -1430,7 +1430,7 @@ Three things are easy to overlook:
 - **Element size.** For peak loads use `ell_over_h=12`. The default of 5 gave values up to 2% too high with `p=1.5` and up to 4% with `p=1`.
 - **Lever weight.** Pass `lever_weight=(weight, c_g)` for an MMB. It loads the specimen but is not in the measured load; here 8.2 N lowers the predicted peaks by 1 to 2%.
 
-The model has no mechanism for sudden crack jumps (stick-slip), so it cannot reach the highest measured peaks of the fabric.
+The model has no mechanism for sudden crack jumps (stick-slip), so it cannot reach the highest measured peaks of the fabric. A version with tough strips at the weft spacing was tried and not adopted; see the validation example.
 
 ### Limits of the AT1/AT2 band model
 
