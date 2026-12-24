@@ -312,7 +312,7 @@ class ViscoplasticStructure(_Model):
             if x is None:
                 part, cuts = 0.5 * part, cuts + 1
                 if cuts > cutbacks:
-                    raise RuntimeError("no solution with strains below %g after time %g; the load may exceed the plastic limit"
+                    raise RuntimeError("no solution with strains below %g after time %g; the load may exceed the plastic limit, or creep went too far"
                                        % (self.max_strain, self.time))
                 continue
             self.u = np.zeros(len(self.u))

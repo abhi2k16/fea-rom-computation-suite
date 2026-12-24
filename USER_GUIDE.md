@@ -1589,6 +1589,61 @@ The epoxy data in the example are made up for illustration. No comparison with m
 
 Limits: small strain, linear (creep strain proportional to stress, so no yielding or damage), no inertia, no ageing. It is a separate solver and does not work through `FESystem` or the phase-field models.
 
+<a id="s-17g"></a>
+## 🔩 Viscoplasticity: permanent deformation that depends on speed
+
+`fea_engine.viscoplasticity` adds a yield stress to the picture. Below it the material is elastic; above it, it flows permanently, and faster the further the stress exceeds it
+(Lemaitre-Chaboche model). It works for structures and for unit cells of composites.
+
+```python
+import numpy as np
+from fea_engine import ViscoplasticCell, ViscoplasticMaterial, fibre_cell_mesh, orthotropic_solid
+from fea_engine.mesh import rectangle_mesh
+
+# made-up epoxy, GPa and seconds: yields at 30 MPa, hardens by 30 MPa, overstress 80 MPa at a plastic strain rate of 1 per s
+epoxy = ViscoplasticMaterial(E=3.35, nu=0.35, sigma_y=0.03, Q=0.03, b=80, K=0.08, n=8)
+
+# one material point, pulled to 5% strain at two speeds; nan = stress-free direction
+for rate in (1e-5, 1e-1):
+    point = ViscoplasticCell(rectangle_mesh(1, 1, 1, 1), epoxy)
+    strain, stress = point.run(np.linspace(0, 0.05 / rate, 41), strain=lambda t: [rate * t] + 5 * [np.nan])
+    print(stress[-1, 0].round(4))                             # 0.0754, then 0.1108 GPa
+
+# a ply across its fibres
+carbon = orthotropic_solid(229, 18.4, 18.4, 16.6, 16.6, 7.02, .239, .239, .311, axis="z")
+mesh, phase = fibre_cell_mesh(0.59, "hexagonal", h=0.25)
+ply = ViscoplasticCell(mesh, [epoxy, carbon], phase)
+strain, stress = ply.run(np.linspace(0, 20, 21), strain=lambda t: [1e-3 * t] + 5 * [np.nan])
+print(stress[-1, 0].round(4), ply.p.max().round(3))           # stress at 2% strain, largest plastic strain in the epoxy: 0.1232, 0.05
+```
+
+| Setting | Behaviour |
+|---|---|
+| `sigma_y`, `H`, `Q`, `b` | yield stress `sigma_y + H p + Q (1 - exp(-b p))`, `p` = accumulated plastic strain |
+| `K`, `n` | overstress `K rate^(1/n)`; `K=0` gives ordinary plasticity, independent of speed |
+| `kinematic=((C, gamma), ...)` | back-stresses for cyclic loading |
+| `ViscoplasticMaterial.norton(E, nu, A, n)` | creep without yield stress, rate `A sigma^n` |
+
+- **Structures:** `ViscoplasticStructure(mesh, materials, fixed, kind=...)` with `step(dt, force, displacement)` and `run(times, ...)`, as for viscoelasticity.
+- **Elements:** in plane strain and 3-D use Quad8 or Hex20 with `quad_order=2`. Plastic flow keeps the volume, and linear elements become too stiff.
+- **Time steps:** the error halves when the step is halved, so check your result with a smaller step. Steps that do not converge are halved automatically.
+- **Collapse:** if the load is above the plastic limit there is no solution and `RuntimeError` is raised. Strains above 0.5 are refused too (`max_strain`), because the theory is for small strains.
+
+![Cyclic loading, creeping cylinder and ply at three speeds](fea_engine/examples/gallery/fea_15_viscoplasticity.png)
+
+| Check | Result |
+|---|---|
+| Without viscosity, against the package's J2 plasticity (3-D, back-stress, plane stress) | equal to solver tolerance |
+| Flow stress at three strain rates, exact formula | equal to 1e-6 |
+| Thick cylinder, steady creep stresses, exact solution | within 0.05% of the pressure (0.002% in the example) |
+| Thick cylinder, plastic limit pressure `2 sigma_y / sqrt(3) ln(b/a)` | solved at 99.5% of it, refused at 100% |
+| Stable amplitude in cyclic loading, known formula | within 0.3% |
+
+All data in the example are made up for illustration, and no comparison with measured curves has been made.
+
+Limits: small strain, isotropic elastic part, yield independent of pressure (real epoxy yields earlier in tension than in compression), no damage or failure: the ply curve keeps rising where a real ply would crack. It
+is a separate solver and does not work through `FESystem` or the phase-field models.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
