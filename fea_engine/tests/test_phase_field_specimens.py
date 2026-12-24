@@ -93,6 +93,23 @@ def test_mmb_without_lever_arm_is_an_enf_test():
     assert a == pytest.approx(DelaminationSpecimen("enf", MAT, 39.3, **FAST).elastic_stiffness(), rel=1e-6)
 
 
+def test_tangent_solver_with_eliminated_rows_is_exact():
+    import scipy.sparse as sp
+    from fea_engine.phase_field_condensed import _TangentSolver
+    rng, n = np.random.default_rng(0), 60
+    A = rng.standard_normal((n, n))
+    S, x = A @ A.T + n * np.eye(n), np.linspace(0, 30, n)
+    t = _TangentSolver(S, x, 2.0)
+    for rows in ([], [3, 4, 5], [4, 6], [30, 31], list(range(n))):              # none, first, within the reserve, renewed, all
+        P, C = np.zeros((n, n)), np.zeros((n, 4))
+        P[np.ix_(rows, rows)] = -0.3 * S[np.ix_(rows, rows)]
+        C[rows, 1] = 1.0
+        b = rng.standard_normal(n)
+        t.set(sp.csr_matrix(P))
+        assert np.allclose(t.solve(b), np.linalg.solve(S + P, b), rtol=1e-9)
+        assert np.allclose(t.coupling(sp.csr_matrix(C.T), sp.csr_matrix(C)), C.T @ np.linalg.solve(S + P, C), atol=1e-12)
+
+
 def test_as4_peek_enf_peak_load_regression():
     """Example ``examples/delamination_validation``: predicted 653.5 N on the default mesh, measured 733.96 N (NASA/TM-2002-211737)."""
     s = DelaminationSpecimen("enf", MAT, 39.3, window=(1.5, 5.0))
