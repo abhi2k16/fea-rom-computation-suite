@@ -7,7 +7,7 @@ A square with an edge crack is loaded by the mode I displacement field of a semi
 only the toughness depends on direction: ``Gc`` along the fibres and ``ratio * Gc`` across them (``fibre_tensor``).  The kink
 angle and the load at the kink are compared with ``kink_angle`` (largest G / Gc), which uses no phase field.
 
-  python fibre_kink.py [--h 0.005] [--workers 4]                                                    (~10 min) writes fibre_kink.png
+  python fibre_kink.py [--h 0.005] [--workers 4]                                                    (~45 min) writes fibre_kink.png
 
 References (methods in this module are adopted from)
 ----------------------------------------------------

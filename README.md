@@ -419,6 +419,7 @@ All of these passed on the author's machine. In the full-suite runs there, `fea_
 | `fracture.py` | Stress intensity factors and J-integral of a given crack (linear elastic) |
 | `elements/cohesive.py`, `materials/cohesive_laws.py`, `delamination.py`, `interface_insertion.py` | Cohesive interface elements and laws, DCB models, interfaces inserted while the crack grows |
 | `phase_field.py` | Cracks that choose their own path: AT1, AT2 and cohesive (PF-CZM) models; staggered, Newton or BFGS solvers |
+| `phase_field_anisotropic.py` | Cracks inside a ply: orthotropic stiffness and toughness that depends on direction |
 | `phase_field_dynamic.py`, `phase_field_adaptive.py`, `phase_field_benchmarks.py` | Dynamic fracture, adaptive refinement, standard benchmarks |
 | `phase_field_delamination.py`, `phase_field_effective_toughness.py` | DCB, ENF and MMB with a weak band, and the band toughness that gives the right energy |
 | `phase_field_sharp_interface.py`, `phase_field_condensed.py` | Delamination along a known interface: accurate load curves, separate mode I and mode II toughness, fast solver |
@@ -442,6 +443,8 @@ print(r["P"].max())                                                           # 
 | Check | Result |
 |---|---|
 | Interface law in a bar test, mode I and II | within 0.5% of the exact cohesive law |
+| Bulk model against a second, separately written solver, 6 load cases | same peak load to 5 digits; load curves within 0.9% of the peak |
+| Crack turning towards fibres against Griffith theory, 6 cases | kink angle 1 to 5 degrees low; load at the kink up to 25% high |
 | DCB, ENF, MMB against fracture mechanics, `ell` = 0.33 mm | toughness from the load curve about 1% high (DCB, MMB) on the default mesh, 2 to 5% with 5 elements per `ell`; AT2 with a corrected band 30 to 39% low (DCB, ENF) |
 | AS4/PEEK experiments, 5 tests, published inputs, nothing fitted | mean error in peak load 3.1% with linear softening, 7.3% with the default long-tail law |
 | Carbon/epoxy fabric experiments, 12 tests | constant onset toughness: peaks 16 to 35% low; with a mode I toughness curve fitted to the DCB: DCB peak 12% low, MMB still 30 to 32% low |

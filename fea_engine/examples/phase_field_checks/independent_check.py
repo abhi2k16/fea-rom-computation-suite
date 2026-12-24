@@ -3,7 +3,7 @@
 """
 independent_check.py -- the bulk phase-field model against a second, separately written solver.
 
-  python independent_check.py [--n 12]          notched plate in tension and shear, several splits   (~5 min with --n 12)
+  python independent_check.py [--n 12]          notched plate in tension and shear, several splits   (~4 min)
 
 The reference below shares no code with ``fea_engine.phase_field``: it evaluates the energy with full 3x3 tensors and numerical
 eigenvectors, has its own bilinear element, and minimises displacement and damage in turn with SciPy's L-BFGS-B, which also

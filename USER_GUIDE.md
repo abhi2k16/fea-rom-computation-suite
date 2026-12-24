@@ -1441,6 +1441,51 @@ The model has no mechanism for sudden crack jumps (stick-slip), so it cannot rea
 - `equiv="mises"` with `rho_c` is implemented but not calibrated for mode II.
 - `kind="mmb"` prescribes a displacement ratio. It is not the lever-loaded test of ASTM D6671.
 
+<a id="s-17d"></a>
+## 🪵 Cracks inside a ply: anisotropic phase field
+
+A unidirectional ply is stiffer along its fibres and tougher across them, so a crack tends to turn along the fibres. `PhaseFieldFE` takes both effects:
+
+- `C`: orthotropic stiffness, from `orthotropic_stiffness(...)`. It replaces `E` and `nu`. Use it with `split="he"` (He & Shao 2019), which separates tension from compression for any stiffness, or `split="none"`.
+- `A`: direction of the toughness, from `fibre_tensor(angle, ratio)`. A crack along the fibres costs `Gc`, one across them `ratio * Gc`.
+
+```python
+import numpy as np
+from fea_engine import PhaseFieldFE, phase_field_run_displacement_control, fibre_tensor, orthotropic_stiffness
+from fea_engine.fracture import slit_rectangle_mesh
+
+angle = 30                                                       # fibres, degrees from x; units kN, mm
+C = orthotropic_stiffness(E1=136, E2=9, E3=9, G12=4.5, nu12=.28, nu13=.28, nu23=.43, angle=angle)
+A = fibre_tensor(angle, ratio=3)                                 # 3 times tougher across the fibres than along them
+nodes, elems, _ = slit_rectangle_mesh(0, 1, 0, 1, 40, 40, (0, 0.5))
+m = PhaseFieldFE(nodes, elems, E=136, nu=0.3, Gc=1.5e-4, ell=0.05, split="he", C=C, A=A, irreversibility="bound")
+bottom, top = np.flatnonzero(nodes[:, 1] < 1e-9), np.flatnonzero(nodes[:, 1] > 1 - 1e-9)
+r = phase_field_run_displacement_control(m, np.r_[2 * bottom, 2 * bottom + 1], 2 * top + 1, np.ones(len(top)), np.linspace(0, 0.009, 19)[1:])
+crack = nodes[(m.d > 0.95) & (nodes[:, 0] > 0.55)]
+print(r["force"].max().round(5), np.degrees(np.arctan(np.polyfit(*crack.T, 1)[0])).round(1))
+# peak load 0.03412 kN per mm thickness, crack at 25.0 degrees       (about 30 seconds)
+```
+
+**How well does the crack follow the theory?** Isotropic stiffness, edge crack in mode I, only the toughness depends on direction (`fea_engine/examples/phase_field_checks/fibre_kink.py`, `ell = 0.02`):
+
+| Fibres, toughness ratio | Kink angle, phase field | Griffith theory | Load at the kink / isotropic, phase field | Theory |
+|---|---|---|---|---|
+| isotropic | 0 deg | 0 deg | 1.00 | 1.00 |
+| 30 deg, 1.5 | 14 | 16 | 1.10 | 1.04 |
+| 30 deg, 2 | 19 | 22 | 1.20 | 1.05 |
+| 30 deg, 3 | 26 | 27 | 1.32 | 1.06 |
+| 45 deg, 2 | 28 | 32 | 1.20 | 1.12 |
+| 60 deg, 2 | 36 | 40 | 1.22 | 1.22 |
+| 60 deg, 3 | 47 | 52 | 1.37 | 1.28 |
+
+![Cracks turning towards the fibres](fea_engine/examples/phase_field_checks/fibre_kink.png)
+
+- The kink angles are 1 to 5 degrees below the theory. They came closer when `ell` was reduced and the crack was longer, but a fully converged run was not made.
+- The load at the kink is up to 25% above the theory, most for a strong toughness ratio. Do not use it as a prediction of the kink load.
+- A crack does not follow the fibres exactly: this toughness law varies smoothly with direction. For 30 degrees and ratio 3 even the theory gives 27 degrees.
+- Not available with `C`: PF-CZM, `GIIc_ratio`, and the splits `amor`, `spectral` and `stress`. `A` works with all models and splits.
+- 2-D only, and not yet compared with experiments on composites.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
