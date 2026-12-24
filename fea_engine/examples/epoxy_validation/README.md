@@ -4,6 +4,9 @@
 |---|---|
 | SR 1500 epoxy, up to 2% strain (below) | viscoplastic model predicts seven tests within 1 to 5% |
 | **LY556 epoxy and T700/LY556 ply ([second part](#ly556-epoxy-and-ply))** | ply stiffness and slow pull predicted; **creep at 50 °C and damping in cyclic shear are far off** |
+| E-862 and PR-520 epoxies, NASA ([third part](#e-862-and-pr-520-epoxies-nasa)) | damping in small vibrations predicted; relaxation half as large as measured; shear does not predict tension |
+
+**What a better epoxy model needs, from all three data sets:** relaxation that speeds up with stress, yielding that depends on pressure, and a rate dependence that is not a single power law.
 
 ## SR 1500 epoxy
 
@@ -76,3 +79,35 @@ else is prediction. Fibre data are nominal values for a standard carbon fibre, n
   stress, which neither model here has.
 - **Unknowns on the test side.** The frequency of the shear loop is not given (6 Hz assumed, as in the fatigue tests of the paper), and a phase lag in the strain measurement would widen the loop. The loading time in the
   creep test was estimated from the figure (200 s). Neither is likely to explain errors of this size.
+
+## E-862 and PR-520 epoxies (NASA)
+
+```
+python nasa_validation.py         # about 5 seconds
+```
+
+![E-862 and PR-520 epoxies](nasa_validation.png)
+
+Data: Gilat, Goldberg & Roberts (2005) NASA/TM-2005-213595, extracted from the vector graphics of the report. Shear curves are means of 2 to 6 tests.
+
+| Linear viscoelastic, two numbers fitted to the storage modulus | E-862 predicted / measured | PR-520 predicted / measured |
+|---|---|---|
+| Loss modulus at 1.6 Hz, 30 °C (damping) | **15.6 / 16.5 MPa** | **23.8 / 21.5 MPa** |
+| Stress lost in 1 hour at 1% strain | 5.3 / 10.0% | 8.0 / 13.1% |
+
+| Viscoplastic, fitted to the slowest and fastest shear test | E-862 | PR-520 |
+|---|---|---|
+| Shear at the middle speed (2.5 per s), rms error | 9% | 15% (18% low at 15% strain) |
+| Slow pull, predicted from shear, rms error | 20% | 23% |
+| Slow pull, stress at the last point | +2% | +17% |
+
+- **Damping in small vibrations follows from the stiffness** measured at different frequencies, within 5 to 11%.
+- **Relaxation at 1% strain is almost twice as large as predicted** from vibrations at 0.2% strain. This agrees with the LY556 result: epoxy relaxes faster at higher stress, which a linear model cannot show. Part of the difference may come
+  from the different test machines.
+- **Speed:** one power law cannot fit seven decades of strain rate. The stress grows faster between 0.0001 and 2 per s than the model allows.
+- **Pressure:** the ratio of strength in slow tension to slow shear is 1.42 for both resins, against 1.73 for a material that does not feel pressure. Tension lowers the strength. The corresponding coefficient is 0.13; the report gives
+  0.126 for PR-520. The E-862 pull test ended by fracture, so its ratio is a lower limit.
+- **Caution with the early part of the shear curves.** They start at about 650 MPa, while the vibration and pull tests of the same report give about 1100 MPa. Shear strain was measured by the rotation of the ends of a short tube, so it
+  probably contains some deformation outside the measured length. That accounts for much of the error of the pull prediction at small strain.
+- **Consequence for the ply in cyclic shear above.** Damping of these epoxies in small vibrations (loss / storage 0.015 to 0.019) is about five times smaller than that of the T700/LY556 loop (about 0.09). So the large loop comes from stress level,
+  the ply itself or the measurement, not from ordinary small-strain damping.

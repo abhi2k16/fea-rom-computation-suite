@@ -1641,7 +1641,7 @@ print(stress[-1, 0].round(4), ply.p.max().round(3))           # stress at 2% str
 
 All data in the example are made up for illustration. **Against tests on a real epoxy** ([`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md)): fitted to three tests, the model predicted seven others (two slower pulls, three relaxation tests, 24-hour creep, stepped creep) with 1 to 5% rms error. The measured curves were rebuilt from published fits, not taken from raw data, and unloading was not tested. **For LY556 epoxy the time-dependent predictions failed**: creep at 43 MPa and 50 °C is 12 to 45% too small and the damping of the ply in cyclic shear 5 to 14 times too small ([details](fea_engine/examples/epoxy_validation/README.md#ly556-epoxy-and-ply)).
 
-Limits: small strain, isotropic elastic part, yield independent of pressure (real epoxy yields earlier in tension than in compression), no damage or failure: the ply curve keeps rising where a real ply would crack. It
+Limits: small strain, isotropic elastic part, yield independent of pressure (tests on two epoxies show a tension-to-shear strength ratio of 1.42 instead of the 1.73 of this model, see [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md#e-862-and-pr-520-epoxies-nasa)), no damage or failure: the ply curve keeps rising where a real ply would crack. It
 is a separate solver and does not work through `FESystem` or the phase-field models.
 
 <a id="s-17b"></a>
