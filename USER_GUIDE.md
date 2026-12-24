@@ -1486,6 +1486,57 @@ print(r["force"].max().round(5), np.degrees(np.arctan(np.polyfit(*crack.T, 1)[0]
 - Not available with `C`: PF-CZM, `GIIc_ratio`, and the splits `amor`, `spectral` and `stress`. `A` works with all models and splits.
 - 2-D only, and not yet compared with experiments on composites.
 
+<a id="s-17e"></a>
+## 🧩 Homogenization: effective stiffness from a unit cell
+
+`fea_engine.homogenization` computes the stiffness of a material with a repeating microstructure, for example a ply from its fibres and epoxy. A fibre cross-section meshed in 2-D gives the complete
+3-D stiffness, because the material does not change along the fibres.
+
+```python
+from fea_engine import Material, UnitCell, engineering_constants, fibre_cell_mesh, orthotropic_solid, orthotropic_stiffness
+
+epoxy = Material(E=3.35, nu=0.35)                                        # GPa
+carbon = orthotropic_solid(E1=229, E2=18.4, E3=18.4, G12=16.6, G13=16.6, G23=7.02, nu12=.239, nu13=.239, nu23=.311, axis="z")
+mesh, phase = fibre_cell_mesh(0.59, "hexagonal")                         # 59% fibres along z
+cell = UnitCell(mesh, [epoxy, carbon], phase)
+c = engineering_constants(cell.solve(), axis="z")
+print({k: round(float(c[k]), 2) for k in ("E1", "E2", "G12", "G23", "nu12", "nu23")})
+# {'E1': 136.5, 'E2': 8.3, 'G12': 3.81, 'G23': 2.91, 'nu12': 0.28, 'nu23': 0.43}
+
+local = cell.fields(stress=[1, 0, 0, 0, 0, 0])["stress"]                 # stress in every element for 1 GPa across the fibres
+C = orthotropic_stiffness(c["E1"], c["E2"], c["E3"], c["G12"], c["nu12"], c["nu13"], c["nu23"], angle=30)   # for PhaseFieldFE(C=...)
+```
+
+| `UnitCell(...).solve(bc)` | Meaning |
+|---|---|
+| `"periodic"` (default) | exact for a repeating material; opposite sides need matching nodes |
+| `"displacement"` | uniform displacement on the boundary, upper bound for a sample |
+| `"traction"` | uniform traction on the boundary, lower bound for a sample; no holes |
+
+- **Other cells:** any 2-D or 3-D box mesh (Tri3/6, Quad4/8, Tet4/10, Hex8/20) with one phase number per element. Leave holes unmeshed. `kind="plane stress"` gives the 3x3 stiffness of a thin sheet.
+- **Component order:** `xx, yy, zz, xy, yz, zx`, engineering shear strain.
+- **Closed forms:** `laminate_stiffness` (exact for layers), `voigt_reuss`, `hashin_shtrikman`.
+
+![Unit cell, ply stiffness and published check](fea_engine/examples/gallery/fea_13_homogenization.png)
+
+| Check | Result |
+|---|---|
+| Layered cells, 2-D and 3-D, against the exact laminate | equal to rounding |
+| Sheet with a square array of holes, 8 hole sizes, against published boundary-element values (Qin 2018) | within 0.0003; one published entry (hole radius 0.4) is off by 0.002 and disagrees with the finite-element value of the same table |
+| Hexagonal fibre packing | transversely isotropic, as it must be |
+
+**Against measured plies**, nominal fibre and epoxy data (not those of the test plates), hexagonal packing:
+
+| Ply | E1 (GPa), predicted / measured | E2 | G12 | nu12 |
+|---|---|---|---|---|
+| HTS45/LY556, 59% fibres | 136 / 136 | 8.3 / 7.7 | 3.8 / 3.75 | 0.28 / 0.28 |
+| AS4/3501-6, 60% fibres | 137 / 126 | 9.7 / 11 | 4.6 / 6.6 | 0.28 / 0.28 |
+
+The first ply agrees well, the second does not in shear (-30%). The fibre properties across the fibre direction are hard to measure and are only typical values here, so do not expect better than
+about 10 to 30% for `E2` and `G12` without data for your own fibre and epoxy. Square packing gives 4 to 11% higher `E2` and `G12`.
+
+Limits: linear elastic, perfect bonding, rectangular cells; no random fibre arrangements, no strength or toughness of the ply.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
