@@ -9,7 +9,7 @@ Predicts DCB, ENF and lever-loaded MMB tests on two composites with the sharp-in
                                            and a comparison with NASA's own prediction           (~15 min)
   python run_validation.py carbon          carbon/epoxy: full load curves; a rising mode I toughness is
                                            fitted to the DCB crack-growth data only, then ENF and MMB are
-                                           predicted                                              (~10 min)
+                                           predicted                                              (~1.5 h; can be interrupted)
   python run_validation.py carbon --quick  the same on a coarser mesh with fewer steps
 
 Writes figures and a table next to this file.  See README.md for the findings and their limits.
@@ -65,14 +65,37 @@ def peek_case(job):
     return job, r, onset, mix
 
 
+STATE = ("U", "phi", "w", "_last", "_work")
+
+
 def carbon_case(job):
+    """One load curve.  The state is saved after every step in cache/, so an interrupted run continues where it stopped."""
     name, label, G_Ic, G_IIc, quick = job
     t = CARBON_EPOXY_TESTS[name]
-    s = DelaminationSpecimen(t["kind"], dict(CARBON_EPOXY, G_Ic=G_Ic, G_IIc=G_IIc), t["a0"], c=t.get("c"), ell=0.8 if quick else 0.5, ell_over_h=5,
+    n_ell = 5 if quick else ELEMENTS_PER_ELL
+    store = HERE / "cache" / ("carbon_%s_%s_%d.npz" % (name, label.replace(" ", "_"), n_ell))
+    store.parent.mkdir(exist_ok=True)
+    s = DelaminationSpecimen(t["kind"], dict(CARBON_EPOXY, G_Ic=G_Ic, G_IIc=G_IIc), t["a0"], c=t.get("c"), ell=0.8 if quick else 0.5, ell_over_h=n_ell,
                              window=(1.5, t["right"]))
-    n = {"DCB": 128, "ENF": 68, "MMB": 80}[name] // (2 if quick else 1)
-    r = s.run(np.linspace(0, t["end"], n + 1)[1:], stop_drop=0.0)
-    return (name, label), r, s.elastic_stiffness(), s.stopped
+    K, stopped = s.elastic_stiffness(), ""
+    if store.exists():
+        with np.load(store) as f:
+            for k in STATE:
+                setattr(s.m, k, f[k])
+            s.m._set_mix(f["mix"])
+            s.curve, stopped = {k: f[k].tolist() for k in s.curve}, str(f["stopped"])
+
+    def save(*_):
+        tmp = store.with_name("tmp_" + store.name)
+        np.savez(tmp, mix=s.m.mix, stopped=stopped, **{k: getattr(s.m, k) for k in STATE}, **s.curve)
+        tmp.replace(store)
+    if not stopped:
+        n = {"DCB": 128, "ENF": 68, "MMB": 80}[name] // (2 if quick else 1)
+        s.run(np.linspace(0, t["end"], n + 1)[1:], stop_drop=0.0, callback=save)
+        stopped = s.stopped
+        save()
+    print("  %s, %s: peak %.1f N (%s)" % (name, label, max(s.curve["P"]), stopped), flush=True)
+    return (name, label), s.result(), K, stopped
 
 
 def write(path, rows):
