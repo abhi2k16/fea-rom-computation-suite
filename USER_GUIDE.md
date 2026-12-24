@@ -1719,11 +1719,22 @@ print(ply.stress[1].round(1), ply.damage.max().round(2))                  # 36.9
 | | Perfect bond, nothing fitted | Bond weak in opening only (33 MPa, fitted) | Bond equally weak in sliding | Measured |
 |---|---|---|---|---|
 | Strength across the fibres (MPa) | 61 to 77 | **37 to 43** (fitted) | 33 to 34 | 36 +- 5 |
-| Strength in shear (MPa) | **48** | **49** | 29 | 52 +- 5 |
+| Strength in shear (MPa) | 48 (see below) | 49 (see below) | 29 | 52 +- 5 |
 
-The epoxy sets the shear strength, the bond sets the strength across the fibres. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [validation](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
+The bond sets the strength across the fibres. **The shear values hold for regular packing only:** with random fibres they range from 30 to 50 MPa, depending on how much of the epoxy must reach its strength, so shear strength is not predicted. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [validation](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
 
-Limits: regular packing, no stresses from cooling after cure, no cracks inside the epoxy (the ply counts as broken when the epoxy reaches its strength), 2-D cross-section.
+**Random fibres and cooling.** Replace the mesh by a periodic cell with randomly placed fibres, and add thermal strains (one per phase; they are kept in later steps):
+
+```python
+mesh, phase = fibre_cell_mesh(0.61, "random", h=1.05, radius=3.5, n_fibres=6, seed=1, min_gap=0.42)
+ply = BondedCell(mesh, [epoxy, fibre], phase, bond)
+for a in np.linspace(0, 1, 13)[1:]:                                       # cooling by 100 K in one hour
+    ply.step(300.0, stress=np.zeros(6), thermal=[-100 * a * 60e-6, -100 * a * np.array([10e-6, 10e-6, -0.5e-6, 0, 0, 0])], tol=1e-7)
+```
+
+Across the fibres this gives 36 to 39 MPa without and 40 to 42 MPa with cooling (three arrangements).
+
+Limits: no cracks inside the epoxy (the ply counts as broken when the epoxy reaches its strength), 2-D cross-section.
 
 <a id="s-17b"></a>
 

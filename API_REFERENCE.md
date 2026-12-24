@@ -1357,7 +1357,7 @@ Strain, stress, von Mises stress and support reactions as named fields. Normally
 Effective linear elastic stiffness of unit cells. How to use it: [User Guide](USER_GUIDE.md#s-17e). All names are also in `fea_engine`.
 
 - **`UnitCell(mesh, phases, phase=None, kind="full", quad_order=None)`**: `phases` = list of `Material` or 6x6 stiffness, `phase` = index per element, `kind` = `"full"` or `"plane stress"` (2-D). `solve(bc="periodic")` returns the stiffness (also `C_eff`); `bc`: `"periodic"`, `"displacement"`, `"traction"`. `fields(strain=None, stress=None)` returns `u`, element `strain`, `stress` and `macro_strain`. `fractions`, `volume`.
-- **`fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, quadratic=True)`** returns `(mesh, phase)`; packing `"square"` (up to 74% fibres) or `"hexagonal"` (up to 86%).
+- **`fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, quadratic=True, n_fibres=12, seed=0, min_gap=None)`** returns `(mesh, phase)`; packing `"square"` (up to 74% fibres), `"hexagonal"` (up to 86%) or `"random"` (up to 68%, periodic cell with `n_fibres`; `min_gap` defaults to 0.12 `radius`).
 - **`orthotropic_solid(E1, E2, E3, G12, G13, G23, nu12, nu13, nu23, axis="z")`** 6x6 stiffness with direction 1 along `axis`; **`engineering_constants(C, axis="z")`** the inverse, plus `coupling` (0 for an orthotropic result).
 - **`laminate_stiffness(fractions, phases, normal="x")`** exact for layers; **`voigt_reuss(fractions, phases)`**; **`hashin_shtrikman(f2, mat1, mat2)`** returns bounds on bulk and shear modulus.
 
@@ -1380,7 +1380,7 @@ Rate-dependent plasticity (Lemaitre-Chaboche), Norton creep and rate-independent
 
 - **`ViscoplasticMaterial(E, nu, sigma_y=0, H=0, Q=0, b=0, K=0, n=1, kinematic=())`**, **`ViscoplasticMaterial.norton(E, nu, A, n)`**: `update(eps, state, dt)` returns stress, consistent tangent and new state for many points; `virgin(N)`, `yield_stress(p)`.
 - **`ViscoplasticStructure(mesh, materials, fixed, phase=None, kind="plane strain", thickness=1.0, quad_order=None)`**: `step(dt, force, displacement, tol, max_iter, cutbacks)`, `run(times, force, displacement)`; `u`, `reaction`, `time`, `sig`, `p`, `max_strain`.
-- **`ViscoplasticCell(mesh, phases, phase=None, quad_order=None)`** (periodic): `step(dt, strain, stress)`, `run(times, strain, stress)` returns both histories; `strain`, `stress`.
+- **`ViscoplasticCell(mesh, phases, phase=None, quad_order=None)`** (periodic): `step(dt, strain, stress, thermal)` (`thermal`: one strain or 6 components per phase, kept until changed), `run(times, strain, stress)` returns both histories; `strain`, `stress`.
 - Both: `element_stress()`, `element_average(values)`.
 
 <a id="mod-glassy-polymer-py"></a>

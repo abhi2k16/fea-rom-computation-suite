@@ -3,7 +3,7 @@
 """
 ply_random_fibres.py -- strength of a T700/LY556 ply with randomly placed fibres and cooling stresses.
 
-  python ply_random_fibres.py          writes ply_random_fibres.png    (~20 min on 4 cores; finished cases are kept in cache/)
+  python ply_random_fibres.py          writes ply_random_fibres.png    (~10 min on 4 cores; finished cases are kept in cache/)
 
 Same epoxy, bond (33 MPa opening, 99 MPa sliding, 2 J/m2) and failure rule as ply_strength.py, but cells with 6 randomly placed fibres
 (smallest gap 0.42 um) and, optionally, cooling by 100 K after cure.  In shear the epoxy stress is recorded for the most loaded 2, 10 and

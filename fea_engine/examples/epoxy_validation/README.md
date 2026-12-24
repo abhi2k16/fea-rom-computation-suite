@@ -6,7 +6,7 @@
 | **LY556 epoxy and T700/LY556 ply ([second part](#ly556-epoxy-and-ply))** | ply stiffness and slow pull predicted; **creep at 50 °C and damping in cyclic shear are far off** |
 | E-862 and PR-520 epoxies, NASA ([third part](#e-862-and-pr-520-epoxies-nasa)) | damping in small vibrations predicted; relaxation half as large as measured; shear does not predict tension |
 | **All of them, one model ([fourth part](#one-model-for-all-stress-activated-relaxation))** | **four numbers per resin; most predictions within 1 to 15%; the ply loop is still 2 to 3.5 times too small** |
-| **Ply strength ([fifth part](#strength-of-the-ply-epoxy-or-bond))** | **shear strength predicted without fitting (48 against 52 MPa); strength across the fibres needs a weak bond; the shear loop is not explained by the bond either** |
+| **Ply strength ([fifth part](#strength-of-the-ply-epoxy-or-bond))** | **strength across the fibres needs a weak bond, also with random fibres and cooling stresses; shear strength cannot be predicted without cracks in the epoxy; the shear loop is not explained** |
 
 The first three parts test the general viscoelastic and viscoplastic models and show what epoxy needs in addition: relaxation that speeds up with stress and yielding that depends on pressure. The fourth part adds both. The fifth uses the result inside a ply.
 
@@ -170,7 +170,7 @@ Unit cell with the epoxy of the previous part and a bond at the fibre surface th
 | Bond 33 MPa in opening and sliding, 2 J/m2 | 33 / 34 MPa, bond breaks | 29 MPa, bond breaks: too low |
 | Bond 33 MPa in opening, 99 MPa in sliding, 2 J/m2 | 43 / 37 MPa, bond breaks (fitted) | **49 MPa**, epoxy breaks |
 
-- **Shear strength follows from the epoxy** within the scatter of the tests, without any fitted ply number.
+- **Shear strength looks right here, but only because the packing is regular.** With random fibres the same rule gives 30 to 32 MPa, see the next part. The 48 MPa is not a reliable prediction.
 - **Across the fibres the bond breaks first.** The fitted opening strength is about 33 MPa. It depends on the assumed toughness: with 5 J/m2 the same bond gives 44 / 51 MPa. Only the combination is determined, not both numbers.
 - **The bond must be stronger in sliding than in opening**, by a factor of about 2 or more. Otherwise the ply would break in shear far below the measured strength.
 - **The same resin in another ply supports this.** The datasheet of LY 556 / HY 917 (Ciba 1998) gives 77 to 85 MPa across the fibres for a T300 ply, in the range of the perfect bond. The bond of the T700 ply seems weaker, or its
@@ -178,3 +178,28 @@ Unit cell with the epoxy of the previous part and a bond at the fibre surface th
 - **The wide shear loop is still not explained.** At the load of the loop (up to 37 MPa) a bond that is strong enough for the measured shear strength is almost intact, so friction has nothing to act on: loop area 0.83 against 2.37 MPa%. So
   neither the epoxy nor the bond accounts for it. What remains: damage that builds up over many cycles, slip or edge effects in the specimen, or a delay in the strain measurement.
 - **Simplifications:** regular packing (the two pull directions show how much it matters), no stresses from cooling after cure, nominal fibre data, no real crack growth through the epoxy.
+
+## Random fibres and cooling stresses
+
+```
+python ply_random_fibres.py       # about 10 minutes on 4 cores, finished cases are kept in cache/
+```
+
+![Random fibres and cooling stresses](ply_random_fibres.png)
+
+Same epoxy, bond and failure rule, but cells with 6 randomly placed fibres (smallest gap 0.42 um) and cooling by 100 K after cure. Three arrangements were computed.
+
+| Strength (MPa) | Across the fibres (x and y) | Shear: most loaded 2% / 10% / 25% of the epoxy at its strength |
+|---|---|---|
+| Measured | 36.2 +- 5.3 | 52.2 +- 5.4 |
+| Regular packing | 43 / 37 | 48 / 49 / 50 |
+| Random | **36 to 39** | **30-32 / 39-41 / 48-50** |
+| Regular, with cooling | 46 / 41 | 43 / 44 / 45 |
+| Random, with cooling | **40 to 42** | 30 / 36-38 / 44-46 |
+
+- **Across the fibres the result is robust:** all random arrangements lie within 3 MPa of each other. The bond of 33 MPa still fits; cooling presses the epoxy onto the fibres and adds 3 to 5 MPa, to the upper end of the measured range. With
+  cooling, a slightly weaker bond would fit better.
+- **Shear strength is not predicted.** In a random ply the epoxy in the narrow gaps is overstressed long before the rest. Depending on how much epoxy has to reach its strength, the answer is anything from 30 to 50 MPa. This is not a
+  mesh effect: 0.6 um elements give the same values as 1.05 um. Epoxy also bears far more strain in shear than in tension (over 15% in the NASA tests), so a stress limit taken from tension is too strict here. A real prediction
+  needs an epoxy that softens and cracks.
+- **The wide loop in cyclic shear is not caused by random packing either.** With random fibres (perfect bond, 6 or 8 fibres) the area in the third cycle is 0.76 to 0.81 MPa% at 6 Hz and 0.95 to 1.01 at 0.1 Hz, against 2.37 measured.
