@@ -156,7 +156,7 @@ def main():
     if o.fe:
         t, f = CARBON_EPOXY_TESTS["MMB"], laws["strips"]
         s = DelaminationSpecimen("mmb", dict(M, G_Ic=f, G_IIc=lambda da: f(da) * M["G_IIc"] / M["G_Ic"]), t["a0"], c=t["c"], ell=0.5, window=(1.5, t["right"]))
-        P = s.run(np.linspace(0, t["end"], 81)[1:], stop_drop=0.0)["P"].max()
+        P = s.run(np.linspace(0, t["end"], 81)[1:], stop_drop=0.8)["P"].max()
         print("MMB with the phase-field model, strips at the DCB position: %.1f N" % P)
 
     import matplotlib
