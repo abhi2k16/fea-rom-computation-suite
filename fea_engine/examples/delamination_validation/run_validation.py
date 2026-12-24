@@ -17,6 +17,7 @@ Writes figures and a table next to this file.  See README.md for the findings an
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import argparse
 import csv
+import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -41,6 +42,10 @@ ELEMENTS_PER_ELL = 12                                     # 5 gives peak loads u
 
 def peek_case(job):
     name, variant = job
+    store = HERE / "cache" / ("%s_%d.json" % (name.replace(" ", "").replace("%", ""), list(PEEK_VARIANTS).index(variant)))
+    if store.exists():                                       # finished in an earlier run; delete the folder to recompute
+        r, onset, mix = json.loads(store.read_text())
+        return job, {k: np.array(v) for k, v in r.items()}, onset, mix
     lever, real, eta, p = PEEK_VARIANTS[variant]
     t = AS4_PEEK_TESTS[name]
     mat = dict(AS4_PEEK, E11=AS4_PEEK_E11_LAB) if real else AS4_PEEK
@@ -48,11 +53,15 @@ def peek_case(job):
     if name == "ENF" and real:
         kind, c = "mmb", 0.0                                # run on the MMB apparatus
     lw = (LEVER_WEIGHT, lever_centre_of_gravity(c)) if real and kind == "mmb" else None
-    s = DelaminationSpecimen(kind, mat, t["a0"], c=c, eta=eta, ell_over_h=ELEMENTS_PER_ELL, window=(1.5, 4.0), lever_weight=lw, p=p)
+    s = DelaminationSpecimen(kind, mat, t["a0"], c=c, eta=eta, ell_over_h=ELEMENTS_PER_ELL, window=(1.5, 6.0 if name in ("MMB 80%", "ENF") else 4.0), lever_weight=lw, p=p)
     onset, mix = beam_onset(kind, mat, t["a0"], c, eta, lever_weight=lw)
     d0 = onset / s.elastic_stiffness()
     r = s.run(d0 * np.r_[0.4, 0.6, 0.8, np.arange(0.9, 1.4, 0.03)], stop_drop=0.97)
+    if r["P"].argmax() == len(r["P"]) - 1:
+        raise RuntimeError("%s, %s: the load is still rising (%s)" % (name, variant, s.stopped))
     print("  %s, %s: peak %.1f N (%s)" % (name, variant, r["P"].max(), s.stopped), flush=True)
+    store.parent.mkdir(exist_ok=True)
+    store.write_text(json.dumps(({k: v.tolist() for k, v in r.items()}, onset, mix)))
     return job, r, onset, mix
 
 
