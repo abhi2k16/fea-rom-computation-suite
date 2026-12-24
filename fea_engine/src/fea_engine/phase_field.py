@@ -3,7 +3,8 @@
 """Phase-field fracture: coupled displacement / damage-field finite element
 for 2-D plane strain (and plane stress with the unsplit energy), on Tri3 or
 Quad4 meshes, with AT1 / AT2 / PF-CZM (Wu) local energies, history-field or
-bound-constrained irreversibility, and three energy splits.
+bound-constrained irreversibility, and energy splits (``none``, ``amor``,
+``spectral`` and, for any elastic symmetry, ``he``).
 
 Total energy::
 
@@ -28,6 +29,9 @@ References (methods in this module are adopted from)
   spectral split).  Miehe, Welschinger & Hofacker (2010) IJNME 83:1273.
 - Amor, Marigo & Maurini (2009) J. Mech. Phys. Solids 57:1209 (vol-dev split).
 - Wu (2017) J. Mech. Phys. Solids 103:72 (PF-CZM).
+- He & Shao (2019) J. Appl. Mech. 86:041005 (split for anisotropic elasticity).
+- Teichtmeister, Kienle, Aldakheel & Keip (2017) Int. J. Non-Linear Mech. 97:1
+  (structural tensor in the crack density).
 - Gerasimov & Lorenzis (2016) CMAME 312:276 (monolithic Newton, bounds).
 - Hintermueller, Ito & Kunisch (2002) SIAM J. Optim. 13:865 (primal-dual
   active set).
@@ -91,21 +95,28 @@ class PhaseFieldFE:
     nodes (N,2), elements (E,3|4) -- Tri3 or Quad4 (counter-clockwise).
     E, nu, Gc, ell : material and internal length.
     model : ``"AT1" | "AT2" | "PFCZM"``.
-    split : ``"none" | "amor" | "spectral"`` (the two splits need plane strain).
-    plane : ``"strain" | "stress"`` (stress only with ``split="none"``).
+    split : ``"none" | "amor" | "spectral" | "he" | "stress"`` (``amor`` and ``spectral`` need plane strain).
+    plane : ``"strain" | "stress"`` (stress only with ``split="none"``, ``"he"`` or ``"stress"``).
     irreversibility : ``"history"`` (H = max psi_plus) or ``"bound"``
         (``d >= d_prev`` as a bound constraint).
     k : residual stiffness ``g = (1-d)^2 + k``.
+    C : elastic stiffness replacing ``E, nu`` (which are then not used): 3x3 for ``(xx, yy, xy)`` or 4x4 for ``(xx, yy, zz, xy)``, with
+        engineering shear strain.  Needs ``split="none"`` or ``"he"``.  See
+        ``phase_field_anisotropic.orthotropic_stiffness``.
+    A : symmetric positive definite 2x2 tensor in the gradient term,
+        ``l grad d . A . grad d``: a crack with unit normal ``n`` then costs
+        ``Gc sqrt(n.A.n)`` per area.  See ``phase_field_anisotropic.fibre_tensor``.
     ft : tensile strength (PF-CZM only; ``a1`` follows from Wu 2017 eq. for
         the linear softening law, ``a2 = -0.5`` , ``p = 2``).
     """
 
     def __init__(self, nodes, elements, E, nu, Gc, ell, model="AT2",
                  split="spectral", plane="strain", irreversibility="history",
-                 k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None, equiv="rankine", rho_c=None):
+                 k=1e-8, thickness=1.0, ft=None, GIIc_ratio=None, equiv="rankine", rho_c=None,
+                 C=None, A=None):
         self._ctor = dict(E=E, nu=nu, Gc=Gc, ell=ell, model=model, split=split,
                           plane=plane, irreversibility=irreversibility, k=k,
-                          thickness=thickness, ft=ft, GIIc_ratio=GIIc_ratio, equiv=equiv, rho_c=rho_c)
+                          thickness=thickness, ft=ft, GIIc_ratio=GIIc_ratio, equiv=equiv, rho_c=rho_c, C=C, A=A)
         if GIIc_ratio is not None and (float(GIIc_ratio) <= 0 or split == "stress"):
             raise ValueError("GIIc_ratio must be positive and is not combined with split='stress'")
         self.GIIc_ratio = None if GIIc_ratio is None else float(GIIc_ratio)
@@ -130,14 +141,16 @@ class PhaseFieldFE:
             raise ValueError("model must be AT1, AT2 or PFCZM")
         self.split = split
         self.plane = plane
-        if split not in ("none", "amor", "spectral", "stress"):
-            raise ValueError("split must be none, amor, spectral or stress")
+        if split not in ("none", "amor", "spectral", "stress", "he"):
+            raise ValueError("split must be none, amor, spectral, stress or he")
         if plane not in ("strain", "stress"):
             raise ValueError("plane must be 'strain' or 'stress'")
-        if plane == "stress" and split not in ("none", "stress"):
+        if plane == "stress" and split not in ("none", "stress", "he"):
             raise NotImplementedError(
                 "energy splits are implemented for plane strain only; "
-                "use split='none' (or 'stress') for plane stress")
+                "use split='none', 'he' (or 'stress') for plane stress")
+        if C is not None and (split not in ("none", "he") or self.model == "PFCZM" or GIIc_ratio is not None):
+            raise ValueError("a stiffness C needs split='none' or 'he', model AT1 or AT2, and no GIIc_ratio")
         if irreversibility not in ("history", "bound"):
             raise ValueError("irreversibility must be 'history' or 'bound'")
         self.irrev = irreversibility
@@ -151,6 +164,11 @@ class PhaseFieldFE:
         else:
             f = E / (1 - nu ** 2)
             self.C = f * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+        self._set_stiffness(C)
+        self.A = None if A is None else np.array(A, float)
+        if self.A is not None and (self.A.shape != (2, 2) or not np.allclose(self.A, self.A.T)
+                                   or np.linalg.eigvalsh(self.A)[0] <= 0):
+            raise ValueError("A must be a symmetric positive definite 2x2 matrix")
         # local energy parameters
         if self.model == "AT2":
             self.cw = 2.0
@@ -178,6 +196,61 @@ class PhaseFieldFE:
         self.d = np.zeros(self.nn)
         self.d_prev = np.zeros(self.nn)
         self.H = np.zeros((self.ne, self.ng))
+
+    # ------------------------------------------------------------------
+    def _set_stiffness(self, C):
+        """In-plane stiffness ``self.C`` and, for ``split="he"``, the root ``self._R`` of the stiffness.
+
+        The split works on the largest strain space available: with the thickness direction in plane strain
+        (4x4 stiffness or isotropic material), in-plane otherwise (plane stress, or a 3x3 stiffness)."""
+        full = None
+        if C is None:
+            if self.plane == "strain":
+                l, m = self.lam, self.mu
+                full = np.array([[l + 2 * m, l, l, 0], [l, l + 2 * m, l, 0], [l, l, l + 2 * m, 0], [0, 0, 0, m]], float)
+        else:
+            C = np.array(C, float)
+            if C.shape not in ((3, 3), (4, 4)) or not np.allclose(C, C.T) or np.linalg.eigvalsh(C)[0] <= 0:
+                raise ValueError("C must be a symmetric positive definite 3x3 or 4x4 matrix")
+            if C.shape == (4, 4):
+                full = C if self.plane == "strain" else None
+                k = [0, 1, 3]
+                self.C = C[np.ix_(k, k)] - (0.0 if self.plane == "strain" else np.outer(C[k, 2], C[2, k]) / C[2, 2])
+            else:
+                self.C = C
+        if self.split == "he":
+            K = self.C if full is None else full                      # engineering -> orthonormal (Kelvin) components
+            v = np.r_[np.ones(len(K) - 1), np.sqrt(2.0)]
+            w, Q = np.linalg.eigh(K * np.outer(v, v))
+            root = (Q * np.sqrt(w)) @ Q.T
+            self._R = (root / v)[:, [0, 1, len(K) - 1]]                 # root of C acting on (eps_xx, eps_yy, gamma_xy)
+
+    def _split_he(self, eps):
+        """He & Shao (2019): positive and negative parts of ``C^(1/2) : eps``, which are orthogonal, so that both
+        energies and stresses add up for any elastic symmetry."""
+        R, h = self._R, np.sqrt(0.5)
+        e = eps @ R.T
+        a, dd, ex = 0.5 * (e[:, 0] + e[:, 1]), 0.5 * (e[:, 0] - e[:, 1]), h * e[:, -1]
+        r = np.hypot(dd, ex)
+        phi = 0.5 * np.arctan2(ex, dd)
+        c, s = np.cos(phi), np.sin(phi)
+        e1, e2 = a + r, a - r
+        p1, p2 = np.maximum(e1, 0.0), np.maximum(e2, 0.0)
+        near = r < 1e-14 * (1e-300 + np.abs(a))
+        th = np.where(near, (a > 0).astype(float), (p1 - p2) / np.where(near, 1.0, 2 * r))
+        n = np.zeros((3, len(eps), len(R)))                            # orthonormal eigen-directions of the projection
+        n[0][:, [0, 1, -1]] = np.stack([c * c, s * s, 2 * h * c * s], 1)
+        n[1][:, [0, 1, -1]] = np.stack([s * s, c * c, -2 * h * c * s], 1)
+        n[2][:, [0, 1, -1]] = np.stack([-2 * h * c * s, 2 * h * c * s, c * c - s * s], 1)
+        ep = p1[:, None] * n[0] + p2[:, None] * n[1]
+        wt = np.stack([(e1 > 0).astype(float), (e2 > 0).astype(float), th])
+        nR = n @ R
+        Cp = np.einsum("kn,kni,knj->nij", wt, nR, nR)
+        if len(R) == 4:                                                # thickness direction is principal
+            z = np.maximum(e[:, 2], 0.0)
+            ep[:, 2] = z
+            Cp = Cp + (e[:, 2] > 0)[:, None, None] * np.outer(R[2], R[2])
+        return 0.5 * np.sum(ep ** 2, axis=1), ep @ R, Cp
 
     # ------------------------------------------------------------------
     def _precompute(self):
@@ -243,7 +316,7 @@ class PhaseFieldFE:
         w = self.detw.ravel()
         self._w3, self._w2 = np.repeat(w, 3), np.repeat(w, 2)
         self._NN = np.einsum("qi,qj->qij", self.Nq, self.Nq).reshape(ng, -1)
-        self._GG = np.einsum("eqki,eqkj->eqij", self.G, self.G, optimize=True)
+        self._GG = np.einsum("eqki,eqkj->eqij", self.G, self._flux(self.G.swapaxes(2, 3)).swapaxes(2, 3), optimize=True)
 
     def _Ke_u(self, C):
         """Element stiffness from Gauss-point moduli ``C (ne, ng, 3, 3)``."""
@@ -270,6 +343,9 @@ class PhaseFieldFE:
             z = np.zeros(n)
             return psi, z, sig, np.zeros_like(sig), np.broadcast_to(C, (n, 3, 3)), \
                 np.zeros((n, 3, 3))
+        if self.split == "he":
+            psip, sigp, Cp = self._split_he(eps)
+            return psip, np.maximum(psi - psip, 0.0), sigp, sig - sigp, Cp, C - Cp
         lam, mu = self.lam, self.mu
         tr = eps[:, 0] + eps[:, 1]
         m = np.array([1.0, 1.0, 0.0])
@@ -370,6 +446,10 @@ class PhaseFieldFE:
 
     def _gradd(self, d):
         return (self._opG @ d).reshape(self.ne, self.ng, 2)
+
+    def _flux(self, g):
+        """``A . g`` for vectors ``g`` in the last axis (``g`` itself without a structural tensor)."""
+        return g if self.A is None else g @ self.A
 
     def driving_force(self, eps):
         """Crack driving force per Gauss point. For the energy splits it is psi_plus; for
@@ -490,16 +570,17 @@ class PhaseFieldFE:
     def fracture_energy(self, d):
         dg = self._dgp(d)
         gd = self._gradd(d)
-        dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
+        dens = self._w(dg) / self.ell + self.ell * np.sum(gd * self._flux(gd), axis=2)
         return float(np.sum(self.Gq / self.cw * dens * self.detw))
 
     def crack_surface(self, d=None):
         """Crack length (2-D) from the crack density function,
-        ``int (w(d)/ell + ell |grad d|^2) / c_w dA`` (Kristensen et al. 2021, eq. 2.12)."""
+        ``int (w(d)/ell + ell |grad d|^2) / c_w dA`` (Kristensen et al. 2021, eq. 2.12).
+        With a structural tensor ``A`` each part counts ``sqrt(n.A.n)`` times its length."""
         d = self.d if d is None else d
         dg = self._dgp(d)
         gd = self._gradd(d)
-        dens = self._w(dg) / self.ell + self.ell * np.sum(gd ** 2, axis=2)
+        dens = self._w(dg) / self.ell + self.ell * np.sum(gd * self._flux(gd), axis=2)
         return float(np.sum(dens / self.cw * self.detw))
 
     def initialize_crack(self, p0, p1, tol=1e-9):
@@ -569,7 +650,7 @@ class PhaseFieldFE:
         with a backtracking line search on the energy."""
         N, G, w = self.Nq, self.G, self.detw
         Gc, l, cw = self.Gq, self.ell, self.cw
-        lapl = np.einsum("eqki,eqkj,eq->eij", G, G, 2 * Gc * l / cw * w)
+        lapl = np.einsum("eqij,eq->eij", self._GG, 2 * Gc * l / cw * w)
         d = np.clip(np.asarray(d0, float), lb, 1.0).copy()
         if fixed is not None and len(fixed):
             d[np.asarray(fixed)] = np.asarray(fixed_vals, float)
@@ -577,12 +658,12 @@ class PhaseFieldFE:
         def energy(dv):
             dg = self._dgp(dv)
             gd = self._gradd(dv)
-            e = self._g(dg) * Hgp + Gc / cw * (self._w(dg) / l + l * np.sum(gd ** 2, axis=2))
+            e = self._g(dg) * Hgp + Gc / cw * (self._w(dg) / l + l * np.sum(gd * self._flux(gd), axis=2))
             return float(np.sum(e * w))
 
         for it in range(maxit):
             dg = self._dgp(d)
-            gd = self._gradd(d)
+            gd = self._flux(self._gradd(d))
             coef = self._dg(dg) * Hgp + Gc / cw * self._dw(dg) / l
             Re = np.einsum("eq,qi,eq->ei", coef, N, w) + np.einsum("eqkn,eqk,eq->en", G, gd, 2 * Gc * l / cw * w)
             R = np.bincount(self.elems.ravel(), Re.ravel(), self.nn)
@@ -636,7 +717,7 @@ class PhaseFieldFE:
         coef = (dgp_.reshape(self.ne, self.ng) * psip2
                 + Gc / cw * self._dw(dg2) / l)
         Rd = self._opNT @ (coef * self.detw).ravel() \
-            + self._opGT @ ((gd * np.broadcast_to(2 * Gc * l / cw, self.detw.shape)[:, :, None]).ravel() * self._w2)
+            + self._opGT @ ((self._flux(gd) * np.broadcast_to(2 * Gc * l / cw, self.detw.shape)[:, :, None]).ravel() * self._w2)
         if not want_K:
             return Ru, Rd, None, None, None
         # K_dd
