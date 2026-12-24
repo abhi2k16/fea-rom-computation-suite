@@ -6,8 +6,9 @@
 | **LY556 epoxy and T700/LY556 ply ([second part](#ly556-epoxy-and-ply))** | ply stiffness and slow pull predicted; **creep at 50 °C and damping in cyclic shear are far off** |
 | E-862 and PR-520 epoxies, NASA ([third part](#e-862-and-pr-520-epoxies-nasa)) | damping in small vibrations predicted; relaxation half as large as measured; shear does not predict tension |
 | **All of them, one model ([fourth part](#one-model-for-all-stress-activated-relaxation))** | **four numbers per resin; most predictions within 1 to 15%; the ply loop is still 2 to 3.5 times too small** |
+| **Ply strength ([fifth part](#strength-of-the-ply-epoxy-or-bond))** | **shear strength predicted without fitting (48 against 52 MPa); strength across the fibres needs a weak bond; the shear loop is not explained by the bond either** |
 
-The first three parts test the general viscoelastic and viscoplastic models and show what epoxy needs in addition: relaxation that speeds up with stress and yielding that depends on pressure. The fourth part adds both.
+The first three parts test the general viscoelastic and viscoplastic models and show what epoxy needs in addition: relaxation that speeds up with stress and yielding that depends on pressure. The fourth part adds both. The fifth uses the result inside a ply.
 
 ## SR 1500 epoxy
 
@@ -150,3 +151,30 @@ coefficient 0.13 is the same for all resins and was derived from the ratio of sl
   LY556 would settle this.
 - **At small shear strains** the model is stiffer than the NASA shear tests, as expected from the measuring method (see above).
 - **Not tested:** unloading, compression, damage.
+
+## Strength of the ply: epoxy or bond?
+
+```
+python ply_strength.py            # about 3 minutes
+```
+
+![Strength and shear loop of a T700/LY556 ply](ply_strength.png)
+
+Unit cell with the epoxy of the previous part and a bond at the fibre surface that can open, slide and rub (`BondedCell`). A curve counts as broken at the first load drop of 2% or when the epoxy reaches its own strength of
+74.5 MPa, measured with the pressure-dependent stress of the epoxy model. This rule was fixed before the bond was fitted.
+
+| T700/LY556 | Across the fibres (pull along x / y) | Shear |
+|---|---|---|
+| Measured (Koch et al. 2019) | 36.2 +- 5.3 MPa | 52.2 +- 5.4 MPa |
+| Perfect bond, nothing fitted | 61 / 77 MPa, epoxy breaks | **48 MPa**, epoxy breaks |
+| Bond 33 MPa in opening and sliding, 2 J/m2 | 33 / 34 MPa, bond breaks | 29 MPa, bond breaks: too low |
+| Bond 33 MPa in opening, 99 MPa in sliding, 2 J/m2 | 43 / 37 MPa, bond breaks (fitted) | **49 MPa**, epoxy breaks |
+
+- **Shear strength follows from the epoxy** within the scatter of the tests, without any fitted ply number.
+- **Across the fibres the bond breaks first.** The fitted opening strength is about 33 MPa. It depends on the assumed toughness: with 5 J/m2 the same bond gives 44 / 51 MPa. Only the combination is determined, not both numbers.
+- **The bond must be stronger in sliding than in opening**, by a factor of about 2 or more. Otherwise the ply would break in shear far below the measured strength.
+- **The same resin in another ply supports this.** The datasheet of LY 556 / HY 917 (Ciba 1998) gives 77 to 85 MPa across the fibres for a T300 ply, in the range of the perfect bond. The bond of the T700 ply seems weaker, or its
+  specimens contained flaws.
+- **The wide shear loop is still not explained.** At the load of the loop (up to 37 MPa) a bond that is strong enough for the measured shear strength is almost intact, so friction has nothing to act on: loop area 0.83 against 2.37 MPa%. So
+  neither the epoxy nor the bond accounts for it. What remains: damage that builds up over many cycles, slip or edge effects in the specimen, or a delay in the strain measurement.
+- **Simplifications:** regular packing (the two pull directions show how much it matters), no stresses from cooling after cure, nominal fibre data, no real crack growth through the epoxy.

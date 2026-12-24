@@ -908,6 +908,7 @@ These modules are not covered in the detailed sections below. The [API reference
 | Creep and relaxation | `viscoelasticity.py` (`MaxwellMaterial`, `ViscoelasticStructure`, `ViscoelasticCell`, `fit_prony`), see the [User Guide](../USER_GUIDE.md#s-17f) |
 | Rate-dependent plasticity | `viscoplasticity.py` (`ViscoplasticMaterial`, `ViscoplasticStructure`, `ViscoplasticCell`), see the [User Guide](../USER_GUIDE.md#s-17g) and the [comparison with epoxy tests](examples/epoxy_validation/README.md) |
 | Epoxy and other glassy polymers | `glassy_polymer.py` (`GlassyPolymerMaterial`), see the [User Guide](../USER_GUIDE.md#s-17h) |
+| Fibres that come loose | `bonded_cell.py` (`Bond`, `BondedCell`), see the [User Guide](../USER_GUIDE.md#s-17i) |
 | Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
 | Differentiation and design | `autograd_tangent.py` (check tangents with PyTorch), `differentiable.py` (calibrate corrections of a model), `topopt.py` (topology optimisation) |
 

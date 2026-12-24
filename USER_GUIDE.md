@@ -1689,6 +1689,42 @@ for component, name in ((0, "tension"), (3, "shear")):
 
 Limits: small strain, isotropic, no softening after yield, no damage or failure, not tested in compression or unloading. The steps are first-order accurate, so check with smaller ones. Details: [validation](fea_engine/examples/epoxy_validation/README.md#one-model-for-all-stress-activated-relaxation).
 
+<a id="s-17i"></a>
+## 🔗 Fibres that come loose: strength of a ply
+
+`BondedCell` is a unit cell whose fibres are attached by a bond that can open, slide and rub.
+
+```python
+import numpy as np
+from fea_engine import Bond, BondedCell, GlassyPolymerMaterial, fibre_cell_mesh, orthotropic_solid
+
+epoxy = GlassyPolymerMaterial.from_decades(E=3741, nu=0.35, slope=-0.0177, g_inf=0.0, sigma_0=7.50)        # LY556, MPa and s
+fibre = 1e3 * orthotropic_solid(229, 18.4, 18.4, 16.6, 16.6, 7.02, .239, .239, .311, axis="z")
+mesh, phase = fibre_cell_mesh(0.61, "hexagonal", h=1.05, radius=3.5)                                     # lengths in um
+bond = Bond(N=33, S=99, G=2.0, K=1e5, friction=0.0, viscosity=0.5)        # strength in opening and sliding (MPa), toughness (J/m2)
+ply = BondedCell(mesh, [epoxy, fibre], phase, bond)
+for e in np.linspace(0, 0.008, 25)[1:]:                                   # pull along y at 1e-4 per s
+    ply.step(e / 1e-4 - ply.time, strain=[np.nan, e] + 4 * [np.nan], tol=1e-7)
+print(ply.stress[1].round(1), ply.damage.max().round(2))                  # 36.9 0.99  (stress in MPa, broken share of the worst point)
+```
+
+- **Units:** with lengths in um and stresses in MPa, toughness is in J/m2.
+- **`K`** is a stiffness against interpenetration and elastic opening. Keep it far above `E / element size`; `G` must be larger than `N**2 / (2 K)`.
+- **`viscosity`** (s) helps the solver when the bond snaps. Check that a smaller value gives the same strength.
+
+![Strength and shear loop of a T700/LY556 ply](fea_engine/examples/epoxy_validation/ply_strength.png)
+
+**What it shows for a T700/LY556 ply** (epoxy fitted to epoxy tests only):
+
+| | Perfect bond, nothing fitted | Bond weak in opening only (33 MPa, fitted) | Bond equally weak in sliding | Measured |
+|---|---|---|---|---|
+| Strength across the fibres (MPa) | 61 to 77 | **37 to 43** (fitted) | 33 to 34 | 36 +- 5 |
+| Strength in shear (MPa) | **48** | **49** | 29 | 52 +- 5 |
+
+The epoxy sets the shear strength, the bond sets the strength across the fibres. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [validation](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
+
+Limits: regular packing, no stresses from cooling after cure, no cracks inside the epoxy (the ply counts as broken when the epoxy reaches its strength), 2-D cross-section.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
