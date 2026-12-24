@@ -428,6 +428,9 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 <td align="center"><a href="examples/gallery/fea_11_phase_field_crack_path.py"><img src="examples/gallery/fea_11_phase_field_crack_path.png" width="330"></a><br><sub><b>Phase-field crack path</b>: straight in tension, turning in shear, no path prescribed (<code>fea_11</code>)</sub></td>
 <td align="center"><a href="examples/gallery/fea_12_delamination.py"><img src="examples/gallery/fea_12_delamination.png" width="330"></a><br><sub><b>Delamination</b>: MMB test on AS4/PEEK; why the sharp-interface model gets the load right (<code>fea_12</code>)</sub></td>
 </tr>
+<tr>
+<td align="center"><a href="examples/gallery/fea_13_homogenization.py"><img src="examples/gallery/fea_13_homogenization.png" width="330"></a><br><sub><b>Homogenization</b>: ply stiffness from fibre and epoxy, checked against published values (<code>fea_13</code>)</sub></td>
+</tr>
 </table>
 
 Click an image to open the script that produced it. `fea_08` also writes two animated GIFs; `fea_07` and `fea_08` need the optional `pyvista` package. Gallery figures are in `examples/gallery/` of each package.
@@ -883,7 +886,7 @@ The following modules extend the package beyond the linear and nonlinear solid/e
 | `phase_field_condensed.py` | `CondensedSolver` | Fast solver for that model: the elastic arms are eliminated once. |
 | `phase_field_specimens.py` | `DelaminationSpecimen`, `RCurve`, `beam_onset`, `dcb_toughness` | DCB, ENF and lever-loaded MMB specimens with orthotropic arms, and toughness that rises with crack growth. |
 
-The phase-field models are 2-D. Plane strain works with every energy split, plane stress with `split="none"` or `"stress"`. AT1, AT2 and PF-CZM run in the staggered, monolithic and explicit dynamic solvers; `split="stress"` and `GIIc_ratio` need the staggered (or, for `split="stress"`, the dynamic) one.
+The phase-field models are 2-D. Plane strain works with every energy split, plane stress with `split="none"`, `"he"` or `"stress"`. AT1, AT2 and PF-CZM run in the staggered, monolithic and explicit dynamic solvers; `split="stress"` and `GIIc_ratio` need the staggered (or, for `split="stress"`, the dynamic) one.
 
 <a id="further-modules"></a>
 
@@ -899,6 +902,7 @@ These modules are not covered in the detailed sections below. The [API reference
 | Linear solves | `linear_system.py` (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |
 | Nonlinear options and speed | `newton_options.py` (one options object for the Newton drivers), `vectorized_assembly.py`, `beam2d_reissner_vectorized.py` and `beam2d_reissner_vectorized_torch.py` (batched assembly) |
 | Shell elements | `elements/shells_director.py` (director-based shell), `elements/shells_marguerre.py` (shallow shell for moderate deflections) |
+| Composites and microstructures | `homogenization.py` (effective stiffness of 2-D and 3-D unit cells: `UnitCell`, `fibre_cell_mesh`, `laminate_stiffness`, bounds), see the [User Guide](../USER_GUIDE.md#s-17e) |
 | Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
 | Differentiation and design | `autograd_tangent.py` (check tangents with PyTorch), `differentiable.py` (calibrate corrections of a model), `topopt.py` (topology optimisation) |
 

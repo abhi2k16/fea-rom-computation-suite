@@ -1525,14 +1525,14 @@ C = orthotropic_stiffness(c["E1"], c["E2"], c["E3"], c["G12"], c["nu12"], c["nu1
 | Sheet with a square array of holes, 8 hole sizes, against published boundary-element values (Qin 2018) | within 0.0003; one published entry (hole radius 0.4) is off by 0.002 and disagrees with the finite-element value of the same table |
 | Hexagonal fibre packing | transversely isotropic, as it must be |
 
-**Against measured plies**, nominal fibre and epoxy data (not those of the test plates), hexagonal packing:
+**Against measured plies**, nominal fibre and epoxy data (not those of the test plates; mostly the [World-Wide Failure Exercise values listed by Autodesk](https://help.autodesk.com/cloudhelp/2019/ENU/ACMPAN/files/GUID-A2495083-07A8-44B4-9F19-F80E0BFC96F4.htm)), hexagonal packing:
 
 | Ply | E1 (GPa), predicted / measured | E2 | G12 | nu12 |
 |---|---|---|---|---|
 | HTS45/LY556, 59% fibres | 136 / 136 | 8.3 / 7.7 | 3.8 / 3.75 | 0.28 / 0.28 |
 | AS4/3501-6, 60% fibres | 137 / 126 | 9.7 / 11 | 4.6 / 6.6 | 0.28 / 0.28 |
 
-The first ply agrees well, the second does not in shear (-30%). The fibre properties across the fibre direction are hard to measure and are only typical values here, so do not expect better than
+The first ply was measured by Bru et al. (2016); the AS4/3501-6 values come from secondary sources that cite Soden et al. (1998), not from the paper itself. The first ply agrees well, the second does not in shear (-30%). The fibre properties across the fibre direction are hard to measure and are only typical values here, so do not expect better than
 about 10 to 30% for `E2` and `G12` without data for your own fibre and epoxy. Square packing gives 4 to 11% higher `E2` and `G12`.
 
 Limits: linear elastic, perfect bonding, rectangular cells; no random fibre arrangements, no strength or toughness of the ply.
