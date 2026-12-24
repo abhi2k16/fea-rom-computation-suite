@@ -199,7 +199,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("material", choices=["peek", "carbon"])
     a.add_argument("--quick", action="store_true", help="coarser mesh and fewer steps (carbon only)")
-    a.add_argument("--workers", type=int, default=4)
+    a.add_argument("--workers", type=int, default=2, help="carbon needs about 2 GB of memory per worker")
     o = a.parse_args()
     import matplotlib
     matplotlib.use("Agg")

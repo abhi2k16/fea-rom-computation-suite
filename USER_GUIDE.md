@@ -1365,7 +1365,7 @@ c, model, table = run_sharp_delamination("mmb", amps, L=50.0, h=1.5, a0=37.0, ra
 print(c["failed"], c["force"].max().round(3), c["amp"][c["force"].argmax()].round(2))
 print(np.c_[c["amp"], c["front"], c["G_ratio"]].round(3)[-3:])
 # failed, peak load / LEFM, amplitude at the peak:  False 0.96 1.04
-# amplitude, crack front (mm), toughness / G_int:   1.12 39.52 1.010 | 1.16 40.82 1.012 | 1.20 42.12 1.012   (about 5 minutes; 1 minute with ell_over_h=5)
+# amplitude, crack front (mm), toughness / G_int:   1.12 39.52 1.010 | 1.16 40.82 1.012 | 1.20 42.12 1.012   (about 3 minutes; much less with ell_over_h=5)
 ```
 
 | `ell = 0.33` mm | AT2 with band correction | Sharp interface (`sigma_c` = 100 MPa) |
@@ -1420,8 +1420,8 @@ The example `fea_engine/examples/delamination_validation/` compares the model wi
 |---|---|---|
 | AS4/PEEK, 5 tests | published values, linear softening and B-K law | errors in peak load -1% to -6%; mean 3.1% |
 | AS4/PEEK, 5 tests | the same with the default long-tail law (`p=1.5`) | errors -1% to -11%; mean 7.3% |
-| Carbon/epoxy fabric, 12 tests | constant onset toughness | peaks 15 to 34% low |
-| Carbon/epoxy fabric, 12 tests | mode I toughness rising with growth, fitted to the DCB only | DCB peak 9% low and right on average during growth; MMB peak still 28 to 31% low |
+| Carbon/epoxy fabric, 12 tests | constant onset toughness | peaks 16 to 35% low |
+| Carbon/epoxy fabric, 12 tests | mode I toughness rising with growth, fitted to the DCB only | DCB peak 12% low and right on average during growth; MMB peak still 30 to 32% low |
 
 ![Carbon/epoxy fabric: model against measured curves](fea_engine/examples/delamination_validation/carbon_epoxy_validation.png)
 

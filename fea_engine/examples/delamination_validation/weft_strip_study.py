@@ -4,7 +4,7 @@
 weft_strip_study.py -- do the weft threads explain the crack jumps in the carbon/epoxy fabric?
 
   python weft_strip_study.py            spacing test, fit and predictions with beam theory   (~2 min)
-  python weft_strip_study.py --fe       also the MMB with the phase-field model               (~4 min more)
+  python weft_strip_study.py --fe       also the MMB with the phase-field model               (~2 min more)
 
 Model: toughness ``lo``, with strips of toughness ``hi`` and width ``w`` that end every 10 mm of crack growth.  The 10 mm
 is the weft spacing in the fabric photograph (Bru et al., Fig. 1).  lo, hi and w are fitted to dcb1 and dcb2; dcb3, MMB

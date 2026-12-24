@@ -5,7 +5,7 @@ published data sets.
 
 ```
 python run_validation.py peek             # AS4/PEEK, about 15 minutes on 4 cores, no data files needed; finished cases are kept in cache/
-python run_validation.py carbon           # carbon/epoxy fabric, about 10 minutes
+python run_validation.py carbon           # carbon/epoxy fabric, 1 to 2 hours; can be interrupted, continues from cache/. Needs about 2 GB per worker
 python run_validation.py carbon --quick   # coarser mesh, about 3 minutes
 ```
 
@@ -53,23 +53,23 @@ The toughness of this material roughly doubles as the crack grows. A rising mode
 
 | Test | Measured peaks (N) | Constant onset toughness | Rising mode I | Rising mode I and II |
 |---|---|---|---|---|
-| DCB (3 specimens) | 34-36 | 28 (-20%) | 32 (-9%) | same as rising mode I |
-| ENF (5) | 374-465 | 352 (-15%) | same as constant | 422 (+2%) |
-| MMB (4) | 136-172 | 102 (-34%) | 106 (-31%) | 110 (-28%) |
+| DCB (3 specimens) | 34-36 | 28 (-22%) | 31 (-12%) | same as rising mode I |
+| ENF (5) | 374-465 | 349 (-16%) | same as constant | 418 (+1%) |
+| MMB (4) | 136-172 | 99 (-35%) | 104 (-32%) | 108 (-30%) |
 
-Measured load divided by model load at the same crack length: DCB 1.25 (constant) and 0.97 (rising); MMB 1.29, 1.16 and 1.11. Errors are relative to the mean measured peak.
+Measured load divided by model load at the same crack length: DCB 1.28 (constant) and 1.00 (rising); MMB 1.32, 1.18 and 1.13. Errors are relative to the mean measured peak.
 
 - The DCB is the fitted test, so its agreement shows consistency, not prediction.
 - The ENF peak agrees only under the assumption that mode II toughness rises like mode I. The data do not test that assumption: the real cracks jumped to the load point.
 - The MMB peaks remain far too low. The specimens kept loading with little crack growth and then failed in one jump. The model has a smooth toughness and no stick-slip mechanism.
 - The paper does not give the span and the MMB lever. 50 mm and 43.7 mm were inferred from the measured stiffness, loads and reported toughness.
-- These runs use the default law (`p = 1.5`) and 5 elements per `ell` (set in the script; the package default is now 12). With 12 elements the constant-toughness peaks are 1 to 2.5% lower, which does not change the conclusions.
+- These runs use the default law (`p = 1.5`) and 12 elements per `ell`. An earlier version used 5, which gave peaks 1 to 3% higher; the conclusions are the same.
 - The model is 5 to 25% stiffer than the tests. Test-rig compliance is a likely reason, but it was not reported.
 
 ### Do the weft threads explain the crack jumps? (tried, not adopted)
 
 ```
-python weft_strip_study.py                # about 1 minute; --fe adds one phase-field run (about 3 minutes)
+python weft_strip_study.py                # about 2 minutes; --fe adds one phase-field run (about 2 minutes)
 ```
 
 ![Weft strips](weft_strip_study.png)
@@ -88,8 +88,8 @@ A simple model followed: toughness 158 J/m2 with strips of 331 J/m2, 1.5 mm wide
 
 - The strips give the right peak and jump size in the DCB, but two of the four predicted dcb3 jumps are at the wrong opening and the other two did not occur as large drops.
 - The better MMB value needs strips that raise mode II too, which the ENF contradicts. With mode II left constant the MMB error is -24% and the ENF error -1%.
-- In the phase-field model the gain disappears: MMB peak 106 N (-31%), no better than the smooth curve. The cohesive zone is several millimetres long and averages over a 1.5 mm strip.
-- The position of the threads in the MMB specimens is not reported. Other positions give -15% to +6% in beam theory; choosing one afterwards would be fitting.
+- In the phase-field model the gain disappears: MMB peak 104 N (-32%), no better than the smooth curve. The cohesive zone is several millimetres long and averages over a 1.5 mm strip.
+- The position of the threads in the MMB specimens is not reported. Other positions give -14% to +6% in beam theory; choosing one afterwards would be fitting.
 
 So the threads are a plausible cause of the jumps, but this model is not a reliable prediction and is not part of the package.
 
