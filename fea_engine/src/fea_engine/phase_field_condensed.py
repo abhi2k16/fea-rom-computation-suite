@@ -95,7 +95,10 @@ class _UpdatedInverse:
     """Solves ``(S + P) x = b`` for a fixed dense ``S`` and a sparse symmetric ``P`` that changes in a few rows only.
 
     Keeps a dense inverse for one ``P`` and corrects it for the changed rows (Woodbury identity); the inverse is
-    renewed when too many rows have changed.  While a crack grows, only the rows near its tip change."""
+    renewed when too many rows have changed.  While a crack grows, only the rows near its tip change much; changes
+    below ``drop`` are left out of the inverse and recovered in :meth:`solve` by iterating on the exact residual."""
+
+    drop = 1e-5
 
     def __init__(self, S, limit=0.25):
         self.S, self.n, self.max_rows, self.P0 = S, len(S), max(20, int(limit * len(S))), None
@@ -104,13 +107,18 @@ class _UpdatedInverse:
         self.P = P = P.tocsr()
         if self.P0 is not None:
             D = (P - self.P0).tocoo()
-            big = np.abs(D.data) > 1e-11 * self.scale
+            big = np.abs(D.data) > self.drop * self.scale
             J = np.unique(np.r_[D.row[big], D.col[big]])
             if len(J) <= self.max_rows:
+                D.data[~big] = 0.0
                 self.J, M = J, D.tocsr()[J][:, J].toarray()
                 self.HJ = self.H[:, J]
                 self.W = np.linalg.solve(np.eye(len(J)) + M @ self.HJ[J], M)
                 return self
+        return self._renew()
+
+    def _renew(self):
+        P = self.P
         K = self.S.copy()
         Q = P.tocoo()
         K[Q.row, Q.col] += Q.data
@@ -124,8 +132,20 @@ class _UpdatedInverse:
         return y - self.HJ @ (self.W @ y[self.J])
 
     def solve(self, b):
-        x = self._apply(b)
-        return x + self._apply(b - self.S @ x - self.P @ x)              # one refinement step
+        for _ in range(2):
+            x, last = self._apply(b), np.inf
+            for _k in range(12):
+                dx = self._apply(b - self.S @ x - self.P @ x)
+                size = np.abs(dx).max()
+                if not size < 0.5 * last:                                # rounding level reached, or no convergence
+                    break
+                x, last = x + dx, size
+                if size <= 1e-11 * np.abs(x).max():
+                    return x
+            if last <= 1e-7 * np.abs(x).max():
+                return x
+            self._renew()
+        return x
 
     def sandwich(self, A, B):
         """``A (S + P)^-1 B`` for sparse ``A`` and ``B``."""
