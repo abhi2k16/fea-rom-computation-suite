@@ -6,7 +6,7 @@ published data sets.
 ```
 python run_validation.py peek             # AS4/PEEK, about 15 minutes on 4 cores, no data files needed; finished cases are kept in cache/
 python run_validation.py carbon           # carbon/epoxy fabric, 1 to 2 hours; can be interrupted, continues from cache/. Needs about 2 GB per worker
-python run_validation.py carbon --quick   # coarser mesh, about 3 minutes
+python run_validation.py carbon --quick   # coarser mesh, about 2 minutes; overwrites the figure and table
 ```
 
 `materials.py` holds the published inputs. The raw carbon/epoxy curves are not in the repository; `data/README.md` says where to get them.
