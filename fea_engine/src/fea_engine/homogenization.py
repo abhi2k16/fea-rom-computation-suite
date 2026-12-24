@@ -297,7 +297,7 @@ class UnitCell:
 
 # ---------------------------------------------------------------------------------------------- fibre meshes
 def _random_centres(n, fraction, radius, min_gap, seed):
-    """Periodic random placement of ``n`` discs of ``radius`` at area ``fraction`` in a square box."""
+    """Periodic random placement of ``n`` discs of ``radius`` at area ``fraction`` in a square box: ``(box, centres)``."""
     L = np.sqrt(n * np.pi * radius ** 2 / fraction)
     rng = np.random.default_rng(seed)
     nx = int(np.ceil(np.sqrt(n)))
@@ -305,45 +305,53 @@ def _random_centres(n, fraction, radius, min_gap, seed):
     pts = np.array([[(i + 0.5) / nx, (j + 0.5) / ny] for j in range(ny) for i in range(nx)])[:n] * L
     pts = (pts + rng.uniform(-0.15, 0.15, pts.shape) * radius) % L
     dmin = 2 * radius + min_gap
-    # push apart if initial rectangular grid has any overlap; shake now and then, because a dense grid can lock
-    for it in range(20000):
-        if it % 200 == 199:
-            pts = (pts + rng.uniform(-0.1, 0.1, pts.shape) * radius) % L
-        diff = pts[:, None, :] - pts[None, :, :]
-        diff -= L * np.round(diff / L)
-        dist = np.linalg.norm(diff, axis=2) + np.eye(n) * L
-        i, j = np.where(dist < dmin)
-        if not len(i):
-            break
-        u = diff[i, j] / np.maximum(dist[i, j], 1e-12)[:, None]
-        push = 0.55 * (dmin - dist[i, j])[:, None] * u
-        np.add.at(pts, i, push)
-        pts %= L
-    # Monte Carlo random-walk sweeps to randomize and create realistic close pairs
-    step = 0.4 * radius
-    for _ in range(400):
-        for k in range(n):
-            cand = (pts[k] + rng.uniform(-step, step, 2)) % L
-            # avoid grazing the cell boundary tangentially (prevents sliver triangles)
-            if any(abs(min(c, L - c) - radius) < 0.04 * radius for c in cand):
-                continue
-            diff = pts - cand
+
+    def separate(pts, sweeps, shake):
+        """Push overlapping discs apart; ``shake`` now and then frees a locked arrangement."""
+        for it in range(sweeps):
+            if shake and it % 200 == 199:
+                pts = (pts + rng.uniform(-0.1, 0.1, pts.shape) * radius) % L
+            diff = pts[:, None, :] - pts[None, :, :]
             diff -= L * np.round(diff / L)
-            diff[k] = L
-            if np.linalg.norm(diff, axis=1).min() >= dmin:
-                pts[k] = cand
-    diff = pts[:, None, :] - pts[None, :, :]
-    diff -= L * np.round(diff / L)
-    if (np.linalg.norm(diff, axis=2) + np.eye(n) * 2 * L).min() < dmin - 1e-9 * L:
-        raise RuntimeError("could not place the fibres without overlap; use a smaller fraction or min_gap, or another seed")
-    # a fibre that just grazes a side of the cell gives slivers that differ on opposite sides: shift the whole periodic
-    # pattern (the material stays the same) until the fibre outlines keep a distance from the sides
-    for axis in (0, 1):
-        marks = np.sort(np.r_[pts[:, axis] - radius, pts[:, axis] + radius] % L)
-        if np.minimum(marks, L - marks).min() < 0.1 * radius:
-            gaps = np.diff(np.r_[marks, marks[0] + L])
-            i = int(np.argmax(gaps))
-            pts[:, axis] = (pts[:, axis] - marks[i] - 0.5 * gaps[i]) % L
+            dist = np.linalg.norm(diff, axis=2) + np.eye(n) * 2 * L
+            i, j = np.where(dist < dmin * (1 - 1e-9))
+            if not len(i):
+                return pts, True
+            u = diff[i, j] / np.maximum(dist[i, j], 1e-12)[:, None]
+            np.add.at(pts, i, 0.55 * (dmin - dist[i, j])[:, None] * u)
+            pts %= L
+        return pts, False
+
+    def walk(pts, sweeps=400, step=0.4 * radius):
+        """Monte Carlo random walk without overlap: realistic close pairs."""
+        for _ in range(sweeps):
+            for k in range(n):
+                cand = (pts[k] + rng.uniform(-step, step, 2)) % L
+                if any(abs(min(c, L - c) - radius) < 0.04 * radius for c in cand):
+                    continue
+                diff = pts - cand
+                diff -= L * np.round(diff / L)
+                diff[k] = L
+                if np.linalg.norm(diff, axis=1).min() >= dmin:
+                    pts[k] = cand
+        return pts
+    pts = walk(separate(pts, 200, False)[0])
+    if not separate(pts.copy(), 1, False)[1]:
+        pts, ok = separate(pts, 20000, True)
+        if not ok:
+            raise RuntimeError("could not place the fibres without overlap; use a smaller fraction or min_gap, or another seed")
+        pts = walk(pts)
+
+    def clearance(shift):
+        """Smallest distance between a fibre outline and a side or a corner of the cell."""
+        q = (pts + shift) % L
+        d = np.minimum(q, L - q)
+        return min(np.abs(d - radius).min(), np.abs(np.hypot(*d.T) - radius).min())
+    # a fibre that just grazes a side gives slivers that differ on opposite sides: shift the periodic pattern as a whole,
+    # which leaves the material unchanged
+    if clearance(np.zeros(2)) < 0.1 * radius:
+        shifts = rng.uniform(0, L, (2000, 2))
+        pts = (pts + shifts[int(np.argmax([clearance(v) for v in shifts]))]) % L
     return np.full(2, L), pts
 
 
@@ -386,7 +394,7 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     for c in centres:
         v = c + R * np.c_[np.cos(t), np.sin(t)]
         if packing == "random":
-            pad = min(0.15 * h, 0.05 * radius)
+            pad = min(0.15 * h, 0.03 * radius)
             in_box = ((v > pad) & (v < L - pad)).all(axis=1)
         else:
             in_box = ((v > -eps) & (v < L + eps)).all(axis=1)
