@@ -7,7 +7,7 @@ A square with an edge crack is loaded by the mode I displacement field of a semi
 only the toughness depends on direction: ``Gc`` along the fibres and ``ratio * Gc`` across them (``fibre_tensor``).  The kink
 angle and the load at the kink are compared with ``kink_angle`` (largest G / Gc), which uses no phase field.
 
-  python fibre_kink.py [--n 120] [--workers 4]                                                    writes fibre_kink.png
+  python fibre_kink.py [--n 80] [--workers 4]                                                    (~10 min) writes fibre_kink.png
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -44,15 +44,18 @@ def run(job):
     edge = np.flatnonzero(np.abs(nodes).max(axis=1) > 0.5 - 1e-9)
     dofs, unit = np.r_[2 * edge, 2 * edge + 1], np.r_[u[edge, 0], u[edge, 1]]
     K0 = np.sqrt(GC * E / (1 - NU ** 2))
-    for k in np.arange(0.7, 2.6, 0.02):
-        info = m.step(dofs, k * K0 * unit, solver="staggered", tol_energy=1e-7, tol_d=1e-3, max_iter=1500)
+    onset = np.nan
+    for k in np.arange(0.8, 2.6, 0.03):
+        info = m.step(dofs, k * K0 * unit, solver="staggered", tol_energy=1e-6, tol_d=2e-3, max_iter=1500)
         if not info["converged"]:
             return angle, ratio, np.nan, np.nan, m.d, "no convergence"
-        far = (m.d > 0.95) & (r > 0)
-        if far.any() and r[far & (x > -ell)].max(initial=0.0) > 0.2:
+        grown = r[(m.d > 0.95) & (x > 0)].max(initial=0.0)
+        if np.isnan(onset) and grown > 2 * ell:                            # later loads are higher: K falls as the crack grows
+            onset = k
+        if grown > 0.16:
             break
     # crack line: damage-weighted centre of each ring around the tip
-    rings = np.arange(2.5 * ell, 0.2, ell / 2)
+    rings = np.arange(2.5 * ell, 0.16, ell / 2)
     pts = []
     for a in rings:
         q = (abs(r - a) < 0.6 * ell) & (m.d > 0.8) & (x > 0)
@@ -60,17 +63,17 @@ def run(job):
             pts.append((np.average(x[q], weights=m.d[q] ** 8), np.average(y[q], weights=m.d[q] ** 8)))
     pts = np.array(pts)
     slope = np.degrees(np.arctan2(pts[:, 0] @ pts[:, 1], pts[:, 0] @ pts[:, 0]))    # straight line through the tip
-    return angle, ratio, slope, k, m.d, pts
+    return angle, ratio, slope, onset, m.d, pts
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--n", type=int, default=120)
+    p.add_argument("--n", type=int, default=80)
     p.add_argument("--cells", type=float, default=3.0, help="elements per ell")
     p.add_argument("--workers", type=int, default=4)
     o = p.parse_args()
     with ProcessPoolExecutor(o.workers) as pool:
-        res = list(pool.map(run, [(a, q, o.n, o.cells) for a, q in CASES]))
+        res = list(pool.map(run, [(a, q, o.n, o.cells) for a, q in CASES], chunksize=1))
     base = res[0][3]
     for angle, ratio, slope, k, _d, _p in res:
         t, f = kink_angle(0.0, fibre_tensor(angle, ratio))
