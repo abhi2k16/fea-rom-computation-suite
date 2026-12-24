@@ -430,6 +430,7 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 </tr>
 <tr>
 <td align="center"><a href="examples/gallery/fea_13_homogenization.py"><img src="examples/gallery/fea_13_homogenization.png" width="330"></a><br><sub><b>Homogenization</b>: ply stiffness from fibre and epoxy, checked against published values (<code>fea_13</code>)</sub></td>
+<td align="center"><a href="examples/gallery/fea_14_viscoelastic_ply.py"><img src="examples/gallery/fea_14_viscoelastic_ply.png" width="330"></a><br><sub><b>Viscoelasticity</b>: creep of an epoxy bar and of a ply over 10 years (<code>fea_14</code>)</sub></td>
 </tr>
 </table>
 
@@ -903,6 +904,7 @@ These modules are not covered in the detailed sections below. The [API reference
 | Nonlinear options and speed | `newton_options.py` (one options object for the Newton drivers), `vectorized_assembly.py`, `beam2d_reissner_vectorized.py` and `beam2d_reissner_vectorized_torch.py` (batched assembly) |
 | Shell elements | `elements/shells_director.py` (director-based shell), `elements/shells_marguerre.py` (shallow shell for moderate deflections) |
 | Composites and microstructures | `homogenization.py` (effective stiffness of 2-D and 3-D unit cells: `UnitCell`, `fibre_cell_mesh`, `laminate_stiffness`, bounds), see the [User Guide](../USER_GUIDE.md#s-17e) |
+| Creep and relaxation | `viscoelasticity.py` (`MaxwellMaterial`, `ViscoelasticStructure`, `ViscoelasticCell`, `fit_prony`), see the [User Guide](../USER_GUIDE.md#s-17f) |
 | Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
 | Differentiation and design | `autograd_tangent.py` (check tangents with PyTorch), `differentiable.py` (calibrate corrections of a model), `topopt.py` (topology optimisation) |
 

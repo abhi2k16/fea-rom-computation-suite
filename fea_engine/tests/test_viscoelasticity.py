@@ -80,7 +80,7 @@ def carson(cell, s):
     C, e = cell.relaxation(t), np.exp(-s * t)[:, None, None]
     h = np.diff(t)[:, None, None]
     slope = (C[1:] - C[:-1]) / h
-    return C[0] * e[0] - 0 * e[0] + ((slope * (e[:-1] - e[1:])).sum(axis=0)) / s
+    return C[0] + (slope * (e[:-1] - e[1:])).sum(axis=0) / s
 
 
 @pytest.mark.parametrize("s", [0.02, 0.5])

@@ -8,7 +8,7 @@ Panel 2: ply under constant stress for 10 years, from a unit cell of elastic fib
          sudden strain, for loading along and across the fibres and in shear.
 Panel 3: stiffness across the fibres in the transformed domain, time stepping against the correspondence principle (elastic solves).
 The epoxy relaxation data are made up for illustration (shear modulus falls by 60% over seven decades of time); do not use them
-for design.  About 20 seconds.
+for design.  About 40 seconds.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import os
@@ -59,8 +59,8 @@ def ply(ax, ax2):
     for i, name, col in ((2, "along the fibres", "0.4"), (0, "across the fibres", "#2a788e"), (4, "shear along the fibres", "#d1495b")):
         ax.semilogx(t[1:] / DAY, S[1:, i, i] / S[0, i, i], color=col, label=name)
         print("ply, %s: sudden modulus %.2f GPa, strain after 10 years %.2f times the sudden strain" % (name, 1 / S[0, i, i], S[-1, i, i] / S[0, i, i]))
-    G = 1 / np.array([np.linalg.inv(EPOXY.carson(1 / v))[3, 3] for v in t[1:]])
-    ax.semilogx(t[1:] / DAY, G[0] / G, ":", color="k", label="epoxy alone, shear (approximate)")
+    J = ViscoelasticCell(rectangle_mesh(1, 1, 1, 1), EPOXY).creep(t)[:, 3, 3]
+    ax.semilogx(t[1:] / DAY, J[1:] / J[0], ":", color="k", label="epoxy alone, shear")
     ax.set(xlabel="time under load (days)", ylabel="strain / sudden strain", title="Carbon/epoxy ply, 59% fibres: creep")
     ax.legend()
     s = np.geomspace(1e-7, 1e-2, 11)                                               # transform of the time-stepped relaxation

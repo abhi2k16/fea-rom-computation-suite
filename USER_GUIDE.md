@@ -1537,6 +1537,58 @@ about 10 to 30% for `E2` and `G12` without data for your own fibre and epoxy. Sq
 
 Limits: linear elastic, perfect bonding, rectangular cells; no random fibre arrangements, no strength or toughness of the ply.
 
+<a id="s-17f"></a>
+## ⏳ Viscoelasticity: creep and relaxation
+
+Polymers such as epoxy keep deforming under constant load (creep) and lose stress at constant strain (relaxation). `fea_engine.viscoelasticity` models this with a generalised Maxwell material:
+the stiffness falls from its sudden-load value to a long-term value, with one or more time constants. Elastic and viscoelastic materials can be mixed.
+
+```python
+import numpy as np
+from fea_engine import MaxwellMaterial, ViscoelasticCell, ViscoelasticStructure, fibre_cell_mesh, orthotropic_solid
+from fea_engine.mesh import rectangle_mesh
+
+# shear modulus loses 25% with a time constant of 1 hour and 25% with 100 hours; units GPa, mm, kN, hours
+epoxy = MaxwellMaterial.isotropic(E=3.35, nu=0.35, prony=[(0.25, 0, 1.0), (0.25, 0, 100.0)])
+
+# a bar held at x = 0, 10 MPa on the other end
+mesh = rectangle_mesh(4, 1, 4, 1)
+x = mesh.nodes
+left, bottom, end = (np.flatnonzero(c) for c in (x[:, 0] < 1e-9, x[:, 1] < 1e-9, x[:, 0] > 4 - 1e-9))
+bar = ViscoelasticStructure(mesh, epoxy, fixed=np.r_[2 * left, 2 * bottom + 1], kind="plane stress")
+force = np.zeros(x.size)
+force[2 * end] = 0.01 / 2
+t = np.r_[0, np.geomspace(0.01, 1000, 60)]                    # starts with 0: sudden load
+u = bar.run(t, force=force)
+print(u[[0, -1], 2 * end[0]].round(5))                        # end displacement at once and after 1000 h: 0.01194, 0.02268 mm
+
+# creep of a ply with elastic carbon fibres
+carbon = orthotropic_solid(229, 18.4, 18.4, 16.6, 16.6, 7.02, .239, .239, .311, axis="z")
+mesh, phase = fibre_cell_mesh(0.59, "hexagonal", h=0.2)
+ply = ViscoelasticCell(mesh, [epoxy, carbon], phase)
+S = ply.creep(t)                                              # compliance (len(t), 6, 6); ply.relaxation(t): stiffness
+print((S[-1].diagonal() / S[0].diagonal()).round(2))          # growth of the strain for xx, yy, zz, xy, yz, zx: 1.39 1.39 1.00 1.53 1.79 1.79
+```
+
+- **Material data.** `MaxwellMaterial.isotropic(E, nu, prony)` takes `(g, k, tau)`: the fractions of the shear and bulk modulus lost with time constant `tau`. `fit_prony(t, modulus)` gets them from a measured relaxation curve. `MaxwellMaterial(C_inf, [(C_i, tau_i), ...])` accepts any 6x6 stiffness.
+- **Time steps.** A step of 0 applies a load suddenly. Steps can grow with time, for example `np.geomspace`. The method is stable for any step; the error falls four times when the step is halved.
+- **Loads.** `run(times, force=, displacement=)` accepts constants or functions of time. In a unit cell, `step(dt, strain=, stress=)` prescribes either quantity per component (`nan` in `strain` = stress-controlled).
+- **Temperature.** `material.shifted(a_T)` multiplies all times by a shift factor.
+- **Vibration.** `material.carson(1j * omega)` is the complex stiffness (storage and loss).
+
+![Creep of an epoxy bar and of a carbon/epoxy ply](fea_engine/examples/gallery/fea_14_viscoelastic_ply.png)
+
+| Check | Result |
+|---|---|
+| Creep and recovery of a bar, plane stress and 3-D, against the closed form | within 0.005% |
+| Relaxation at constant strain | exact for any step |
+| Work = stored + dissipated energy | yes, to the accuracy of the time step |
+| Layered material and fibre ply against the correspondence principle (elastic solves, no time stepping) | within 0.005% |
+
+The epoxy data in the example are made up for illustration. No comparison with measured creep has been made.
+
+Limits: small strain, linear (creep strain proportional to stress, so no yielding or damage), no inertia, no ageing. It is a separate solver and does not work through `FESystem` or the phase-field models.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly

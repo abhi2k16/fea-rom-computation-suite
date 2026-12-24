@@ -194,6 +194,7 @@ run time (the `fea` extra only installs it for the examples and tests).
 - **Fracture and delamination:** stress intensity factors and J-integral, cohesive elements and laws with adaptive insertion, phase-field models (AT1, AT2, PF-CZM; static, dynamic, adaptive), and a sharp-interface delamination model compared with DCB, ENF and MMB experiments. See [Fracture and delamination](#fracture).
 - **Mesh and loads:** structured mesh generators (lines, rectangles, boxes, with holes and notches), graded meshes, multi-block meshes, mesh file I/O (`meshio`), 3-D contour, deformed-shape, animation, slice and full-vs-reduced comparison plots (`pyvista`, optional), edge and face pressure loads by quadrature, adaptive refinement with error estimators.
 - **Homogenization:** effective stiffness of 2-D and 3-D unit cells, for example a ply from its fibres and epoxy (`UnitCell`, `fibre_cell_mesh`; [User Guide](USER_GUIDE.md#s-17e)).
+- **Viscoelasticity:** creep and relaxation of structures and of composite unit cells, generalised Maxwell material ([User Guide](USER_GUIDE.md#s-17f)).
 - **Performance and GPU:** opt-in batched nonlinear element kernels (Quad4/Hex8/Hex20/Tet10 total-Lagrangian), sparse Newton path, batched contact sets and hyper-reduction hooks (`fea_engine/docs/batched_nonlinear_kernels_plan.md`), vectorised assembly, sparse and iterative solvers (CG with Jacobi/SSOR preconditioning), batched multi-load solves, torch CPU/GPU solve backends, autograd tangents, topology optimisation.
 
 ### What `rom_engine` covers
@@ -488,6 +489,7 @@ All gallery examples of both packages, including the contact examples (`fea_03`,
 </tr>
 <tr>
 <td align="center"><a href="fea_engine/examples/gallery/fea_13_homogenization.py"><img src="fea_engine/examples/gallery/fea_13_homogenization.png" width="330"></a><br><sub><b>Homogenization</b>: ply stiffness from fibre and epoxy, checked against published values (<code>fea_13</code>)</sub></td>
+<td align="center"><a href="fea_engine/examples/gallery/fea_14_viscoelastic_ply.py"><img src="fea_engine/examples/gallery/fea_14_viscoelastic_ply.png" width="330"></a><br><sub><b>Viscoelasticity</b>: creep of an epoxy bar and of a ply over 10 years (<code>fea_14</code>)</sub></td>
 </tr>
 <tr>
 <td align="center"><a href="rom_engine/examples/gallery/rom_01_pod_basis.py"><img src="rom_engine/examples/gallery/rom_01_pod_basis.png" width="330"></a><br><sub><b>POD basis</b>: singular-value decay and reconstruction error</sub></td>
