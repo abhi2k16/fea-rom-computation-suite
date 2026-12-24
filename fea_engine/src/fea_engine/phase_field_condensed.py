@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.linalg import lu_factor, lu_solve
 from scipy.sparse.linalg import splu
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -92,6 +91,48 @@ def solve_elastic_contact(fe, dofs, values, tol=1e-10, max_iter=200):
     return U, np.asarray(K @ U).ravel() + (fc if contact is not None else 0.0)
 
 
+class _UpdatedInverse:
+    """Solves ``(S + P) x = b`` for a fixed dense ``S`` and a sparse symmetric ``P`` that changes in a few rows only.
+
+    Keeps a dense inverse for one ``P`` and corrects it for the changed rows (Woodbury identity); the inverse is
+    renewed when too many rows have changed.  While a crack grows, only the rows near its tip change."""
+
+    def __init__(self, S, limit=0.25):
+        self.S, self.n, self.max_rows, self.P0 = S, len(S), max(20, int(limit * len(S))), None
+
+    def set(self, P):
+        self.P = P = P.tocsr()
+        if self.P0 is not None:
+            D = (P - self.P0).tocoo()
+            big = np.abs(D.data) > 1e-11 * self.scale
+            J = np.unique(np.r_[D.row[big], D.col[big]])
+            if len(J) <= self.max_rows:
+                self.J, M = J, D.tocsr()[J][:, J].toarray()
+                self.HJ = self.H[:, J]
+                self.W = np.linalg.solve(np.eye(len(J)) + M @ self.HJ[J], M)
+                return self
+        K = self.S.copy()
+        Q = P.tocoo()
+        K[Q.row, Q.col] += Q.data
+        self.H, self.P0 = np.linalg.inv(K), P
+        self.scale = max(np.abs(P.data).max(initial=0.0), 1e-300)
+        self.J, self.HJ, self.W = np.zeros(0, int), self.H[:, :0], np.zeros((0, 0))
+        return self
+
+    def _apply(self, b):
+        y = self.H @ b
+        return y - self.HJ @ (self.W @ y[self.J])
+
+    def solve(self, b):
+        x = self._apply(b)
+        return x + self._apply(b - self.S @ x - self.P @ x)              # one refinement step
+
+    def sandwich(self, A, B):
+        """``A (S + P)^-1 B`` for sparse ``A`` and ``B``."""
+        AH, HB = A @ self.H, (B.T @ self.H.T).T
+        return (B.T @ AH.T).T - (A @ self.HJ) @ (self.W @ HB[self.J])
+
+
 class CondensedSolver:
     """``step(amp)`` for a ``SharpInterfaceFE`` model ``m``.
 
@@ -138,6 +179,7 @@ class CondensedSolver:
         if m._b is not None:
             self.b = m._b[self.R]
             self.S = self.S + m._kb * np.outer(self.b, self.b)
+        self._inv = _UpdatedInverse(self.S)
         k = 3 * len(m.iq)
         i, q = np.arange(k).reshape(-1, 3), np.arange(len(m.iq))
         self._ij = (np.repeat(i, 3, axis=1).ravel(), np.tile(i, (1, 3)).ravel()), i.ravel(), np.repeat(q, 3), k, len(q)
@@ -161,15 +203,12 @@ class CondensedSolver:
             Kc = Kc[self.R][:, self.R] if tangent else None
         return f, r, out, Kc
 
-    def _Kuu(self, out, Kc):
+    def _tangent(self, out, Kc):
+        """Displacement tangent at the current state, ready to solve with."""
         ij, _i, _q, k, _n = self._ij
         D = sp.csr_matrix(((out[4] * self.m.wq[:, None, None]).ravel(), ij), shape=(k, k))
         P = self.BR.T @ D @ self.BR
-        P = (P if Kc is None else P + Kc).tocoo()
-        P.sum_duplicates()
-        K = self.S.copy()
-        K[P.row, P.col] += P.data                                     # a few entries per row: much cheaper than a dense sum
-        return K
+        return self._inv.set(P if Kc is None else P + Kc)
 
     def _solve_u(self, u, ph, amp):
         """Displacement at fixed ``phi``: convex, Newton with a line search on the directional derivative."""
@@ -183,7 +222,7 @@ class CondensedSolver:
                 tol = 1e-9 * max(abs(self.gu @ u + amp * self.kdd) / max(np.abs(self.uD).max(), 1e-300), m._f_floor)
             if np.abs(f).max() <= tol:
                 break
-            du = np.linalg.solve(self._Kuu(out, Kc), -f)
+            du = self._tangent(out, Kc).solve(-f)
             s0, lo, hi, al = abs(f @ du), 0.0, 1.0, 1.0
             for _ls in range(15):
                 sl = self._eval(u + al * du, ph, amp, False)[0] @ du
@@ -218,14 +257,14 @@ class CondensedSolver:
             _ij, i, q, k, n = self._ij
             up = sp.csr_matrix(((out[5] * m.wq[:, None]).ravel(), (i, q)), shape=(k, n))
             pu = sp.csr_matrix(((out[6] * m.wq[:, None]).ravel(), (q, i)), shape=(n, k))
-            Kup, Kpu = (self.BR.T @ up @ self.NQ).toarray(), -(self.NQ.T @ pu @ self.BR).toarray()
+            Kup, Kpu = (self.BR.T @ up @ self.NQ).tocsr(), -(self.NQ.T @ pu @ self.BR).tocsr()
             Kpp = self.Sp - (self.NQ.T @ sp.diags(out[7] * m.wq) @ self.NQ).toarray() + np.diag(V)
-            F = lu_factor(self._Kuu(out, Kc))
-            X, y = lu_solve(F, Kup), lu_solve(F, -f)
+            F = self._tangent(out, Kc)
+            y = F.solve(-f)
             fr = ~act
             dp = np.zeros_like(ph)
-            dp[fr] = np.linalg.solve((Kpp - Kpu @ X)[np.ix_(fr, fr)], (-r - Kpu @ y)[fr])
-            du = y - X @ dp
+            dp[fr] = np.linalg.solve((Kpp - F.sandwich(Kpu, Kup))[np.ix_(fr, fr)], (-r - Kpu @ y)[fr])
+            du = y - F.solve(Kup @ dp)
             al, best = min(1.0, 0.3 / max(np.abs(dp).max(), 1e-12)), None
             for _ in range(8):
                 pn = np.clip(ph + al * dp, 0.0, 1.0)
