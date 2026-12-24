@@ -92,6 +92,67 @@ def solve_elastic_contact(fe, dofs, values, tol=1e-10, max_iter=200):
     return U, np.asarray(K @ U).ravel() + (fc if contact is not None else 0.0)
 
 
+class _TangentSolver:
+    """Solves ``(S + P) x = b`` for a fixed dense ``S`` and a sparse ``P`` that is zero in many rows.
+
+    Rows without ``P`` (interface still intact and elastic, faces not in contact) are eliminated once; the others
+    are factorised in every call.  Exact: the elimination is renewed when ``P`` reaches an eliminated row.  ``x`` is
+    the position of each row along the crack; rows within ``pad`` of an active one are kept as a reserve."""
+
+    def __init__(self, S, x, pad):
+        self.S, self.x, self.pad, self.on = S, x, pad, None
+
+    def set(self, P):
+        P = P.tocoo()
+        P.sum_duplicates()
+        nz = P.data != 0.0
+        rows = np.unique(np.r_[P.row[nz], P.col[nz]])
+        if self.on is None or not self.on[rows].all():
+            self._eliminate(rows)
+        K = self.SN.copy()
+        K[self.pos[P.row[nz]], self.pos[P.col[nz]]] += P.data[nz]
+        self.F = lu_factor(K, overwrite_a=True, check_finite=False) if len(K) else None
+        return self
+
+    def _eliminate(self, rows):
+        n, xs = len(self.x), np.unique(self.x[rows])
+        self.on = np.zeros(n, bool)
+        if len(xs):
+            k = np.searchsorted(xs, self.x)
+            near = np.minimum(abs(self.x - xs[np.maximum(k - 1, 0)]), abs(self.x - xs[np.minimum(k, len(xs) - 1)]))
+            self.on = near <= self.pad
+        if self.on.sum() > 0.85 * n:
+            self.on[:] = True
+        self.N, self.Z = np.flatnonzero(self.on), np.flatnonzero(~self.on)
+        self.pos = np.cumsum(self.on) - 1
+        self.SN = self.S[np.ix_(self.N, self.N)]
+        if len(self.Z):
+            self.FZ = lu_factor(self.S[np.ix_(self.Z, self.Z)], overwrite_a=True, check_finite=False)
+            SZN = self.S[np.ix_(self.Z, self.N)]
+            self.T = lu_solve(self.FZ, SZN, check_finite=False)
+            self.SN = self.SN - SZN.T @ self.T
+
+    def solve(self, b):
+        x = np.zeros(len(b))
+        if not len(self.Z):
+            return lu_solve(self.F, b, check_finite=False)
+        z = lu_solve(self.FZ, b[self.Z], check_finite=False)
+        if len(self.N):
+            x[self.N] = lu_solve(self.F, b[self.N] - self.S[np.ix_(self.N, self.Z)] @ z, check_finite=False)
+            z = z - self.T @ x[self.N]
+        x[self.Z] = z
+        return x
+
+    def coupling(self, A, B):
+        """``A (S + P)^-1 B`` for sparse ``A`` and ``B`` that vanish on the eliminated rows."""
+        out = np.zeros((A.shape[0], B.shape[1]))
+        A, B = A.tocsc()[:, self.N], B.tocsr()[self.N].tocsc()
+        c = np.flatnonzero(np.diff(B.indptr))
+        if len(c):
+            out[:, c] = A @ lu_solve(self.F, B[:, c].toarray(), check_finite=False)
+        return out
+
+
 class CondensedSolver:
     """``step(amp)`` for a ``SharpInterfaceFE`` model ``m``.
 
@@ -138,6 +199,7 @@ class CondensedSolver:
         if m._b is not None:
             self.b = m._b[self.R]
             self.S = self.S + m._kb * np.outer(self.b, self.b)
+        self._tan = _TangentSolver(self.S, m.nodes[self.R // 2, 0], 2.0 * m.ell)
         k = 3 * len(m.iq)
         i, q = np.arange(k).reshape(-1, 3), np.arange(len(m.iq))
         self._ij = (np.repeat(i, 3, axis=1).ravel(), np.tile(i, (1, 3)).ravel()), i.ravel(), np.repeat(q, 3), k, len(q)
@@ -161,15 +223,12 @@ class CondensedSolver:
             Kc = Kc[self.R][:, self.R] if tangent else None
         return f, r, out, Kc
 
-    def _Kuu(self, out, Kc):
+    def _tangent(self, out, Kc):
+        """Displacement tangent at the current state, ready to solve with."""
         ij, _i, _q, k, _n = self._ij
         D = sp.csr_matrix(((out[4] * self.m.wq[:, None, None]).ravel(), ij), shape=(k, k))
         P = self.BR.T @ D @ self.BR
-        P = (P if Kc is None else P + Kc).tocoo()
-        P.sum_duplicates()
-        K = self.S.copy()
-        K[P.row, P.col] += P.data                                     # a few entries per row: much cheaper than a dense sum
-        return K
+        return self._tan.set(P if Kc is None else P + Kc)
 
     def _solve_u(self, u, ph, amp):
         """Displacement at fixed ``phi``: convex, Newton with a line search on the directional derivative."""
@@ -183,7 +242,7 @@ class CondensedSolver:
                 tol = 1e-9 * max(abs(self.gu @ u + amp * self.kdd) / max(np.abs(self.uD).max(), 1e-300), m._f_floor)
             if np.abs(f).max() <= tol:
                 break
-            du = np.linalg.solve(self._Kuu(out, Kc), -f)
+            du = self._tangent(out, Kc).solve(-f)
             s0, lo, hi, al = abs(f @ du), 0.0, 1.0, 1.0
             for _ls in range(15):
                 sl = self._eval(u + al * du, ph, amp, False)[0] @ du
@@ -218,14 +277,17 @@ class CondensedSolver:
             _ij, i, q, k, n = self._ij
             up = sp.csr_matrix(((out[5] * m.wq[:, None]).ravel(), (i, q)), shape=(k, n))
             pu = sp.csr_matrix(((out[6] * m.wq[:, None]).ravel(), (q, i)), shape=(n, k))
-            Kup, Kpu = (self.BR.T @ up @ self.NQ).toarray(), -(self.NQ.T @ pu @ self.BR).toarray()
+            fr = ~act                                                       # nodes held at a bound do not move
+            free = sp.diags(fr.astype(float))
+            Kup, Kpu = (self.BR.T @ up @ self.NQ @ free).tocsr(), -(free @ self.NQ.T @ pu @ self.BR).tocsr()
+            Kup.eliminate_zeros()
+            Kpu.eliminate_zeros()
             Kpp = self.Sp - (self.NQ.T @ sp.diags(out[7] * m.wq) @ self.NQ).toarray() + np.diag(V)
-            F = lu_factor(self._Kuu(out, Kc))
-            X, y = lu_solve(F, Kup), lu_solve(F, -f)
-            fr = ~act
+            F = self._tangent(out, Kc)
+            y = F.solve(-f)
             dp = np.zeros_like(ph)
-            dp[fr] = np.linalg.solve((Kpp - Kpu @ X)[np.ix_(fr, fr)], (-r - Kpu @ y)[fr])
-            du = y - X @ dp
+            dp[fr] = np.linalg.solve((Kpp - F.coupling(Kpu, Kup))[np.ix_(fr, fr)], (-r - Kpu @ y)[fr])
+            du = y - F.solve(Kup @ dp)
             al, best = min(1.0, 0.3 / max(np.abs(dp).max(), 1e-12)), None
             for _ in range(8):
                 pn = np.clip(ph + al * dp, 0.0, 1.0)
