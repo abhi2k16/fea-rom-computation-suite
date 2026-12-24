@@ -78,3 +78,22 @@ def test_input_checks():
     for bad in ((0, 1, 1, 1e5), (50, 50, 0.001, 1e5)):
         with pytest.raises(ValueError):
             Bond(*bad)
+
+
+def test_random_fibre_cell_and_thermal_cooling():
+    mesh, phase = fibre_cell_mesh(0.55, "random", h=1.2, radius=3.5, n_fibres=6, seed=0)
+    c = BondedCell(mesh, [EPOXY, GLASS], phase, Bond(50, 100, 5, 1e5))
+    # Uniform isotropic thermal strain: zero stress everywhere, exact macroscopic strain
+    e_uni = -2e-3
+    c.step(1.0, stress=np.zeros(6), thermal=[e_uni, e_uni])
+    assert c.strain[:3] == pytest.approx([e_uni, e_uni, e_uni], abs=1e-7)
+    assert np.abs(c.stress).max() < 1e-6
+    assert np.abs(c.sig).max() < 1e-5
+    # Differential cooling (matrix shrinks more than fibre): zero macroscopic stress, residual matrix tension
+    c2 = BondedCell(mesh, [EPOXY, GLASS], phase, Bond(50, 100, 5, 1e5))
+    c2.step(1.0, stress=np.zeros(6), thermal=[-6e-3, -1e-3])
+    assert np.abs(c2.stress).max() < 1e-5
+    assert -6e-3 < c2.strain[0] < -1e-3
+    assert c2.element_stress()[phase == 0, 0].mean() > 1.0
+    assert c2.damage.max() == 0
+

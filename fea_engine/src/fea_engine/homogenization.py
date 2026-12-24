@@ -296,15 +296,54 @@ class UnitCell:
 
 
 # ---------------------------------------------------------------------------------------------- fibre meshes
-def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, quadratic=True):
+def _random_centres(n, fraction, radius, min_gap, seed):
+    """Periodic random placement of ``n`` discs of ``radius`` at area ``fraction`` in a square box."""
+    L = np.sqrt(n * np.pi * radius ** 2 / fraction)
+    rng = np.random.default_rng(seed)
+    nx = int(np.ceil(np.sqrt(n)))
+    ny = int(np.ceil(n / nx))
+    pts = np.array([[(i + 0.5) / nx, (j + 0.5) / ny] for j in range(ny) for i in range(nx)])[:n] * L
+    pts = (pts + rng.uniform(-0.15, 0.15, pts.shape) * radius) % L
+    dmin = 2 * radius + min_gap
+    # push apart if initial rectangular grid has any overlap
+    for _ in range(200):
+        diff = pts[:, None, :] - pts[None, :, :]
+        diff -= L * np.round(diff / L)
+        dist = np.linalg.norm(diff, axis=2) + np.eye(n) * L
+        i, j = np.where(dist < dmin)
+        if not len(i):
+            break
+        u = diff[i, j] / np.maximum(dist[i, j], 1e-12)[:, None]
+        push = 0.55 * (dmin - dist[i, j])[:, None] * u
+        np.add.at(pts, i, push)
+        pts %= L
+    # Monte Carlo random-walk sweeps to randomize and create realistic close pairs
+    step = 0.4 * radius
+    for _ in range(400):
+        for k in range(n):
+            cand = (pts[k] + rng.uniform(-step, step, 2)) % L
+            # avoid grazing the cell boundary tangentially (prevents sliver triangles)
+            if any(abs(min(c, L - c) - radius) < 0.04 * radius for c in cand):
+                continue
+            diff = pts - cand
+            diff -= L * np.round(diff / L)
+            diff[k] = L
+            if np.linalg.norm(diff, axis=1).min() >= dmin:
+                pts[k] = cand
+    return np.full(2, L), pts
+
+
+def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, quadratic=True,
+                    n_fibres=12, seed=0, min_gap=None):
     """Cross-section of a unidirectional composite: ``(mesh, phase)`` with phase 0 = matrix, 1 = fibre (along z).
 
-    ``packing``: ``"square"`` (one fibre per cell) or ``"hexagonal"`` (rectangular cell with two fibres).  ``h``: element size
-    (default ``radius / 8``, reduced to the gap between the fibres).  ``hole=True`` leaves the fibre out.  Straight-sided triangles whose fibre polygon has exactly the
-    requested area; Tri6 by default."""
-    top = {"square": np.pi / 4, "hexagonal": np.pi / (2 * np.sqrt(3))}
+    ``packing``: ``"square"`` (one fibre per cell), ``"hexagonal"`` (rectangular cell with two fibres), or ``"random"``
+    (square periodic cell with ``n_fibres`` randomly placed fibres, ``seed`` and ``min_gap``).  ``h``: element size
+    (default ``radius / 8``, reduced to the gap between the fibres for regular packings).  ``hole=True`` leaves the fibre out.
+    Straight-sided triangles whose fibre polygon has the requested area; Tri6 by default."""
+    top = {"square": np.pi / 4, "hexagonal": np.pi / (2 * np.sqrt(3)), "random": 0.72}
     if packing not in top:
-        raise ValueError("packing must be 'square' or 'hexagonal'")
+        raise ValueError("packing must be 'square', 'hexagonal' or 'random'")
     if not 0 < fraction < 0.95 * top[packing]:
         raise ValueError("fraction must be between 0 and %.3f for %s packing" % (0.95 * top[packing], packing))
     h = radius / 8 if h is None else float(h)
@@ -312,25 +351,55 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     if packing == "square":
         L = np.full(2, np.sqrt(area))
         centres = np.array([[0.5, 0.5]]) * L
-        gap = L[0] - 2 * radius
-    else:
+        h = min(h, L[0] - 2 * radius)                                          # finer where the fibres almost touch
+    elif packing == "hexagonal":
         a = np.sqrt(2 * area / np.sqrt(3))
         L = np.array([a, np.sqrt(3) * a])
         centres = np.array([[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) * L
-        gap = a - 2 * radius
-    h = min(h, gap)                                                            # finer where the fibres almost touch
-    m = 4 * max(3, int(np.ceil(np.pi * radius / (2 * h))))
+        h = min(h, a - 2 * radius)
+    else:
+        gap = 0.12 * radius if min_gap is None else float(min_gap)
+        L, base = _random_centres(int(n_fibres), fraction, radius, gap, seed)
+        imgs = [base + np.array([i * L[0], j * L[1]]) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+        all_c = np.vstack(imgs)
+        keep_c = ((all_c > -1.1 * radius - 1e-6 * L) & (all_c < L + 1.1 * radius + 1e-6 * L)).all(axis=1)
+        centres = all_c[keep_c]
+    m = 4 * max(8 if packing == "random" else 3, int(np.ceil(np.pi * radius / (2 * h))))
     R = radius * np.sqrt(2 * np.pi / (m * np.sin(2 * np.pi / m)))                  # polygon area = pi radius^2
     t = 2 * np.pi * np.arange(m) / m
-    ring = np.vstack([c + R * np.c_[np.cos(t), np.sin(t)] for c in centres])
     eps = 1e-9 * L.max()
-    ring = ring[((ring > -eps) & (ring < L + eps)).all(axis=1)]
+    rings = []
+    for c in centres:
+        v = c + R * np.c_[np.cos(t), np.sin(t)]
+        if packing == "random":
+            pad = 0.15 * h
+            in_box = ((v > pad) & (v < L - pad)).all(axis=1)
+        else:
+            in_box = ((v > -eps) & (v < L + eps)).all(axis=1)
+        if in_box.any():
+            rings.append(v[in_box])
+        if packing == "random":
+            v2 = np.roll(v, -1, axis=0)
+            for axis, bound in ((0, 0.0), (0, L[0]), (1, 0.0), (1, L[1])):
+                d0, d1 = v[:, axis] - bound, v2[:, axis] - bound
+                cross = (d0 * d1) < 0
+                if cross.any():
+                    s = -d0[cross] / (d1[cross] - d0[cross])
+                    p_int = v[cross] + s[:, None] * (v2[cross] - v[cross])
+                    p_int[:, axis] = bound
+                    other = 1 - axis
+                    ok_i = (p_int[:, other] >= -eps) & (p_int[:, other] <= L[other] + eps)
+                    if ok_i.any():
+                        rings.append(p_int[ok_i])
+    ring = np.vstack(rings)
 
     def side(length, cuts):                                                    # even spacing between fixed points
         c = np.unique(np.round(np.r_[0.0, cuts, length], 12))
         return np.unique(np.concatenate([np.linspace(p, q, max(1, int(np.ceil((q - p) / h))) + 1) for p, q in zip(c[:-1], c[1:])]))
-    sx = side(L[0], ring[np.abs(ring[:, 1]) < eps, 0])
-    sy = side(L[1], ring[np.abs(ring[:, 0]) < eps, 1])
+    on_y = (np.abs(ring[:, 1]) < eps) | (np.abs(ring[:, 1] - L[1]) < eps)
+    on_x = (np.abs(ring[:, 0]) < eps) | (np.abs(ring[:, 0] - L[0]) < eps)
+    sx = side(L[0], ring[on_y, 0])
+    sy = side(L[1], ring[on_x, 1])
     edge = np.vstack([np.c_[sx, 0 * sx], np.c_[sx, 0 * sx + L[1]], np.c_[0 * sy, sy], np.c_[0 * sy + L[0], sy]])
     dy = h * np.sqrt(3) / 2
     ny = max(1, int(round(L[1] / dy)))
@@ -347,7 +416,8 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     ok = np.abs(A) > 1e-6 * h * h
     tri, A = tri[ok], np.abs(A[ok])
     fibre = np.linalg.norm(p[tri].mean(axis=1)[:, None] - centres[None], axis=2).min(axis=1) < R * np.cos(np.pi / m)
-    if abs(A[fibre].sum() / L.prod() - fraction) > 1e-6 or abs(A.sum() - L.prod()) > 1e-6 * L.prod():
+    tol_f = 1e-2 if packing == "random" else 1e-6
+    if abs(A[fibre].sum() / L.prod() - fraction) > tol_f or abs(A.sum() - L.prod()) > 1e-6 * L.prod():
         raise RuntimeError("the triangles do not follow the fibre outline; try a smaller h")
     phase = fibre.astype(int)
     if hole:

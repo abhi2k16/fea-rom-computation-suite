@@ -355,34 +355,50 @@ class ViscoplasticCell(_Model):
         self.one = sp.csc_matrix(np.tile(np.eye(6), (len(self.w), 1)))
         self.volume, self._tangent = c.volume, self.elastic
         self.fluctuation, self.strain, self.stress = np.zeros(self.BT.shape[1]), np.zeros(6), np.zeros(6)
+        self._thermal = np.zeros((len(self.w), 6))
 
     @staticmethod
     def _periodic_masters(cell):
         return cell._masters()
 
-    def step(self, dt, strain=None, stress=None, tol=1e-9, max_iter=25, cutbacks=8):
+    def _expand_thermal(self, thermal):
+        if thermal is None:
+            return self._thermal
+        if isinstance(thermal, np.ndarray) and thermal.shape == (len(self.w), 6):
+            return thermal
+        if len(thermal) != len(self.at):
+            raise ValueError("thermal must have one entry per phase (scalar or 6-vector), or shape (n_gp, 6)")
+        out = np.zeros((len(self.w), 6))
+        for i, v in zip(self.at, thermal):
+            out[i] = [v, v, v, 0.0, 0.0, 0.0] if np.ndim(v) == 0 else np.asarray(v, float)
+        return out
+
+    def step(self, dt, strain=None, stress=None, thermal=None, tol=1e-9, max_iter=25, cutbacks=8):
         """Advance by ``dt``.  Per component give the macroscopic ``strain`` or, where ``strain`` is ``nan``, the ``stress`` (0 by
-        default).  Returns ``(strain, stress)``."""
+        default).  ``thermal``: per-phase thermal strain (scalar or 6-vector per phase); kept constant if omitted.
+        Returns ``(strain, stress)``."""
         if dt < 0:
             raise ValueError("the time step must not be negative")
         E1 = np.full(6, np.nan) if strain is None else np.array(strain, float)
         k = np.isnan(E1)
         S1 = np.zeros(6) if stress is None else np.asarray(stress, float)
+        th0, th1 = self._thermal.copy(), self._expand_thermal(thermal)
         E0, S0, done, part, cuts = self.strain, self.stress, 0.0, 1.0, 0
         G = sp.hstack([self.BT, self.one[:, np.flatnonzero(k)]], format="csr")
         nw = self.BT.shape[1]
         while done < 1 - 1e-12:
             a = min(1.0, done + part)
             E = np.where(k, 0.0, E0 + a * (np.where(k, 0.0, E1) - E0))
+            th = th0 + a * (th1 - th0)
             f = np.r_[np.zeros(nw), self.volume * (S0 + a * (S1 - S0))[k]]
-            x = self._advance((a - done) * dt, G, np.broadcast_to(E, self.sig.shape), f, np.r_[self.fluctuation, self.strain[k]], tol, max_iter)
+            x = self._advance((a - done) * dt, G, np.broadcast_to(E, self.sig.shape) - th, f, np.r_[self.fluctuation, self.strain[k]], tol, max_iter)
             if x is None:
                 part, cuts = 0.5 * part, cuts + 1
                 if cuts > cutbacks:
                     raise RuntimeError("no solution with strains below %g after time %g" % (self.max_strain, self.time))
                 continue
             E[k] = x[nw:]
-            self.fluctuation, self.strain = x[:nw], E
+            self.fluctuation, self.strain, self._thermal = x[:nw], E, th
             self.stress = self.w @ self.sig / self.volume
             self.time, done = self.time + (a - done) * dt, a
         return self.strain, self.stress
