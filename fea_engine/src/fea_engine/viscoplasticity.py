@@ -165,6 +165,7 @@ class ViscoplasticMaterial:
 class _Model:
     """Newton solver for ``strain = G q + given``; the subclasses define ``G``, the given strain and the forces."""
 
+    _bond_terms = None                                                        # extra forces, see bonded_cell.py
     max_strain = 0.5                                                           # larger strains are refused: the theory is for small ones
 
     def _materials(self, mesh, materials, phase, kind, quad_order):
@@ -233,19 +234,29 @@ class _Model:
         for start in (self._tangent, self.elastic):                                # predictor: last tangent, then elastic
             de = (given + (G @ q).reshape(-1, self.nc)) - old
             r = f - G.T @ ((s_old + np.einsum("nij,nj->ni", start, de)) * self.w[:, None]).ravel()
+            K = self._matrix(G, start)
+            if self._bond_terms is not None:
+                fb, Kb, _, _ = self._bond_terms(q, dt)
+                r, K = r - fb, K + Kb
             try:
-                x = q + splu(self._matrix(G, start)).solve(r)
+                x = q + splu(K).solve(r)
                 last = None
                 for it in range(max_iter):
                     s, sig, T, full, new = self._points(given + (G @ x).reshape(-1, self.nc), dt)
                     r = f - G.T @ (s * self.w[:, None]).ravel()
                     size, ref = np.linalg.norm(r), np.linalg.norm(absG @ np.abs(s * self.w[:, None]).ravel()) + np.linalg.norm(f)
+                    if self._bond_terms is not None:
+                        fb, Kb, a, trial = self._bond_terms(x, dt)
+                        r = r - fb
+                        size, ref = np.linalg.norm(r), ref + np.linalg.norm(a)
                     if not np.isfinite(size):
                         break
                     if size <= tol * max(ref, floor):
                         if np.abs(full).max() > self.max_strain:              # collapse, found as a far-away equilibrium
                             break
                         self.eps, self.sig, self.state, self._tangent, self.iterations = full, sig, new, T, it
+                        if self._bond_terms is not None:
+                            self._accept_bond(trial)
                         for i, t in zip(self.at, new):
                             if t is not None:
                                 self.p[i] = t[1]
@@ -255,7 +266,7 @@ class _Model:
                         x = last[1] + a * last[3]
                         last = (last[0], last[1], a, last[3])
                         continue
-                    d = splu(self._matrix(G, T)).solve(r)
+                    d = splu(self._matrix(G, T) + Kb if self._bond_terms is not None else self._matrix(G, T)).solve(r)
                     last = (size, x, 1.0, d)
                     x = x + d
             except (RuntimeError, FloatingPointError, np.linalg.LinAlgError):
@@ -336,13 +347,18 @@ class ViscoplasticCell(_Model):
 
     def __init__(self, mesh, phases, phase=None, quad_order=None):
         c = self._materials(mesh, phases, phase, "full", quad_order)
-        m = c._masters()
+        m = self._periodic_masters(c)
         free = m == np.arange(len(m))
         T = sp.csr_matrix((np.ones(len(m)), (np.arange(len(m)), (np.cumsum(free) - 1)[m])), shape=(len(m), int(free.sum())))
-        self.BT = (c.B @ sp.kron(T, sp.identity(3), format="csc")[:, 3:]).tocsr()
+        self._T = sp.kron(T, sp.identity(3), format="csc")[:, 3:]
+        self.BT = (c.B @ self._T).tocsr()
         self.one = sp.csc_matrix(np.tile(np.eye(6), (len(self.w), 1)))
         self.volume, self._tangent = c.volume, self.elastic
         self.fluctuation, self.strain, self.stress = np.zeros(self.BT.shape[1]), np.zeros(6), np.zeros(6)
+
+    @staticmethod
+    def _periodic_masters(cell):
+        return cell._masters()
 
     def step(self, dt, strain=None, stress=None, tol=1e-9, max_iter=25, cutbacks=8):
         """Advance by ``dt``.  Per component give the macroscopic ``strain`` or, where ``strain`` is ``nan``, the ``stress`` (0 by
