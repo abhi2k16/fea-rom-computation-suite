@@ -97,3 +97,29 @@ def test_random_fibre_cell_and_thermal_cooling():
     assert c2.element_stress()[phase == 0, 0].mean() > 1.0
     assert c2.damage.max() == 0
 
+
+@pytest.mark.parametrize("n,fraction", [(4, 0.5), (8, 0.61), (12, 0.61), (20, 0.4)])
+def test_random_cells_are_periodic_and_keep_the_gap(n, fraction):
+    from fea_engine.homogenization import _random_centres
+    for seed in range(8):
+        box, c = _random_centres(n, fraction, 3.5, 0.42, seed)
+        d = c[:, None] - c
+        d -= box * np.round(d / box)
+        assert (np.linalg.norm(d, axis=2) + 99 * np.eye(n)).min() > 7.42 - 1e-6
+        mesh, phase = fibre_cell_mesh(fraction, "random", h=1.4, radius=3.5, n_fibres=n, seed=seed)
+        cell = BondedCell(mesh, [EPOXY, GLASS], phase, Bond(50, 100, 5, 1e5))               # fails if opposite sides do not match
+        assert UnitCell(mesh, [EPOXY, GLASS], phase).fractions[1] == pytest.approx(fraction, abs=2e-3)
+        assert cell.bond_weight.sum() == pytest.approx(n * 7 * np.pi, rel=0.01)              # whole fibre outlines are bonded
+
+
+def test_thermal_strain_of_a_bonded_layer_stack_matches_the_closed_form():
+    """Two phases, no Poisson effect: stress along the fibres from equal strain and zero total force."""
+    mesh, phase = fibre_cell_mesh(0.5, "hexagonal", h=1.2, radius=3.5)
+    c = ViscoplasticCell(mesh, [Material(3000.0, 0.0), Material(80e3, 0.0)], phase)
+    c.step(1.0, thermal=[np.array([0, 0, -6e-3, 0, 0, 0]), np.array([0, 0, 1e-4, 0, 0, 0])])
+    e = 0.5 * (3000 * -6e-3 + 80e3 * 1e-4) / (0.5 * 83e3)
+    assert c.strain[2] == pytest.approx(e, rel=1e-6)
+    assert np.allclose(c.element_stress()[phase == 0, 2], 3000 * (e + 6e-3), rtol=1e-6)
+    before = c.strain.copy()
+    c.step(1.0)                                                                # thermal strain is kept if not given again
+    assert np.allclose(c.strain, before)
