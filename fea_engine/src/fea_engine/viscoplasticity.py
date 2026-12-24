@@ -168,10 +168,10 @@ class _Model:
     max_strain = 0.5                                                           # larger strains are refused: the theory is for small ones
 
     def _materials(self, mesh, materials, phase, kind, quad_order):
-        if isinstance(materials, ViscoplasticMaterial) or hasattr(materials, "nu") or getattr(materials, "ndim", 0) == 2:
+        if hasattr(materials, "nu") or getattr(materials, "ndim", 0) == 2:
             materials = [materials]
-        self.materials = [m if isinstance(m, ViscoplasticMaterial) else _stiffness(m) for m in materials]
-        C0 = [m.C if isinstance(m, ViscoplasticMaterial) else m for m in self.materials]
+        self.materials = [m if hasattr(m, "update") else _stiffness(m) for m in materials]
+        C0 = [m.C if hasattr(m, "update") else m for m in self.materials]
         c = UnitCell(mesh, C0, phase, kind, quad_order)
         self.nodes, self.elements, self.shape = c.nodes, c.elements, c.w.shape
         of = np.repeat(c.phase, c.w.shape[1])
@@ -179,7 +179,7 @@ class _Model:
         self.w, self.ps, self.nc, n = c.w.ravel(), kind == "plane stress", c.nc, len(of)
         self.eps, self.sig, self.time = np.zeros((n, 6)), np.zeros((n, 6)), 0.0
         self.p = np.zeros(n)
-        self.state = [m.virgin(len(i)) if isinstance(m, ViscoplasticMaterial) else None for m, i in zip(self.materials, self.at)]
+        self.state = [m.virgin(len(i)) if hasattr(m, "update") else None for m, i in zip(self.materials, self.at)]
         self.elastic = np.array([self._condense(C)[0] if self.ps else C for C in C0])[of]
         return c
 
@@ -275,7 +275,7 @@ class _Model:
 
 class ViscoplasticStructure(_Model):
     """Quasi-static structure.  ``mesh, phase, kind, thickness, fixed`` as in ``ViscoelasticStructure``; ``materials``: list of
-    ``ViscoplasticMaterial``, ``Material`` or 6x6 stiffness.
+    ``ViscoplasticMaterial``, ``GlassyPolymerMaterial``, ``Material`` or 6x6 stiffness.
 
     Plastic flow keeps the volume, so linear elements lock in plane strain and 3-D: use Quad8 or Hex20 with ``quad_order=2``.
     After each step: ``u``, ``reaction``, ``time`` and at the Gauss points ``sig``, ``p`` (accumulated plastic strain)."""
