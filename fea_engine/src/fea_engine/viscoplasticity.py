@@ -177,6 +177,8 @@ class _Model:
         self.nodes, self.elements, self.shape = c.nodes, c.elements, c.w.shape
         of = np.repeat(c.phase, c.w.shape[1])
         self.at = [np.flatnonzero(of == k) for k in range(len(C0))]
+        size = np.repeat(c.w.sum(axis=1) ** (1 / self.nodes.shape[1]), c.w.shape[1])          # element size, for materials that crack
+        self.materials = [m.sized(size[i]) if hasattr(m, "sized") else m for m, i in zip(self.materials, self.at)]
         self.w, self.ps, self.nc, n = c.w.ravel(), kind == "plane stress", c.nc, len(of)
         self.eps, self.sig, self.time = np.zeros((n, 6)), np.zeros((n, 6)), 0.0
         self.p = np.zeros(n)
