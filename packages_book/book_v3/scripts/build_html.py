@@ -268,7 +268,10 @@ def compile_tikz(name: str) -> Path | None:
         return png if png.exists() else None
     built = tex_path.with_suffix(".pdf")
     if built.exists():
-        shutil.copy2(built, pdf)
+        if built.resolve() != pdf.resolve():
+            shutil.copy2(built, pdf)
+        else:
+            pdf = built
         if pdf_to_png(pdf, png, zoom=2.5, crop=True):
             return png
     return None
