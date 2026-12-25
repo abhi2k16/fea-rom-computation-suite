@@ -175,6 +175,42 @@ def test_bricks_with_incompatible_modes_bend_correctly_and_pass_the_patch_test()
     assert abs(f_int[once]).max() < 1e-10 * abs(f_int).max() and len(once) >= 6
 
 
+def test_circular_delamination_grows_at_the_closed_form_load():
+    """Quarter of a clamped plate: P = pi sqrt(32 D G / 3) whatever the radius (examples/delamination_3d, finer there: 3% low)."""
+    t, G, Em = 3.0, 0.8, 70e3
+    m = box_mesh(24.0, 24.0, t, 16, 16, 2)
+    x, el, minus, plus = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 2] > t / 2)
+    f = DelaminationFE3D(x, el, minus, plus, CohesiveLaw3D(1e5, 50, 50, G, G, viscosity=0.001), Em, NU,
+                         cracked=np.hypot(*x[minus].mean(axis=1)[:, :2].T) < 9)
+    edge = np.flatnonzero((x[:, :2] > 24 - 1e-9).any(axis=1))
+    sx, sy = (np.setdiff1d(np.flatnonzero(x[:, k] < 1e-9), edge) for k in (0, 1))
+    push = np.flatnonzero((x[:, 2] > t - 1e-9) & (np.hypot(x[:, 0], x[:, 1]) < 1e-9))
+    pd = np.r_[(3 * edge[:, None] + np.arange(3)).ravel(), 3 * sx, 3 * sy + 1, 3 * push + 2]
+    P, A = [], []
+    for w in np.linspace(0.1, 0.9, 9):
+        f.step(pd, np.r_[np.zeros(len(pd) - 1), -w])
+        P.append(-4 * f.reaction[3 * push + 2].sum())
+        A.append(f.cracked_area())
+    assert max(P) == pytest.approx(np.pi * np.sqrt(8 * Em * t ** 3 * G / (9 * (1 - NU ** 2))), rel=0.10) and A[-1] > 1.5 * A[0]
+
+
+def test_a_front_that_breaks_at_once_is_passed_as_a_jump():
+    """Coarse strip, so that a whole row of elements breaks together; the load stays near beam theory."""
+    m = box_mesh(40.0, 1.0, 3.0, 40, 1, 2)
+    x, el, minus, plus = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 2] > 1.5)
+    law = CohesiveLaw3D(1e5, 60, 60, 0.28, 0.28, eta=1.0)
+    f = DelaminationFE3D(x, el, minus, plus, law, 70e3, 0.0, cracked=x[minus].mean(axis=1)[:, 0] < 20)
+    end = np.flatnonzero(x[:, 0] > 40 - 1e-9)
+    lo, up = (np.unique(s[x[s][:, :, 0] < 1e-9]) for s in (minus, plus))
+    pd, last = np.r_[(3 * end[:, None] + np.arange(3)).ravel(), 3 * lo + 2, 3 * up + 2], f.dissipated()
+    for v in np.linspace(0.2, 3.0, 15):
+        f.step(pd, np.r_[np.zeros(3 * len(end)), np.full(len(lo), -v / 2), np.full(len(up), v / 2)])
+        assert f.dissipated() >= last - 1e-9
+        last = f.dissipated()
+    a = (3 * 70e3 * 1.5 ** 3 * v ** 2 / (16 * 0.28)) ** 0.25
+    assert f.jumped >= 1 and f.law is law and f.reaction[3 * up + 2].sum() == pytest.approx(v * 70e3 * 1.5 ** 3 / (8 * a ** 3), rel=0.15)
+
+
 def test_plies_of_different_direction():
     x, el, minus, plus = block()
     C = np.stack([np.diag([3.0, 2, 1, 1, 1, 1]) * 1e4, np.diag([1.0, 2, 3, 1, 1, 1]) * 1e4])

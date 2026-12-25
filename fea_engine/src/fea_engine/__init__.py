@@ -169,6 +169,7 @@ from .viscoelasticity import MaxwellMaterial, ViscoelasticCell, ViscoelasticStru
 from .viscoplasticity import ViscoplasticCell, ViscoplasticMaterial, ViscoplasticStructure
 from .bonded_cell import Bond, BondedCell
 from .cracking import CrackingMaterial
+from .cohesive_3d import CohesiveLaw3D, DelaminationFE3D, split_interface
 from .glassy_polymer import GlassyPolymerMaterial
 from .phase_field_anisotropic import (orthotropic_stiffness, fibre_tensor, surface_energy as phase_field_surface_energy,
                                       kink_angle as phase_field_kink_angle)
@@ -209,7 +210,7 @@ __all__ = [
     "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",
     "phase_field_lumped_mass", "phase_field_stable_dt", "phase_field_solve_dynamic_explicit", "kalthoff_winkler",
     "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination", "phase_field_run_sharp_delamination", "DelaminationSpecimen", "RCurve",
-    "Bond", "BondedCell", "CrackingMaterial", "GlassyPolymerMaterial", "ViscoplasticCell", "ViscoplasticMaterial", "ViscoplasticStructure",
+    "Bond", "BondedCell", "CrackingMaterial", "CohesiveLaw3D", "DelaminationFE3D", "split_interface", "GlassyPolymerMaterial", "ViscoplasticCell", "ViscoplasticMaterial", "ViscoplasticStructure",
     "MaxwellMaterial", "ViscoelasticCell", "ViscoelasticStructure", "fit_prony",
     "UnitCell", "engineering_constants", "fibre_cell_mesh", "hashin_shtrikman", "laminate_stiffness", "orthotropic_solid", "voigt_reuss",
     "orthotropic_stiffness", "fibre_tensor", "phase_field_surface_energy", "phase_field_kink_angle",

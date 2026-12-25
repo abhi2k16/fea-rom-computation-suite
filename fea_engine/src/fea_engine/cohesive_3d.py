@@ -24,6 +24,8 @@ References (methods in this module are adopted from)
 """
 from __future__ import annotations
 
+from copy import copy
+
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import LinearOperator, minres
@@ -70,7 +72,8 @@ def split_interface(nodes, elements, above, region=None):
 class CohesiveLaw3D:
     """``K``: stiffness before damage (stress per length).  ``t_n, t_s``: strength in opening and sliding.  ``G_Ic, G_IIc``: toughness in
     opening and sliding, the same for both sliding directions.  ``eta``: exponent of the mixed-mode law
-    ``G_c = G_Ic + (G_IIc - G_Ic) (G_II / G)^eta``.  ``viscosity``: relaxation time of the damage over the step length, 0 = none.
+    ``G_c = G_Ic + (G_IIc - G_Ic) (G_II / G)^eta``.  ``viscosity``: relaxation time of the damage over the step length, 0 = none;
+    keep it far below ``t_n^2 / (2 K G_Ic)``, otherwise a broken interface still carries load.
     ``residual``: share of the stiffness kept by a broken interface."""
 
     def __init__(self, K, t_n, t_s, G_Ic, G_IIc, eta=2.0, viscosity=0.0, residual=1e-8):
@@ -190,7 +193,7 @@ class DelaminationFE3D:
             self.state = (np.where(c, far, 0.0), np.where(c, 1 - law.residual, 0.0), np.where(c, 1 - law.residual, 0.0)) + self.state[3:]
         self.initial = self.state[5].copy()
         self.U, self.reaction, self.iterations = np.zeros(self.n), np.zeros(self.n), 0
-        self.direct_limit, self._lu, self._free, self.newton, self.factorizations = direct_limit, None, None, 0, 0
+        self.direct_limit, self._lu, self._free, self.newton, self.factorizations, self.jumped = direct_limit, None, None, 0, 0, 0
 
     @property
     def damage(self):
@@ -282,9 +285,34 @@ class DelaminationFE3D:
             size, U, (f, C, new, floor) = best
         return None
 
-    def step(self, pdofs, pvals, tol=1e-6, max_iter=25, cutbacks=6):
+    def _jump(self, U, free, tol, max_iter, viscosity=0.2, holds=300):
+        """Pass a sudden crack jump: large viscosity, held at the same displacements until it has died out.
+        The viscosity works like the inverse of a time step: it is raised when an iteration fails and lowered again afterwards."""
+        law, before = self.law, (self.U, self.reaction, self.state)
+        self.law = copy(law)
+        self.law.viscosity = viscosity
+        try:
+            for _ in range(holds):
+                out = self._newton(U, free, tol, max_iter)
+                if out is None:
+                    if self.law.viscosity > 1e4:
+                        return None
+                    self.law.viscosity *= 5
+                    continue
+                self.law.viscosity = max(viscosity, 0.6 * self.law.viscosity)
+                self.U, self.reaction, self.state = out
+                U = out[0].copy()
+                if self.law.viscosity <= viscosity and np.abs(self.state[1] - self.state[2]).max() < 1e-5:
+                    self.law = law
+                    return self._newton(U, free, tol, max_iter)
+            return None
+        finally:
+            self.law, (self.U, self.reaction, self.state) = law, before
+
+    def step(self, pdofs, pvals, tol=1e-6, max_iter=25, cutbacks=6, jumps=True):
         """Move the unknowns ``pdofs`` to the total values ``pvals``.  Without convergence the step is halved, ``cutbacks`` times at
-        most.  Returns ``U``."""
+        most.  If two halvings do not help, the crack probably jumps (a whole front breaks at once): with ``jumps`` the jump is passed with
+        temporary viscosity and counted in ``jumped``; the energy it sets free is lost.  Returns ``U``."""
         pdofs = np.asarray(pdofs, int)
         free = np.ones(self.n, bool)
         free[pdofs] = False
@@ -296,12 +324,18 @@ class DelaminationFE3D:
         while done < 1 - 1e-12:
             a = min(1.0, done + part)
             self._fresh = not (self.state[1] > 0).any()
-            for guess, search in (((dU, False),) if dU is not None else ()) + ((None, False), (None, True)):
+            for guess, search in (((dU, False),) if dU is not None else ()) + ((None, False),) + (() if jumps else ((None, True),)):
                 U = self.U.copy() if guess is None else self.U + guess * (a - done)      # continue as before, or start from the last state
                 U[pdofs] = start + a * (goal - start)
                 out = self._newton(U, free, tol, max_iter, search)
                 if out is not None:
                     break
+            if out is None and cuts >= min(cutbacks, 2) and jumps:
+                U = self.U.copy()
+                U[pdofs] = start + a * (goal - start)
+                out = self._jump(U, free, tol, max_iter)
+                self.jumped += out is not None
+                part, cuts = 1.0, 0 if out is not None else cuts
             if out is None:
                 part, cuts = 0.5 * part, cuts + 1
                 if cuts > cutbacks:
