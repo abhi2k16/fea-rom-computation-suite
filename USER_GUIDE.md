@@ -2781,9 +2781,10 @@ Contact examples: `fea_03_hertzian_contact.py` (penalty contact), `fea_09_sparse
 - **Sparse vs. dense timing, higher-order elements** — direct
   performance comparisons.
 - **3-D visualization (PyVista)** — `examples/gallery/fea_07_pyvista_visualization.py` (von Mises contour on the
-  deformed mesh, deformed 3-D cantilever, `.vtu` export) and `fea_08_pyvista_animation_sections_rom.py` (transient and
+  deformed mesh, deformed 3-D cantilever, `.vtu` export), `fea_08_pyvista_animation_sections_rom.py` (transient and
   mode-shape GIFs, slices and thresholds of a 3-D result, full-order vs POD-reconstructed comparison with error
-  metrics). Both need `pip install -e ".[viz]"`; see "3-D visualization with PyVista" in the Results section.
+  metrics) and `fea_16_pyvista_model.py` (beam deformed shape, supports and loads, line probe, iso-surfaces).
+  They need `pip install -e ".[viz]"`; see "3-D visualization with PyVista" in the Results section.
 
 See `fea_engine/examples/` for the full, runnable set.
 

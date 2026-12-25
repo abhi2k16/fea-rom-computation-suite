@@ -1,6 +1,6 @@
 # fea_engine Example Gallery
 
-Twelve runnable, self-contained scripts mirroring the structure of
+Sixteen runnable, self-contained scripts mirroring the structure of
 [TensorMesh's Example Gallery](https://docs.tensor-mesh.com/example_gallery/index.html),
 built against this package's own actual capabilities rather than the
 PDE domains (Poisson, wave, Helmholtz, fluids, Maxwell) `fea_engine`
