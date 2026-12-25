@@ -6,6 +6,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added (fea_engine, contact)
+- **Quantitative Hertz line contact** (`contact_hertz.py`): Johnson cylinder and wedge closed forms; exact Signorini indent of a plane-strain Quad4 block (`indent_hertz_cylinder`, `indent_wedge`). Gallery `fea_17_hertz_line_contact.py` compares p(x) at the load read from the reactions (not a fitted patch width). On the gallery mesh: half-width 5%, peak pressure 1.5%, inner-patch mean 1% vs Hertz. `fea_03` stays the qualitative penalty/friction wrapping demo. 8 tests.
+
 ### Added (fea_engine, mesh_optimization)
 - **Viscoplastic cells and structures run 3 to 11 times faster.** The equations are now ordered for a symmetric pattern before factorization, with the former ordering as reserve. Measured on ply cells: 48 to 16 s, 229 to 40 s, 218 to 20 s; stresses agree to 1e-7 MPa.
 - **Epoxy laws with automatic gradients (optional PyTorch).** `polymer_laws_torch.py`: `point_test()` and `fit()` for `GlassyPolymerMaterial` and `CrackingMaterial`, side by side with the unchanged NumPy versions; 19 tests, 7 of them need torch. Values and derivatives were checked without torch; the torch tests are to be run on a machine with torch.

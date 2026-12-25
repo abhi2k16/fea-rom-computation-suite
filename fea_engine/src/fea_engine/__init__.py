@@ -78,7 +78,7 @@ docstring for the specific extension point.
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from . import (material, damping, mesh, grading, build_mesh, geometry, elements, loads, solver,
                postprocess, nonlinear_solver, iterative_solvers, adaptivity, mesh_optimization,
-               fracture)
+               contact_hertz, fracture)
 
 # Flat re-exports: every script in this project imports its handful of
 # needed names directly off `fea_engine` (`from fea_engine import
@@ -187,12 +187,17 @@ from .contact_solvers import (lcp_lemke, lcp_active_set, lcp_projected_gauss_sei
                               contact_complementarity_residual, solve_contact_static, solve_contact_dynamics,
                               solve_contact_newton, ContactResult, solve_contact_static_sparse,
                               ContactDynamicsInfo)
+from .contact_hertz import (
+    e_star, hertz_line_half_width, hertz_line_peak, hertz_line_pressure,
+    wedge_load_from_a, wedge_half_width, wedge_pressure,
+    indent_hertz_cylinder, indent_wedge, indent_profile, IndentResult,
+)
 from .mortar import dual_mortar_operator, MortarTie2D
 
 __all__ = [
     "material", "damping", "mesh", "grading", "build_mesh", "geometry", "elements",
     "loads", "solver", "postprocess", "nonlinear_solver", "iterative_solvers", "adaptivity",
-    "mesh_optimization", "fracture",
+    "mesh_optimization", "contact_hertz", "fracture",
     "fracture_parameters", "fracture_rings", "ring_spread", "slit_rectangle_mesh", "FractureResult",
     "crack_face_edges", "crack_face_pressure_load", "to_quadratic_mesh", "crack_direction", "KinkResult", "crack_tip_geometry", "TipGeometry", "thermal_initial_strain",
     "insert_interfaces", "interior_edges", "InsertionResult", "AdaptiveInterfaceInserter", "solve_transient_explicit_subcycled",
@@ -235,6 +240,9 @@ __all__ = [
     "NodeToSegmentContact2D", "NodeToSegmentContact2DFriction", "ContactSet2D", "candidate_pairs_2d", "ContactSet3D", "candidate_pairs_3d",
     "lcp_lemke", "lcp_active_set", "lcp_projected_gauss_seidel", "solve_lcp", "contact_complementarity_residual",
     "solve_contact_static", "solve_contact_dynamics", "solve_contact_newton", "ContactResult", "solve_contact_static_sparse", "ContactDynamicsInfo",
+    "e_star", "hertz_line_half_width", "hertz_line_peak", "hertz_line_pressure",
+    "wedge_load_from_a", "wedge_half_width", "wedge_pressure",
+    "indent_hertz_cylinder", "indent_wedge", "indent_profile", "IndentResult",
     "dual_mortar_operator", "MortarTie2D",
     "NodeToSurfaceContact3D", "closest_point_on_triangle_3d", "find_contact_pairs_3d",
     "closest_point_on_segment_2d", "find_contact_pairs_2d",
