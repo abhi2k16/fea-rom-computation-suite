@@ -69,6 +69,7 @@ def main():
     base = [(s, c, cool, ()) for cool in (0, 1) for s in SEEDS for c in (0, 1)]
     more = {n: (0, 0, 0, tuple(v.items())) for n, v in VARIANTS.items()}
     more.update({"friction 0.4, seed %d" % s: (s, 0, 0, (("friction", 0.4),)) for s in (1, 2)})
+    more.update({"12 fibres, seed %d" % s: (s, 0, 0, (("n", 12),)) for s in (1, 2)})
     with ProcessPoolExecutor(4) as pool:
         res = dict(pool.map(case, base + list(more.values())))
 
