@@ -424,6 +424,11 @@ def _ansys(path):
             m = re.search(r"\d+$", word[2])
             if m and word[1].isdigit():
                 kinds[int(word[1])] = int(m.group())
+        elif key == "ETBLOCK":                                                  # table of the element types, newer files
+            i += 1
+            while (v := lines[i].split()) and v[0] != "-1":
+                kinds[int(v[0])] = int(v[1])
+                i += 1
         elif key == "NBLOCK":
             (ni, wi), (_, wx) = widths(lines[i])[:2]
             i += 1
