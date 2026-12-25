@@ -225,16 +225,34 @@ table.docutils tr:nth-child(even) td { background: #fafbfc; }
 .tag-known { color: var(--hdeep); font-weight: 700; }
 .tag-you { color: var(--hamber); font-weight: 700; }
 
+.admonition.algbox { overflow-x: auto; }
 .algo {
   font-family: Lato, sans-serif;
   font-size: 0.92em;
-  background: #f7fbfa;
-  border: 1px solid #c5e0db;
-  padding: 0.7em 1em;
-  margin: 0.4em 0;
+  line-height: 1.65;
+  background: transparent;
+  padding: 0.15em 0 0.35em;
+  margin: 0.2em 0 0;
+  overflow-x: auto;
 }
-.algo .ln { color: #888; font-size: 0.8em; display: inline-block; width: 2.2em; }
-.algo .kw { font-weight: 700; }
+.algo-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55em;
+  padding: 0.12em 0.15em;
+}
+.algo .ln {
+  color: #7a8f8b;
+  font-size: 0.78em;
+  flex: 0 0 2em;
+  text-align: right;
+  line-height: 1.65;
+  user-select: none;
+}
+.algo .ln:not(:empty)::after { content: ":"; }
+.algo .algo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.algo .kw { font-weight: 700; color: #0e5c52; }
+.algo .algo-cmt { color: #6b7c78; }
 
 .breadcrumbs {
   font-size: 0.85em;

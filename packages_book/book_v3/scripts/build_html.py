@@ -116,6 +116,18 @@ def _matching_brace(s: str, i: int) -> int:
     return n
 
 
+# Pseudocode commands: handled by handle_pseudo, never expanded as text.
+_PSEUDO_CMDS = frozenset({
+    "State", "Require", "Ensure", "Comment", "algin", "algout",
+    "For", "EndFor", "While", "EndWhile", "If", "Else", "EndIf",
+    "Repeat", "Until", "Return", "alglabel",
+})
+_TEX_LAYOUT_MARKERS = (
+    r"\par", r"\advance", r"\hangindent", r"\stepcounter",
+    r"\hspace", r"\makebox", r"\global", r"\hangafter",
+)
+
+
 def load_simple_macros() -> dict[str, str]:
     """Zero-argument macros (numbers, names) from macros.tex and tables/numbers*.tex."""
     macros: dict[str, str] = {}
@@ -135,6 +147,10 @@ def load_simple_macros() -> dict[str, str]:
             body_end = _matching_brace(text, body_start)
             body = text[body_start + 1 : body_end]
             pos = body_end + 1
+            if name in _PSEUDO_CMDS:
+                continue
+            if any(tok in body for tok in _TEX_LAYOUT_MARKERS):
+                continue
             if nargs is None or nargs == "0":
                 macros[name] = body.replace(r"\xspace", "")
     # Canonical names used throughout the book
@@ -1091,82 +1107,146 @@ class Converter:
         )
 
     def handle_pseudo(self, inner: str) -> str:
-        lines = []
+        lines: list[str] = []
         indent = 0
         i, n = 0, len(inner)
         lineno = 0
+        stop_at = _PSEUDO_CMDS
 
         def add(text_html: str, numbered: bool = True):
             nonlocal lineno
+            text_html = text_html.strip()
+            if not text_html:
+                return
             if numbered:
                 lineno += 1
-                ln = f'<span class="ln">{lineno}:</span>'
+                ln = f'<span class="ln">{lineno}</span>'
             else:
                 ln = '<span class="ln"></span>'
-            pad = "&nbsp;" * (indent * 4)
-            lines.append(f'<div>{ln}{pad}{text_html}</div>')
+            pad = f' style="padding-left:{1.4 * indent:.2f}em"' if indent else ""
+            lines.append(f'<div class="algo-line">{ln}<span class="algo-text"{pad}>{text_html}</span></div>')
+
+        def scan_arg_or_line(j: int) -> tuple[str, int]:
+            j2 = skip_space(inner, j)
+            if j2 < n and inner[j2] == "{":
+                return parse_group(inner, j2)
+            k, _ = next_pseudo(j)
+            return inner[j:k], k
+
+        def next_pseudo(j: int) -> tuple[int, str | None]:
+            k = j
+            while k < n:
+                if inner[k] == "$":
+                    nxt = inner.find("$", k + 1)
+                    k = n if nxt < 0 else nxt + 1
+                    continue
+                if inner.startswith("\\Comment", k):
+                    return k, "Comment"
+                name_i = cmd_name_at(inner, k) if inner[k] == "\\" else None
+                if name_i and name_i[0] in stop_at:
+                    return k, name_i[0]
+                k += 1
+            return k, None
+
+        def skip_empty_group(j: int) -> int:
+            j2 = skip_space(inner, j)
+            if j2 < n and inner[j2] == "{":
+                g, j3 = parse_group(inner, j2)
+                if not g.strip():
+                    return j3
+            return j
+
+        def oneline_until(cmd: str, j: int) -> int | None:
+            k = inner.find("\\" + cmd, j)
+            if k < 0:
+                return None
+            chunk = inner[j:k]
+            if "\\State" in chunk or "\\For" in chunk or "\\While" in chunk or "\\Repeat" in chunk:
+                return None
+            if "\\If" in chunk:
+                return None
+            return k
 
         while i < n:
             i = skip_space(inner, i)
             if i >= n:
                 break
             if not inner.startswith("\\", i):
-                nl = inner.find("\n", i)
-                if nl < 0:
-                    nl = n
-                txt = inner[i:nl].strip()
+                k, _ = next_pseudo(i)
+                txt = inner[i:k].strip()
                 if txt:
                     add(self.inline(txt))
-                i = nl + 1
+                i = k
                 continue
             name_i = cmd_name_at(inner, i)
             if not name_i:
                 i += 1
                 continue
             name, j = name_i
-            if name == "Require":
-                rest, i = parse_group(inner, j) if skip_space(inner, j) < n and inner[skip_space(inner, j)] == "{" else ("", j)
-                if not rest:
-                    nl = inner.find("\n", j)
-                    rest, i = inner[j:nl if nl >= 0 else n], (nl + 1 if nl >= 0 else n)
-                add(f'<span class="kw">Require:</span> {self.inline(rest)}', numbered=False)
-            elif name == "Ensure":
-                nl = inner.find("\n", j)
-                rest = inner[j:nl if nl >= 0 else n]
-                add(f'<span class="kw">Ensure:</span> {self.inline(rest)}', numbered=False)
-                i = nl + 1 if nl >= 0 else n
+            if name in ("algin", "algout", "alglabel"):
+                if name == "alglabel":
+                    _, i = parse_group(inner, j)
+                else:
+                    i = j
+                continue
+            if name in ("Require", "Ensure"):
+                rest, i = scan_arg_or_line(j)
+                add(f'<span class="kw">{name}:</span> {self.inline(rest)}', numbered=False)
             elif name == "State":
-                nl = inner.find("\\", j)
-                # until next command or newline — State is a command then text
-                # actually \State text until \Comment or \n
-                k = j
-                while k < n and not (inner.startswith("\\Comment", k) or inner.startswith("\n\\", k) or inner.startswith("\\For", k) or inner.startswith("\\If", k) or inner.startswith("\\End", k) or inner.startswith("\\While", k) or inner.startswith("\\Else", k) or inner.startswith("\\Until", k) or inner.startswith("\\Repeat", k)):
-                    if inner[k] == "\n" and k + 1 < n and inner[k + 1] == "\\":
-                        break
-                    k += 1
+                k, nxt = next_pseudo(j)
                 text = inner[j:k]
                 comm = ""
-                if inner.startswith("\\Comment", k):
+                if nxt == "Comment":
                     c, k = parse_group(inner, k + 8)
-                    comm = f' <span style="color:#888">▹ {self.inline(c)}</span>'
+                    comm = f' <span class="algo-cmt">▹ {self.inline(c)}</span>'
                 add(self.inline(text) + comm)
                 i = k
-            elif name in ("For", "While", "If"):
+            elif name in ("For", "While"):
                 grp, j = parse_group(inner, j)
-                kw = {"For": ("for", "do"), "While": ("while", "do"), "If": ("if", "then")}[name]
+                kw = {"For": ("for", "do"), "While": ("while", "do")}[name]
                 add(f'<span class="kw">{kw[0]}</span> {self.inline(grp)} <span class="kw">{kw[1]}</span>')
                 indent += 1
                 i = j
+            elif name == "If":
+                grp, j = parse_group(inner, j)
+                end_at = oneline_until("EndIf", j)
+                if end_at is not None:
+                    chunk = inner[j:end_at]
+                    if "\\Else" in chunk:
+                        then, els = chunk.split("\\Else", 1)
+                        els = re.sub(r"^\s*\{\s*\}", "", els)
+                        add(
+                            f'<span class="kw">if</span> {self.inline(grp)} '
+                            f'<span class="kw">then</span> {self.inline(then)} '
+                            f'<span class="kw">else</span> {self.inline(els)}'
+                        )
+                    else:
+                        add(
+                            f'<span class="kw">if</span> {self.inline(grp)} '
+                            f'<span class="kw">then</span> {self.inline(chunk)}'
+                        )
+                    i = end_at + len("\\EndIf")
+                else:
+                    add(f'<span class="kw">if</span> {self.inline(grp)} <span class="kw">then</span>')
+                    indent += 1
+                    i = j
             elif name in ("EndFor", "EndWhile", "EndIf"):
                 indent = max(0, indent - 1)
                 endw = {"EndFor": "end for", "EndWhile": "end while", "EndIf": "end if"}[name]
                 add(f'<span class="kw">{endw}</span>')
                 i = j
             elif name == "Else":
-                indent = max(0, indent - 1)
-                add('<span class="kw">else</span>')
-                indent += 1
-                i = j
+                j = skip_empty_group(j)
+                end_at = oneline_until("EndIf", j)
+                if end_at is not None and "\\State" not in inner[j:end_at]:
+                    add(f'<span class="kw">else</span> {self.inline(inner[j:end_at])}')
+                    indent = max(0, indent - 1)
+                    i = end_at + len("\\EndIf")
+                else:
+                    indent = max(0, indent - 1)
+                    add('<span class="kw">else</span>')
+                    indent += 1
+                    i = j
             elif name == "Repeat":
                 add('<span class="kw">repeat</span>')
                 indent += 1
@@ -1178,15 +1258,14 @@ class Converter:
                 i = j
             elif name == "Comment":
                 grp, i = parse_group(inner, j)
-                add(f'<span style="color:#888">▹ {self.inline(grp)}</span>', numbered=False)
+                add(f'<span class="algo-cmt">▹ {self.inline(grp)}</span>', numbered=False)
             elif name == "Return":
-                nl = inner.find("\n", j)
-                rest = inner[j:nl if nl >= 0 else n]
+                rest, i = scan_arg_or_line(j)
                 add(f'<span class="kw">return</span> {self.inline(rest)}')
-                i = nl + 1 if nl >= 0 else n
             else:
                 piece, i = self.inline_cmd(inner, i)
-                add(piece)
+                if piece.strip():
+                    add(piece)
         return '<div class="algo">\n' + "\n".join(lines) + "\n</div>\n"
 
     def inline(self, s: str) -> str:
