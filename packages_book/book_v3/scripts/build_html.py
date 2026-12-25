@@ -135,7 +135,7 @@ def load_simple_macros() -> dict[str, str]:
             body = text[body_start + 1 : body_end]
             pos = body_end + 1
             if nargs is None or nargs == "0":
-                macros[name] = body
+                macros[name] = body.replace(r"\xspace", "")
     # Canonical names used throughout the book
     macros["fea"] = r"\texttt{fea\_engine}"
     macros["rom"] = r"\texttt{rom\_engine}"
@@ -172,7 +172,29 @@ def expand_zero_arg_macros(tex: str, macros: dict[str, str]) -> str:
 # Figures
 # ---------------------------------------------------------------------------
 
-def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0) -> bool:
+def _crop_white(pix, png: Path, pad: int = 10) -> None:
+    """Save a pixmap, trimming near-white margins (used for TikZ on A4)."""
+    from PIL import Image
+    import numpy as np
+
+    img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+    arr = np.asarray(img)
+    mask = np.any(arr < 248, axis=2)
+    rows = np.where(mask.any(axis=1))[0]
+    cols = np.where(mask.any(axis=0))[0]
+    if len(rows) == 0 or len(cols) == 0:
+        img.save(png)
+        return
+    box = (
+        max(0, int(cols[0]) - pad),
+        max(0, int(rows[0]) - pad),
+        min(img.width, int(cols[-1]) + pad + 1),
+        min(img.height, int(rows[-1]) + pad + 1),
+    )
+    img.crop(box).save(png)
+
+
+def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0, crop: bool = False) -> bool:
     if fitz is None or not pdf.exists():
         return False
     if png.exists() and png.stat().st_mtime >= pdf.stat().st_mtime:
@@ -182,7 +204,10 @@ def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0) -> bool:
         doc = fitz.open(pdf)
         page = doc[0]
         pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-        pix.save(str(png))
+        if crop:
+            _crop_white(pix, png)
+        else:
+            pix.save(str(png))
         doc.close()
         return True
     except Exception as exc:
@@ -191,7 +216,8 @@ def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0) -> bool:
 
 
 TIKZ_PREAMBLE = r"""
-\documentclass[tikz,border=8pt]{standalone}
+\documentclass{article}
+\pagestyle{empty}
 \usepackage{amsmath,amssymb,bm}
 \usepackage{xcolor}
 \usepackage{tikz}
@@ -243,7 +269,7 @@ def compile_tikz(name: str) -> Path | None:
     built = tex_path.with_suffix(".pdf")
     if built.exists():
         shutil.copy2(built, pdf)
-        if pdf_to_png(pdf, png, zoom=2.5):
+        if pdf_to_png(pdf, png, zoom=2.5, crop=True):
             return png
     return None
 
@@ -499,6 +525,30 @@ class Converter:
                 nl = s.find("\n", i)
                 i = end if nl < 0 else nl
                 continue
+            if ch == "$":
+                if s.startswith("$$", i):
+                    k = s.find("$$", i + 2)
+                    math = s[i + 2 : k if k >= 0 else end]
+                    para.append("\\[" + math + "\\]")
+                    i = (k + 2) if k >= 0 else end
+                else:
+                    k = s.find("$", i + 1)
+                    math = s[i + 1 : k if k >= 0 else end]
+                    para.append("\\(" + math + "\\)")
+                    i = (k + 1) if k >= 0 else end
+                continue
+            if s.startswith("\\[", i):
+                k = s.find("\\]", i + 2)
+                math = s[i + 2 : k if k >= 0 else end]
+                para.append("\\[" + math + "\\]")
+                i = (k + 2) if k >= 0 else end
+                continue
+            if s.startswith("\\(", i):
+                k = s.find("\\)", i + 2)
+                math = s[i + 2 : k if k >= 0 else end]
+                para.append("\\(" + math + "\\)")
+                i = (k + 2) if k >= 0 else end
+                continue
             if s.startswith("\\begin{", i):
                 flush()
                 html, i = self.handle_begin(s, i, end)
@@ -629,8 +679,17 @@ class Converter:
         name = m.group(1)
         j = i + m.end()
         opt, j = parse_optional(s, j)
+        if name in ("sidenote", "codebox"):
+            title, j = parse_group(s, j)
+            opt = title
+        elif name == "algbox":
+            title, j = parse_group(s, j)
+            opt = title
+        elif name in ("tabular", "tabularx", "longtable"):
+            # {column spec} is mandatory; drop it so it is not a table cell
+            _, j = parse_group(s, j)
         inner_start, env_end = find_env_end(s, j, name)
-        inner = s[inner_start : env_end - len(f"\\end{{{name}}}")]
+        inner = s[inner_start : env_end - len("\\end{" + name + "}")]
         nxt = env_end
 
         if name == "lstlisting":
@@ -712,21 +771,7 @@ class Converter:
             )
         if name == "algbox":
             self.alg_no += 1
-            title = opt or "Algorithm"
-            # algbox has two args: optional + title. `opt` may be the title if no [].
-            # \begin{algbox}{Title}  -> opt is None, first group is title — but we
-            # parsed only [...] as optional. Remaining inner starts with {Title}?
-            # Actually \begin{algbox}{Integrated...}  — the {title} is NOT optional,
-            # it is a mandatory argument after \begin{algbox}.
-            # find_env captured from after [opt], so inner begins with {Title}\n...
-            if inner.lstrip().startswith("{"):
-                title_src, k = parse_group(inner.lstrip(), 0)
-                # k is relative to lstrip; recover
-                stripped = inner.lstrip()
-                title = self.inline(title_src)
-                inner = stripped[k:]
-            else:
-                title = self.inline(title)
+            title = self.inline(opt or "Algorithm")
             body, _ = self.flow(inner, 0, len(inner))
             hid = f"alg-{self.page.slug}-{self.alg_no}"
             return (
@@ -742,11 +787,15 @@ class Converter:
         label = f"lst-{self.page.slug}-{self.lst_no}"
         lang = "python"
         if opt:
-            cm = re.search(r"caption=\{(.*)\}(?:,|$)", opt, re.DOTALL)
-            if not cm:
-                cm = re.search(r"caption=\{([^}]*)\}", opt)
-            if cm:
-                caption = self.inline(cm.group(1))
+            ci = opt.find("caption=")
+            if ci >= 0:
+                after = opt[ci + 8 :]
+                after = after.lstrip()
+                if after.startswith("{"):
+                    end = _matching_brace(after, 0)
+                    caption = self.inline(after[1:end])
+                else:
+                    caption = self.inline(after.split(",")[0])
             lm = re.search(r"label=\{([^}]+)\}", opt)
             if lm:
                 label = slugify_label(lm.group(1))
@@ -848,6 +897,10 @@ class Converter:
         return table_html + cap_html
 
     def handle_tabular(self, inner: str) -> str:
+        inner = inner.strip()
+        if inner.startswith("{"):
+            _, k = parse_group(inner, 0)
+            inner = inner[k:]
         inner = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)\b", "\\\\", inner)
         inner = re.sub(r"\\addlinespace(\[[^\]]*\])?", "", inner)
         rows, row = [], []
@@ -859,7 +912,8 @@ class Converter:
             cell.clear()
 
         def flush_row():
-            if any(c.strip() for c in row):
+            cleaned = [c.strip() for c in row]
+            if any(c and c not in ("\\",) for c in cleaned):
                 rows.append(list(row))
             row.clear()
 
