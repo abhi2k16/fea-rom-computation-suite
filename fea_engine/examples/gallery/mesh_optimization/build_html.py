@@ -12,6 +12,7 @@ Open with:
 """
 from __future__ import annotations
 
+import ast
 import html as htmlmod
 import shutil
 from pathlib import Path
@@ -193,27 +194,24 @@ def page(title: str, active: str, body: str) -> str:
 """
 
 
-def first_paragraph(text: str) -> str:
-    lines = []
-    started = False
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not started:
-            if not line or line.startswith("#") or line.endswith('.py --') or "Copyright" in line:
-                continue
-            started = True
-        if started and not line:
-            break
-        if started:
-            lines.append(line)
-    return " ".join(lines)
+def first_paragraph(src: str) -> str:
+    try:
+        doc = ast.get_docstring(ast.parse(src)) or ""
+    except SyntaxError:
+        doc = ""
+    parts = [p.strip() for p in doc.split("\n\n") if p.strip()]
+    if not parts:
+        return ""
+    # Skip the "filename.py -- title" line when a longer paragraph follows.
+    first = " ".join(parts[0].split())
+    if len(parts) > 1 and ".py --" in first:
+        return " ".join(parts[1].split())
+    return first
 
 
 def build() -> None:
-    if HTML.exists():
-        shutil.rmtree(HTML)
-    IMAGES.mkdir(parents=True)
-    STATIC.mkdir(parents=True)
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    STATIC.mkdir(parents=True, exist_ok=True)
     (STATIC / "theme.css").write_text(CSS + PYGMENTS_FALLBACK, encoding="utf-8")
 
     cards = []
