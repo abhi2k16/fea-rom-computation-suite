@@ -9,7 +9,8 @@
 The interface is evaluated at the nodes of its faces, the usual choice for stiff interfaces.  Faces that are cracked from the start stay
 in the model with full damage: they carry no tension, but cannot pass through each other.
 
-The bulk is linear, so its stiffness is assembled once.  Every Newton step is solved iteratively.  Up to ``direct_limit`` unknowns, an
+Bricks have incompatible modes, otherwise thin arms and plates would be far too stiff in bending unless the elements are much shorter
+than the arm is thick.  The bulk is linear, so its stiffness is assembled once.  Every Newton step is solved iteratively.  Up to ``direct_limit`` unknowns, an
 LU factorization of the uncracked body serves as preconditioner, often for the whole analysis; above that, the 3 x 3 node blocks.
 
 References (methods in this module are adopted from)
@@ -17,6 +18,7 @@ References (methods in this module are adopted from)
 - Camanho & Davila (2002) NASA/TM-2002-211737 (bilinear mixed-mode law, elements).
 - Benzeggagh & Kenane (1996) Compos. Sci. Technol. 56:439 (mixed-mode toughness).
 - Schellekens & de Borst (1993) Int. J. Numer. Meth. Engng 36:43 (integration at the nodes).
+- Taylor, Beresford & Wilson (1976) Int. J. Numer. Meth. Engng 10:1211 (incompatible modes that pass the patch test).
 - Gao & Bower (2004) Model. Simul. Mater. Sci. Eng. 12:453 (viscosity against sudden jumps).
 - Paige & Saunders (1975) SIAM J. Numer. Anal. 12:617 (MINRES, for softening).
 """
@@ -28,7 +30,7 @@ from scipy.sparse.linalg import LinearOperator, minres
 
 from . import _sparse_direct
 from .iterative_solvers import preconditioned_cg
-from .phase_field_3d import PhaseFieldFE3D
+from .phase_field_3d import PhaseFieldFE3D, _rule
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
@@ -126,14 +128,38 @@ class CohesiveLaw3D:
         return T, C, (big, D, V, T, delta.copy(), G)
 
 
+def _brick_stiffness(solid):
+    """Stiffness of 8-node bricks with incompatible modes (three bubbles ``1 - xi^2`` per direction, eliminated in every element)."""
+    n, data = 8, np.zeros((9, len(solid._col)))
+    _, dN, wq = _rule(8)
+    s = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]) / np.sqrt(3)
+    bubble = np.stack([np.diag(-2 * p) for p in s])                                 # derivatives (q, direction, mode)
+    centre = np.stack([np.sqrt(3) * s[:, k] / 8 for k in range(3)])
+    for c in solid._chunks():
+        J0 = np.einsum("kn,enj->ekj", centre, solid.nodes[solid.elems[c]])
+        scale = np.linalg.det(J0)[:, None] / (solid.detw[c] / wq)
+        g = np.einsum("ekj,qjm->eqkm", np.linalg.inv(J0), bubble) * scale[..., None, None]
+        B, e = solid._B(c), len(g)
+        A = np.zeros((e, 8, 6, 9))
+        for row, col, k in ((0, 0, 0), (1, 1, 1), (2, 2, 2), (3, 0, 1), (3, 1, 0), (4, 1, 2), (4, 2, 1), (5, 0, 2), (5, 2, 0)):
+            A[:, :, row, col::3] = g[:, :, k]
+        F = np.concatenate([B, A], axis=3)
+        K = np.matmul(F.reshape(e, -1, 33).transpose(0, 2, 1), (solid._Cc(c) @ F * solid.detw[c][:, :, None, None]).reshape(e, -1, 33))
+        K = K[:, :24, :24] - K[:, :24, 24:] @ np.linalg.solve(K[:, 24:, 24:], K[:, 24:, :24])
+        K = K.reshape(e, n, 3, n, 3)
+        for j in range(9):
+            data[j] += np.bincount(solid._slot[c].ravel(), K[:, :, j // 3, :, j % 3].ravel(), len(solid._col))
+    return sp.bsr_matrix((data.T.reshape(-1, 3, 3).copy(), solid._col, solid._row), shape=(3 * solid.nn,) * 2)
+
+
 class DelaminationFE3D:
     """Elastic solid with a cohesive interface.
 
     ``nodes, elements, minus, plus`` from :func:`split_interface`; ``E, nu`` or ``C`` (and ``phase``) as in ``PhaseFieldFE3D``.
-    ``cracked``: mask of the faces that are open from the start.  After each step: ``U``, ``reaction`` (nodal forces, three per node),
+    ``cracked``: mask of the faces that are open from the start.  ``incompatible=False``: plain bricks.  After each step: ``U``, ``reaction`` (nodal forces, three per node),
     ``damage (F, corners)``, ``traction`` and ``separation`` (opening, two slidings), ``iterations``."""
 
-    def __init__(self, nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, cracked=None, direct_limit=60000):
+    def __init__(self, nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, cracked=None, direct_limit=60000, incompatible=True):
         self.solid, self.law = PhaseFieldFE3D(nodes, elements, E, nu, C, k=0.0, phase=phase), law
         self.nodes, self.minus, self.plus = self.solid.nodes, np.asarray(minus, int), np.asarray(plus, int)
         self.n = 3 * len(self.nodes)
@@ -156,7 +182,7 @@ class DelaminationFE3D:
         R = self.frame.reshape(-1, 3)
         self.J = sp.csr_matrix((np.hstack([-R, R]).ravel(), (rows, cols)), shape=(3 * M, self.n))
         self.JT = self.J.T.tocsr()
-        self.K = self.solid.assemble_u(np.zeros(self.n))[1].tocsr()
+        self.K = (_brick_stiffness(self.solid) if incompatible and self.solid.npe == 8 else self.solid.assemble_u(np.zeros(self.n))[1]).tocsr()
         self.state = law.virgin(M)
         if cracked is not None:
             c = np.repeat(np.asarray(cracked, bool), m)
@@ -226,7 +252,8 @@ class DelaminationFE3D:
                     break
         return x if np.isfinite(x).all() else None
 
-    def _newton(self, U, free, tol, max_iter):
+    def _newton(self, U, free, tol, max_iter, search=False):
+        """Newton iterations with full steps, or with a line search on the size of the residual (slower, sometimes more robust)."""
         def residual(U):
             T, C, new = self.law.update((self.J @ U).reshape(-1, 3), self.state)
             fi = self.JT @ (T * self.weight[:, None]).ravel()
@@ -243,7 +270,7 @@ class DelaminationFE3D:
             if dx is None:
                 return None
             best = None
-            for cut in (1.0, 0.5, 0.25, 0.125):                                       # shorten the step if the forces get worse
+            for cut in (1.0, 0.5, 0.25, 0.125) if search else (1.0,):
                 V = U.copy()
                 V[free] += cut * dx
                 trial = residual(V)
@@ -269,13 +296,12 @@ class DelaminationFE3D:
         while done < 1 - 1e-12:
             a = min(1.0, done + part)
             self._fresh = not (self.state[1] > 0).any()
-            U = self.U.copy() if dU is None else self.U + dU * (a - done)
-            U[pdofs] = start + a * (goal - start)
-            out = self._newton(U, free, tol, max_iter)
-            if out is None and dU is not None:                                        # the guess may be bad: start from the last state
-                U = self.U.copy()
+            for guess, search in (((dU, False),) if dU is not None else ()) + ((None, False), (None, True)):
+                U = self.U.copy() if guess is None else self.U + guess * (a - done)      # continue as before, or start from the last state
                 U[pdofs] = start + a * (goal - start)
-                out = self._newton(U, free, tol, max_iter)
+                out = self._newton(U, free, tol, max_iter, search)
+                if out is not None:
+                    break
             if out is None:
                 part, cuts = 0.5 * part, cuts + 1
                 if cuts > cutbacks:

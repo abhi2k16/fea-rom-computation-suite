@@ -93,7 +93,7 @@ def dcb(width_elements=1, limit=60000):
     m = box_mesh(20.0, width_elements * 1.0, 2.0, 40, width_elements, 4)
     x, el, minus, plus = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 2] > 1.0)
     law = CohesiveLaw3D(1e5, 20.0, 20.0, 0.3, 0.3, eta=1.0, viscosity=0.02)
-    return x, el, minus, plus, DelaminationFE3D(x, el, minus, plus, law, E, NU, cracked=x[minus].mean(axis=1)[:, 0] < 8.0, direct_limit=limit)
+    return x, el, minus, plus, DelaminationFE3D(x, el, minus, plus, law, E, NU, cracked=x[minus].mean(axis=1)[:, 0] < 8.0, direct_limit=limit, incompatible=False)
 
 
 def loads(x, minus, plus):
@@ -150,6 +150,29 @@ def test_iterative_solver_without_factorization_gives_the_same():
             f.step(pd, val(v), tol=1e-7)
         R.append(f.reaction[3 * up + 2].sum())
     assert R[0] == pytest.approx(R[1], rel=1e-4)
+
+
+def test_bricks_with_incompatible_modes_bend_correctly_and_pass_the_patch_test():
+    """Cantilever with long elements; and a linear field on a distorted mesh gives no forces inside."""
+    m = box_mesh(20.0, 1.0, 2.0, 10, 1, 2)
+    x, el, a, b = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 2] > 1.0)
+    stiff = CohesiveLaw3D(1e8, 1e4, 1e4, 1e4, 1e4)
+    F = []
+    for modes in (False, True):
+        f = DelaminationFE3D(x, el, a, b, stiff, E, 0.0, incompatible=modes)
+        root, tip = np.flatnonzero(x[:, 0] < 1e-9), np.flatnonzero(x[:, 0] > 20 - 1e-9)
+        f.step(np.r_[(3 * root[:, None] + np.arange(3)).ravel(), 3 * tip + 2], np.r_[np.zeros(3 * len(root)), np.full(len(tip), 0.1)])
+        F.append(f.reaction[3 * tip + 2].sum() / (0.1 / (20.0 ** 3 / (3 * E * 8 / 12) + 20.0 / (5 / 6 * E / 2 * 2))))
+    assert F[1] == pytest.approx(1.0, abs=0.01) and F[0] > 1.4
+    r = np.random.default_rng(0)
+    m = box_mesh(3.0, 3.0, 3.0, 3, 3, 3)
+    y = m.nodes + 0.2 * r.uniform(-1, 1, m.nodes.shape) * ((m.nodes > 0.1) & (m.nodes < 2.9)).all(axis=1)[:, None]
+    x, el, a, b = split_interface(y, m.elements, np.arange(27) == 26, None)
+    f = DelaminationFE3D(x, el, a, b, stiff, E, NU)
+    inner = np.flatnonzero(((x > 0.1) & (x < 2.9)).all(axis=1))
+    once = inner[[not np.isin(i, np.r_[a.ravel(), b.ravel()]) for i in inner]]
+    f_int = (f.K @ (x @ r.normal(size=(3, 3)).T).ravel()).reshape(-1, 3)
+    assert abs(f_int[once]).max() < 1e-10 * abs(f_int).max() and len(once) >= 6
 
 
 def test_plies_of_different_direction():
