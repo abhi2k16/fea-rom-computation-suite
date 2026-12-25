@@ -58,6 +58,10 @@ mesh_optimization: quality and ZZ1 (relative energy) criteria plus
                     Tri3 meshes (quality-only or after a plane-stress
                     solve). Nested gallery:
                     examples/gallery/mesh_optimization/.
+contact_hertz    : Johnson line-contact closed forms and an exact
+                    Signorini indent of a plane-strain block
+                    (indent_hertz_cylinder, indent_wedge). Gallery
+                    fea_17_hertz_line_contact.py.
 visualization    : optional 3-D visualization with PyVista
                     (visualization.pyvista_plot, `pip install fea_engine[viz]`):
                     Mesh -> pyvista grid, field contours, deformed shapes,

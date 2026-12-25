@@ -316,6 +316,7 @@ K u = f + Bᵀλ,    B u − c ≥ 0,    λ ≥ 0,    λ·(B u − c) = 0
 | `contact_solvers.py` | **`solve_contact_dynamics(..., scheme="bdf2", return_info=True)`** and the record **`ContactDynamicsInfo`** (scheme, ok, failed_step, reason, message, suggestion, V, iterations) | **new** (default `two_step` unchanged) |
 | `elements/scalar.py` | **`Quad4Laplace`** (registry key `quad4_laplace`): 4-node scalar-field element, one DOF `"u"` per node; stiffness, consistent and lumped mass, source vector | **new** element |
 | `elements/contact.py` | `GapContactPenalty`, `GapContactCurvedFriction`, `NodeToSegmentContact2D`, `NodeToSegmentContact2DFriction`, `find_contact_pairs_2d` | earlier waves |
+| `contact_hertz.py` | Johnson cylinder/wedge closed forms; `indent_hertz_cylinder` / `indent_wedge` (exact Signorini, plane strain). Gallery `fea_17` | **new** |
 | `contact_batch.py` | `ContactSet2D`, `ContactSet3D`, `candidate_pairs_2d/3d`: penalty contact for many pairs at once | Wave 22 |
 | `nonlinear_solver.py` | `solve_contact_lagrange_static` (one node, exact) | earlier waves |
 
@@ -436,6 +437,14 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 </table>
 
 Click an image to open the script that produced it. `fea_08` also writes two animated GIFs; `fea_07` and `fea_08` need the optional `pyvista` package. Gallery figures are in `examples/gallery/` of each package.
+
+Quantitative Hertz (exact Signorini, not the qualitative `fea_03` wrap): half-width 5%, peak pressure 1.5% vs Johnson at the measured load.
+
+<table>
+<tr>
+<td align="center"><a href="examples/gallery/fea_17_hertz_line_contact.py"><img src="examples/gallery/fea_17_hertz_line_contact.png" width="330"></a><br><sub><b>Hertz line contact</b>: exact LCP vs Johnson cylinder and wedge (<code>fea_17</code>)</sub></td>
+</tr>
+</table>
 
 Nested gallery **mesh optimization** (`examples/gallery/mesh_optimization/`): `optimize_mesh` on Tri3, quality or ZZ1. Build the local HTML index with `python build_html.py` in that folder (package docs, not the book).
 

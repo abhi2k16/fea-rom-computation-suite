@@ -2855,7 +2855,15 @@ prints its own validation numbers, and saves a plot; see each folder's
 own `fea_README.md`/`rom_README.md` for the full script-by-script
 breakdown.
 
-Contact examples: `fea_03_hertzian_contact.py` (penalty contact), `fea_09_sparse_obstacle_contact.py` (`Quad4Laplace` membrane, `solve_contact_static_sparse`, route timing), `fea_10_bdf2_contact_dynamics.py` (BDF2 against the default scheme, bar impact) and `rom_07_contact_rom_dynamics.py` (dynamic contact ROM, greedy against random snapshots).
+Contact examples: `fea_03_hertzian_contact.py` (penalty contact, qualitative pressure shape), `fea_17_hertz_line_contact.py` (exact Signorini vs Johnson cylinder and wedge: half-width 5%, peak pressure 1.5% on the gallery mesh), `fea_09_sparse_obstacle_contact.py` (`Quad4Laplace` membrane, `solve_contact_static_sparse`, route timing), `fea_10_bdf2_contact_dynamics.py` (BDF2 against the default scheme, bar impact) and `rom_07_contact_rom_dynamics.py` (dynamic contact ROM, greedy against random snapshots).
+
+```python
+from fea_engine import indent_hertz_cylinder, e_star, hertz_line_half_width, hertz_line_peak
+
+res = indent_hertz_cylinder(R=10.0, delta=0.04, E=2.1e5, nu=0.3)
+a = hertz_line_half_width(res.P, 10.0, e_star(2.1e5, 0.3))
+p0 = hertz_line_peak(res.P, a)
+```
 
 <a id="s-27"></a>
 
@@ -3036,6 +3044,7 @@ package's own `README.md`, and `API_REFERENCE.md` lists every public name with i
 | `iterative_solvers.py` | `preconditioned_cg`, `jacobi_preconditioner`, `ssor_preconditioner`, `incomplete_cholesky0`, `multigrid_solve` |
 | `adaptivity.py` | `adaptive_refine_solve` and its estimator/marking strategies |
 | `mesh_optimization.py` | `optimize_mesh` with quality and ZZ1 criteria (Tri3, Rivara) |
+| `contact_hertz.py` | Johnson cylinder/wedge closed forms and exact Signorini indent (`fea_17`) |
 | `torch_sparse_solver.py`, `autograd_tangent.py` | The `backend="torch"`/`method="autograd"` dispatch points |
 | `differentiable.py` | The full-order differentiable-correction layer (see "Advanced capabilities") |
 | `mesh_transform.py`, `vectorized_assembly.py`, `backend_dispatch.py`, `batched_solve.py`, `topopt.py`, `mixed_assembly.py` | The architecture-upgrade modules (see "Advanced capabilities") |
