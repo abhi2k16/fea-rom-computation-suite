@@ -17,7 +17,7 @@ def pull(material, component, end, steps, size=1.0, rate=1e-3):
     """One element; the other stresses are zero."""
     c = ViscoplasticCell(rectangle_mesh(size, size, 1, 1), [material])
     e = np.linspace(0, end, steps + 1)
-    _, s = c.run(e / rate, strain=lambda t: np.where(np.arange(6) == component, t * rate, np.nan))
+    _, s = c.run(np.abs(e) / rate, strain=lambda t: np.where(np.arange(6) == component, np.sign(end) * t * rate, np.nan))
     return e, s[:, component], c
 
 
@@ -26,6 +26,11 @@ def test_strength_in_tension_and_shear(base):
     m = CrackingMaterial(BASES[base], FT, 100.0)
     assert pull(m, 0, 0.10, 200)[1].max() == pytest.approx(FT, rel=5e-3)
     assert pull(m, 4, 0.20, 200)[1].max() == pytest.approx(FT * (1 + B) / np.sqrt(3), rel=5e-3)
+
+
+def test_strength_in_compression_is_raised_by_pressure():
+    s = pull(CrackingMaterial(Material(E, NU), FT, 100.0), 0, -0.06, 120)[1]
+    assert -s.min() == pytest.approx(FT * (1 + B) / (1 - B), rel=5e-3)
 
 
 @pytest.mark.parametrize("size", [0.5, 2.0])

@@ -1772,6 +1772,9 @@ print(ply.stress[4].round(1))                                             # 51.3
 - **`max_strain`:** cells refuse local strains above 0.5. Set `ply.max_strain = 2.0` to follow the load past its maximum, but do not trust details there.
 - **`p`** at the Gauss points holds the strain used for tearing.
 
+**Pressed across the fibres, the same model is too low:** 126 to 164 MPa in random cells of 6 fibres and 132 to 141 MPa with 12, against 164 +- 8 measured. Here the bond decides: its sliding strength and the friction on broken faces (`Bond(..., friction=...)`), both unknown for this ply. Use at least 12 fibres for compression;
+in shear and tension 6 are enough. Details: [validation](fea_engine/examples/epoxy_validation/README.md#pressed-across-the-fibres).
+
 Limits: 2-D cross-section, small strain, one damage variable for all directions. Details: [validation](fea_engine/examples/epoxy_validation/README.md#epoxy-that-softens-and-cracks).
 
 <a id="s-17b"></a>

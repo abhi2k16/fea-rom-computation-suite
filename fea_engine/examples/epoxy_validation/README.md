@@ -6,7 +6,8 @@
 | **LY556 epoxy and T700/LY556 ply ([second part](#ly556-epoxy-and-ply))** | ply stiffness and slow pull predicted; **creep at 50 °C and damping in cyclic shear are far off** |
 | E-862 and PR-520 epoxies, NASA ([third part](#e-862-and-pr-520-epoxies-nasa)) | damping in small vibrations predicted; relaxation half as large as measured; shear does not predict tension |
 | **All of them, one model ([fourth part](#one-model-for-all-stress-activated-relaxation))** | **four numbers per resin; most predictions within 1 to 15%; the ply loop is still 2 to 3.5 times too small** |
-| **Ply strength ([fifth part](#strength-of-the-ply-epoxy-or-bond))** | **strength across the fibres needs a weak bond, also with random fibres and cooling stresses; shear strength (50 to 55 MPa, measured 52 +- 5) follows once the epoxy can soften and crack, see the [last part](#epoxy-that-softens-and-cracks); the shear loop is not explained** |
+| **Ply strength ([fifth part](#strength-of-the-ply-epoxy-or-bond))** | **strength across the fibres needs a weak bond, also with random fibres and cooling stresses; shear strength (50 to 55 MPa, measured 52 +- 5) follows once the epoxy can soften and crack, see [below](#epoxy-that-softens-and-cracks); the shear loop is not explained** |
+| **Ply pressed across the fibres ([last part](#pressed-across-the-fibres))** | **predicted 126 to 164 MPa, 132 to 141 in larger cells, against 164 +- 8 measured: too low without friction on broken bonds** |
 
 The first three parts test the general viscoelastic and viscoplastic models and show what epoxy needs in addition: relaxation that speeds up with stress and yielding that depends on pressure. The fourth part adds both. The fifth uses the result inside a ply.
 
@@ -241,3 +242,38 @@ LY 556 / Aradur 917 / DY 070: 88 to 96 J/m2, read from a search extract of the d
 - **Across the fibres nothing changes:** the bond breaks before the epoxy.
 - **The shear loop is still not explained:** 0.92 to 0.96 MPa% in the third cycle at 6 Hz after cooling, against 2.37 measured.
 - **Simplifications:** one damage variable for all directions, the same toughness in opening and sliding, nominal fibre data, pressure coefficient 0.13 taken from two other epoxies, hardener of the ply not named in the paper.
+- **Larger cells confirm these values:** with 12 instead of 6 fibres (two arrangements, no cooling) the ply reaches at least 54 MPa in shear, and 35 and 37 MPa across the fibres.
+
+## Pressed across the fibres
+
+```
+python ply_compression.py       # about 70 minutes on 4 cores, finished cases are kept in cache/
+```
+
+![Ply pressed across the fibres](ply_compression.png)
+
+A test of the model without any new or fitted number: same epoxy, bond, cells and cooling, no friction. Measured: 164.4 +- 7.9 MPa (Koch et al. 2019).
+
+| Largest load (MPa) | No cooling | With cooling |
+|---|---|---|
+| Regular packing, along x / y | 190 / 160 | 188 / 159 |
+| Random, 6 fibres, three arrangements, x and y | 142 to 164 (mean 150) | **126 to 160 (mean 137)** |
+| Random, 12 fibres, three arrangements, x | 132, 133, 141 | not computed |
+
+| Random cell 0 along x, no cooling: change of one number | MPa |
+|---|---|
+| As predicted | 150 |
+| Friction 0.2 / 0.4 on broken bonds | 177 / 185 |
+| Bond that never breaks | 197 |
+| Bond 66 instead of 99 MPa in sliding | 120 |
+| Epoxy strength 88 instead of 74.5 MPa | 152 |
+| Epoxy toughness 46 or 184 J/m2; elements 0.8 um | 150 |
+| Epoxy strength without the effect of pressure | 92 |
+
+- **The prediction misses.** Random cells give 126 to 164 MPa, on average 9% (no cooling) to 17% (with cooling) below the measured mean, and larger cells are lower still. The order of magnitude and the mechanism are right, the number is not.
+- **The effect of pressure on the epoxy is confirmed.** Without it the ply would fail at 92 MPa, far below the test. The coefficient 0.13 came from two other epoxies.
+- **The bond decides, not the epoxy.** It slides loose first, then the load drops. Its sliding strength of 99 MPa was never measured or fitted, only bounded from below by the shear tests, and it moves the result strongly.
+- **Friction is the most likely missing part.** Pressed faces rub, and the prediction leaves that out. With a friction coefficient of 0.4 one 12-fibre cell with cooling reaches 153 MPa (run separately), just below the measured range. This is an assumption made after seeing
+  the result, not a prediction. A higher sliding strength of the bond would have a similar effect, and this test alone cannot separate the two.
+- **Cell size matters here,** unlike in shear and tension: the load drops as soon as one path of loose fibres forms, which is more likely among many fibres. Values from cells with 6 fibres are too high by about 10%.
+- **Simplifications:** small strain, bond without its own dependence on pressure, periodic cell (which restricts the angle of a slip band).

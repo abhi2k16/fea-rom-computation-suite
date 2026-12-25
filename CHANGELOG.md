@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added (fea_engine, mesh_optimization)
+- **Compression of a T700/LY556 ply across the fibres, predicted without new numbers: too low.** `examples/epoxy_validation/ply_compression.py`: 126 to 164 MPa in random cells of 6 fibres, 132 to 141 MPa with 12 (measured 164 +- 8). The effect of pressure on the epoxy strength is needed (92 MPa without it); friction on broken bonds, left out, would raise the result. Shear and tension strengths were checked with 12 fibres and do not depend on the cell size.
 - **Mesh optimization module** (`mesh_optimization.py`): `optimize_mesh(mesh, criterion)` refines a Tri3 mesh until a callback `criterion(mesh) -> (converged, error_e)` is met, using the existing Rivara longest-edge bisection. Quality criterion (`element_quality`, `quality_criterion`; aspect / inradius-circumradius / min-angle) needs no solve; ZZ1 relative energy error (`zz1_error`, `make_zz1_criterion`) uses the existing nodal stress recovery. Nested gallery `examples/gallery/mesh_optimization/` (`mesh_optim0`–`mesh_optim3`) with a local HTML index (`python build_html.py`). Tests in `tests/test_mesh_optimization.py`. Not a CAD remesh; ideas only from the quality/ZZ1 loop pattern, original code.
 
 ### Added (fea_engine, visualization)

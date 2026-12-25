@@ -3,10 +3,11 @@
 """
 ply_compression.py -- strength of a T700/LY556 ply pressed across the fibres.
 
-  python ply_compression.py          writes ply_compression.png    (~40 min on 4 cores; finished cases are kept in cache/)
+  python ply_compression.py          writes ply_compression.png    (~70 min on 4 cores; finished cases are kept in cache/)
 
 Everything is taken over from ply_cracking.py: epoxy with 74.5 MPa and 92 J/m2, bond with 33 / 99 MPa and 2 J/m2, no friction, same cells,
-same cooling.  Nothing is fitted.  Strength = largest load.  Friction on broken bonds, unknown for this ply, is studied separately.
+same cooling.  Nothing is fitted.  Strength = largest load.  The result, 10 to 25% too low in random
+cells, is discussed in README.md.  Friction on broken bonds, unknown for this ply, is studied separately.
 Measured: 164.4 +- 7.9 MPa (Koch et al. 2019, Table 1).
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
