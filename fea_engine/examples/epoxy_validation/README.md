@@ -306,5 +306,5 @@ Largest load (MPa) in three random arrangements with cooling; 12 fibres in compr
 - **Set A closes about two thirds of the gap.** The mean is 7% below the measured mean and just outside the measured range (156.5 to 172.3); one of three arrangements is inside.
 - **Set B does not:** 20% too low. Shear and tension cannot tell the two sets apart, compression can. It favours the stronger bond, but this is no proof: more friction would have the same effect.
 - **The spread of the published values is the main uncertainty.** Other push-out tests give 93 and 122 MPa for two fibres in one resin ([Ghaffari et al. 2023](https://doi.org/10.3390/molecules28052049)), and no value for T700/LY556 was found. Choosing between them by the result would be fitting.
-- **All three strengths with one set of numbers (A):** compression -7%, shear -3%, tension +12%. Only the opening strength of the bond (33 MPa) was fitted, to the tension test and without cooling.
+- **All three strengths with one set of numbers (A):** compression -7%, shear -1%, tension +12%. Only the opening strength of the bond (33 MPa) was fitted, to the tension test and without cooling.
 - **What is left out:** bond strength does not grow with pressure, the friction coefficient is the same along and around the fibre, small strain, periodic cell.

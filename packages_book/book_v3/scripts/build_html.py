@@ -243,6 +243,10 @@ TIKZ_PREAMBLE = r"""
 \definecolor{hblue}{HTML}{2F7FC1}
 \definecolor{hsec}{HTML}{1B5E9B}
 \definecolor{hteal}{HTML}{138A7B}
+\definecolor{hamber}{HTML}{A35F00}
+\definecolor{hlink}{HTML}{B03A2E}
+\definecolor{hdeep}{HTML}{14407A}
+\definecolor{hpale}{HTML}{EAF2FB}
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\fea}{\texttt{fea\_engine}}
 \newcommand{\rom}{\texttt{rom\_engine}}
@@ -261,18 +265,17 @@ TIKZ_PREAMBLE = r"""
 """
 
 
-def compile_tikz(name: str) -> Path | None:
-    """Compile figures/tikz/<name>.tex to PNG. Return PNG path or None."""
-    src = BOOK / "figures" / "tikz" / f"{name}.tex"
-    if not src.exists():
-        return None
+def compile_tikz_source(name: str, body: str, *, src_mtime: float | None = None) -> Path | None:
+    """Compile a TikZ snippet to PNG. Return PNG path or None."""
     png = IMAGES / f"tikz_{name}.png"
     pdf = CACHE / "tikz" / f"{name}.pdf"
-    if png.exists() and png.stat().st_mtime >= src.stat().st_mtime:
-        return png
+    stamp = CACHE / "tikz" / f"{name}.sha"
+    digest = hashlib.sha1(body.encode("utf-8", errors="replace")).hexdigest()[:16]
+    if png.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == digest:
+        if src_mtime is None or png.stat().st_mtime >= src_mtime:
+            return png
     pdf.parent.mkdir(parents=True, exist_ok=True)
     job = CACHE / "tikz" / name
-    body = src.read_text(encoding="utf-8", errors="replace")
     if MACROS:
         body = expand_zero_arg_macros(body, MACROS)
     tex = TIKZ_PREAMBLE + body + "\n\\end{document}\n"
@@ -296,8 +299,18 @@ def compile_tikz(name: str) -> Path | None:
         else:
             pdf = built
         if pdf_to_png(pdf, png, zoom=2.5, crop=True):
+            stamp.write_text(digest, encoding="utf-8")
             return png
     return None
+
+
+def compile_tikz(name: str) -> Path | None:
+    """Compile figures/tikz/<name>.tex to PNG. Return PNG path or None."""
+    src = BOOK / "figures" / "tikz" / f"{name}.tex"
+    if not src.exists():
+        return None
+    body = src.read_text(encoding="utf-8", errors="replace")
+    return compile_tikz_source(name, body, src_mtime=src.stat().st_mtime)
 
 
 def resolve_graphics(path: str) -> str | None:
@@ -484,22 +497,26 @@ class ConvertResult:
     headings: list[tuple[str, str, int]] = field(default_factory=list)  # id, text, level
     figures: list[FigureRec] = field(default_factory=list)
     labels: dict[str, str] = field(default_factory=dict)  # latex label -> html id
+    label_meta: dict[str, dict] = field(default_factory=dict)
     search_text: str = ""
 
 
 class Converter:
-    def __init__(self, macros: dict[str, str], page: Page, chapter_no: int | None):
+    def __init__(self, macros: dict[str, str], page: Page, chapter_no: int | None, chapter_disp: str | None = None):
         self.macros = macros
         self.page = page
         self.chapter_no = chapter_no
+        self.ch_disp = chapter_disp if chapter_disp is not None else (str(chapter_no) if chapter_no else None)
         self.fig_no = 0
         self.tab_no = 0
         self.eq_no = 0
         self.lst_no = 0
         self.alg_no = 0
+        self.tikz_i = 0
         self.headings: list[tuple[str, str, int]] = []
         self.figures: list[FigureRec] = []
         self.labels: dict[str, str] = {}
+        self.label_meta: dict[str, dict] = {}
         self.title = page.title
         self.search_chunks: list[str] = []
 
@@ -520,8 +537,34 @@ class Converter:
 
     def record_label(self, lab: str, html_id: str) -> None:
         lab = lab.strip()
-        if lab:
-            self.labels[lab] = html_id
+        if not lab:
+            return
+        self.labels[lab] = html_id
+        kind = lab.split(":", 1)[0] if ":" in lab else ""
+        tail = lab.split(":", 1)[-1]
+        if kind == "fig":
+            num, word = str(self.fig_no), "Figure"
+        elif kind == "tab":
+            num, word = str(self.tab_no), "Table"
+        elif kind == "eq":
+            num, word = str(self.eq_no), "Eq."
+        elif kind == "lst":
+            num, word = str(self.lst_no), "Listing"
+        elif kind == "alg":
+            num, word = str(self.alg_no), "Algorithm"
+        elif kind == "ch":
+            num = self.ch_disp or tail
+            word = "Appendix" if (self.page.part or "").startswith("Appendix") else "Chapter"
+        elif kind == "sec":
+            num = self.headings[-1][1] if self.headings else tail
+            word = "Section"
+        else:
+            num, word = tail, ""
+        self.label_meta[lab] = {
+            "id": html_id,
+            "ref": num,
+            "cref": f"{word} {num}".strip() if word else num,
+        }
 
     def flow(self, s: str, i: int, end: int) -> tuple[str, int]:
         out: list[str] = []
@@ -714,6 +757,8 @@ class Converter:
         elif name in ("tabular", "tabularx", "longtable"):
             # {column spec} is mandatory; drop it so it is not a table cell
             _, j = parse_group(s, j)
+        elif name in ("adjustbox", "minipage"):
+            _, j = parse_group(s, j)
         inner_start, env_end = find_env_end(s, j, name)
         inner = s[inner_start : env_end - len("\\end{" + name + "}")]
         nxt = env_end
@@ -740,6 +785,8 @@ class Converter:
             return self.handle_table(inner), nxt
         if name == "figure":
             return self.handle_figure(inner), nxt
+        if name == "tikzpicture":
+            return self.handle_tikzpicture(opt, inner), nxt
         if name in ("center", "minipage", "adjustbox", "small", "footnotesize",
                     "large", "Large", "quote", "quotation", "mdframed"):
             html, _ = self.flow(inner, 0, len(inner))
@@ -1022,6 +1069,8 @@ class Converter:
         if not imgs:
             html, _ = self.flow(inner, 0, len(inner))
             imgs_html = html
+            for im in re.finditer(r'<img src="([^"]+)"', html):
+                imgs.append(im.group(1))
         else:
             imgs_html = "".join(
                 f'<img src="{u}" alt="{htmlmod.escape(re.sub("<[^>]+>", "", cap)[:80])}">'
@@ -1069,6 +1118,16 @@ class Converter:
             f'<p class="figure-caption"><strong>Figure {self.fig_no}.</strong> {cap}</p></div>\n',
             j,
         )
+
+    def handle_tikzpicture(self, opt: str | None, inner: str) -> str:
+        self.tikz_i += 1
+        name = f"inline_{self.page.slug}_{self.tikz_i}"
+        opt_s = f"[{opt}]" if opt else ""
+        body = f"\\begin{{tikzpicture}}{opt_s}\n{inner}\n\\end{{tikzpicture}}\n"
+        png = compile_tikz_source(name, body)
+        if png:
+            return f'<img src="_images/{png.name}" alt="">'
+        return "<p><em>TikZ diagram</em></p>"
 
     def handle_includegraphics(self, s: str, j: int) -> tuple[str, int]:
         opt, j = parse_optional(s, j)
@@ -1476,22 +1535,33 @@ class Converter:
         parts = []
         for lab in [x.strip() for x in labs.split(",") if x.strip()]:
             hid = slugify_label(lab)
-            prefix = "§"
-            if lab.startswith("fig:"):
-                prefix = "Fig."
-            elif lab.startswith("tab:"):
-                prefix = "Table"
-            elif lab.startswith("eq:") or cmd == "eqref":
-                prefix = "Eq."
-            elif lab.startswith("ch:"):
-                prefix = "Chapter"
-            elif lab.startswith("sec:"):
-                prefix = "Section"
-            elif lab.startswith("lst:"):
-                prefix = "Listing"
-            elif lab.startswith("alg:"):
-                prefix = "Alg."
-            parts.append(f'<a class="xref" data-label="{htmlmod.escape(lab)}" href="#{hid}">{prefix}&nbsp;{htmlmod.escape(lab.split(":")[-1])}</a>')
+            meta = self.label_meta.get(lab)
+            if meta:
+                text = meta["cref"] if cmd in ("Cref", "cref", "autoref") else meta["ref"]
+            else:
+                tail = htmlmod.escape(lab.split(":")[-1])
+                if cmd in ("Cref", "cref", "autoref"):
+                    prefix = "§"
+                    if lab.startswith("fig:"):
+                        prefix = "Figure"
+                    elif lab.startswith("tab:"):
+                        prefix = "Table"
+                    elif lab.startswith("eq:") or cmd == "eqref":
+                        prefix = "Eq."
+                    elif lab.startswith("ch:"):
+                        prefix = "Chapter"
+                    elif lab.startswith("sec:"):
+                        prefix = "Section"
+                    elif lab.startswith("lst:"):
+                        prefix = "Listing"
+                    elif lab.startswith("alg:"):
+                        prefix = "Algorithm"
+                    text = f"{prefix}&nbsp;{tail}"
+                else:
+                    text = tail
+            parts.append(
+                f'<a class="xref" data-label="{htmlmod.escape(lab)}" data-cmd="{htmlmod.escape(cmd)}" href="#{hid}">{text}</a>'
+            )
         sep = " and " if len(parts) == 2 else ", "
         if cmd == "eqref" and parts:
             return "(" + parts[0] + ")"
@@ -1617,22 +1687,35 @@ def wrap_page(
     return "".join(parts)
 
 
-def rewrite_xrefs(html: str, label_pages: dict[str, tuple[str, str]], this_slug: str) -> str:
-    """Point xref anchors at the page that owns the label."""
+def rewrite_xrefs(
+    html: str,
+    label_pages: dict[str, tuple[str, str, str, str]],
+    this_slug: str,
+) -> str:
+    """Point xref anchors at the page that owns the label, and fill in numbers."""
 
     def repl(m: re.Match) -> str:
         lab = m.group(1)
-        hid = m.group(2)
-        if lab in label_pages:
-            slug, hid2 = label_pages[lab]
-            href = f"{slug}.html#{hid2}" if slug != this_slug else f"#{hid2}"
-            return m.group(0).replace(f'href="#{hid}"', f'href="{href}"')
-        return m.group(0)
+        cmd = m.group(2) or "ref"
+        hid = m.group(3)
+        inner = m.group(4)
+        if lab not in label_pages:
+            return m.group(0)
+        slug, hid2, ref_t, cref_t = label_pages[lab]
+        href = f"{slug}.html#{hid2}" if slug != this_slug else f"#{hid2}"
+        text = cref_t if cmd in ("Cref", "cref", "autoref") else ref_t
+        if cmd == "eqref" and not text.startswith("("):
+            text = f"({text})"
+        return (
+            f'<a class="xref" data-label="{htmlmod.escape(lab)}" data-cmd="{htmlmod.escape(cmd)}" '
+            f'href="{href}">{text}</a>'
+        )
 
     return re.sub(
-        r'<a class="xref" data-label="([^"]+)" href="#([^"]+)"',
+        r'<a class="xref" data-label="([^"]+)"(?: data-cmd="([^"]*)")? href="#([^"]+)"[^>]*>(.*?)</a>',
         repl,
         html,
+        flags=re.S,
     )
 
 
@@ -1736,15 +1819,21 @@ def build() -> None:
     virtual = extract_reading_sources()
     results: dict[str, ConvertResult] = {}
     chapter_counter = 0
+    appendix_counter = 0
     slug_to_page = {p.slug: p for p in PAGES}
 
     for page in PAGES:
         ch_no = None
+        ch_disp = None
         if page.numbered:
             chapter_counter += 1
             ch_no = chapter_counter
+            ch_disp = str(chapter_counter)
+        elif (page.part or "").startswith("Appendix"):
+            appendix_counter += 1
+            ch_disp = chr(ord("A") + appendix_counter - 1)
         print(f"Converting {page.slug}…")
-        conv = Converter(macros, page, ch_no)
+        conv = Converter(macros, page, ch_no, ch_disp)
         if page.source:
             body = conv.convert_file(page.source)
         else:
@@ -1755,14 +1844,22 @@ def build() -> None:
             headings=conv.headings,
             figures=conv.figures,
             labels=conv.labels,
+            label_meta=conv.label_meta,
             search_text=" ".join(conv.search_chunks)[:8000],
         )
 
-    # Global label -> (slug, html_id)
-    label_pages: dict[str, tuple[str, str]] = {}
+    # Global label -> (slug, html_id, ref text, Cref text)
+    label_pages: dict[str, tuple[str, str, str, str]] = {}
     for slug, res in results.items():
         for lab, hid in res.labels.items():
-            label_pages[lab] = (slug, hid)
+            meta = res.label_meta.get(lab, {})
+            tail = lab.split(":")[-1]
+            label_pages[lab] = (
+                slug,
+                hid,
+                meta.get("ref", tail),
+                meta.get("cref", tail),
+            )
 
     all_figures: list[FigureRec] = []
     search_index = []
