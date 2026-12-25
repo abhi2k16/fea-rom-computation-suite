@@ -26,6 +26,7 @@ Thumbs.db
 htmlcov/
 *.docx
 *.html
+fea_engine/examples/gallery/mesh_optimization/html/
 *.json
 *.npz
 
