@@ -35,6 +35,7 @@ IMAGES = HTML / "_images"
 STATIC = HTML / "_static"
 CACHE = HTML / "_cache"
 THEME = Path(__file__).resolve().parent / "html_theme"
+MACROS: dict[str, str] = {}
 
 # ---------------------------------------------------------------------------
 # Site map (mirrors main.tex)
@@ -226,6 +227,9 @@ TIKZ_PREAMBLE = r"""
 \definecolor{hblue}{HTML}{2F7FC1}
 \definecolor{hsec}{HTML}{1B5E9B}
 \definecolor{hteal}{HTML}{138A7B}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\fea}{\texttt{fea\_engine}}
+\newcommand{\rom}{\texttt{rom\_engine}}
 \tikzset{
   cmFE/.style={draw=blue!60!black,fill=blue!10,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
   cmROM/.style={draw=violet!70!black,fill=violet!12,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
@@ -252,7 +256,10 @@ def compile_tikz(name: str) -> Path | None:
         return png
     pdf.parent.mkdir(parents=True, exist_ok=True)
     job = CACHE / "tikz" / name
-    tex = TIKZ_PREAMBLE + f"\\input{{{src.as_posix()}}}\n\\end{{document}}\n"
+    body = src.read_text(encoding="utf-8", errors="replace")
+    if MACROS:
+        body = expand_zero_arg_macros(body, MACROS)
+    tex = TIKZ_PREAMBLE + body + "\n\\end{document}\n"
     tex_path = job.with_suffix(".tex")
     tex_path.write_text(tex, encoding="utf-8")
     try:
@@ -1640,8 +1647,10 @@ def extract_reading_sources() -> dict[str, str]:
 
 
 def build() -> None:
+    global MACROS
     print("Loading macros…")
     macros = load_simple_macros()
+    MACROS = macros
     print(f"  {len(macros)} zero-argument macros")
 
     HTML.mkdir(parents=True, exist_ok=True)
