@@ -248,10 +248,10 @@ cd ../rom_engine && python -m pytest tests -q -rs -n auto  # ~590 tests, about 4
 A few tests skip when an optional dependency is missing (for example `meshio`); `-rs` lists them with the reason.
 
 The PyVista visualization tests (`tests/test_pyvista_plot.py`, `test_pyvista_animation.py`, `test_pyvista_sections.py`,
-`test_pyvista_comparison.py`, 64 tests) need `pip install -e ".[viz]"` and skip without PyVista. The 11 that render a
+`test_pyvista_comparison.py`, `test_pyvista_model.py`) need `pip install -e ".[viz]"` and skip without PyVista. The ones that render a
 picture also skip when there is no display for VTK; on a headless Linux machine run them as
-`xvfb-run -a python -m pytest tests/test_pyvista_*.py -q -rs`. On a Windows desktop with the extra installed all 64
-passed (20.55 s), and gallery scripts 7 and 8 reproduced the numbers quoted in `fea_README.md`.
+`xvfb-run -a python -m pytest tests/test_pyvista_*.py -q -rs`. On a Windows desktop with the extra installed the
+suite passed, and gallery scripts 7, 8 and 16 reproduce the numbers quoted in `fea_README.md`.
 
 Minimal install + smoke test for both packages together:
 
@@ -781,11 +781,17 @@ save_vtk(mesh, "result.vtu", U=U)                                     # open in 
 `field` can be a registered array name, `"displacement"`, `"ux"`/`"uy"`/`"uz"`, an `FEField` (pick one component
 with `component=`), or a plain array of length `n_nodes` (point data) or `n_elements` (cell data). `scale` is the
 displacement magnification; `"auto"` draws the largest displacement as 10 % of the model size. Supported cells are
-line2, tri3, quad4, tet4, hex8, tri6, quad8, tet10 and hex20; beams, trusses and shells are not `Mesh` objects and are
-not drawn by this module. fea_engine's node order for the quadratic cells is the VTK order (checked in
-`tests/test_pyvista_plot.py`), so the quadratic cells are drawn correctly. On a headless Linux machine run under a
-virtual display: `xvfb-run -a python script.py`. This is separate from `U.plot(...)` (matplotlib) and from
-`export.write_vtu` (no dependencies, writes ParaView files without PyVista).
+line2, tri3, quad4, tet4, hex8, tri6, quad8, tet10 and hex20. Pass the `FESystem` (or `formulation=`) so beams,
+plates and shells map named translational DOFs: a 2-D Euler beam's `uy` warps in y, a Mindlin plate's `w` in z, a
+3-D beam keeps `(ux, uy, uz)` even when `mesh.dim == 1`. Four-node shells in 3-D are drawn as quads, not tets.
+fea_engine's node order for the quadratic cells is the VTK order (checked in `tests/test_pyvista_plot.py`). On a
+headless Linux machine run under a virtual display: `xvfb-run -a python script.py`. This is separate from
+`U.plot(...)` (matplotlib) and from `export.write_vtu` (no dependencies, writes ParaView files without PyVista).
+
+**Supports, loads, probes, iso-surfaces.** `plot_model(sys, U=U, field=vm, component="von_mises", scale="auto")`
+draws the deformed mesh with constrained nodes and applied-load arrows. `sample_over_line` / `plot_over_line`
+return a field along a segment (a probe of nodal `x` on a box recovers `x`). `contour_field` / `plot_isosurface`
+extract iso-surfaces of a 3-D field. See `examples/gallery/fea_16_pyvista_model.py`.
 
 **Animations.** `animate_history` writes one frame per row of a `(n_steps, n_dof)` history (a transient from
 `solve_transient_implicit`, a load-step or arc-length path, a ROM reconstruction) to a GIF or MP4; `animate_mode`

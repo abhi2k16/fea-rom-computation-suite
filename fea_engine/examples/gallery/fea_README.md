@@ -37,6 +37,7 @@ package's reduced-order-modeling tools instead (see that folder's own
 | 13 | `fea_13_homogenization.py` | Ply stiffness from fibre and epoxy with a periodic unit cell (`UnitCell`), local stresses, sheet with holes. About 10 seconds | Holes: published boundary-element values matched within 0.0003 (one entry 0.002); HTS45/LY556 ply E1 136 / E2 8.3 / G12 3.8 GPa against 136 / 7.7 / 3.75 measured, nominal constituents |
 | 14 | `fea_14_viscoelastic_ply.py` | Creep and recovery of an epoxy bar, 10-year creep of a carbon/epoxy ply from its unit cell (`ViscoelasticStructure`, `ViscoelasticCell`). Epoxy data made up for illustration. About 40 seconds | Bar within 0.003% of the closed form; ply within 0.003% of the correspondence principle |
 | 15 | `fea_15_viscoplasticity.py` | Cyclic loading of a metal at two speeds, thick cylinder redistributing its stress by creep, carbon/epoxy ply at three speeds (`ViscoplasticStructure`, `ViscoplasticCell`). Data made up for illustration. About 30 seconds | Cylinder within 0.002% of the exact steady creep stress; cyclic amplitude within 0.3% of the known formula |
+| 16 | `fea_16_pyvista_model.py` | Structural PyVista plots (needs `pip install fea_engine[viz]`): Beam2D deformed shape, plane-stress model with supports and loads, von Mises along mid-height, iso-surfaces of x on a box | Beam tip equals Euler-Bernoulli `P L^3/(3EI)`; box probe of x recovers x; iso-surface x = 1 has area 1 |
 
 ## Related: solver-backend benchmark
 

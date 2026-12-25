@@ -6,6 +6,12 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added (fea_engine, visualization)
+- Formulation-aware PyVista plots: beams, trusses, plates and shells map named translational DOFs (`uy`, `w`, `ux,uy,uz`) instead of the first `mesh.dim` components. Two-node meshes are VTK lines; 4-node shells in 3-D are quads, not tets. `FESystem` is accepted wherever a mesh was. New `plot_mesh`.
+- Loads, supports and reactions (`pyvista_glyphs.py`): `plot_model`, `plot_loads`, `plot_supports`, `plot_reactions`, plus the arrays `nodal_force_vectors` / `nodal_reaction_vectors`.
+- Line probe and iso-surfaces (`pyvista_probes.py`): `sample_over_line`, `plot_over_line`, `contour_field`, `plot_isosurface`. A probe of the nodal x-coordinate on a box recovers x; an iso-surface of x = 1 is the cross-section plane.
+- Example `examples/gallery/fea_16_pyvista_model.py`. Tests in `tests/test_pyvista_model.py`.
+
 ### Panel timing and regression checks
 - **Random fibre cells and cooling stresses.** `fibre_cell_mesh(..., packing="random", n_fibres=, seed=, min_gap=)` and `ViscoplasticCell.step(thermal=...)`, also for `BondedCell`; `examples/epoxy_validation/ply_random_fibres.py`. Fixed while reviewing: about one seed in five gave cells whose sides did not match, and dense cells of 12 or more fibres could keep gaps smaller than requested; 600 test cells now pass. T700/LY556 ply across the fibres: 36 to 39 MPa, 40 to 42 with cooling (measured 36 +- 5).
 - **Correction: the shear strength of the ply is not predicted.** The 48 MPa reported for a regular cell depends on the packing. With random fibres the same rule gives 30 to 32 MPa, and 30 to 50 MPa depending on the share of epoxy that must reach its strength.

@@ -825,14 +825,17 @@ S_out, sigma = sys.solve_random_vibration(freqs_hz, psd_input, F0_unit, output_d
 `MultiBlockMesh` to a `pyvista.UnstructuredGrid` (line2, tri3, quad4, tet4, hex8, tri6, quad8, tet10, hex20; the node
 order of the quadratic cells is the VTK order, checked in `tests/test_pyvista_plot.py`) and provides:
 
-- `pyvista_plot`: `to_pyvista`, `plot_field` (nodal/element field contours, optionally on the deformed mesh, `field`
+- `pyvista_plot`: `to_pyvista`, `plot_mesh`, `plot_field` (nodal/element field contours, optionally on the deformed mesh, `field`
   may be a name, an `FEField`, an array or a callable `field(U)`), `plot_deformed`, `save_vtk` (`.vtu`/`.vtk` for ParaView).
+  Pass an `FESystem` so beams, plates and shells map named translational DOFs.
 - `pyvista_animation`: `animate_history` (a `(n_steps, n_dof)` history to GIF/MP4, colour limits and displacement scale
   fixed over all frames), `animate_mode`, `mode_history`.
 - `pyvista_sections` (3-D meshes): `slice_field`, `clip_field`, `threshold_field`, `plot_slice` (one or several parallel
   planes), `plot_clipped`, `plot_threshold`.
 - `pyvista_comparison`: `compare_fields(mesh, U_full, U_rom)` draws the full-order field, the reduced field and the
   pointwise error and returns relative L2 / max error metrics; `field_error` returns the metrics only.
+- `pyvista_glyphs`: `plot_model`, `plot_loads`, `plot_supports`, `plot_reactions` on an `FESystem`.
+- `pyvista_probes`: `sample_over_line` / `plot_over_line`, `contour_field` / `plot_isosurface`.
 
 ```python
 from fea_engine.visualization import plot_field, animate_mode, plot_slice, compare_fields
@@ -843,9 +846,11 @@ plotter, met = compare_fields(mesh, U, U_rom)           # met["rel_l2_displaceme
 ```
 
 Tests: `tests/test_pyvista_plot.py`, `test_pyvista_animation.py`, `test_pyvista_sections.py`,
-`test_pyvista_comparison.py` (64 tests; 11 that render need a display, e.g. `xvfb-run -a` on headless Linux). Examples:
-`examples/gallery/fea_07_pyvista_visualization.py`, `fea_08_pyvista_animation_sections_rom.py`. Beams, trusses and
-shells are not `Mesh` objects and are not drawn by these functions. See `USER_GUIDE.md`, "3-D visualization with
+`test_pyvista_comparison.py`, `test_pyvista_model.py` (the last covers formulation-aware displacement, load glyphs,
+line probes and iso-surfaces). Rendering tests need a display (`xvfb-run -a` on headless Linux). Examples:
+`examples/gallery/fea_07_pyvista_visualization.py`, `fea_08_pyvista_animation_sections_rom.py`,
+`fea_16_pyvista_model.py`. Pass an `FESystem` (or `formulation=`) so beams, plates and shells map named translational
+DOFs; two-node meshes are lines and 4-node shells in 3-D are quads. See `USER_GUIDE.md`, "3-D visualization with
 PyVista", for the full description.
 
 **Plain matplotlib (no extra dependency beyond matplotlib).** The Gmsh-native visualization

@@ -94,7 +94,9 @@ flowchart LR
 | Solve large nonlinear models without a dense tangent (CSR tangent + SuperLU) | `solve_nonlinear_static(..., sparse_tangent=True)`, `FESystem.assemble_tangent_stiffness(..., sparse=True)` | `fea_engine.nonlinear_solver`, `fea_engine.solver` |
 | Run on GPU / torch | `FESystem(..., backend="torch", device="cuda")` | `fea_engine.solver`, `fea_engine.torch_sparse_solver` |
 | Topology optimisation | SIMP optimiser | `fea_engine.topopt` |
-| Plot a mesh or result in 3-D (contours, deformed shape, ParaView export) | `to_pyvista`, `plot_field`, `plot_deformed`, `save_vtk` | `fea_engine.visualization.pyvista_plot` |
+| Plot a mesh or result in 3-D (contours, deformed shape, ParaView export) | `to_pyvista`, `plot_mesh`, `plot_field`, `plot_deformed`, `save_vtk` | `fea_engine.visualization.pyvista_plot` |
+| Overlay loads, supports and reactions | `plot_model`, `plot_loads`, `plot_supports`, `plot_reactions` | `fea_engine.visualization.pyvista_glyphs` |
+| Sample a field along a line or extract iso-surfaces | `sample_over_line`, `plot_over_line`, `contour_field`, `plot_isosurface` | `fea_engine.visualization.pyvista_probes` |
 | Animate a transient, load path or mode shape (GIF/MP4) | `animate_history`, `animate_mode` | `fea_engine.visualization.pyvista_animation` |
 | Slice, clip or threshold a 3-D result | `plot_slice`, `plot_clipped`, `plot_threshold`, `slice_field` | `fea_engine.visualization.pyvista_sections` |
 | Compare a full-order and a reduced-order solution (side by side, with error) | `compare_fields`, `field_error` | `fea_engine.visualization.pyvista_comparison` |
@@ -1892,17 +1894,18 @@ Tensorised global stiffness assembly with no Python loop over elements. Use it f
 ### 📦 `visualization/pyvista_plot.py`
 
 
-3-D visualization of meshes and FE results with PyVista (optional dependency, `pip install fea_engine[viz]`). Supports line2, tri3, quad4, tet4, hex8, tri6, quad8, tet10 and hex20 cells; fea_engine's node ordering for them is the VTK ordering.
+3-D visualization of meshes and FE results with PyVista (optional dependency, `pip install fea_engine[viz]`). Supports line2, tri3, quad4, tet4, hex8, tri6, quad8, tet10 and hex20 cells; fea_engine's node ordering for them is the VTK ordering. Pass an `FESystem` or `formulation=` so beams, plates and shells map named translational DOFs.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 8 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 9 functions</summary>
 
-- 🔧 **`to_pyvista(mesh, point_data=None, cell_data=None)`** — Convert a `Mesh` / `MultiBlockMesh` to a `pyvista.UnstructuredGrid`. Arrays registered on the mesh are attached; `point_data` / `cell_data` (dicts name -> array) are added on top.
-- 🔧 **`displacement_vectors(mesh, U)`** — Nodal translations as an `(n_nodes, 3)` array (z padded with 0 for 2-D meshes). `U` is a flat vector or `(n_nodes, k)`; rotation DOFs are ignored.
-- 🔧 **`add_displacement(grid, U, dim=None, name='displacement')`** — Attach the nodal displacement vector and its norm (`name + "_magnitude"`) to `grid` in place.
-- 🔧 **`deformed_grid(mesh, U, scale=1.0)`** — The grid with node positions moved by `scale * displacement`.
-- 🔧 **`plot_field(mesh, field, U=None, component=None, scale=0.0, cmap='turbo', show_edges=True, edge_color='black', clim=None, title=None, scalar_bar_title=None, window_size=(900, 650), screenshot=None, show=True, off_screen=None)`** — Colour-contour plot of a nodal or element field (`"displacement"`, `"ux"`/`"uy"`/`"uz"`, a registered array name, an `FEField` with `component=`, or a plain array) with a colorbar; optionally on the deformed mesh (`U=`, `scale=` or `"auto"`). Returns the `pyvista.Plotter`.
-- 🔧 **`plot_deformed(mesh, U, scale='auto', field='displacement', component=None, show_undeformed=True, cmap='turbo', show_edges=True, clim=None, title=None, window_size=(900, 650), screenshot=None, show=True, off_screen=None)`** — Deformed shape coloured by a field (default displacement magnitude), with the undeformed mesh as a wire outline. Returns the `pyvista.Plotter`.
-- 🔧 **`save_vtk(mesh, path, U=None, point_data=None, cell_data=None)`** — Write the mesh (+ displacement and extra arrays) to a `.vtu`/`.vtk` file that ParaView opens. Returns the grid.
+- 🔧 **`to_pyvista(mesh, point_data=None, cell_data=None, formulation=None)`** — Convert a `Mesh` / `MultiBlockMesh` / `FESystem` to a `pyvista.UnstructuredGrid`. Arrays registered on the mesh are attached; `point_data` / `cell_data` (dicts name -> array) are added on top.
+- 🔧 **`displacement_vectors(mesh, U, formulation=None)`** — Nodal translations as an `(n_nodes, 3)` array. Without a formulation, the first `mesh.dim` DOFs are used; with one, named translational DOFs (`uy`, `w`, `ux,uy,uz`) are mapped onto (x, y, z).
+- 🔧 **`add_displacement(grid, U, dim=None, name='displacement', formulation=None)`** — Attach the nodal displacement vector and its norm (`name + "_magnitude"`) to `grid` in place.
+- 🔧 **`deformed_grid(mesh, U, scale=1.0, formulation=None)`** — The grid with node positions moved by `scale * displacement`.
+- 🔧 **`plot_mesh(mesh, ...)`** — Undeformed mesh, no scalar field. Line meshes are drawn as tubes.
+- 🔧 **`plot_field(mesh, field, U=None, component=None, scale=0.0, cmap='turbo', show_edges=True, edge_color='black', clim=None, title=None, scalar_bar_title=None, window_size=(900, 650), screenshot=None, show=True, off_screen=None, formulation=None, plotter=None, as_tubes=None)`** — Colour-contour plot of a nodal or element field, optionally on the deformed mesh. Returns the `pyvista.Plotter`.
+- 🔧 **`plot_deformed(mesh, U, scale='auto', field='displacement', ...)`** — Deformed shape coloured by a field (default displacement magnitude; `None` for a plain grey mesh), with the undeformed mesh as a wire outline. Returns the `pyvista.Plotter`.
+- 🔧 **`save_vtk(mesh, path, U=None, point_data=None, cell_data=None, formulation=None)`** — Write the mesh (+ displacement and extra arrays) to a `.vtu`/`.vtk` file that ParaView opens. Returns the grid.
 - 🔧 **`set_off_screen(flag=True)`** — Render without opening a window for every later plot (`pyvista.OFF_SCREEN`).
 
 </details>
@@ -1949,8 +1952,44 @@ Full-order versus reduced-order side-by-side plots with PyVista (optional, `pip 
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
 
-- 🔧 **`compare_fields(mesh, U_full, U_rom, field='displacement', component=None, scale='auto', cmap='turbo', err_cmap='magma', clim=None, show_edges=False, labels=('full-order', 'reduced-order', 'error'), title=None, window_size=(1500, 520), screenshot=None, show=True, off_screen=None)`** — Three linked panels: full-order field, reduced-order field, pointwise error.
-- 🔧 **`field_error(mesh, U_full, U_rom, field='displacement', component=None)`** — The three arrays plotted by `compare_fields` and the metrics dict, without any plotting.
+- 🔧 **`compare_fields(mesh, U_full, U_rom, field='displacement', component=None, scale='auto', cmap='turbo', err_cmap='magma', clim=None, show_edges=False, labels=('full-order', 'reduced-order', 'error'), title=None, window_size=(1500, 520), screenshot=None, show=True, off_screen=None, formulation=None)`** — Three linked panels: full-order field, reduced-order field, pointwise error.
+- 🔧 **`field_error(mesh, U_full, U_rom, field='displacement', component=None, formulation=None)`** — The three arrays plotted by `compare_fields` and the metrics dict, without any plotting.
+
+</details>
+
+<a id="mod-visualization-pyvista-glyphs-py"></a>
+
+### 📦 `visualization/pyvista_glyphs.py`
+
+
+Loads, supports and reactions on an `FESystem` with PyVista (optional, `pip install fea_engine[viz]`). Translational DOFs are mapped the same way as `displacement_vectors`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 8 functions</summary>
+
+- 🔧 **`constrained_node_ids(sys)`** — Sorted node ids that have at least one constrained DOF.
+- 🔧 **`nodal_force_vectors(sys)`** — Translational part of `sys.F` as `(n_nodes, 3)`.
+- 🔧 **`nodal_reaction_vectors(sys, U=None)`** — Translational support reactions as `(n_nodes, 3)`.
+- 🔧 **`plot_vectors(mesh, vectors, ...)`** — Arrows at nodes.
+- 🔧 **`plot_supports(sys, ...)`** — Constrained nodes as spheres.
+- 🔧 **`plot_loads(sys, ...)`** — Applied translational loads as arrows.
+- 🔧 **`plot_reactions(sys, U=None, ...)`** — Translational support reactions as arrows.
+- 🔧 **`plot_model(sys, U=None, field=None, scale=0.0, ...)`** — Mesh (optionally deformed and coloured) with supports, loads and optional reactions.
+
+</details>
+
+<a id="mod-visualization-pyvista-probes-py"></a>
+
+### 📦 `visualization/pyvista_probes.py`
+
+
+Sample a field along a line, and extract iso-surfaces, with PyVista (optional, `pip install fea_engine[viz]`).
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 4 functions</summary>
+
+- 🔧 **`sample_over_line(mesh, field, point_a, point_b, n_samples=200, ...)`** — Points, arc length and sampled values along a segment. A probe of nodal `x` on a box recovers `x`.
+- 🔧 **`plot_over_line(mesh, field, point_a, point_b, ...)`** — Matplotlib plot of `sample_over_line`. Returns `(fig, ax, data)`.
+- 🔧 **`contour_field(mesh, field, values, ...)`** — Iso-surfaces (3-D) or iso-lines (2-D) of `field` at `values`.
+- 🔧 **`plot_isosurface(mesh, field, values, ...)`** — Plot iso-surfaces with the mesh outline for context.
 
 </details>
 

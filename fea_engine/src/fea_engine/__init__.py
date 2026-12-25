@@ -57,10 +57,12 @@ visualization    : optional 3-D visualization with PyVista
                     (visualization.pyvista_plot, `pip install fea_engine[viz]`):
                     Mesh -> pyvista grid, field contours, deformed shapes,
                     VTK export, animations, slices/clips, full-vs-reduced
-                    comparison plots; mesh.py's matplotlib plot_mesh_2d/
-                    plot_mesh_3d/plot_mesh_annotated stay available. The
-                    Gmsh-native renderer (visualization.gmsh_plot) was
-                    removed -- see visualization/__init__.py
+                    comparison, load/support glyphs, line probes, iso-surfaces;
+                    beams/plates/shells map named translational DOFs.
+                    mesh.py's matplotlib plot_mesh_2d/plot_mesh_3d/
+                    plot_mesh_annotated stay available. The Gmsh-native
+                    renderer (visualization.gmsh_plot) was removed --
+                    see visualization/__init__.py
 
 Design principle: every axis of variation (new material law, new
 geometry, new element type, new load type, new solution strategy) lives
