@@ -190,6 +190,23 @@ def _max_neighbor_ratio(sizes, adjacency_to_elems, growth_ratio_cap):
     return max_ratio, n_over
 
 
+def min_angles(nodes, elements):
+    """Smallest corner angle (degrees) of every 2-D triangle or quadrilateral, from the straight lines between its corners."""
+    x = np.asarray(nodes, float)[np.asarray(elements)[:, :_corner_count_2d(np.shape(elements)[1])]]
+    if x.shape[2] != 2:
+        raise NotImplementedError("corner angles are available for 2-D meshes only")
+    a, b = np.roll(x, -1, axis=1) - x, np.roll(x, 1, axis=1) - x
+    turn = np.arctan2(a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0], (a * b).sum(axis=2))
+    turn = turn * np.where(np.median(turn, axis=1) < 0, -1.0, 1.0)[:, None]          # clockwise elements; a reflex corner stays negative
+    return np.degrees(turn.min(axis=1))
+
+
+def _corner_count_2d(n):
+    if n not in (3, 4, 6, 8, 9):
+        raise NotImplementedError(f"corner angles: no 2-D element with {n} nodes")
+    return 3 if n in (3, 6) else 4
+
+
 class _NodeSelectionMixin:
     """Named node sets and coordinate-based selection shared by Mesh and MultiBlockMesh (v1.0.1).
 
@@ -432,6 +449,15 @@ class Mesh(_NodeSelectionMixin):
                   if n_bad == 0 else
                   f"  *** {n_bad} element(s) with non-positive detJ -- INVERTED/DEGENERATE ***")
         return n_bad == 0
+
+    def check_angles(self, limit=15.0, verbose=True):
+        """Smallest corner angle in the mesh (degrees, 2-D).  60 is a perfect triangle, 90 a perfect rectangle; below about 15 the
+        stresses in that element are unreliable.  Prints how many elements are below ``limit``."""
+        a = min_angles(self.nodes, self.elements)
+        if verbose:
+            print(f"  smallest angle {a.min():.1f} deg, 1% of the elements below {np.quantile(a, 0.01):.1f} deg, "
+                  f"{int((a < limit).sum())} of {len(a)} elements below {limit:g} deg")
+        return float(a.min())
 
     def check_grading(self, growth_ratio_cap=None, verbose=True):
         """Realized neighbor-to-neighbor element-size-ratio diagnostic

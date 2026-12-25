@@ -35,7 +35,7 @@ from .elements.base import gauss_product, tet_quadrature, tri_quadrature
 from .elements.solids import (Hex8Solid3D, Hex20Solid3D, Quad4PlaneStress, Quad8PlaneStress, Tet4Solid3D, Tet10Solid3D,
                               Tri3PlaneStress, Tri6PlaneStress)
 from .material import D_solid3d
-from .mesh import Mesh
+from .mesh import Mesh, min_angles
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
@@ -355,6 +355,71 @@ def _random_centres(n, fraction, radius, min_gap, seed):
     return np.full(2, L), pts
 
 
+def _cross(a, b):
+    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+
+
+def _random_outlines(base, centres, L, radius, fraction, h):
+    """Polygons for randomly placed fibres: ``(points inside or on the cell, polygons of all images)``.
+
+    The corners include the points where the outline crosses a side of the cell, and are evenly spaced in between, so there are no
+    very short edges.  All images of a fibre have the same corners: opposite sides match."""
+    step = np.pi / 2 / max(8, int(np.ceil(np.pi * radius / (2 * h))))
+
+    def corners(c, r):
+        cuts = [0.0]
+        for axis in (0, 1):
+            for k in range(-1, 3):
+                x = (k * L - c[axis]) / r
+                if abs(x) < 1:
+                    cuts += [np.arccos(x), -np.arccos(x)] if axis == 0 else [np.arcsin(x), np.pi - np.arcsin(x)]
+        cuts = np.sort(np.mod(cuts[1:] or cuts, 2 * np.pi))
+        ends = np.r_[cuts[1:], cuts[0] + 2 * np.pi]
+        t = np.concatenate([np.linspace(a, b, max(1, int(np.ceil((b - a) / step - 1e-9))) + 1)[:-1] for a, b in zip(cuts, ends)])
+        return c + r * np.c_[np.cos(t), np.sin(t)]
+    r = radius
+    for _ in range(30):                                                         # the polygons together get the requested area
+        have = sum(_cross(v, np.roll(v, -1, axis=0)).sum() / 2 for v in (corners(c, r) for c in base)) / L ** 2
+        r *= np.sqrt(fraction / have)
+        if abs(have / fraction - 1) < 1e-13:
+            break
+    outlines = [corners(c, r) for c in centres]
+    eps = 1e-9 * L
+    ring = np.vstack([v[((v > -eps) & (v < L + eps)).all(axis=1)] for v in outlines])
+    ring[np.abs(ring) < eps] = 0.0
+    ring[np.abs(ring - L) < eps] = L
+    return ring, outlines
+
+
+def _smooth(p, fixed, triangles, found, h, sweeps=40):
+    """Move the points inside fibres and matrix to the middle of their triangles (the first ``fixed`` points stay), and take out those
+    that keep causing sharp corners.  Returns the points and triangles with the largest smallest angle."""
+    best, score = (p, found), -1.0
+    for it in range(sweeps):
+        now = triangles(p)
+        if now is None:
+            break
+        tri, A, _ = now
+        angle = min_angles(p, tri)
+        if angle.min() > score:
+            best, score = (p, now), angle.min()
+        if it % 10 == 9:                                                       # a point too many: remove the worst one of each bad triangle
+            bad = tri[angle < 25]
+            bad = np.unique(bad.max(axis=1)[bad.max(axis=1) >= fixed])
+            if len(bad):
+                p = np.delete(p, bad[:max(1, len(bad) // 2)], axis=0)
+                continue
+        w, x = np.zeros(len(p)), np.zeros_like(p)
+        c = p[tri].mean(axis=1)
+        for k in range(3):
+            np.add.at(w, tri[:, k], A)
+            np.add.at(x, tri[:, k], A[:, None] * c)
+        q = p.copy()
+        q[fixed:] = x[fixed:] / w[fixed:, None]
+        p = q
+    return best
+
+
 def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, quadratic=True,
                     n_fibres=12, seed=0, min_gap=None):
     """Cross-section of a unidirectional composite: ``(mesh, phase)`` with phase 0 = matrix, 1 = fibre (along z).
@@ -362,7 +427,8 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     ``packing``: ``"square"`` (one fibre per cell), ``"hexagonal"`` (rectangular cell with two fibres), or ``"random"``
     (square periodic cell with ``n_fibres`` randomly placed fibres, ``seed`` and ``min_gap``).  ``h``: element size
     (default ``radius / 8``, reduced to the gap between the fibres for regular packings).  ``hole=True`` leaves the fibre out.
-    Straight-sided triangles whose fibre polygon has the requested area; Tri6 by default."""
+    Straight-sided triangles whose fibre polygon has the requested area; Tri6 by default.  Random cells are smoothed: the points between
+    the outlines move until the triangles are well shaped; ``mesh.check_angles()`` shows the result."""
     top = {"square": np.pi / 4, "hexagonal": np.pi / (2 * np.sqrt(3)), "random": 0.72}
     if packing not in top:
         raise ValueError("packing must be 'square', 'hexagonal' or 'random'")
@@ -386,34 +452,15 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
         all_c = np.vstack(imgs)
         keep_c = ((all_c > -1.1 * radius - 1e-6 * L) & (all_c < L + 1.1 * radius + 1e-6 * L)).all(axis=1)
         centres = all_c[keep_c]
-    m = 4 * max(8 if packing == "random" else 3, int(np.ceil(np.pi * radius / (2 * h))))
-    R = radius * np.sqrt(2 * np.pi / (m * np.sin(2 * np.pi / m)))                  # polygon area = pi radius^2
-    t = 2 * np.pi * np.arange(m) / m
     eps = 1e-9 * L.max()
-    rings = []
-    for c in centres:
-        v = c + R * np.c_[np.cos(t), np.sin(t)]
-        if packing == "random":
-            pad = min(0.15 * h, 0.03 * radius)
-            in_box = ((v > pad) & (v < L - pad)).all(axis=1)
-        else:
-            in_box = ((v > -eps) & (v < L + eps)).all(axis=1)
-        if in_box.any():
-            rings.append(v[in_box])
-        if packing == "random":
-            v2 = np.roll(v, -1, axis=0)
-            for axis, bound in ((0, 0.0), (0, L[0]), (1, 0.0), (1, L[1])):
-                d0, d1 = v[:, axis] - bound, v2[:, axis] - bound
-                cross = (d0 * d1) < 0
-                if cross.any():
-                    s = -d0[cross] / (d1[cross] - d0[cross])
-                    p_int = v[cross] + s[:, None] * (v2[cross] - v[cross])
-                    p_int[:, axis] = bound
-                    other = 1 - axis
-                    ok_i = (p_int[:, other] >= -eps) & (p_int[:, other] <= L[other] + eps)
-                    if ok_i.any():
-                        rings.append(p_int[ok_i])
-    ring = np.vstack(rings)
+    if packing == "random":
+        ring, outlines = _random_outlines(base, centres, L[0], radius, fraction, h)
+    else:
+        m = 4 * max(3, int(np.ceil(np.pi * radius / (2 * h))))
+        R = radius * np.sqrt(2 * np.pi / (m * np.sin(2 * np.pi / m)))              # polygon area = pi radius^2
+        t = 2 * np.pi * np.arange(m) / m
+        outlines = [c + R * np.c_[np.cos(t), np.sin(t)] for c in centres]
+        ring = np.vstack([v[((v > -eps) & (v < L + eps)).all(axis=1)] for v in outlines])
 
     def side(length, cuts):                                                    # even spacing between fixed points
         c = np.unique(np.round(np.r_[0.0, cuts, length], 12))
@@ -427,20 +474,33 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     ny = max(1, int(round(L[1] / dy)))
     xs = h * np.arange(-1, int(L[0] / h) + 2)
     grid = np.vstack([np.c_[xs + 0.5 * h * (j % 2), np.full(len(xs), j * L[1] / ny)] for j in range(ny + 1)])
-    d = np.abs(np.linalg.norm(grid[:, None] - centres[None], axis=2) - R).min(axis=1)
+    r = radius if packing == "random" else R
+    d = np.abs(np.linalg.norm(grid[:, None] - centres[None], axis=2) - r).min(axis=1)
     inside = ((grid > 0.45 * h) & (grid < L - 0.45 * h)).all(axis=1) & (d > 0.55 * h)
     p = np.vstack([ring, edge, grid[inside]])
-    p = p[np.sort(np.unique(np.round(p / (1e-7 * L.max())).astype(np.int64), axis=0, return_index=True)[1])]
-    tri = Delaunay(p).simplices
-    q = p[tri]
-    A = 0.5 * ((q[:, 1, 0] - q[:, 0, 0]) * (q[:, 2, 1] - q[:, 0, 1]) - (q[:, 2, 0] - q[:, 0, 0]) * (q[:, 1, 1] - q[:, 0, 1]))
-    tri[A < 0] = tri[A < 0][:, ::-1]
-    ok = np.abs(A) > 1e-6 * h * h
-    tri, A = tri[ok], np.abs(A[ok])
-    fibre = np.linalg.norm(p[tri].mean(axis=1)[:, None] - centres[None], axis=2).min(axis=1) < R * np.cos(np.pi / m)
-    tol_f = 1e-2 if packing == "random" else 1e-6
-    if abs(A[fibre].sum() / L.prod() - fraction) > tol_f or abs(A.sum() - L.prod()) > 1e-6 * L.prod():
+    first = np.sort(np.unique(np.round(p / (1e-7 * L.max())).astype(np.int64), axis=0, return_index=True)[1])
+    p, fixed = p[first], int((first < len(ring) + len(edge)).sum())                  # the points of outlines and sides come first
+
+    def triangles(p):
+        """Triangles, their areas and which of them are fibre; None if they do not follow the outlines."""
+        tri = Delaunay(p).simplices
+        A = _cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]]) / 2
+        tri[A < 0] = tri[A < 0][:, ::-1]
+        ok = np.abs(A) > 1e-6 * h * h
+        tri, A = tri[ok], np.abs(A[ok])
+        c = p[tri].mean(axis=1)
+        fibre = np.zeros(len(tri), bool)
+        for v in outlines:                                                      # inside a convex polygon
+            i = np.flatnonzero(((c > v.min(axis=0)) & (c < v.max(axis=0))).all(axis=1) & ~fibre)
+            fibre[i] = (_cross((np.roll(v, -1, axis=0) - v)[None], c[i][:, None] - v[None]) > 0).all(axis=1)
+        good = abs(A[fibre].sum() / L.prod() - fraction) <= 1e-6 and abs(A.sum() - L.prod()) <= 1e-6 * L.prod()
+        return (tri, A, fibre) if good else None
+    found = triangles(p)
+    if packing == "random":
+        p, found = _smooth(p, fixed, triangles, found, h)
+    if found is None:
         raise RuntimeError("the triangles do not follow the fibre outline; try a smaller h")
+    tri, A, fibre = found
     phase = fibre.astype(int)
     if hole:
         tri, phase = tri[~fibre], phase[~fibre]
