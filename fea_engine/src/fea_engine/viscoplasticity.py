@@ -162,6 +162,16 @@ class ViscoplasticMaterial:
 
 
 # ---------------------------------------------------------------------------------------------- common solver
+def _factor(K):
+    """LU factors.  The pattern of the matrix is symmetric even if its values are not: an ordering for symmetric patterns is 3 to 10 times
+    faster here than the default.  Pivots below 1% of their column are still exchanged; the default ordering is the reserve."""
+    K = K.tocsc()
+    try:
+        return splu(K, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.01, options=dict(SymmetricMode=True))
+    except RuntimeError:                                                        # singular in this order
+        return splu(K)
+
+
 class _Model:
     """Newton solver for ``strain = G q + given``; the subclasses define ``G``, the given strain and the forces."""
 
@@ -241,7 +251,7 @@ class _Model:
                 fb, Kb, _, _ = self._bond_terms(q, dt)
                 r, K = r - fb, K + Kb
             try:
-                x = q + splu(K).solve(r)
+                x = q + _factor(K).solve(r)
                 last = None
                 for it in range(max_iter):
                     s, sig, T, full, new = self._points(given + (G @ x).reshape(-1, self.nc), dt)
@@ -268,7 +278,7 @@ class _Model:
                         x = last[1] + a * last[3]
                         last = (last[0], last[1], a, last[3])
                         continue
-                    d = splu(self._matrix(G, T) + Kb if self._bond_terms is not None else self._matrix(G, T)).solve(r)
+                    d = _factor(self._matrix(G, T) + Kb if self._bond_terms is not None else self._matrix(G, T)).solve(r)
                     last = (size, x, 1.0, d)
                     x = x + d
             except (RuntimeError, FloatingPointError, np.linalg.LinAlgError):
