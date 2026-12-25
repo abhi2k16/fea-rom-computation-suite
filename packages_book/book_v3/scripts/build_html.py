@@ -231,22 +231,23 @@ def expand_zero_arg_macros(tex: str, macros: dict[str, str]) -> str:
                         if math_env == env:
                             math_env = None
                         continue
-                if s.startswith(r"\[", i):
+                # `\\[1ex]` is a row break, not display math `\[`.
+                if s.startswith(r"\[", i) and (i == 0 or s[i - 1] != "\\"):
                     in_display = True
                     out.append(r"\[")
                     i += 2
                     continue
-                if s.startswith(r"\]", i):
+                if s.startswith(r"\]", i) and (i == 0 or s[i - 1] != "\\"):
                     in_display = False
                     out.append(r"\]")
                     i += 2
                     continue
-                if s.startswith(r"\(", i):
+                if s.startswith(r"\(", i) and (i == 0 or s[i - 1] != "\\"):
                     in_inline = True
                     out.append(r"\(")
                     i += 2
                     continue
-                if s.startswith(r"\)", i):
+                if s.startswith(r"\)", i) and (i == 0 or s[i - 1] != "\\"):
                     in_inline = False
                     out.append(r"\)")
                     i += 2

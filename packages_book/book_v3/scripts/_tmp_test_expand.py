@@ -49,21 +49,22 @@ while i < n:
                 if math_env == env:
                     math_env = None
                 continue
-        if s.startswith(r"\[", i):
+        if s.startswith(r"\[", i) and (i == 0 or s[i - 1] != "\\"):
             in_display = True
-            last_open = ("[", i)
+            last_open = ("[", i, repr(s[max(0, i - 20) : i + 20]))
+            print("OPEN display", last_open)
             i += 2
             continue
-        if s.startswith(r"\]", i):
+        if s.startswith(r"\]", i) and (i == 0 or s[i - 1] != "\\"):
             in_display = False
             i += 2
             continue
-        if s.startswith(r"\(", i):
+        if s.startswith(r"\(", i) and (i == 0 or s[i - 1] != "\\"):
             in_inline = True
             last_open = ("(", i)
             i += 2
             continue
-        if s.startswith(r"\)", i):
+        if s.startswith(r"\)", i) and (i == 0 or s[i - 1] != "\\"):
             in_inline = False
             i += 2
             continue
