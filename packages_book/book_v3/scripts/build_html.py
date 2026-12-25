@@ -1,0 +1,1702 @@
+#!/usr/bin/env python
+"""Convert book_v3 LaTeX sources to an EasyFEA-style HTML documentation site.
+
+Run from anywhere:
+    python packages_book/book_v3/scripts/build_html.py
+
+Output: packages_book/book_v3/html/index.html
+"""
+from __future__ import annotations
+
+import hashlib
+import html as htmlmod
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+try:
+    import fitz  # PyMuPDF
+except ImportError:  # pragma: no cover
+    fitz = None
+
+try:
+    from pygments import highlight
+    from pygments.formatters import HtmlFormatter
+    from pygments.lexers import PythonLexer, TextLexer, get_lexer_by_name
+except ImportError:  # pragma: no cover
+    highlight = None
+
+BOOK = Path(__file__).resolve().parents[1]
+HTML = BOOK / "html"
+IMAGES = HTML / "_images"
+STATIC = HTML / "_static"
+CACHE = HTML / "_cache"
+THEME = Path(__file__).resolve().parent / "html_theme"
+
+# ---------------------------------------------------------------------------
+# Site map (mirrors main.tex)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Page:
+    slug: str
+    title: str
+    source: str | None  # path relative to BOOK, or None for extracted pages
+    numbered: bool = True
+    part: str | None = None
+
+
+PAGES: list[Page] = [
+    Page("about-author", "About the Author", "chapters/about_author.tex", numbered=False, part="Front matter"),
+    Page("preface", "Preface", "chapters/preface.tex", numbered=False, part="Front matter"),
+    Page("getting-started", "Getting started", "chapters/getting_started.tex", numbered=False, part="Front matter"),
+    Page("reading-guide", "Reading guide", None, numbered=False, part="Front matter"),
+    Page("verification-guide", "How to read the verification sections", None, numbered=False, part="Front matter"),
+    Page("abbrev", "Abbreviations", "chapters/abbrev.tex", numbered=False, part="Front matter"),
+    Page("notation", "Notation", "chapters/notation.tex", numbered=False, part="Front matter"),
+    Page("ch01", "Architectural design of the packages", "chapters/ch01.tex", part="I. Architectural foundations"),
+    Page("ch02", "Meshes: topology, quality, grading and conformity", "chapters/ch02.tex", part="I. Architectural foundations"),
+    Page("ch03", "Linear continua and structural elements", "chapters/ch03.tex", part="II. Full-order physics"),
+    Page("ch04", "Dynamics: modal, transient and harmonic response", "chapters/ch04.tex", part="II. Full-order physics"),
+    Page("ch05", "Nonlinear statics and dynamics", "chapters/ch05.tex", part="II. Full-order physics"),
+    Page("ch07", "Exact unilateral contact", "chapters/ch07.tex", part="II. Full-order physics"),
+    Page("ch06", "Computational acceleration", "chapters/ch06.tex", part="II. Full-order physics"),
+    Page("ch08", "Projection-based reduction: POD and Galerkin", "chapters/ch08.tex", part="III. Reduced-order modelling"),
+    Page("ch09", "Systems-and-control reduction", "chapters/ch09.tex", part="III. Reduced-order modelling"),
+    Page("ch10", "Frequency-domain ROMs and certified bounds", "chapters/ch10.tex", part="III. Reduced-order modelling"),
+    Page("ch11", "Substructuring and component reduction", "chapters/ch11.tex", part="III. Reduced-order modelling"),
+    Page("ch12", "Non-intrusive identification and nonlinear ROMs", "chapters/ch12.tex", part="III. Reduced-order modelling"),
+    Page("ch13", "Hyper-reduction by energy-conserving sampling", "chapters/ch13.tex", part="III. Reduced-order modelling"),
+    Page("ch13b", "Reduced contact models", "chapters/ch13b.tex", part="III. Reduced-order modelling"),
+    Page("ch14", "Verification and the integrated pipeline", "chapters/ch14.tex", part="IV. Verification"),
+    Page("ch16", "Reproduction studies", "chapters/ch16.tex", part="V. Reproduction studies"),
+    Page("appA", "Mesh tools", "chapters/appA.tex", numbered=False, part="Appendix"),
+    Page("appB", "Differentiable assembly and autograd tangents", "chapters/appB.tex", numbered=False, part="Appendix"),
+    Page("appC", "Verification conventions and tolerances", "chapters/appC.tex", numbered=False, part="Appendix"),
+    Page("appD", "Chapters and package tests", "chapters/appD.tex", numbered=False, part="Appendix"),
+    Page("appE", "Glossary", "chapters/appE.tex", numbered=False, part="Appendix"),
+]
+
+
+def slugify_label(lab: str) -> str:
+    return lab.replace(":", "-").replace("/", "-").replace(" ", "-")
+
+
+# ---------------------------------------------------------------------------
+# Macros
+# ---------------------------------------------------------------------------
+
+CMD_RE = re.compile(
+    r"""\\(?:DeclareRobustCommand|newcommand)\*?\{?\\([A-Za-z@]+)\}?"""
+    r"""(?:\[(\d+)\])?(?:\[([^\]]*)\])?\{""",
+    re.VERBOSE,
+)
+
+
+def _matching_brace(s: str, i: int) -> int:
+    """i points at '{'. Return index of matching '}'."""
+    depth = 0
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return n
+
+
+def load_simple_macros() -> dict[str, str]:
+    """Zero-argument macros (numbers, names) from macros.tex and tables/numbers*.tex."""
+    macros: dict[str, str] = {}
+    files = [BOOK / "macros.tex"]
+    files.extend(sorted((BOOK / "tables").glob("numbers*.tex")))
+    for path in files:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        pos = 0
+        while True:
+            m = CMD_RE.search(text, pos)
+            if not m:
+                break
+            name, nargs = m.group(1), m.group(2)
+            body_start = m.end() - 1
+            body_end = _matching_brace(text, body_start)
+            body = text[body_start + 1 : body_end]
+            pos = body_end + 1
+            if nargs is None or nargs == "0":
+                macros[name] = body
+    # Canonical names used throughout the book
+    macros["fea"] = r"\texttt{fea\_engine}"
+    macros["rom"] = r"\texttt{rom\_engine}"
+    macros["booktag"] = r"\texttt{release-fea1.0.1-rom0.2.0}"
+    macros["machine"] = "the reference setup of this book"
+    macros["KKT"] = r"\mathrm{KKT}"
+    macros["repourl"] = "https://github.com/abhi2k16/fea-rom-computation-suite"
+    macros["lchk"] = r"\textbf{[Checked here]} "
+    macros["lknown"] = r"\textbf{[Known]} "
+    macros["lyou"] = r"\textbf{[Check yourself]} "
+    return macros
+
+
+def expand_zero_arg_macros(tex: str, macros: dict[str, str]) -> str:
+    names = sorted(macros, key=len, reverse=True)
+    if not names:
+        return tex
+    pattern = re.compile(r"\\(" + "|".join(map(re.escape, names)) + r")(\{\})?")
+
+    def repl(m: re.Match) -> str:
+        return macros[m.group(1)]
+
+    # Repeat a few times for nested number macros
+    out = tex
+    for _ in range(4):
+        nxt = pattern.sub(repl, out)
+        if nxt == out:
+            break
+        out = nxt
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Figures
+# ---------------------------------------------------------------------------
+
+def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0) -> bool:
+    if fitz is None or not pdf.exists():
+        return False
+    if png.exists() and png.stat().st_mtime >= pdf.stat().st_mtime:
+        return True
+    png.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        doc = fitz.open(pdf)
+        page = doc[0]
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+        pix.save(str(png))
+        doc.close()
+        return True
+    except Exception as exc:
+        print(f"  pdf->png failed {pdf.name}: {exc}")
+        return False
+
+
+TIKZ_PREAMBLE = r"""
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta,calc,backgrounds,decorations.pathreplacing,decorations.pathmorphing,shapes.geometric}
+\definecolor{hnavy}{HTML}{0B2A4A}
+\definecolor{hblue}{HTML}{2F7FC1}
+\definecolor{hsec}{HTML}{1B5E9B}
+\definecolor{hteal}{HTML}{138A7B}
+\tikzset{
+  cmFE/.style={draw=blue!60!black,fill=blue!10,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
+  cmROM/.style={draw=violet!70!black,fill=violet!12,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
+  cmCERT/.style={draw=green!50!black,fill=green!12,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
+  cmPLAIN/.style={draw=gray!60!black,fill=gray!12,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
+  cmWARN/.style={draw=orange!70!black,fill=orange!12,rounded corners=3pt,thick,align=center,inner sep=3pt,minimum height=9mm},
+  cmDASH/.style={draw=gray!70!black,dashed,rounded corners=6pt,thick,align=center,inner sep=3pt},
+  cmFlow/.style={-{Latex[length=2.2mm]},thick},
+  cmFb/.style={-{Latex[length=2mm]},thick,dashed,gray!70!black},
+  cmLab/.style={font=\sffamily\scriptsize,fill=white,inner sep=1pt}
+}
+\begin{document}
+"""
+
+
+def compile_tikz(name: str) -> Path | None:
+    """Compile figures/tikz/<name>.tex to PNG. Return PNG path or None."""
+    src = BOOK / "figures" / "tikz" / f"{name}.tex"
+    if not src.exists():
+        return None
+    png = IMAGES / f"tikz_{name}.png"
+    pdf = CACHE / "tikz" / f"{name}.pdf"
+    if png.exists() and png.stat().st_mtime >= src.stat().st_mtime:
+        return png
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    job = CACHE / "tikz" / name
+    tex = TIKZ_PREAMBLE + f"\\input{{{src.as_posix()}}}\n\\end{{document}}\n"
+    tex_path = job.with_suffix(".tex")
+    tex_path.write_text(tex, encoding="utf-8")
+    try:
+        subprocess.run(
+            ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+            cwd=tex_path.parent,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        print(f"  tikz failed {name}: {exc if isinstance(exc, FileNotFoundError) else 'pdflatex error'}")
+        return png if png.exists() else None
+    built = tex_path.with_suffix(".pdf")
+    if built.exists():
+        shutil.copy2(built, pdf)
+        if pdf_to_png(pdf, png, zoom=2.5):
+            return png
+    return None
+
+
+def resolve_graphics(path: str) -> str | None:
+    """Copy/convert a graphics file into html/_images. Return web path or None."""
+    raw = path.strip().replace("\\", "/")
+    if raw.startswith("figures/tikz/"):
+        name = Path(raw).stem
+        png = compile_tikz(name)
+        return f"_images/{png.name}" if png else None
+    cand = BOOK / raw
+    if not cand.suffix:
+        for ext in (".png", ".pdf", ".jpg", ".jpeg"):
+            if (BOOK / (raw + ext)).exists():
+                cand = BOOK / (raw + ext)
+                break
+    if not cand.exists():
+        # try under figures/
+        alt = BOOK / "figures" / Path(raw).name
+        if alt.exists():
+            cand = alt
+        else:
+            return None
+    dest_name = cand.name
+    if cand.suffix.lower() == ".pdf":
+        dest_name = cand.stem + ".png"
+        dest = IMAGES / dest_name
+        # disambiguate same stem from different folders
+        dest = IMAGES / (cand.parent.name + "_" + dest_name if cand.parent.name not in ("figures",) else dest_name)
+        if cand.parent.name not in ("figures", "."):
+            dest = IMAGES / f"{cand.parent.name}_{cand.stem}.png"
+        else:
+            dest = IMAGES / f"{cand.stem}.png"
+        if pdf_to_png(cand, dest):
+            return f"_images/{dest.name}"
+        return None
+    dest = IMAGES / f"{cand.parent.name}_{cand.name}" if cand.parent.name not in ("figures", ".") else IMAGES / cand.name
+    if cand.parent.name not in ("figures", "."):
+        dest = IMAGES / f"{cand.parent.name}_{cand.name}"
+    else:
+        dest = IMAGES / cand.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists() or dest.stat().st_mtime < cand.stat().st_mtime:
+        shutil.copy2(cand, dest)
+    return f"_images/{dest.name}"
+
+
+# ---------------------------------------------------------------------------
+# LaTeX helpers
+# ---------------------------------------------------------------------------
+
+def strip_comments(tex: str) -> str:
+    out = []
+    for line in tex.splitlines(True):
+        if line.lstrip().startswith("%"):
+            continue
+        i, buf, in_verb = 0, [], False
+        while i < len(line):
+            if line[i] == "%" and (i == 0 or line[i - 1] != "\\"):
+                buf.append("\n")
+                break
+            buf.append(line[i])
+            i += 1
+        out.append("".join(buf))
+    return "".join(out)
+
+
+def skip_space(s: str, i: int) -> int:
+    n = len(s)
+    while i < n and s[i] in " \t\r\n":
+        i += 1
+    return i
+
+
+def parse_group(s: str, i: int) -> tuple[str, int]:
+    i = skip_space(s, i)
+    if i >= len(s):
+        return "", i
+    if s[i] == "{":
+        end = _matching_brace(s, i)
+        return s[i + 1 : end], end + 1
+    # single token
+    if s[i] == "\\":
+        j = i + 1
+        while j < len(s) and s[j].isalpha():
+            j += 1
+        return s[i:j], j
+    return s[i], i + 1
+
+
+def parse_optional(s: str, i: int) -> tuple[str | None, int]:
+    i = skip_space(s, i)
+    if i < len(s) and s[i] == "[":
+        depth = 0
+        j = i
+        while j < len(s):
+            if s[j] == "\\":
+                j += 2
+                continue
+            if s[j] == "[":
+                depth += 1
+            elif s[j] == "]":
+                depth -= 1
+                if depth == 0:
+                    return s[i + 1 : j], j + 1
+            elif s[j] == "{":
+                j = _matching_brace(s, j)
+            j += 1
+        return s[i + 1 :], len(s)
+    return None, i
+
+
+def find_env_end(s: str, start: int, name: str) -> tuple[int, int]:
+    """start is index after \\begin{name}[opt]. Return (inner_start, end_of_endcmd)."""
+    begin, end = f"\\begin{{{name}}}", f"\\end{{{name}}}"
+    depth = 1
+    pos = start
+    while pos < len(s):
+        b, e = s.find(begin, pos), s.find(end, pos)
+        if e < 0:
+            return start, len(s)
+        if b >= 0 and b < e:
+            depth += 1
+            pos = b + len(begin)
+        else:
+            depth -= 1
+            if depth == 0:
+                return start, e + len(end)
+            pos = e + len(end)
+    return start, len(s)
+
+
+def cmd_name_at(s: str, i: int) -> tuple[str, int] | None:
+    if i >= len(s) or s[i] != "\\":
+        return None
+    j = i + 1
+    if j < len(s) and s[j].isalpha():
+        while j < len(s) and s[j].isalpha():
+            j += 1
+        return s[i + 1 : j], j
+    if j < len(s):
+        return s[j], j + 1
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Converter
+# ---------------------------------------------------------------------------
+
+SKIP_CMDS = {
+    "centering", "noindent", "hfill", "vfill", "par", "relax", "xspace",
+    "smallskip", "medskip", "bigskip", "newline", "clearpage", "newpage",
+    "FloatBarrier", "raggedbottom", "raggedright", "arraybackslash",
+    "sffamily", "rmfamily", "ttfamily", "normalfont", "itshape", "bfseries",
+    "small", "footnotesize", "scriptsize", "normalsize", "large", "Large",
+    "huge", "Huge", "em", "sloppy", "fussy", "protect", "leavevmode",
+    "maketitle", "tableofcontents", "listoffigures", "listoftables",
+    "frontmatter", "mainmatter", "backmatter", "appendix", "twocolumn",
+    "onecolumn", "and", "quad", "qquad", "allowbreak", "nobreak",
+    "addcontentsline", "markboth", "markright", "thispagestyle",
+    "pagestyle", "chapterrefs", "bibliographystyle", "bibliography",
+    "hypersetup", "captionsetup", "setlist", "lstset", "tcbset",
+}
+
+MATH_ENVS = {
+    "equation", "equation*", "align", "align*", "gather", "gather*",
+    "multline", "multline*", "eqnarray", "eqnarray*", "displaymath",
+}
+
+
+@dataclass
+class FigureRec:
+    page: str
+    label: str
+    caption: str
+    img: str
+    chapter_title: str
+    part: str | None
+
+
+@dataclass
+class ConvertResult:
+    html: str
+    title: str
+    headings: list[tuple[str, str, int]] = field(default_factory=list)  # id, text, level
+    figures: list[FigureRec] = field(default_factory=list)
+    labels: dict[str, str] = field(default_factory=dict)  # latex label -> html id
+    search_text: str = ""
+
+
+class Converter:
+    def __init__(self, macros: dict[str, str], page: Page, chapter_no: int | None):
+        self.macros = macros
+        self.page = page
+        self.chapter_no = chapter_no
+        self.fig_no = 0
+        self.tab_no = 0
+        self.eq_no = 0
+        self.lst_no = 0
+        self.alg_no = 0
+        self.headings: list[tuple[str, str, int]] = []
+        self.figures: list[FigureRec] = []
+        self.labels: dict[str, str] = {}
+        self.title = page.title
+        self.search_chunks: list[str] = []
+
+    def convert_file(self, rel: str) -> str:
+        path = BOOK / rel
+        if not path.suffix:
+            path = BOOK / (rel + ".tex")
+        if not path.exists():
+            return f"<p><em>Missing source {htmlmod.escape(rel)}</em></p>"
+        tex = path.read_text(encoding="utf-8", errors="replace")
+        return self.convert_tex(tex)
+
+    def convert_tex(self, tex: str) -> str:
+        tex = strip_comments(tex)
+        tex = expand_zero_arg_macros(tex, self.macros)
+        html, _ = self.flow(tex, 0, len(tex))
+        return html
+
+    def record_label(self, lab: str, html_id: str) -> None:
+        lab = lab.strip()
+        if lab:
+            self.labels[lab] = html_id
+
+    def flow(self, s: str, i: int, end: int) -> tuple[str, int]:
+        out: list[str] = []
+        para: list[str] = []
+
+        def flush():
+            text = "".join(para).strip()
+            para.clear()
+            if text:
+                out.append(f"<p>{text}</p>\n")
+                self.search_chunks.append(re.sub(r"<[^>]+>", "", text))
+
+        while i < end:
+            ch = s[i]
+            if ch == "\n":
+                # paragraph break on blank line
+                if i + 1 < end and s[i + 1] == "\n":
+                    flush()
+                    i += 2
+                    while i < end and s[i] in "\n\t ":
+                        i += 1
+                    continue
+                para.append(" ")
+                i += 1
+                continue
+            if ch == "%":
+                nl = s.find("\n", i)
+                i = end if nl < 0 else nl
+                continue
+            if s.startswith("\\begin{", i):
+                flush()
+                html, i = self.handle_begin(s, i, end)
+                out.append(html)
+                continue
+            if ch == "\\":
+                name_i = cmd_name_at(s, i)
+                if name_i is None:
+                    para.append("\\")
+                    i += 1
+                    continue
+                name, j = name_i
+                if name in ("chapter", "section", "subsection", "subsubsection", "paragraph"):
+                    flush()
+                    html, i = self.handle_heading(s, i, name)
+                    out.append(html)
+                    continue
+                if name in ("input", "include"):
+                    flush()
+                    grp, j2 = parse_group(s, j)
+                    # skip bib / numbers-only
+                    rel = grp.strip()
+                    if rel.endswith(".bib") or "/numbers" in rel.replace("\\", "/") or rel.startswith("tables/numbers"):
+                        i = j2
+                        continue
+                    out.append(self.convert_file(rel))
+                    i = j2
+                    continue
+                if name == "tikzfigure":
+                    flush()
+                    html, i = self.handle_tikzfigure(s, j)
+                    out.append(html)
+                    continue
+                if name == "includegraphics":
+                    flush()
+                    html, i = self.handle_includegraphics(s, j)
+                    out.append(html)
+                    continue
+                if name == "chopen":
+                    flush()
+                    html, i = self.handle_chopen(s, j)
+                    out.append(html)
+                    continue
+                if name == "studycard":
+                    flush()
+                    html, i = self.handle_studycard(s, j)
+                    out.append(html)
+                    continue
+                if name == "caption":
+                    # stray caption outside figure/table: treat as paragraph lead
+                    grp, j2 = parse_group(s, j)
+                    opt, j2 = parse_optional(s, j) if False else (None, j)
+                    # caption always braced
+                    para.append(f"<strong>{self.inline(grp)}</strong> ")
+                    i = j2 if False else parse_group(s, j)[1]
+                    continue
+                if name == "label":
+                    grp, j2 = parse_group(s, j)
+                    hid = slugify_label(grp)
+                    self.record_label(grp, hid)
+                    para.append(f'<span id="{hid}"></span>')
+                    i = j2
+                    continue
+                if name in SKIP_CMDS:
+                    # eat optional/braced args for some
+                    if name in ("addcontentsline",):
+                        _, j = parse_group(s, j)
+                        _, j = parse_group(s, j)
+                        _, j = parse_group(s, j)
+                    elif name in ("markboth",):
+                        _, j = parse_group(s, j)
+                        _, j = parse_group(s, j)
+                    elif name in ("vspace", "hspace", "vskip", "hskip"):
+                        opt, j = parse_optional(s, j)
+                        _, j = parse_group(s, j) if j < len(s) and skip_space(s, j) < len(s) and s[skip_space(s, j)] == "{" else ("", j)
+                    i = j
+                    # optional star
+                    continue
+                # inline command inside paragraph
+                piece, i = self.inline_cmd(s, i)
+                para.append(piece)
+                continue
+            if ch in "{}":
+                i += 1
+                continue
+            piece, i = self.inline_text_char(s, i, end)
+            para.append(piece)
+        flush()
+        return "".join(out), i
+
+    def handle_heading(self, s: str, i: int, name: str) -> tuple[str, int]:
+        j = i + 1 + len(name)
+        star = False
+        if j < len(s) and s[j] == "*":
+            star = True
+            j += 1
+        opt, j = parse_optional(s, j)
+        title_src, j = parse_group(s, j)
+        title_html = self.inline(title_src)
+        title_plain = re.sub(r"<[^>]+>", "", title_html)
+        # optional \label after heading
+        k = skip_space(s, j)
+        hid = None
+        if s.startswith("\\label", k):
+            grp, j = parse_group(s, k + 6)
+            hid = slugify_label(grp)
+            self.record_label(grp, hid)
+        if name == "chapter":
+            self.title = title_plain or self.page.title
+            if hid is None:
+                hid = self.page.slug
+            self.headings.append((hid, title_plain, 1))
+            num = f"Chapter {self.chapter_no}. " if (self.chapter_no and not star) else ""
+            return f'<h1 id="{hid}">{num}{title_html}</h1>\n', j
+        level = {"section": 2, "subsection": 3, "subsubsection": 4, "paragraph": 4}[name]
+        if hid is None:
+            hid = slugify_label(title_plain.lower()[:40] or f"h-{len(self.headings)}")
+        self.headings.append((hid, title_plain, level))
+        if name == "paragraph":
+            return f'<h4 id="{hid}">{title_html}</h4> ', j
+        return f'<h{level} id="{hid}">{title_html}</h{level}>\n', j
+
+    def handle_begin(self, s: str, i: int, end: int) -> tuple[str, int]:
+        # \begin{name}
+        m = re.match(r"\\begin\{([A-Za-z0-9*]+)\}", s[i:])
+        if not m:
+            return "\\begin", i + 6
+        name = m.group(1)
+        j = i + m.end()
+        opt, j = parse_optional(s, j)
+        inner_start, env_end = find_env_end(s, j, name)
+        inner = s[inner_start : env_end - len(f"\\end{{{name}}}")]
+        nxt = env_end
+
+        if name == "lstlisting":
+            return self.handle_listing(inner, opt), nxt
+        if name in MATH_ENVS:
+            return self.handle_math_env(name, inner), nxt
+        if name in ("sidenote", "implnote", "limitsbox", "codebox", "algbox"):
+            return self.handle_box(name, opt, inner), nxt
+        if name == "tcolorbox":
+            title = ""
+            if opt and "title=" in opt:
+                tm = re.search(r"title=\{([^}]*)\}", opt) or re.search(r"title=([^,\]]+)", opt)
+                title = tm.group(1) if tm else ""
+            body, _ = self.flow(inner, 0, len(inner))
+            return (
+                f'<div class="admonition sidenote"><p class="admonition-title">'
+                f'{htmlmod.escape(title or "Note")}</p>{body}</div>\n'
+            ), nxt
+        if name in ("itemize", "enumerate", "description"):
+            return self.handle_list(name, inner), nxt
+        if name == "table":
+            return self.handle_table(inner), nxt
+        if name == "figure":
+            return self.handle_figure(inner), nxt
+        if name in ("center", "minipage", "adjustbox", "small", "footnotesize",
+                    "large", "Large", "quote", "quotation", "mdframed"):
+            html, _ = self.flow(inner, 0, len(inner))
+            if name == "center":
+                return f'<div style="text-align:center">{html}</div>\n', nxt
+            return html, nxt
+        if name in ("tabular", "tabularx", "longtable"):
+            return self.handle_tabular(inner), nxt
+        if name == "pseudo":
+            return self.handle_pseudo(inner), nxt
+        if name == "algdet":
+            return self.handle_list("description", inner), nxt
+        if name in ("verbatim", "lstlisting"):
+            return f"<pre>{htmlmod.escape(inner)}</pre>\n", nxt
+        html, _ = self.flow(inner, 0, len(inner))
+        return html, nxt
+
+    def handle_box(self, name: str, opt: str | None, inner: str) -> str:
+        if name == "sidenote":
+            title = opt or "Note"
+            body, _ = self.flow(inner, 0, len(inner))
+            return (
+                f'<div class="admonition sidenote"><p class="admonition-title">'
+                f"{self.inline(title)}</p>{body}</div>\n"
+            )
+        if name == "implnote":
+            title = opt or "Implementation note"
+            body, _ = self.flow(inner, 0, len(inner))
+            return (
+                f'<div class="admonition implnote"><p class="admonition-title">'
+                f"{self.inline(title)}</p>{body}</div>\n"
+            )
+        if name == "limitsbox":
+            title = opt or "Limits, as measured"
+            lead = (
+                "<p><small><strong>Checked here:</strong> shown by a measurement in this chapter. "
+                "<strong>Known:</strong> follows from the method or the documented design. "
+                "<strong>Check yourself:</strong> not examined here; verify it on your model.</small></p>"
+            )
+            body, _ = self.flow(inner, 0, len(inner))
+            # highlight tags already expanded to [Checked here] etc.
+            body = body.replace("[Checked here]", '<span class="tag-checked">[Checked here]</span>')
+            body = body.replace("[Known]", '<span class="tag-known">[Known]</span>')
+            body = body.replace("[Check yourself]", '<span class="tag-you">[Check yourself]</span>')
+            return (
+                f'<div class="admonition limits"><p class="admonition-title">'
+                f"{htmlmod.escape(title)}</p>{lead}{body}</div>\n"
+            )
+        if name == "codebox":
+            title = opt or "Code"
+            body, _ = self.flow(inner, 0, len(inner))
+            return (
+                f'<div class="admonition codebox"><p class="admonition-title">'
+                f"{self.inline(title)}</p>{body}</div>\n"
+            )
+        if name == "algbox":
+            self.alg_no += 1
+            title = opt or "Algorithm"
+            # algbox has two args: optional + title. `opt` may be the title if no [].
+            # \begin{algbox}{Title}  -> opt is None, first group is title — but we
+            # parsed only [...] as optional. Remaining inner starts with {Title}?
+            # Actually \begin{algbox}{Integrated...}  — the {title} is NOT optional,
+            # it is a mandatory argument after \begin{algbox}.
+            # find_env captured from after [opt], so inner begins with {Title}\n...
+            if inner.lstrip().startswith("{"):
+                title_src, k = parse_group(inner.lstrip(), 0)
+                # k is relative to lstrip; recover
+                stripped = inner.lstrip()
+                title = self.inline(title_src)
+                inner = stripped[k:]
+            else:
+                title = self.inline(title)
+            body, _ = self.flow(inner, 0, len(inner))
+            hid = f"alg-{self.page.slug}-{self.alg_no}"
+            return (
+                f'<div class="admonition algbox" id="{hid}">'
+                f'<p class="admonition-title">Algorithm {self.alg_no}: {title}</p>'
+                f"{body}</div>\n"
+            )
+        return inner
+
+    def handle_listing(self, inner: str, opt: str | None) -> str:
+        self.lst_no += 1
+        caption = ""
+        label = f"lst-{self.page.slug}-{self.lst_no}"
+        lang = "python"
+        if opt:
+            cm = re.search(r"caption=\{(.*)\}(?:,|$)", opt, re.DOTALL)
+            if not cm:
+                cm = re.search(r"caption=\{([^}]*)\}", opt)
+            if cm:
+                caption = self.inline(cm.group(1))
+            lm = re.search(r"label=\{([^}]+)\}", opt)
+            if lm:
+                label = slugify_label(lm.group(1))
+                self.record_label(lm.group(1), label)
+            if re.search(r"language=\{\}|language=bash|language=sh|language=text", opt):
+                lang = "text"
+            if "numbers=none" in opt and "language={}" in opt:
+                lang = "text"
+        code = inner
+        if code.startswith("\n"):
+            code = code[1:]
+        if code.endswith("\n"):
+            code = code[:-1]
+        if highlight is not None:
+            lexer = TextLexer() if lang == "text" else PythonLexer()
+            fmt = HtmlFormatter(nowrap=True, noclasses=False)
+            try:
+                body = highlight(code, lexer, fmt)
+            except Exception:
+                body = htmlmod.escape(code)
+            html = f'<div class="highlight" id="{label}"><pre>{body}</pre></div>\n'
+        else:
+            html = f'<pre id="{label}">{htmlmod.escape(code)}</pre>\n'
+        if caption:
+            html += (
+                f'<p class="listing-caption"><strong>Listing {self.lst_no}.</strong> {caption}</p>\n'
+            )
+        return html
+
+    def handle_math_env(self, name: str, inner: str) -> str:
+        self.eq_no += 1
+        lab = None
+        m = re.search(r"\\label\{([^}]+)\}", inner)
+        if m:
+            lab = m.group(1)
+            inner = inner[: m.start()] + inner[m.end() :]
+        hid = slugify_label(lab) if lab else f"eq-{self.page.slug}-{self.eq_no}"
+        if lab:
+            self.record_label(lab, hid)
+        inner = inner.strip()
+        env = name.rstrip("*")
+        if env in ("align", "gather", "multline", "eqnarray"):
+            tex = f"\\begin{{{env}}}{inner}\\end{{{env}}}"
+        else:
+            tex = inner
+        return f'<div class="math-block" id="{hid}">\\[{tex}\\]</div>\n'
+
+    def handle_list(self, name: str, inner: str) -> str:
+        tag = "ul" if name == "itemize" else "ol" if name == "enumerate" else "ul"
+        items = re.split(r"\\item\b", inner)
+        lis = []
+        for it in items[1:]:
+            opt, k = parse_optional(it, 0)
+            rest = it[k:]
+            body, _ = self.flow(rest, 0, len(rest))
+            if opt is not None:
+                lis.append(f"<li><strong>{self.inline(opt)}</strong> {body}</li>")
+            else:
+                lis.append(f"<li>{body}</li>")
+        return f"<{tag}>\n" + "\n".join(lis) + f"\n</{tag}>\n"
+
+    def handle_table(self, inner: str) -> str:
+        self.tab_no += 1
+        cap, lab = "", None
+        m = re.search(r"\\caption\{", inner)
+        if m:
+            end = _matching_brace(inner, m.end() - 1)
+            cap = self.inline(inner[m.end() : end])
+            inner = inner[: m.start()] + inner[end + 1 :]
+        m = re.search(r"\\label\{([^}]+)\}", inner)
+        if m:
+            lab = m.group(1)
+            inner = inner[: m.start()] + inner[m.end() :]
+        hid = slugify_label(lab) if lab else f"tab-{self.page.slug}-{self.tab_no}"
+        if lab:
+            self.record_label(lab, hid)
+        # nested tabular
+        tm = re.search(r"\\begin\{(tabularx|tabular|longtable)\}", inner)
+        table_html = ""
+        if tm:
+            env = tm.group(1)
+            opt, k = parse_optional(inner, tm.end())
+            spec, k = parse_group(inner, k)
+            inner_s, env_end = find_env_end(inner, k, env)
+            tab_inner = inner[inner_s : env_end - len(f"\\end{{{env}}}")]
+            table_html = self.handle_tabular(tab_inner)
+        else:
+            # maybe \input{tables/...}
+            im = re.search(r"\\(?:input|include)\{([^}]+)\}", inner)
+            if im:
+                table_html = self.convert_file(im.group(1))
+            else:
+                table_html, _ = self.flow(inner, 0, len(inner))
+        cap_html = (
+            f'<p class="table-caption" id="{hid}"><strong>Table {self.tab_no}.</strong> {cap}</p>\n'
+            if cap
+            else f'<div id="{hid}"></div>'
+        )
+        return table_html + cap_html
+
+    def handle_tabular(self, inner: str) -> str:
+        inner = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)\b", "\\\\", inner)
+        inner = re.sub(r"\\addlinespace(\[[^\]]*\])?", "", inner)
+        rows, row = [], []
+        i, n = 0, len(inner)
+        cell = []
+
+        def flush_cell():
+            row.append("".join(cell).strip())
+            cell.clear()
+
+        def flush_row():
+            if any(c.strip() for c in row):
+                rows.append(list(row))
+            row.clear()
+
+        while i < n:
+            if inner.startswith("\\multicolumn", i):
+                j = i + len("\\multicolumn")
+                ncols, j = parse_group(inner, j)
+                _, j = parse_group(inner, j)
+                text, j = parse_group(inner, j)
+                flush_cell()
+                row.append(f'COLSPAN:{ncols}:{text}')
+                i = j
+                continue
+            if inner.startswith("\\\\", i):
+                flush_cell()
+                flush_row()
+                i += 2
+                opt, i = parse_optional(inner, i)
+                continue
+            if inner[i] == "&":
+                flush_cell()
+                i += 1
+                continue
+            if inner[i] == "%":
+                nl = inner.find("\n", i)
+                i = n if nl < 0 else nl
+                continue
+            cell.append(inner[i])
+            i += 1
+        flush_cell()
+        flush_row()
+
+        def cell_html(c: str, header: bool) -> str:
+            tag = "th" if header else "td"
+            span = ""
+            if c.startswith("COLSPAN:"):
+                _, ncols, text = c.split(":", 2)
+                span = f' colspan="{ncols}"'
+                c = text
+            return f"<{tag}{span}>{self.inline(c)}</{tag}>"
+
+        if not rows:
+            return "<table class='docutils'></table>\n"
+        thead = rows[0]
+        body = rows[1:]
+        html = ["<table class='docutils'><thead><tr>"]
+        html.extend(cell_html(c, True) for c in thead)
+        html.append("</tr></thead><tbody>")
+        for r in body:
+            html.append("<tr>")
+            html.extend(cell_html(c, False) for c in r)
+            html.append("</tr>")
+        html.append("</tbody></table>\n")
+        return "".join(html)
+
+    def handle_figure(self, inner: str) -> str:
+        self.fig_no += 1
+        cap, lab = "", None
+        m = re.search(r"\\caption\{", inner)
+        if m:
+            end = _matching_brace(inner, m.end() - 1)
+            cap = self.inline(inner[m.end() : end])
+            inner = inner[: m.start()] + inner[end + 1 :]
+        m = re.search(r"\\label\{([^}]+)\}", inner)
+        if m:
+            lab = m.group(1)
+            inner = inner[: m.start()] + inner[m.end() :]
+        hid = slugify_label(lab) if lab else f"fig-{self.page.slug}-{self.fig_no}"
+        if lab:
+            self.record_label(lab, hid)
+        imgs = []
+        for gm in re.finditer(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", inner):
+            url = resolve_graphics(gm.group(1))
+            if url:
+                imgs.append(url)
+        for tm in re.finditer(r"\\input\{figures/tikz/([^}]+)\}", inner):
+            png = compile_tikz(Path(tm.group(1)).stem)
+            if png:
+                imgs.append(f"_images/{png.name}")
+        if not imgs:
+            html, _ = self.flow(inner, 0, len(inner))
+            imgs_html = html
+        else:
+            imgs_html = "".join(
+                f'<img src="{u}" alt="{htmlmod.escape(re.sub("<[^>]+>", "", cap)[:80])}">'
+                for u in imgs
+            )
+        cap_plain = re.sub(r"<[^>]+>", "", cap)
+        if imgs:
+            self.figures.append(
+                FigureRec(
+                    page=self.page.slug,
+                    label=hid,
+                    caption=cap_plain or hid,
+                    img=imgs[0],
+                    chapter_title=self.page.title,
+                    part=self.page.part,
+                )
+            )
+        return (
+            f'<div class="figure" id="{hid}">{imgs_html}'
+            f'<p class="figure-caption"><strong>Figure {self.fig_no}.</strong> {cap}</p></div>\n'
+        )
+
+    def handle_tikzfigure(self, s: str, j: int) -> tuple[str, int]:
+        opt, j = parse_optional(s, j)
+        name, j = parse_group(s, j)
+        cap_src, j = parse_group(s, j)
+        lab, j = parse_group(s, j)
+        self.fig_no += 1
+        hid = slugify_label(lab) if lab else f"fig-{self.page.slug}-{self.fig_no}"
+        if lab:
+            self.record_label(lab, hid)
+        png = compile_tikz(name.strip())
+        cap = self.inline(cap_src)
+        cap_plain = re.sub(r"<[^>]+>", "", cap)
+        img = f"_images/{png.name}" if png else ""
+        if img:
+            self.figures.append(
+                FigureRec(self.page.slug, hid, cap_plain or hid, img, self.page.title, self.page.part)
+            )
+            img_html = f'<img src="{img}" alt="{htmlmod.escape(cap_plain[:80])}">'
+        else:
+            img_html = f"<p><em>TikZ figure {htmlmod.escape(name)}</em></p>"
+        return (
+            f'<div class="figure" id="{hid}">{img_html}'
+            f'<p class="figure-caption"><strong>Figure {self.fig_no}.</strong> {cap}</p></div>\n',
+            j,
+        )
+
+    def handle_includegraphics(self, s: str, j: int) -> tuple[str, int]:
+        opt, j = parse_optional(s, j)
+        path, j = parse_group(s, j)
+        url = resolve_graphics(path)
+        if url:
+            return f'<p class="figure"><img src="{url}" alt=""></p>\n', j
+        return f"<p><em>Missing figure {htmlmod.escape(path)}</em></p>\n", j
+
+    def handle_chopen(self, s: str, j: int) -> tuple[str, int]:
+        q, j = parse_group(s, j)
+        r, j = parse_group(s, j)
+        n, j = parse_group(s, j)
+        body = (
+            f"<p><strong>Question.</strong> {self.inline(q)}</p>"
+            f"<p><strong>Result.</strong> {self.inline(r)}</p>"
+            f"<p><strong>Needs.</strong> {self.inline(n)}</p>"
+        )
+        return (
+            '<div class="admonition chopen"><p class="admonition-title">In this chapter</p>'
+            f'<div class="admonition-body">{body}</div></div>\n',
+            j,
+        )
+
+    def handle_studycard(self, s: str, j: int) -> tuple[str, int]:
+        args = []
+        for _ in range(5):
+            a, j = parse_group(s, j)
+            args.append(self.inline(a))
+        labels = ["Original question", "Method reproduced", "Evidence", "Result status", "Number status"]
+        body = "".join(f"<p><strong>{lab}.</strong> {val}</p>" for lab, val in zip(labels, args))
+        return (
+            '<div class="admonition studycard"><p class="admonition-title">Summary card</p>'
+            f'<div class="admonition-body">{body}</div></div>\n',
+            j,
+        )
+
+    def handle_pseudo(self, inner: str) -> str:
+        lines = []
+        indent = 0
+        i, n = 0, len(inner)
+        lineno = 0
+
+        def add(text_html: str, numbered: bool = True):
+            nonlocal lineno
+            if numbered:
+                lineno += 1
+                ln = f'<span class="ln">{lineno}:</span>'
+            else:
+                ln = '<span class="ln"></span>'
+            pad = "&nbsp;" * (indent * 4)
+            lines.append(f'<div>{ln}{pad}{text_html}</div>')
+
+        while i < n:
+            i = skip_space(inner, i)
+            if i >= n:
+                break
+            if not inner.startswith("\\", i):
+                nl = inner.find("\n", i)
+                if nl < 0:
+                    nl = n
+                txt = inner[i:nl].strip()
+                if txt:
+                    add(self.inline(txt))
+                i = nl + 1
+                continue
+            name_i = cmd_name_at(inner, i)
+            if not name_i:
+                i += 1
+                continue
+            name, j = name_i
+            if name == "Require":
+                rest, i = parse_group(inner, j) if skip_space(inner, j) < n and inner[skip_space(inner, j)] == "{" else ("", j)
+                if not rest:
+                    nl = inner.find("\n", j)
+                    rest, i = inner[j:nl if nl >= 0 else n], (nl + 1 if nl >= 0 else n)
+                add(f'<span class="kw">Require:</span> {self.inline(rest)}', numbered=False)
+            elif name == "Ensure":
+                nl = inner.find("\n", j)
+                rest = inner[j:nl if nl >= 0 else n]
+                add(f'<span class="kw">Ensure:</span> {self.inline(rest)}', numbered=False)
+                i = nl + 1 if nl >= 0 else n
+            elif name == "State":
+                nl = inner.find("\\", j)
+                # until next command or newline — State is a command then text
+                # actually \State text until \Comment or \n
+                k = j
+                while k < n and not (inner.startswith("\\Comment", k) or inner.startswith("\n\\", k) or inner.startswith("\\For", k) or inner.startswith("\\If", k) or inner.startswith("\\End", k) or inner.startswith("\\While", k) or inner.startswith("\\Else", k) or inner.startswith("\\Until", k) or inner.startswith("\\Repeat", k)):
+                    if inner[k] == "\n" and k + 1 < n and inner[k + 1] == "\\":
+                        break
+                    k += 1
+                text = inner[j:k]
+                comm = ""
+                if inner.startswith("\\Comment", k):
+                    c, k = parse_group(inner, k + 8)
+                    comm = f' <span style="color:#888">▹ {self.inline(c)}</span>'
+                add(self.inline(text) + comm)
+                i = k
+            elif name in ("For", "While", "If"):
+                grp, j = parse_group(inner, j)
+                kw = {"For": ("for", "do"), "While": ("while", "do"), "If": ("if", "then")}[name]
+                add(f'<span class="kw">{kw[0]}</span> {self.inline(grp)} <span class="kw">{kw[1]}</span>')
+                indent += 1
+                i = j
+            elif name in ("EndFor", "EndWhile", "EndIf"):
+                indent = max(0, indent - 1)
+                endw = {"EndFor": "end for", "EndWhile": "end while", "EndIf": "end if"}[name]
+                add(f'<span class="kw">{endw}</span>')
+                i = j
+            elif name == "Else":
+                indent = max(0, indent - 1)
+                add('<span class="kw">else</span>')
+                indent += 1
+                i = j
+            elif name == "Repeat":
+                add('<span class="kw">repeat</span>')
+                indent += 1
+                i = j
+            elif name == "Until":
+                grp, j = parse_group(inner, j)
+                indent = max(0, indent - 1)
+                add(f'<span class="kw">until</span> {self.inline(grp)}')
+                i = j
+            elif name == "Comment":
+                grp, i = parse_group(inner, j)
+                add(f'<span style="color:#888">▹ {self.inline(grp)}</span>', numbered=False)
+            elif name == "Return":
+                nl = inner.find("\n", j)
+                rest = inner[j:nl if nl >= 0 else n]
+                add(f'<span class="kw">return</span> {self.inline(rest)}')
+                i = nl + 1 if nl >= 0 else n
+            else:
+                piece, i = self.inline_cmd(inner, i)
+                add(piece)
+        return '<div class="algo">\n' + "\n".join(lines) + "\n</div>\n"
+
+    def inline(self, s: str) -> str:
+        out: list[str] = []
+        i, n = 0, len(s)
+        while i < n:
+            if s[i] == "\\":
+                piece, i = self.inline_cmd(s, i)
+                out.append(piece)
+                continue
+            if s[i] == "$":
+                if s.startswith("$$", i):
+                    k = s.find("$$", i + 2)
+                    math = s[i + 2 : k if k >= 0 else n]
+                    out.append(f"\\[{math}\\]")
+                    i = (k + 2) if k >= 0 else n
+                else:
+                    k = s.find("$", i + 1)
+                    math = s[i + 1 : k if k >= 0 else n]
+                    out.append(f"\\({math}\\)")
+                    i = (k + 1) if k >= 0 else n
+                continue
+            piece, i = self.inline_text_char(s, i, n)
+            out.append(piece)
+        return "".join(out)
+
+    def inline_text_char(self, s: str, i: int, end: int) -> tuple[str, int]:
+        ch = s[i]
+        if ch == "`" and i + 1 < end and s[i + 1] == "`":
+            return "“", i + 2
+        if ch == "'" and i + 1 < end and s[i + 1] == "'":
+            return "”", i + 2
+        if ch == "-" and i + 2 < end and s[i : i + 3] == "---":
+            return "—", i + 3
+        if ch == "-" and i + 1 < end and s[i : i + 2] == "--":
+            return "–", i + 2
+        if ch == "~":
+            return "&nbsp;", i + 1
+        if ch in "{}":
+            return "", i + 1
+        if ch == "&":
+            return "&amp;", i + 1
+        if ch == "<":
+            return "&lt;", i + 1
+        if ch == ">":
+            return "&gt;", i + 1
+        return htmlmod.escape(ch) if ch in "<>&" else ch, i + 1
+
+    def inline_cmd(self, s: str, i: int) -> tuple[str, int]:
+        name_i = cmd_name_at(s, i)
+        if name_i is None:
+            return "\\", i + 1
+        name, j = name_i
+        # star
+        if j < len(s) and s[j] == "*":
+            j += 1
+        if name in ("emph", "textit", "textsl"):
+            g, j = parse_group(s, j)
+            return f"<em>{self.inline(g)}</em>", j
+        if name in ("textbf", "mathbf"):
+            g, j = parse_group(s, j)
+            return f"<strong>{self.inline(g)}</strong>", j
+        if name in ("texttt", "path", "verb"):
+            g, j = parse_group(s, j)
+            cleaned = g.replace("\\_", "_")
+            return f"<code>{htmlmod.escape(cleaned)}</code>", j
+        if name == "code":
+            g, j = parse_group(s, j)
+            cleaned = g.replace("\\_", "_")
+            return f"<code>{htmlmod.escape(cleaned)}</code>", j
+        if name == "anchor":
+            g, j = parse_group(s, j)
+            return f'<span class="anchor">[Code: {htmlmod.escape(g)}]</span>', j
+        if name in ("textsf", "textrm", "text"):
+            g, j = parse_group(s, j)
+            return self.inline(g), j
+        if name == "textcolor":
+            _, j = parse_group(s, j)
+            g, j = parse_group(s, j)
+            return self.inline(g), j
+        if name in ("Cref", "cref", "ref", "eqref", "autoref"):
+            g, j = parse_group(s, j)
+            return self.xref(name, g), j
+        if name == "cite" or name == "citep" or name == "citet":
+            opt, j = parse_optional(s, j)
+            g, j = parse_group(s, j)
+            keys = [k.strip() for k in g.split(",")]
+            return "[" + ", ".join(f"<em>{htmlmod.escape(k)}</em>" for k in keys) + "]", j
+        if name == "href":
+            url, j = parse_group(s, j)
+            txt, j = parse_group(s, j)
+            return f'<a href="{htmlmod.escape(url, quote=True)}">{self.inline(txt)}</a>', j
+        if name == "url":
+            url, j = parse_group(s, j)
+            e = htmlmod.escape(url)
+            return f'<a href="{e}"><code>{e}</code></a>', j
+        if name == "ghfile":
+            path, j = parse_group(s, j)
+            txt, j = parse_group(s, j)
+            url = f"https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/{path}"
+            return f'<a href="{url}">{self.inline(txt)}</a>', j
+        if name == "ghdir":
+            path, j = parse_group(s, j)
+            txt, j = parse_group(s, j)
+            url = f"https://github.com/abhi2k16/fea-rom-computation-suite/tree/main/{path}"
+            return f'<a href="{url}">{self.inline(txt)}</a>', j
+        if name == "footnote":
+            g, j = parse_group(s, j)
+            return f'<span class="footnote"> ({self.inline(g)})</span>', j
+        if name == "evidence":
+            g, j = parse_group(s, j)
+            return f"<em>Evidence: {self.inline(g)}</em>", j
+        if name == "todo":
+            g, j = parse_group(s, j)
+            return f'<strong style="color:#c0392b">[to do: {self.inline(g)}]</strong>', j
+        if name in ("label",):
+            g, j = parse_group(s, j)
+            hid = slugify_label(g)
+            self.record_label(g, hid)
+            return f'<span id="{hid}"></span>', j
+        if name in ("item",):
+            return "", j
+        if name == "alglabel":
+            g, j = parse_group(s, j)
+            hid = slugify_label(g)
+            self.record_label(g, hid)
+            return f'<span id="{hid}"></span>', j
+        if name in SKIP_CMDS:
+            return "", j
+        # spacing / symbols
+        simple = {
+            " ": " ",
+            ",": " ",
+            ";": " ",
+            "/": "/",
+            "&": "&amp;",
+            "%": "%",
+            "#": "#",
+            "_": "_",
+            "{": "{",
+            "}": "}",
+            "$": "$",
+            "\\": "<br>",
+            "backslash": "\\",
+            "textbackslash": "\\",
+            "ldots": "…",
+            "dots": "…",
+            "cdots": "⋯",
+            "infty": "∞",
+            "times": "×",
+            "cdot": "·",
+            "circ": "∘",
+            "degree": "°",
+            "textdegree": "°",
+            "textendash": "–",
+            "textemdash": "—",
+            "textquoteleft": "‘",
+            "textquoteright": "’",
+            "textquotedblleft": "“",
+            "textquotedblright": "”",
+            "LaTeX": "LaTeX",
+            "TeX": "TeX",
+            "ie": "i.e.",
+            "eg": "e.g.",
+            "nbsp": "&nbsp;",
+        }
+        if name in simple:
+            return simple[name], j
+        # math-ish leftover: keep as math if it looks like a symbol command
+        if name in (
+            "bm", "mathrm", "mathbf", "mathit", "mathsf", "boldsymbol", "mathbb",
+            "mathcal", "operatorname", "hat", "bar", "tilde", "vec", "dot",
+            "ddot", "overline", "underline", "sqrt", "frac", "partial",
+            "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon",
+            "zeta", "eta", "theta", "vartheta", "iota", "kappa", "lambda",
+            "mu", "nu", "xi", "pi", "rho", "sigma", "tau", "upsilon", "phi",
+            "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta",
+            "Lambda", "Xi", "Pi", "Sigma", "Phi", "Psi", "Omega",
+            "ell", "hbar", "nabla", "infty", "sum", "prod", "int",
+            "left", "right", "big", "Big", "le", "ge", "neq", "approx",
+            "sim", "simeq", "equiv", "propto", "in", "subset", "subseteq",
+            "forall", "exists", "to", "mapsto", "rightarrow", "leftarrow",
+            "Rightarrow", "Leftarrow", "quad", "qquad", "!",
+        ):
+            # reconstruct as math
+            args = []
+            jj = j
+            while jj < len(s) and skip_space(s, jj) < len(s) and s[skip_space(s, jj)] == "{":
+                g, jj = parse_group(s, jj)
+                args.append("{" + g + "}")
+            if args:
+                return "\\(" + "\\" + name + "".join(args) + "\\)", jj
+            return "\\(" + "\\" + name + "\\)", j
+        # eat one group if present so we don't leak braces
+        jj = skip_space(s, j)
+        if jj < len(s) and s[jj] == "{":
+            g, j2 = parse_group(s, jj)
+            return self.inline(g), j2
+        if jj < len(s) and s[jj] == "[":
+            _, j2 = parse_optional(s, jj)
+            if j2 < len(s) and skip_space(s, j2) < len(s) and s[skip_space(s, j2)] == "{":
+                g, j3 = parse_group(s, j2)
+                return self.inline(g), j3
+            return "", j2
+        return "", j
+
+    def xref(self, cmd: str, labs: str) -> str:
+        parts = []
+        for lab in [x.strip() for x in labs.split(",") if x.strip()]:
+            hid = slugify_label(lab)
+            prefix = "§"
+            if lab.startswith("fig:"):
+                prefix = "Fig."
+            elif lab.startswith("tab:"):
+                prefix = "Table"
+            elif lab.startswith("eq:") or cmd == "eqref":
+                prefix = "Eq."
+            elif lab.startswith("ch:"):
+                prefix = "Chapter"
+            elif lab.startswith("sec:"):
+                prefix = "Section"
+            elif lab.startswith("lst:"):
+                prefix = "Listing"
+            elif lab.startswith("alg:"):
+                prefix = "Alg."
+            parts.append(f'<a class="xref" data-label="{htmlmod.escape(lab)}" href="#{hid}">{prefix}&nbsp;{htmlmod.escape(lab.split(":")[-1])}</a>')
+        sep = " and " if len(parts) == 2 else ", "
+        if cmd == "eqref" and parts:
+            return "(" + parts[0] + ")"
+        return sep.join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Extract virtual chapters from main.tex
+# ---------------------------------------------------------------------------
+
+def extract_main_chapter(heading: str) -> str:
+    main = (BOOK / "main.tex").read_text(encoding="utf-8", errors="replace")
+    pat = rf"\\chapter\*\{{{re.escape(heading)}\}}"
+    m = re.search(pat, main)
+    if not m:
+        return f"<p>Source for <em>{htmlmod.escape(heading)}</em> was not found in main.tex.</p>"
+    rest = main[m.end() :]
+    nxt = re.search(r"\\(chapter\*|include|part)\{", rest)
+    body = rest[: nxt.start()] if nxt else rest
+    return body
+
+
+# ---------------------------------------------------------------------------
+# HTML page wrapper
+# ---------------------------------------------------------------------------
+
+MATHJAX = """
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\\\(','\\\\)']],
+    displayMath: [['\\\\[','\\\\]']],
+    processEscapes: true,
+    tags: 'ams',
+    macros: {
+      bm: ['\\\\boldsymbol{#1}', 1],
+      argmin: '\\\\operatorname{arg\\\\,min}',
+      KKT: '\\\\mathrm{KKT}'
+    }
+  }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+"""
+
+PYGMENTS_CSS = HtmlFormatter(style="default").get_style_defs(".highlight") if highlight else ""
+
+
+def sidebar_html(current: str, prefix: str) -> str:
+    parts: dict[str, list[Page]] = {}
+    for p in PAGES:
+        parts.setdefault(p.part or "Book", []).append(p)
+    gal_cur = ' class="current"' if current == "gallery" else ""
+    idx_cur = ' class="current"' if current == "index" else ""
+    blocks = [
+        f'<a href="{prefix}index.html"{idx_cur}>Overview</a>',
+        f'<a href="{prefix}gallery/index.html"{gal_cur}>Examples gallery</a>',
+    ]
+    for part, pages in parts.items():
+        blocks.append(f'<p class="caption">{htmlmod.escape(part)}</p>')
+        for p in pages:
+            cls = ' class="current"' if p.slug == current else ""
+            blocks.append(f'<a href="{prefix}{p.slug}.html"{cls}>{htmlmod.escape(p.title)}</a>')
+    return "\n".join(blocks)
+
+
+def wrap_page(
+    slug: str,
+    title: str,
+    body: str,
+    *,
+    prefix: str = "",
+    wide: bool = False,
+    prev: Page | None = None,
+    nxt: Page | None = None,
+    breadcrumbs: str = "",
+) -> str:
+    search_js = prefix + "search.js"
+    wide_cls = " wide" if wide else ""
+    crumbs = breadcrumbs or (
+        f'<a href="{prefix}index.html">Docs</a> › {htmlmod.escape(title)}'
+    )
+    prev_html = (
+        f'<a href="{prefix}{prev.slug}.html">← {htmlmod.escape(prev.title)}</a>'
+        if prev
+        else ""
+    )
+    next_html = (
+        f'<a href="{prefix}{nxt.slug}.html">{htmlmod.escape(nxt.title)} →</a>'
+        if nxt
+        else ""
+    )
+    parts = [
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n",
+        '<meta charset="utf-8">\n',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
+        f"<title>{htmlmod.escape(title)} — Implementing ROM in Computational Mechanics</title>\n",
+        f'<link rel="stylesheet" href="{prefix}_static/theme.css">\n',
+        "<style>",
+        PYGMENTS_CSS,
+        "</style>\n",
+        MATHJAX,
+        "\n</head>\n<body>\n",
+        """<button class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')">☰</button>\n""",
+        '<nav class="wy-nav-side">\n  <div class="wy-side-nav-search">\n',
+        f'    <a class="brand" href="{prefix}index.html">Implementing Reduced-Order<br>Modeling In Computational Mechanics</a>\n',
+        '    <div class="subtitle">Companion to fea_engine 1.0.1 and rom_engine 0.2.0</div>\n',
+        '    <input id="q" type="search" placeholder="Search docs" autocomplete="off">\n',
+        '    <div id="search-results"></div>\n  </div>\n',
+        f'  <div class="wy-menu">{sidebar_html(slug, prefix)}</div>\n</nav>\n',
+        '<div class="wy-nav-content-wrap">\n',
+        f'  <div class="wy-nav-content{wide_cls}">\n    <div class="rst-content">\n',
+        f'      <div class="breadcrumbs">{crumbs}</div>\n',
+        body,
+        '      <div class="prev-next">\n',
+        f"        <div>{prev_html}</div>\n        <div>{next_html}</div>\n",
+        "      </div>\n      <footer class=\"rst-footer\">\n",
+        "        Implementing Reduced-Order Modeling In Computational Mechanics.\n",
+        "        HTML edition generated from the LaTeX sources of <code>packages_book/book_v3</code>.\n",
+        "        Gallery layout follows the Sphinx-Gallery style used by\n",
+        '        <a href="https://easyfea.readthedocs.io/en/stable/examples/mechanics/index.html">EasyFEA</a>.\n',
+        "      </footer>\n    </div>\n  </div>\n</div>\n",
+        f'<script src="{search_js}"></script>\n',
+        "<script>\ndocument.getElementById('q').addEventListener('input', function() {\n",
+        "  if (window.bookSearch) window.bookSearch(this.value);\n});\n</script>\n",
+        "</body>\n</html>\n",
+    ]
+    return "".join(parts)
+
+
+def rewrite_xrefs(html: str, label_pages: dict[str, tuple[str, str]], this_slug: str) -> str:
+    """Point xref anchors at the page that owns the label."""
+
+    def repl(m: re.Match) -> str:
+        lab = m.group(1)
+        hid = m.group(2)
+        if lab in label_pages:
+            slug, hid2 = label_pages[lab]
+            href = f"{slug}.html#{hid2}" if slug != this_slug else f"#{hid2}"
+            return m.group(0).replace(f'href="#{hid}"', f'href="{href}"')
+        return m.group(0)
+
+    return re.sub(
+        r'<a class="xref" data-label="([^"]+)" href="#([^"]+)"',
+        repl,
+        html,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Gallery + index
+# ---------------------------------------------------------------------------
+
+def gallery_body(figures: list[FigureRec], prefix: str = "../") -> str:
+    by_part: dict[str, list[FigureRec]] = {}
+    for f in figures:
+        by_part.setdefault(f.part or "Book", []).append(f)
+    chunks = [
+        "<h1>Examples gallery</h1>",
+        "<p>Figures from the book, grouped as in the printed parts. "
+        "Each thumbnail opens the chapter at that figure — the same browsing "
+        "pattern as the <a href='https://easyfea.readthedocs.io/en/stable/examples/mechanics/index.html'>"
+        "EasyFEA mechanics gallery</a>.</p>",
+    ]
+    for part, figs in by_part.items():
+        chunks.append(f'<h2>{htmlmod.escape(part)}</h2>')
+        # subgroup by chapter
+        by_ch: dict[str, list[FigureRec]] = {}
+        for f in figs:
+            by_ch.setdefault(f.chapter_title, []).append(f)
+        for ch, chfigs in by_ch.items():
+            chunks.append(f'<p class="part-lead"><strong>{htmlmod.escape(ch)}</strong></p>')
+            chunks.append('<div class="sphx-glr-thumbnails">')
+            for f in chfigs:
+                cap = htmlmod.escape(f.caption[:90] + ("…" if len(f.caption) > 90 else ""))
+                chunks.append(
+                    f'<a class="sphx-glr-thumbcontainer" href="{prefix}{f.page}.html#{f.label}">'
+                    f'<img src="{prefix}{f.img}" alt="{cap}">'
+                    f'<div class="caption">{cap}</div></a>'
+                )
+            chunks.append("</div>")
+    chunks.append('<p style="clear:both;color:#888;font-size:0.85em">Gallery generated from the book figures.</p>')
+    return "\n".join(chunks)
+
+
+def index_body() -> str:
+    cards = []
+    for part in [
+        "I. Architectural foundations",
+        "II. Full-order physics",
+        "III. Reduced-order modelling",
+        "IV. Verification",
+        "V. Reproduction studies",
+        "Appendix",
+    ]:
+        pages = [p for p in PAGES if p.part == part]
+        thumbs = "".join(
+            f'<a class="sphx-glr-thumbcontainer" href="{p.slug}.html">'
+            f'<div class="caption">{htmlmod.escape(p.title)}</div></a>'
+            for p in pages
+        )
+        cards.append(f"<h2>{htmlmod.escape(part)}</h2><div class='sphx-glr-thumbnails'>{thumbs}</div>")
+    return f"""
+<h1>Implementing Reduced-Order Modeling In Computational Mechanics</h1>
+<div class="hero">
+<p><strong>HTML edition</strong> of the companion book to
+<code>fea_engine</code> 1.0.1 and <code>rom_engine</code> 0.2.0.
+Theory, algorithms, and from-scratch implementation in Python.</p>
+<p>Browse the <a href="gallery/index.html">examples gallery</a> for figures
+(the same thumbnail layout as EasyFEA), or open a chapter from the sidebar.</p>
+</div>
+<h2>Overview</h2>
+<p>The book explains how the two packages are written and checks that they do
+what is claimed. It is meant to be read with the repository open. Start with
+<a href="getting-started.html">Getting started</a> for the install, then
+<a href="ch01.html">Chapter 1</a> for the engine structure, or jump to a
+physics or ROM chapter from the gallery.</p>
+<h2>Contents</h2>
+{''.join(cards)}
+"""
+
+
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+
+def extract_reading_sources() -> dict[str, str]:
+    return {
+        "reading-guide": extract_main_chapter("Reading guide"),
+        "verification-guide": extract_main_chapter("How to read the verification sections"),
+    }
+
+
+def build() -> None:
+    print("Loading macros…")
+    macros = load_simple_macros()
+    print(f"  {len(macros)} zero-argument macros")
+
+    HTML.mkdir(parents=True, exist_ok=True)
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    STATIC.mkdir(parents=True, exist_ok=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(THEME / "theme.css", STATIC / "theme.css")
+
+    virtual = extract_reading_sources()
+    results: dict[str, ConvertResult] = {}
+    chapter_counter = 0
+    slug_to_page = {p.slug: p for p in PAGES}
+
+    for page in PAGES:
+        ch_no = None
+        if page.numbered:
+            chapter_counter += 1
+            ch_no = chapter_counter
+        print(f"Converting {page.slug}…")
+        conv = Converter(macros, page, ch_no)
+        if page.source:
+            body = conv.convert_file(page.source)
+        else:
+            body = conv.convert_tex(virtual.get(page.slug, ""))
+        results[page.slug] = ConvertResult(
+            html=body,
+            title=conv.title or page.title,
+            headings=conv.headings,
+            figures=conv.figures,
+            labels=conv.labels,
+            search_text=" ".join(conv.search_chunks)[:8000],
+        )
+
+    # Global label -> (slug, html_id)
+    label_pages: dict[str, tuple[str, str]] = {}
+    for slug, res in results.items():
+        for lab, hid in res.labels.items():
+            label_pages[lab] = (slug, hid)
+
+    all_figures: list[FigureRec] = []
+    search_index = []
+
+    for idx, page in enumerate(PAGES):
+        prev = PAGES[idx - 1] if idx else None
+        nxt = PAGES[idx + 1] if idx + 1 < len(PAGES) else None
+        res = results[page.slug]
+        body = rewrite_xrefs(res.html, label_pages, page.slug)
+        html = wrap_page(
+            page.slug,
+            res.title,
+            body,
+            prev=prev,
+            nxt=nxt,
+        )
+        (HTML / f"{page.slug}.html").write_text(html, encoding="utf-8")
+        all_figures.extend(res.figures)
+        search_index.append(
+            {
+                "slug": page.slug,
+                "title": res.title,
+                "text": res.search_text[:4000],
+            }
+        )
+        print(f"  wrote {page.slug}.html ({len(res.figures)} figures, {len(res.labels)} labels)")
+
+    (HTML / "gallery").mkdir(exist_ok=True)
+    gal = wrap_page(
+        "gallery",
+        "Examples gallery",
+        gallery_body(all_figures),
+        prefix="../",
+        wide=True,
+        breadcrumbs='<a href="../index.html">Docs</a> › Examples gallery',
+    )
+    (HTML / "gallery" / "index.html").write_text(gal, encoding="utf-8")
+
+    (HTML / "index.html").write_text(
+        wrap_page("index", "Overview", index_body(), wide=True),
+        encoding="utf-8",
+    )
+
+    # search.js with embedded index
+    import json
+
+    (HTML / "search.js").write_text(
+        "window.BOOK_INDEX = "
+        + json.dumps(search_index)
+        + """;
+window.bookSearch = function(q) {
+  q = (q || '').trim().toLowerCase();
+  var box = document.getElementById('search-results');
+  if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  var hits = [];
+  for (var i = 0; i < BOOK_INDEX.length; i++) {
+    var it = BOOK_INDEX[i];
+    var hay = (it.title + ' ' + it.text).toLowerCase();
+    if (hay.indexOf(q) >= 0) hits.push(it);
+  }
+  if (!hits.length) { box.style.display = 'block'; box.innerHTML = '<a>No matches</a>'; return; }
+  var prefix = location.pathname.indexOf('/gallery/') >= 0 ? '../' : '';
+  box.innerHTML = hits.slice(0, 12).map(function(it) {
+    return '<a href="' + prefix + it.slug + '.html">' + it.title + '</a>';
+  }).join('');
+  box.style.display = 'block';
+};
+""",
+        encoding="utf-8",
+    )
+
+    print(f"\nDone. Open {HTML / 'index.html'}")
+    print(f"  {len(PAGES)} pages, {len(all_figures)} gallery figures")
+
+
+if __name__ == "__main__":
+    build()
