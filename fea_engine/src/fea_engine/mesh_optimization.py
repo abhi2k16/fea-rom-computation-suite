@@ -32,7 +32,6 @@ __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
 
 from .adaptivity import (
-    fixed_fraction_marking,
     refine_triangle_mesh_longest_edge,
     zz_recovery_estimator,
 )
@@ -101,9 +100,7 @@ def element_quality(mesh, criteria="aspect"):
         ok = valid & (denom > 0.0)
         q[ok] = 4.0 * np.sqrt(3.0) * area[ok] / denom[ok]
     elif criteria == "radius":
-        # r = A / s,  R = abc / (4A);  2r/R = 8 A^2 / (abc s) wait:
-        # 2r/R = 8 A^2 / (a b c * s) with s = (a+b+c)/2
-        # equilateral: 2r/R = 1.
+        # r = A/s, R = abc/(4A) => 2r/R = 8 A^2 / (abc s); equilateral is 1.
         s = 0.5 * (a + b + c)
         prod = a * b * c
         ok = valid & (prod > 0.0) & (s > 0.0)
@@ -241,10 +238,10 @@ def optimize_mesh(mesh, criterion, *, max_iter=20, fraction=0.3,
     """Refine until criterion(mesh)[0] is True, or ``max_iter`` is reached.
 
     criterion(mesh) -> (converged, error_e) with error_e shaped
-    (n_elements,). The worst ``fraction`` of elements (by error_e)
-    are bisected with Rivara longest-edge bisection. Stops early if
-    nothing has positive error or fewer than ``min_marked`` elements
-    would be refined.
+    (n_elements,). Among elements with positive error_e, the worst
+    ``fraction`` by count are bisected (Rivara). Zero-error elements
+    are never marked. Stops early if fewer than ``min_marked``
+    elements have positive error.
 
     Returns (mesh, history) where history is a list of dicts, one per
     evaluated mesh (including the initial one): iteration, mesh,
@@ -278,8 +275,16 @@ def optimize_mesh(mesh, criterion, *, max_iter=20, fraction=0.3,
             break
         if err.size == 0 or float(np.max(err)) <= 0.0:
             break
-        marked = fixed_fraction_marking(err, fraction=fraction)
-        if int(marked.sum()) < min_marked:
+        # Only elements with positive error are eligible. A fixed
+        # fraction of the *whole* mesh would keep splitting already-good
+        # triangles and explode the element count.
+        n_pos = int(np.count_nonzero(err > 0.0))
+        if n_pos < min_marked:
             break
+        n_mark = max(min_marked, int(np.ceil(fraction * n_pos)))
+        n_mark = min(n_mark, n_pos)
+        order = np.argsort(err)[::-1]
+        marked = np.zeros(len(err), dtype=bool)
+        marked[order[:n_mark]] = True
         current, _ = refine_triangle_mesh_longest_edge(current, marked)
     return current, history

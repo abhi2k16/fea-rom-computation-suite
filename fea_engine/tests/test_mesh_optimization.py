@@ -156,6 +156,7 @@ class TestOptimizeMesh:
         assert len(mesh1.elements) >= len(mesh0.elements)
         assert q1 >= q0 - 1e-12
         assert _total_area(mesh1) == pytest.approx(_total_area(mesh0), rel=1e-10)
+        assert len(mesh1.elements) < 8 * len(mesh0.elements)
 
     def test_already_good_mesh_does_not_refine(self):
         mesh0 = split_quads_to_tri3(rectangle_mesh(1.0, 1.0, 3, 3))

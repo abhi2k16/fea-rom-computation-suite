@@ -34,7 +34,7 @@ from _plot import plot_tris
 
 OUT = Path(__file__).resolve().parent
 QUALITY = 0.80
-RATIO = 0.85
+RATIO = 0.70
 
 
 def main():
@@ -47,8 +47,8 @@ def main():
     mesh1, hist = optimize_mesh(
         mesh0,
         make_quality_criterion(criteria="aspect", quality=QUALITY, ratio=RATIO),
-        max_iter=8,
-        fraction=0.35,
+        max_iter=5,
+        fraction=0.5,
         verbose=True,
     )
     q1 = element_quality(mesh1)

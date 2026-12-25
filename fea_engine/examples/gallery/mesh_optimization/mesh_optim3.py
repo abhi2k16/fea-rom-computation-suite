@@ -36,7 +36,7 @@ OUT = Path(__file__).resolve().parent
 STEEL = Material(E=2.1e11, nu=0.3, rho=7850.0)
 LX, LY, R = 4.0, 2.0, 0.35
 TRACTION = 1.0e7
-THRESHOLD = 0.04
+THRESHOLD = 0.015
 
 
 def setup(fs, mesh):
@@ -68,7 +68,7 @@ def solve(mesh, D):
 def main():
     D = D_plane_stress(STEEL)
     mesh0 = split_quads_to_tri3(
-        hole_in_rectangle_mesh(LX, LY, (LX / 2.0, LY / 2.0), R, nr=3, ntheta=8)
+        hole_in_rectangle_mesh(LX, LY, (LX / 2.0, LY / 2.0), R, nr=2, ntheta=6)
     )
     mesh1, hist = optimize_mesh(
         mesh0,

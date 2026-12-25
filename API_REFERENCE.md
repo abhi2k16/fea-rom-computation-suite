@@ -1713,7 +1713,7 @@ Criterion-driven local refinement of Tri3 meshes. `optimize_mesh` calls `criteri
 - 🔧 **`zz1_error(mesh, elem_formulation, D, U, thickness=1.0)`** ★ — Global `|W−W*| / W` and per-element `|W*_e − W_e| / W` from raw CST stress vs nodally recovered stress (ZZ 1987 recovery).
 - 🔧 **`make_zz1_criterion(setup_fn, D, ...)`** ★ — Solve plane stress on every mesh, then apply `zz1_error`. `setup_fn(fesystem, mesh)` reapplies BCs and loads.
 - 🔧 **`perturb_interior_nodes(mesh, amplitude=0.25, rng=None)`** ★ — Random interior-node motion for quality examples; boundary nodes stay put.
-- 🔧 **`optimize_mesh(mesh, criterion, *, max_iter=20, fraction=0.3, min_marked=1, verbose=False)`** ★ — Refine until `criterion(mesh)[0]` is True or `max_iter` is reached. Returns `(mesh, history)`.
+- 🔧 **`optimize_mesh(mesh, criterion, *, max_iter=20, fraction=0.3, min_marked=1, verbose=False)`** ★ — Refine until `criterion(mesh)[0]` is True or `max_iter` is reached. Among elements with positive `error_e`, the worst `fraction` are bisected. Returns `(mesh, history)`.
 
 </details>
 
