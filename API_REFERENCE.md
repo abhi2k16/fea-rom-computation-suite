@@ -1438,7 +1438,7 @@ Strength and toughness for any material of `viscoplasticity.py` (crack band). Ho
 Epoxy laws with automatic gradients (optional PyTorch). How to use it: [User Guide](USER_GUIDE.md#s-17h).
 
 - **`point_test(params, times, strain=None, stress=None, component=0, decades=range(-3, 17), a_T=1.0, size=None, device="cpu")`** returns a differentiable torch tensor.
-- **`fit(tests, start, bounds=None, fixed=None, decades=range(-3, 17), gradients="torch", **options)`** returns `(params, result)`; `gradients="difference"` works without torch.
+- **`fit(tests, start, bounds=None, fixed=None, decades=range(-3, 17), gradients="difference", **options)`** returns `(params, result)`; `gradients="torch"` uses exact derivatives.
 
 <a id="mod-phase-field-py"></a>
 

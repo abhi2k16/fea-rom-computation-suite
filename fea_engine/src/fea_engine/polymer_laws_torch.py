@@ -3,7 +3,7 @@
 """Epoxy laws with automatic gradients (optional PyTorch): ``GlassyPolymerMaterial`` and ``CrackingMaterial`` for fitting to test data.
 
 Side by side with ``glassy_polymer.py`` and ``cracking.py``, which are not changed.  Purpose: exact derivatives of a simulated test with
-respect to the material parameters, not speed.  Importing this module and :func:`fit` with ``gradients="difference"`` work without torch.
+respect to the material parameters, not speed.  Importing this module and :func:`fit` work without torch.
 
 - :func:`point_test`: one material point, one strain or stress component prescribed over time, all other stresses zero.  Parameters may
   be torch tensors with ``requires_grad=True``; the result can be differentiated.
@@ -223,14 +223,15 @@ def point_test(params, times, strain=None, stress=None, component=0, decades=ran
 
 
 # ------------------------------------------------------------------------------------------------------------ fitting
-def fit(tests, start, bounds=None, fixed=None, decades=range(-3, 17), gradients="torch", **options):
+def fit(tests, start, bounds=None, fixed=None, decades=range(-3, 17), gradients="difference", **options):
     """Least-squares fit.  ``start``: dict of the parameters to find; ``fixed``: dict of the others; ``bounds``: ``{name: (low, high)}``.
 
     ``tests``: list of dicts with the arguments ``times``, ``strain`` or ``stress`` (and ``component``, ``a_T``, ``size``) of
     :func:`point_test`, the measured ``data`` (one value per time, ``nan`` = no measurement) and optionally ``weight``.  Errors are relative
     to the largest measured value of each test, so stresses and strains can be combined; every test counts the same.
 
-    ``gradients``: ``"torch"`` (exact) or ``"difference"`` (no torch needed, one more simulation per parameter).  ``options`` go to
+    ``gradients``: ``"difference"`` (no torch needed, one more simulation per parameter) or ``"torch"`` (exact).  With few parameters
+    differences are faster: 18 s against 36 s for four parameters and three tests, same result.  ``options`` go to
     ``scipy.optimize.least_squares``.  Returns ``(params, result)``: all parameters, and the SciPy result (``fun``, ``jac``, ``nfev``)."""
     from scipy.optimize import least_squares
     if gradients not in ("torch", "difference"):

@@ -8,6 +8,8 @@ fit_with_gradients.py -- fit the LY556 epoxy model with polymer_laws_torch.fit a
 
 Data: two faster pulls at 23 deg C and creep at 43 MPa and 50 deg C, as in glassy_polymer_validation.py.  The weights and time steps differ
 a little from there, so the parameters do too; what counts is the error of the curves.
+
+Measured on a PC (4 parameters, 3 tests, 10 steps each): 36 s with torch, 18 s with finite differences, same result.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys

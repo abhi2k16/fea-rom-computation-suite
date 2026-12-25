@@ -157,7 +157,7 @@ def test_torch_values_and_gradients(case):
 @needs_torch
 def test_fit_with_torch_gradients_finds_all_four_parameters():
     p, res = pl.fit(made_from(LY556), dict(E=3300.0, slope=0.02, g_inf=0.05, sigma_0=6.0),
-                    bounds=dict(E=(2e3, 5e3), slope=(-1, 1), g_inf=(0, 0.6), sigma_0=(1, 40)))
+                    bounds=dict(E=(2e3, 5e3), slope=(-1, 1), g_inf=(0, 0.6), sigma_0=(1, 40)), gradients="torch")
     q = made_from(LY556)
     for t in q:
         assert values(p, {k: v for k, v in t.items() if k != "data"}) == pytest.approx(t["data"], rel=2e-3)
