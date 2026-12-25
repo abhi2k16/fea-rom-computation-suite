@@ -36,7 +36,7 @@ OUT = Path(__file__).resolve().parent
 STEEL = Material(E=2.1e11, nu=0.3, rho=7850.0)
 LX, LY, R = 4.0, 2.0, 0.35
 TRACTION = 1.0e7
-THRESHOLD = 0.015
+THRESHOLD = 0.025
 
 
 def setup(fs, mesh):
@@ -73,7 +73,7 @@ def main():
     mesh1, hist = optimize_mesh(
         mesh0,
         make_zz1_criterion(setup, D, threshold=THRESHOLD, verbose=True),
-        max_iter=4,
+        max_iter=3,
         fraction=0.3,
     )
     err0, e0, _ = solve(mesh0, D)

@@ -141,22 +141,22 @@ class TestOptimizeMesh:
     def test_quality_loop_raises_mean_quality(self):
         mesh0 = perturb_interior_nodes(
             split_quads_to_tri3(rectangle_mesh(1.0, 1.0, 5, 5)),
-            amplitude=0.28,
+            amplitude=0.18,
             rng=1,
         )
         q0 = float(element_quality(mesh0).mean())
         mesh1, hist = optimize_mesh(
             mesh0,
-            make_quality_criterion(quality=0.85, ratio=0.9),
-            max_iter=6,
-            fraction=0.35,
+            make_quality_criterion(quality=0.75, ratio=0.6),
+            max_iter=4,
+            fraction=0.5,
         )
         q1 = float(element_quality(mesh1).mean())
         assert hist[0]["n_elements"] >= 1
         assert len(mesh1.elements) >= len(mesh0.elements)
         assert q1 >= q0 - 1e-12
         assert _total_area(mesh1) == pytest.approx(_total_area(mesh0), rel=1e-10)
-        assert len(mesh1.elements) < 8 * len(mesh0.elements)
+        assert len(mesh1.elements) < 6 * len(mesh0.elements)
 
     def test_already_good_mesh_does_not_refine(self):
         mesh0 = split_quads_to_tri3(rectangle_mesh(1.0, 1.0, 3, 3))

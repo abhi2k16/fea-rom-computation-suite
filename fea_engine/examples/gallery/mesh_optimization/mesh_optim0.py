@@ -5,8 +5,9 @@ mesh_optim0.py -- Mesh optimization by element quality.
 
 A structured triangle mesh of a rectangle is deliberately spoiled by
 moving interior nodes, then optimize_mesh() bisects the worst-aspect
-triangles until most elements meet a quality target. No finite-element
-solve: the criterion is geometric.
+triangles for a few Rivara passes. New nodes are edge midpoints, so
+this does not relocate the spoiled vertices — quality rises as slivers
+are split. No finite-element solve: the criterion is geometric.
 
 Panel 1: quality on the perturbed mesh.
 Panel 2: quality after Rivara bisection.
@@ -34,20 +35,20 @@ from _plot import plot_tris
 
 OUT = Path(__file__).resolve().parent
 QUALITY = 0.80
-RATIO = 0.70
+RATIO = 1.0   # run a fixed number of passes; slivers from moved nodes do not all vanish
 
 
 def main():
     mesh0 = perturb_interior_nodes(
         split_quads_to_tri3(rectangle_mesh(2.0, 1.0, 10, 5)),
-        amplitude=0.32,
+        amplitude=0.25,
         rng=4,
     )
     q0 = element_quality(mesh0)
     mesh1, hist = optimize_mesh(
         mesh0,
         make_quality_criterion(criteria="aspect", quality=QUALITY, ratio=RATIO),
-        max_iter=5,
+        max_iter=3,
         fraction=0.5,
         verbose=True,
     )
