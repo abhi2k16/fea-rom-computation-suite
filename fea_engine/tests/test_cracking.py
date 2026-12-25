@@ -53,8 +53,8 @@ def test_a_weak_strip_absorbs_the_same_energy_on_every_mesh(n):
     L, H, G = 10.0, 2.0, 20.0
     mesh = rectangle_mesh(L, H, n + 1, 2)
     weak = (np.abs(mesh.nodes[mesh.elements].mean(axis=1)[:, 0] - L / 2) < 0.4 * L / (n + 1)).astype(int)
-    size = np.sqrt(L * H / (2 * (n + 1)))                                       # elements are not square: correct the width
-    m = [CrackingMaterial(Material(E, 0.0), f, G * L / (n + 1) / size, alpha=0.0) for f in (FT, 0.97 * FT)]
+    size = np.sqrt(L * H / (2 * (n + 1)))                                       # elements are not square: the crack is L / (n + 1) wide
+    m = [CrackingMaterial(Material(E, 0.0), f, G * size * (n + 1) / L, alpha=0.0) for f in (FT, 0.97 * FT)]
     x = mesh.nodes
     left, right = np.flatnonzero(x[:, 0] < 1e-9), np.flatnonzero(x[:, 0] > L - 1e-9)
     s = ViscoplasticStructure(mesh, m, np.r_[2 * left, 2 * right, 2 * left[0] + 1], phase=weak, kind="plane stress")
