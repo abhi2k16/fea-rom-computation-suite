@@ -92,6 +92,8 @@ def _mesh_form(obj, formulation=None):
             if isinstance(form, dict) and form:
                 form = next(iter(form.values()))
         return mesh, form
+    if hasattr(obj, "nodes"):
+        return obj, form
     raise TypeError("expected a Mesh, MultiBlockMesh or FESystem")
 
 
@@ -411,8 +413,11 @@ def plot_mesh(mesh, color="lightsteelblue", show_edges=True, as_tubes=None, titl
     ``plotter``: add to an existing plotter instead of opening a new window. Returns the ``pyvista.Plotter``."""
     mesh, formulation = _mesh_form(mesh, formulation)
     grid = to_pyvista(mesh, formulation=formulation)
+    extra = _line_kwargs(grid, as_tubes)
+    if extra:
+        show_edges = False
     pl = _make_plotter(window_size, screenshot, off_screen, plotter)
-    pl.add_mesh(grid, color=color, show_edges=show_edges, **_line_kwargs(grid, as_tubes))
+    pl.add_mesh(grid, color=color, show_edges=show_edges, **extra)
     if title:
         pl.add_text(title, font_size=10)
     _set_view(pl, mesh, formulation)
@@ -440,9 +445,12 @@ def plot_field(mesh, field, U=None, component=None, scale=0.0, cmap="turbo", sho
         heading += f"  (deformation x{s:.3g})"
     name = scalar_bar_title or auto_title
     (grid.point_data if assoc == "point" else grid.cell_data)[name] = np.asarray(values, dtype=float)
+    extra = _line_kwargs(grid, as_tubes)
+    if extra:
+        show_edges = False
     pl = _make_plotter(window_size, screenshot, off_screen, plotter)
     pl.add_mesh(grid, scalars=name, cmap=cmap, show_edges=show_edges, edge_color=edge_color, clim=clim,
-                scalar_bar_args=_bar(name), **_line_kwargs(grid, as_tubes))
+                scalar_bar_args=_bar(name), **extra)
     if plotter is None or title:
         pl.add_text(title or heading, font_size=10)
     _set_view(pl, mesh, formulation)
@@ -463,6 +471,8 @@ def plot_deformed(mesh, U, scale="auto", field="displacement", component=None, s
     pl = _make_plotter(window_size, screenshot, off_screen, plotter)
     label = None
     extra = _line_kwargs(warped, as_tubes)
+    if extra:
+        show_edges = False
     if field is not None:
         assoc, values, label = _resolve_field(warped, mesh, field, U, component, formulation=formulation)
         (warped.point_data if assoc == "point" else warped.cell_data)[label] = np.asarray(values, dtype=float)
