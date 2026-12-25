@@ -1775,6 +1775,8 @@ print(ply.stress[4].round(1))                                             # 51.3
 **Pressed across the fibres, the same model is too low:** 126 to 164 MPa in random cells of 6 fibres and 132 to 141 MPa with 12, against 164 +- 8 measured. Here the bond decides: its sliding strength and the friction on broken faces (`Bond(..., friction=...)`), both unknown for this ply. Use at least 12 fibres for compression;
 in shear and tension 6 are enough. Details: [validation](fea_engine/examples/epoxy_validation/README.md#pressed-across-the-fibres).
 
+**With bond data from published tests on single fibres** (`Bond(33, 92, 2, 1e5, friction=0.35)`, other carbon/epoxy composites) the same ply reaches 153 MPa in compression, 51 in shear and 40 across the fibres: within 12% of all three tests. A second published strength, 63 MPa, gives only 132 MPa in compression, so measure the bond of your own material if compression matters. Details: [validation](fea_engine/examples/epoxy_validation/README.md#bond-strength-and-friction-from-tests-on-single-fibres).
+
 Limits: 2-D cross-section, small strain, one damage variable for all directions. Details: [validation](fea_engine/examples/epoxy_validation/README.md#epoxy-that-softens-and-cracks).
 
 <a id="s-17b"></a>

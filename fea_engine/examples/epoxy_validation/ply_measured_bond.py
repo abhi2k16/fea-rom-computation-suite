@@ -84,7 +84,7 @@ def main():
                 print("  %-32s%s  mean %.0f   bond broken %s   local strain %s" % (b, " / ".join("%.1f" % v for v in m), np.mean(m),
                       " / ".join("%.0f%%" % (100 * v[i, 2]) for v, i in zip(o, top)), " / ".join("%.0f%%" % (100 * v[i, 3]) for v, i in zip(o, top))))
             else:
-                print("  %-32snot finished (%s steps)" % (b, "?"))
+                print("  %-32snot finished" % b)
     if any(v is None for v in res.values()):
         return
     import matplotlib

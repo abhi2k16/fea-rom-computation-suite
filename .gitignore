@@ -66,3 +66,7 @@ packages_book/**/listings/
 packages_book/plan/
 packages_book/README.md
 packages_book/**/*.md
+
+# progress files of long example runs
+*.part
+*.new

@@ -7,7 +7,8 @@
 | E-862 and PR-520 epoxies, NASA ([third part](#e-862-and-pr-520-epoxies-nasa)) | damping in small vibrations predicted; relaxation half as large as measured; shear does not predict tension |
 | **All of them, one model ([fourth part](#one-model-for-all-stress-activated-relaxation))** | **four numbers per resin; most predictions within 1 to 15%; the ply loop is still 2 to 3.5 times too small** |
 | **Ply strength ([fifth part](#strength-of-the-ply-epoxy-or-bond))** | **strength across the fibres needs a weak bond, also with random fibres and cooling stresses; shear strength (50 to 55 MPa, measured 52 +- 5) follows once the epoxy can soften and crack, see [below](#epoxy-that-softens-and-cracks); the shear loop is not explained** |
-| **Ply pressed across the fibres ([last part](#pressed-across-the-fibres))** | **predicted 126 to 164 MPa, 132 to 141 in larger cells, against 164 +- 8 measured: too low without friction on broken bonds** |
+| **Ply pressed across the fibres ([details](#pressed-across-the-fibres))** | **predicted 126 to 164 MPa, 132 to 141 in larger cells, against 164 +- 8 measured: too low without friction on broken bonds** |
+| **Bond data from tests on single fibres ([last part](#bond-strength-and-friction-from-tests-on-single-fibres))** | **compression 153 MPa with 92 MPa sliding strength and friction 0.35 (7% low), 132 MPa with 63 MPa (20% low); shear and tension hardly change** |
 
 The first three parts test the general viscoelastic and viscoplastic models and show what epoxy needs in addition: relaxation that speeds up with stress and yielding that depends on pressure. The fourth part adds both. The fifth uses the result inside a ply.
 
@@ -277,3 +278,33 @@ A test of the model without any new or fitted number: same epoxy, bond, cells an
   the result, not a prediction. A higher sliding strength of the bond would have a similar effect, and this test alone cannot separate the two.
 - **Cell size matters here,** unlike in shear and tension: the load drops as soon as one path of loose fibres forms, which is more likely among many fibres. Values from cells with 6 fibres are too high by about 10%.
 - **Simplifications:** small strain, bond without its own dependence on pressure, periodic cell (which restricts the angle of a slip band).
+
+## Bond strength and friction from tests on single fibres
+
+```
+python ply_measured_bond.py       # about 1 hour on 4 cores; can be stopped and started again
+```
+
+![Ply with bond data from tests on single fibres](ply_measured_bond.png)
+
+The previous part left two unknowns: sliding strength of the bond and friction. Both can be measured by pushing single fibres out of a thin slice. The values were chosen before the first run and not changed afterwards:
+
+| Set | Sliding strength | Friction | Source |
+|---|---|---|---|
+| A | 92 MPa (88.5 to 95.5) | 0.35 | push-out, HF40S fibre (T800 grade) / epoxy: [Dong et al. 2026](https://doi.org/10.1016/j.engfailanal.2026.110753), from the abstract |
+| B | 63 MPa (+- 5) | not measured, 0.35 as in A | push-in, T800 / epoxy: [Rodriguez et al. 2012](https://oa.upm.es/16002/1/INVE_MEM_2012_132076.pdf) |
+
+Largest load (MPa) in three random arrangements with cooling; 12 fibres in compression, 6 otherwise:
+
+| | Compression | Shear | Tension across the fibres |
+|---|---|---|---|
+| Measured | 164.4 +- 7.9 | 52.2 +- 5.4 | 36.2 +- 5.3 |
+| Before: 99 MPa, no friction | 133 / 125 / 140, mean 133 | mean 51 | mean 41 |
+| **A** | **150 / 157 / 152, mean 153** | mean 51 | mean 40 |
+| **B** | **129 / 134 / 133, mean 132** | mean 51 | mean 39 |
+
+- **Set A closes about two thirds of the gap.** The mean is 7% below the measured mean and just outside the measured range (156.5 to 172.3); one of three arrangements is inside.
+- **Set B does not:** 20% too low. Shear and tension cannot tell the two sets apart, compression can. It favours the stronger bond, but this is no proof: more friction would have the same effect.
+- **The spread of the published values is the main uncertainty.** Other push-out tests give 93 and 122 MPa for two fibres in one resin ([Ghaffari et al. 2023](https://doi.org/10.3390/molecules28052049)), and no value for T700/LY556 was found. Choosing between them by the result would be fitting.
+- **All three strengths with one set of numbers (A):** compression -7%, shear -3%, tension +12%. Only the opening strength of the bond (33 MPa) was fitted, to the tension test and without cooling.
+- **What is left out:** bond strength does not grow with pressure, the friction coefficient is the same along and around the fibre, small strain, periodic cell.
