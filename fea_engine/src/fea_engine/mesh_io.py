@@ -1,11 +1,13 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-mesh_io.py -- a thin wrapper around the `meshio` package, opening up the ~30 mesh FILE formats it understands
+mesh_io.py -- mesh files of other programs.  `read_mesh()` reads Abaqus, Gmsh and Ansys text files, including their
+named sets, with this package's own reader (mesh_files.py; nothing to install).  Everything else, and all writing, goes
+through the optional `meshio` package.  The rest of this text is about that part: a thin wrapper around `meshio`, opening up the ~30 mesh FILE formats it understands
 (Abaqus INP, Nastran BDF, VTK/VTU, Gmsh MSH, UNV, MED, ...) as mesh imports/exports for this package. It is meant
 for importing an Abaqus/ANSYS/other FE mesh, as opposed to CAD geometry.
 
-Requires the `meshio` package (`pip install meshio`, or
+Requires (for those formats) the `meshio` package (`pip install meshio`, or
 `pip install fea_engine[meshio]`) -- NOT a dependency of the rest of
 fea_engine: __init__.py does not import this module, so `import
 fea_engine` still works with no meshio installed. Import this module
@@ -64,8 +66,11 @@ implemented); attach whatever fields you need via `register_point_data()`/`regis
 reading.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import warnings
+
 import numpy as np
 from .mesh import Mesh, MultiBlockMesh
+from .mesh_files import UnsupportedMeshFile, read_mesh_file
 
 try:
     import meshio
@@ -138,7 +143,7 @@ def mesh_from_meshio(raw, dim):
             row/column in the assembled K, a singular system).
 
     Cell types outside `_MESHIO_CELL_INFO` (this package's own nine
-    supported element topologies) are silently skipped, NOT dropped
+    supported element topologies) are skipped with a warning, NOT put
     into `blocks` -- matching Gmsh's own construction-point handling,
     not `_extract_mesh()`'s unsupported-type RuntimeError, because a
     real-world mesh file legitimately carries element types this
@@ -154,6 +159,9 @@ def mesh_from_meshio(raw, dim):
         raise ValueError(f"dim must be 1, 2, or 3, got {dim!r}")
     nodes = points[:, :dim].copy()
 
+    left_out = {t: len(c) for t, c in raw.cells_dict.items() if t not in _MESHIO_CELL_INFO and t != "vertex"}
+    if left_out:
+        warnings.warn("left out, no such element in this package: " + ", ".join(f"{n} x {t}" for t, n in left_out.items()), stacklevel=2)
     raw_blocks = {}
     for cell_type, conn in raw.cells_dict.items():
         if cell_type not in _MESHIO_CELL_INFO:
@@ -181,6 +189,7 @@ def mesh_from_meshio(raw, dim):
     # Orphan-node cleanup -- identical logic and identical reason to
     # geometry.gmsh_engine.UnifiedGeometryEngine._extract_mesh()'s own.
     used = np.unique(np.concatenate([c.ravel() for c in raw_blocks.values()]))
+    remap = np.arange(len(nodes))
     if len(used) < len(nodes):
         remap = -np.ones(len(nodes), dtype=int)
         remap[used] = np.arange(len(used))
@@ -189,16 +198,52 @@ def mesh_from_meshio(raw, dim):
 
     if len(raw_blocks) == 1:
         (elements,) = raw_blocks.values()
-        return Mesh(nodes, elements, dim=dim)
-    return MultiBlockMesh(nodes, raw_blocks, dim=dim)
+        return _copy_sets(raw, Mesh(nodes, elements, dim=dim), dim, remap)
+    return _copy_sets(raw, MultiBlockMesh(nodes, raw_blocks, dim=dim), dim, remap)
+
+
+def _copy_sets(raw, mesh, dim, remap):
+    """Named point and cell sets of a `meshio.Mesh`; sets of lower-dimensional cells (edges, faces) become node sets."""
+    points = {name: [np.asarray(ids, dtype=int)] for name, ids in raw.point_sets.items()}
+    for name, per_block in raw.cell_sets.items():
+        here, first = {}, {}
+        for cells, ids in zip(raw.cells, per_block):
+            info = _MESHIO_CELL_INFO.get(cells.type)
+            if info is None:
+                continue
+            start = first.get(cells.type, 0)                                       # blocks of the same shape are joined in order
+            first[cells.type] = start + len(cells.data)
+            if ids is None or len(ids) == 0:
+                continue
+            ids = np.asarray(ids, dtype=int)
+            if info[1] == dim:
+                here.setdefault(info[2], []).append(start + ids)
+            elif info[1] < dim:
+                points.setdefault(name, []).append(np.asarray(cells.data, dtype=int)[ids].ravel())
+        if here:
+            here = {b: np.concatenate(i) for b, i in here.items()}
+            mesh.add_element_set(name, here if isinstance(mesh, MultiBlockMesh) else next(iter(here.values())))
+    for name, ids in points.items():
+        ids = remap[np.concatenate(ids)]
+        if (ids >= 0).any():
+            mesh.add_node_set(name, ids[ids >= 0])
+    return mesh
 
 
 def read_mesh(filepath, dim, **kwargs):
     """Read any file format `meshio` understands (Abaqus INP, Nastran
     BDF, VTK/VTU, Gmsh MSH, UNV, MED, ...) into a `Mesh`/`MultiBlockMesh`.
     `dim` is required -- see mesh_from_meshio()'s own docstring for why.
-    Extra `**kwargs` are forwarded to `meshio.read()` (e.g.
-    `file_format=` to override format auto-detection)."""
+    Abaqus `.inp`, Gmsh `.msh` (text, 2.2 and 4.1) and Ansys `.cdb` files are
+    read by mesh_files.read_mesh_file(), without meshio.  Named groups are in
+    `mesh.node_sets` and `mesh.element_sets`.  Extra `**kwargs` are forwarded to `meshio.read()` (e.g.
+    `file_format=` to override format auto-detection; meshio is then always used)."""
+    if not kwargs:
+        try:
+            return read_mesh_file(filepath, dim)
+        except UnsupportedMeshFile as why:
+            if not _HAS_MESHIO:
+                raise ImportError(f"{why}.  Other formats need the optional package: pip install meshio") from None
     _require_meshio()
     raw = meshio.read(filepath, **kwargs)
     return mesh_from_meshio(raw, dim=dim)

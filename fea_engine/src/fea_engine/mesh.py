@@ -238,6 +238,42 @@ class _NodeSelectionMixin:
         self.node_sets[name] = ids
         return self
 
+    def _set_ids(self, name, ids, n, what="add_element_set"):
+        ids = np.unique(np.asarray(ids).reshape(-1))
+        if ids.size == 0 or ids.dtype.kind not in "iu" or ids[0] < 0 or ids[-1] >= n:
+            raise ValueError(f"{what}({name!r}): needs element numbers between 0 and {n - 1}")
+        return ids
+
+    def add_element_set(self, name, element_ids):
+        """Register a group of elements under `name`, for example a material region.  `Mesh`: element numbers.  `MultiBlockMesh`: a
+        dict {block name: element numbers}.  Returns self."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("add_element_set: the set name must be a non-empty string.")
+        if hasattr(self, "blocks"):
+            self.element_sets[name] = {b: self._set_ids(name, i, len(self.blocks[b])) for b, i in element_ids.items()}
+        else:
+            self.element_sets[name] = self._set_ids(name, element_ids, len(self.elements))
+        return self
+
+    def element_phase(self, names, default=None):
+        """Number of the region of every element: 0 for the first set in `names`, 1 for the second, ...  Ready for the `phase` argument
+        of the unit cells and structures.  Elements in none of the sets get `default` (ValueError if None); an element in several
+        sets gets the last one.  `MultiBlockMesh`: a dict with one array per block."""
+        many = hasattr(self, "blocks")
+        blocks = self.blocks if many else {None: self.elements}
+        out = {b: np.full(len(c), -1) for b, c in blocks.items()}
+        for k, name in enumerate(names):
+            if name not in self.element_sets:
+                raise ValueError(f"no element set named {name!r}; available: {sorted(self.element_sets)}")
+            ids = self.element_sets[name]
+            for b, i in (ids if many else {None: ids}).items():
+                out[b][i] = k
+        rest = sum(int((v < 0).sum()) for v in out.values())
+        if rest and default is None:
+            raise ValueError(f"{rest} elements are in none of the sets {list(names)}; give `default` or more sets")
+        out = {b: np.where(v < 0, 0 if default is None else default, v) for b, v in out.items()}
+        return out if many else out[None]
+
     def node_set(self, name):
         """The sorted node-id array registered under `name` (ValueError listing the available
         names if there is no such set)."""
@@ -305,6 +341,7 @@ class Mesh(_NodeSelectionMixin):
     cell_data: dict = field(default_factory=dict)
     field_data: dict = field(default_factory=dict)
     node_sets: dict = field(default_factory=dict)    # {name: sorted node-id array}, see add_node_set()
+    element_sets: dict = field(default_factory=dict) # {name: sorted element-id array}, see add_element_set()
 
     def register_point_data(self, name, array):
         """Attach a per-node field (any array whose first axis has
@@ -569,6 +606,7 @@ class MultiBlockMesh(_NodeSelectionMixin):
     cell_data: dict = field(default_factory=dict)   # {block_name: {field_name: array}}
     field_data: dict = field(default_factory=dict)
     node_sets: dict = field(default_factory=dict)    # {name: sorted node-id array}, see add_node_set()
+    element_sets: dict = field(default_factory=dict) # {name: {block name: element-id array}}, see add_element_set()
 
     def register_point_data(self, name, array):
         """Same contract as Mesh.register_point_data() -- see that

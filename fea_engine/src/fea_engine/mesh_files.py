@@ -85,7 +85,7 @@ class _Raw:
             if here:
                 mesh.add_element_set(name, here[one] if one else here)
             on = {n for e in numbers if e in lower for n in lower[e]}
-            if on and not here:                                                 # a group of edges or faces
+            if on:                                                              # a group of edges or faces
                 points.setdefault(name, set()).update(on)
             elif not here:
                 empty.append(name)
@@ -242,14 +242,14 @@ def _abaqus(path):
     # sets of parts and instances first, then those of the assembly, which can refer to an instance
     model, out = {}, _Raw()
 
-    def fill(owner, key, opt, data, target=None):
-        sets = lambda p: p.nsets if key == "NSET" else p.elsets
+    def fill(owner, key, opt, data):
+        sets = owner.nsets if key == "NSET" else owner.elsets
         if key == "NSET" and "ELSET" in opt:
             chosen = set(owner.group(owner.elsets, opt["ELSET"]))
             numbers = [n for _, e, conn in owner.cells if e in chosen for n in conn]
         else:
-            numbers = _members(data, "GENERATE" in opt, lambda name: owner.group(sets(owner), name))
-        (target or owner.group(sets(owner), opt[key])).extend(numbers) if target is None else target.extend(numbers)
+            numbers = _members(data, "GENERATE" in opt, lambda name: owner.group(sets, name))
+        owner.group(sets, opt[key]).extend(numbers)
     for key, opt, data, owner in late:
         if owner is not top or not instances:
             fill(owner, key, opt, data)
@@ -285,7 +285,6 @@ def _abaqus(path):
                 inst = opt.get("INSTANCE", "").upper()
                 if inst not in model:
                     continue
-                numbers = []
                 target = out.node_sets if key == "NSET" else out.element_sets
                 src = model[inst]
 
@@ -332,12 +331,12 @@ def _gmsh(path):
         names[int(d), int(tag)] = label.strip().strip('"')
     out, seen = _Raw(), {}
 
-    def add(kind, number, conn, groups, d):
+    def add(kind, number, conn, groups):
         shape = _GMSH.get(kind)
         if shape is None:
             if kind == 15:                                                      # a point: only its group matters
                 for g in groups:
-                    out.node_sets.setdefault(names.get((0, g), f"physical_{g}"), []).extend(conn)
+                    out.node_sets.setdefault(names.get((0, g), f"point_{g}"), []).extend(conn)
             else:
                 out.skipped[_GMSH_OTHER.get(kind, f"Gmsh type {kind}")] += 1
             return
@@ -349,7 +348,7 @@ def _gmsh(path):
             seen[same] = number
             out.cells.append((shape, number, conn))
         for g in groups:
-            label = names.get((_DIM[shape], g), f"physical_{g}")
+            label = names.get((_DIM[shape], g), f"{('point', 'line', 'surface', 'volume')[_DIM[shape]]}_{g}")
             out.element_sets.setdefault(label, []).append(number)
     if first[0] == b"2.2":
         for line in sections["Nodes"][1:]:
@@ -357,7 +356,7 @@ def _gmsh(path):
             out.nodes[int(v[0])] = [float(t) for t in v[1:4]]
         for line in sections["Elements"][1:]:
             v = [int(t) for t in line.split()]
-            add(v[1], v[0], v[3 + v[2]:], [v[3]] if v[2] and v[3] else [], None)
+            add(v[1], v[0], v[3 + v[2]:], [v[3]] if v[2] and v[3] else [])
         return out
     groups = {}
     if "Entities" in sections:
@@ -379,7 +378,7 @@ def _gmsh(path):
         d, entity, kind, n = (int(t) for t in rows[i].split())
         for line in rows[i + 1:i + 1 + n]:
             v = [int(t) for t in line.split()]
-            add(kind, v[0], v[1:], groups.get((d, entity), []), d)
+            add(kind, v[0], v[1:], groups.get((d, entity), []))
         i += 1 + n
     return out
 
