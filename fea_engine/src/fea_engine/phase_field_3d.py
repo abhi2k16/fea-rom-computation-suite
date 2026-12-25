@@ -1,9 +1,17 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Phase-field fracture in 3-D solids.  In progress (roadmap items 250-255): so far the elastic part with a given damage field.
+"""Phase-field fracture in 3-D solids.  In progress (roadmap items 250-255): cracks grow, but the energy is not split yet, so material
+also cracks under compression.
 
-``PhaseFieldFE3D`` holds a solid of 8-node bricks or 4-node tetrahedra, small strain.  With damage ``d`` (0 = sound, 1 = broken) the
-stiffness is multiplied by ``g = (1 - d)^2 + k``.  It assembles in blocks of elements and solves with conjugate gradients, because a
+``PhaseFieldFE3D`` holds a solid of 8-node bricks or 4-node tetrahedra, small strain.  With damage ``d`` (0 = sound, 1 = broken) it finds
+the smallest energy, alternating between displacements and damage, under the condition that damage does not heal::
+
+    int g(d) psi(eps) + Gc / c_w (w(d) / ell + ell |grad d|^2) dV,    g = (1 - d)^2 + k
+
+``AT2``: w = d^2, c_w = 2, damage from the first load on.  ``AT1``: w = d, c_w = 8/3, elastic up to ``psi = 3 Gc / (16 ell)``.  Same
+formulation and names as the 2-D ``PhaseFieldFE``.  Use at least two elements per ``ell`` where the crack runs.
+
+It assembles in blocks of elements and solves with conjugate gradients, because a
 direct solver runs out of memory in 3-D at some ten thousand elements.  The matrix is stored in blocks of 3 x 3; supports are kept by
 projection, so no reduced matrix is built.  The preconditioner inverts the 3 x 3 block of every node.
 
@@ -12,7 +20,10 @@ counter-clockwise seen from above, then the top face.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
-- Bourdin, Francfort & Marigo (2000) J. Mech. Phys. Solids 48:797 (degraded elastic energy).
+- Bourdin, Francfort & Marigo (2000) J. Mech. Phys. Solids 48:797 (energy, alternating minimization).
+- Pham, Amor, Marigo & Maurini (2011) Int. J. Damage Mech. 20:618 (AT1).
+- Miehe, Hofacker & Welschinger (2010) Comput. Methods Appl. Mech. Engrg. 199:2765 (history field).
+- Hintermueller, Ito & Kunisch (2002) SIAM J. Optim. 13:865 (active set for the bounds, in ``phase_field.py``).
 - Hughes (2000) The Finite Element Method, Dover (elements).
 - Hestenes & Stiefel (1952) J. Res. Natl. Bur. Stand. 49:409 (conjugate gradients); Saad (2003) Iterative Methods for Sparse Linear
   Systems, SIAM (block Jacobi preconditioner).
@@ -23,6 +34,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from .iterative_solvers import preconditioned_cg
+from .phase_field import solve_bounded_spd
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
@@ -45,9 +57,14 @@ class PhaseFieldFE3D:
     stiffness that is never lost.  Plies of different direction: ``C (m, 6, 6)`` and ``phase (E,)``, the number of the stiffness of each
     element.
 
+    For cracks that grow: ``Gc`` (one value or one per element), ``ell``, ``model`` (``"AT2"``, ``"AT1"``) and ``irreversibility``:
+    ``"history"`` (largest energy so far drives the damage) or ``"bound"`` (damage itself may not decrease).  ``step`` advances one load
+    step; ``run_displacement_control`` of ``phase_field.py`` drives a whole analysis.
+
     ``solve_u`` finds the displacements for a given damage field.  ``U`` has three entries per node: ``U[3 * node + direction]``."""
 
-    def __init__(self, nodes, elements, E=None, nu=None, C=None, k=1e-6, phase=None):
+    def __init__(self, nodes, elements, E=None, nu=None, C=None, k=1e-6, phase=None, Gc=None, ell=None, model="AT2",
+                 irreversibility="history"):
         self.nodes, self.elems = np.asarray(nodes, float), np.asarray(elements, int)
         if self.nodes.ndim != 2 or self.nodes.shape[1] != 3 or self.elems.ndim != 2 or self.elems.shape[1] not in (4, 8):
             raise ValueError("needs nodes (N, 3) and elements with 8 (brick) or 4 (tetrahedron) nodes")
@@ -87,6 +104,25 @@ class PhaseFieldFE3D:
         if (self._diag < 0).any():
             raise ValueError("%d nodes belong to no element" % (self._diag < 0).sum())
         self.U, self.d, self.iterations = np.zeros(3 * self.nn), np.zeros(self.nn), 0
+        self.model, self.irrev, self.ell, self.Gc = model.upper(), irreversibility, ell, None
+        if self.model not in ("AT1", "AT2") or irreversibility not in ("history", "bound"):
+            raise ValueError("model must be 'AT1' or 'AT2', irreversibility 'history' or 'bound'")
+        if (Gc is None) != (ell is None):
+            raise ValueError("cracks need both Gc and ell")
+        if Gc is not None:
+            self.Gc = np.broadcast_to(np.asarray(Gc, float), (self.ne,)).copy()
+            if self.Gc.min() <= 0 or ell <= 0:
+                raise ValueError("Gc and ell must be positive")
+            self.d_prev, self.H = np.zeros(self.nn), np.zeros((self.ne, self.ng))
+            self._pre = np.zeros(self.nn)                                             # cracks from the start never heal
+            self._NN = np.einsum("qa,qb->qab", self.Nq, self.Nq).reshape(self.ng, -1)
+            lap = np.zeros(len(self._col))
+            for c in self._chunks():
+                w = (0.75 if self.model == "AT1" else 1.0) * ell * self.Gc[c][:, None] * self.detw[c]
+                G = self.G[c].reshape(-1, 3 * self.ng, self.npe)
+                Ke = np.matmul((G * np.repeat(w, 3, axis=1)[..., None]).transpose(0, 2, 1), G)
+                lap += np.bincount(self._slot[c].ravel(), Ke.ravel(), len(self._col))
+            self._lap = lap
 
     def _chunks(self):
         return [slice(a, min(a + _CHUNK, self.ne)) for a in range(0, self.ne, _CHUNK)]
@@ -184,3 +220,110 @@ class PhaseFieldFE3D:
             if d is not None:
                 self.d = np.array(d, float)
         return U, K @ U - F
+
+    # ------------------------------------------------------------------------------------------------------------- damage
+    def _need_crack(self):
+        if self.Gc is None:
+            raise ValueError("give Gc and ell to let cracks grow")
+
+    def psi_plus(self, U):
+        """Energy density that drives the damage, at the Gauss points ``(E, q)``.  Without a split this is the whole elastic energy."""
+        out = np.empty((self.ne, self.ng))
+        for c in self._chunks():
+            e = np.einsum("eqia,ea->eqi", self._B(c), self._ue(U, c), optimize=True)
+            out[c] = 0.5 * np.einsum("eqi,eqi->eq", (self._Cc(c) @ e[..., None])[..., 0], e)
+        return out
+
+    def _density(self, d):
+        """Crack area per volume at the Gauss points."""
+        out = np.empty((self.ne, self.ng))
+        for c in self._chunks():
+            de = d[self.elems[c]]
+            v, g = de @ self.Nq.T, np.einsum("eqkn,en->eqk", self.G[c], de, optimize=True)
+            out[c] = ((v ** 2 if self.model == "AT2" else v) / self.ell + self.ell * (g * g).sum(axis=2)) / (2.0 if self.model == "AT2" else 8 / 3)
+        return out
+
+    def crack_surface(self, d=None):
+        """Crack area from the damage field."""
+        self._need_crack()
+        return float((self._density(self.d if d is None else d) * self.detw).sum())
+
+    def fracture_energy(self, d=None):
+        self._need_crack()
+        return float(((self._density(self.d if d is None else d) * self.detw).sum(axis=1) * self.Gc).sum())
+
+    def total_energy(self, U, d):
+        return self.elastic_energy(U, d) + self.fracture_energy(d)
+
+    def damage_system(self, H):
+        """Matrix and right side of the damage equation for the driving energy ``H (E, q)``."""
+        g = self.Gc[:, None] / self.ell
+        react, src = (2 * H + g, 2 * H) if self.model == "AT2" else (2 * H, 2 * H - 3 * g / 8)
+        data, b = self._lap.copy(), np.zeros(self.nn)
+        for c in self._chunks():
+            data += np.bincount(self._slot[c].ravel(), ((react[c] * self.detw[c]) @ self._NN).ravel(), len(self._col))
+            b += np.bincount(self.elems[c].ravel(), ((src[c] * self.detw[c]) @ self.Nq).ravel(), self.nn)
+        return sp.csr_matrix((data, self._col, self._row), shape=(self.nn, self.nn)), b
+
+    def solve_damage(self, H, lb=None, d0=None, fixed=None, fixed_vals=None, tol=1e-10):
+        """Damage for the driving energy ``H``, not below ``lb``.  Returns ``(d, iterations of the active set)``."""
+        self._need_crack()
+        A, b = self.damage_system(H)
+
+        def solve(A, r):
+            m = 1.0 / A.diagonal()
+            return preconditioned_cg(A, r, M=lambda v: m * v, tol=tol, maxiter=5000)[0]
+        d, it = solve_bounded_spd(A, b, np.zeros(self.nn) if lb is None else lb, x0=self.d if d0 is None else d0, fixed=fixed,
+                                  fixed_vals=fixed_vals, solve=solve)
+        return np.minimum(d, 1.0), it
+
+    def initialize_crack(self, nodes):
+        """Crack from the start: damage 1 at the given nodes (numbers or mask) with its natural profile around.  Returns the crack area."""
+        nodes = np.flatnonzero(nodes) if np.asarray(nodes).dtype == bool else np.asarray(nodes, int)
+        if not len(nodes):
+            raise ValueError("no nodes given")
+        self.d, _ = self.solve_damage(np.zeros((self.ne, self.ng)), d0=np.zeros(self.nn), fixed=nodes, fixed_vals=np.ones(len(nodes)))
+        self.d = np.clip(self.d, 0.0, 1.0)
+        self.d_prev, self._pre = self.d.copy(), self.d.copy()
+        return self.crack_surface()
+
+    def step(self, pdofs, pvals, solver="staggered", tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, max_iter=None, commit=True):
+        """One load step with the values ``pvals`` for the unknowns ``pdofs``, alternating between displacements and damage until the energy
+        changes by less than ``tol_energy`` (relative) and the damage by less than ``tol_d``.  ``tol_res``: tolerance of the iterative
+        solver.  Returns a dict as ``PhaseFieldFE.step``: ``converged, iterations, elastic, fracture, energy, reaction, cg``, and ``U, d`` if
+        the state is not committed."""
+        self._need_crack()
+        if solver != "staggered":
+            raise NotImplementedError("3-D: only solver='staggered'")
+        d, before, last, cg = self.d.copy(), self.U, None, 0
+        lb = np.maximum(self._pre, self.d_prev) if self.irrev == "bound" else self._pre
+        info = {"converged": False}
+        for it in range(1, (max_iter or 500) + 1):
+            try:
+                self.U, R = self.solve_u(pdofs, pvals, d=d, tol=tol_res, commit=False)          # self.U: start of the next solution
+            except RuntimeError as why:
+                info["reason"] = str(why)
+                break
+            U, cg = self.U, cg + self.iterations
+            psi = self.psi_plus(U)
+            new, _ = self.solve_damage(np.maximum(self.H, psi) if self.irrev == "history" else psi, lb, d)
+            change, d = float(np.abs(new - d).max()), new
+            elastic, fracture = self.elastic_energy(U, d), self.fracture_energy(d)
+            total = elastic + fracture
+            if (it == 1 and change < 1e-13) or (last is not None and abs(total - last) <= tol_energy * max(abs(total), 1e-300) and change <= tol_d):
+                info = {"converged": True, "elastic": elastic, "fracture": fracture, "energy": total,
+                        "reaction": self.assemble_u(U, d, want_K=False)}
+                break
+            last = total
+        self.U = before
+        info |= {"iterations": it, "cg": cg, "U": U, "d": d}
+        if info["converged"] and commit:
+            self.commit_step(info)
+            del info["U"], info["d"]
+        return info
+
+    def commit_step(self, info):
+        """Accept a state returned by ``step(..., commit=False)``."""
+        self.U, self.d = info["U"], info["d"]
+        self.H = np.maximum(self.H, self.psi_plus(self.U))
+        self.d_prev = self.d.copy()

@@ -53,11 +53,12 @@ __all__ = ["PhaseFieldFE", "solve_bounded_spd", "run_displacement_control",
 # bound-constrained SPD solve (primal-dual active set)
 # --------------------------------------------------------------------------
 def solve_bounded_spd(A, b, lb, x0=None, fixed=None, fixed_vals=None,
-                      max_iter=60):
+                      max_iter=60, solve=None):
     """Minimise ``0.5 x'Ax - b'x`` subject to ``x >= lb`` (A sparse SPD).
 
     Primal-dual active set (Hintermueller-Ito-Kunisch 2002).  ``fixed``
     (index array) pins entries to ``fixed_vals``.  Returns ``(x, n_iter)``.
+    ``solve(A, b)``: linear solver to use instead of the direct one.
     The dense LCP routines in ``contact_solvers`` were not reused: they are
     O(n^3) and the damage system is large and sparse.
     """
@@ -82,7 +83,7 @@ def solve_bounded_spd(A, b, lb, x0=None, fixed=None, fixed_vals=None,
         if I.size:
             A_II = A[I][:, I]
             rhs = b[I] - A[I][:, np.flatnonzero(act)] @ lb[act]
-            xn[I] = _sparse_direct.solve(A_II, rhs)
+            xn[I] = (_sparse_direct.solve if solve is None else solve)(A_II, rhs)
         x, prev = xn, act
     return np.maximum(x, lb), max_iter
 

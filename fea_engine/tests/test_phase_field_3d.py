@@ -10,7 +10,8 @@ from fea_engine.elements import Hex8Solid3D
 from fea_engine.elements.solids import Tet4Solid3D
 from fea_engine.homogenization import orthotropic_solid
 from fea_engine.material import D_solid3d
-from fea_engine.mesh import box_mesh
+from fea_engine.mesh import box_mesh, rectangle_mesh
+from fea_engine.phase_field import PhaseFieldFE, analytic_homogeneous_response, run_displacement_control
 from fea_engine.phase_field_3d import PhaseFieldFE3D
 
 E, NU = 210e3, 0.3
@@ -106,3 +107,83 @@ def test_wrong_input_is_refused():
         PhaseFieldFE3D(x, el[:, [4, 5, 6, 7, 0, 1, 2, 3]], E, NU)
     with pytest.raises(ValueError, match="no element"):
         PhaseFieldFE3D(np.vstack([x, [9, 9, 9]]), el, E, NU)
+
+
+# ------------------------------------------------------------------------------------------------------- item 251: damage
+def strip(n=16, model="AT2", irr="history", **kw):
+    """Plate with an edge crack in tension: 2-D plane strain, and one layer of bricks that cannot move sideways."""
+    m2 = rectangle_mesh(1.0, 1.0, n, n)
+    a = PhaseFieldFE(m2.nodes, m2.elements, 210.0, 0.3, 2.7e-3, 0.12, model=model, split="none", irreversibility=irr, k=1e-6, **kw)
+    nn, x = len(m2.nodes), m2.nodes
+    x3 = np.vstack([np.c_[x, np.zeros(nn)], np.c_[x, np.full(nn, 0.25)]])
+    b = PhaseFieldFE3D(x3, np.hstack([m2.elements, m2.elements + nn]), 210.0, 0.3, Gc=2.7e-3, ell=0.12, model=model, irreversibility=irr, **kw)
+    return a, b, nn
+
+
+@pytest.mark.parametrize("model,irr", [("AT2", "history"), ("AT2", "bound"), ("AT1", "bound")])
+def test_a_layer_in_plane_strain_is_the_2d_model(model, irr):
+    a, b, nn = strip(model=model, irr=irr)
+    x = a.nodes
+    crack = (abs(x[:, 1] - 0.5) < 1e-9) & (x[:, 0] < 0.5 + 1e-9)
+    La = a.initialize_crack([0.0, 0.5], [0.5, 0.5])
+    assert b.initialize_crack(np.tile(crack, 2)) == pytest.approx(0.25 * La, rel=1e-9)
+    low, top = np.flatnonzero(x[:, 1] < 1e-9), np.flatnonzero(x[:, 1] > 1 - 1e-9)
+    p2 = np.r_[2 * low, 2 * low + 1, 2 * top, 2 * top + 1]
+    both = lambda i: np.r_[i, i + nn]
+    p3 = np.r_[3 * both(low), 3 * both(low) + 1, 3 * both(top), 3 * both(top) + 1, 3 * np.arange(2 * nn) + 2]
+    F = []
+    for v in np.r_[np.linspace(1e-3, 5e-3, 5), np.linspace(5.2e-3, 7.6e-3, 9)]:
+        ia = a.step(p2, np.r_[np.zeros(3 * len(low)), np.full(len(top), v)], max_iter=2000)
+        ib = b.step(p3, np.r_[np.zeros(6 * len(low)), np.full(2 * len(top), v), np.zeros(2 * nn)], tol_res=1e-10, max_iter=2000)
+        assert ia["converged"] and ib["converged"] and ib["iterations"] == ia["iterations"]
+        assert ib["energy"] == pytest.approx(0.25 * ia["energy"], rel=1e-6) and ib["fracture"] == pytest.approx(0.25 * ia["fracture"], rel=1e-6)
+        assert abs(b.d - np.tile(a.d, 2)).max() < 1e-6 and abs(b.U.reshape(-1, 3)[:nn, :2] - a.U.reshape(-1, 2)).max() < 1e-6 * v
+        F.append(ib["reaction"][3 * both(top) + 1].sum())
+        assert F[-1] == pytest.approx(0.25 * ia["reaction"][2 * top + 1].sum(), rel=1e-6)
+    assert F[-1] < 0.2 * max(F)                                                    # it did break
+
+
+@pytest.mark.parametrize("model", ["AT2", "AT1"])
+@pytest.mark.parametrize("kind", ["hex", "tet"])
+def test_uniform_bar_matches_the_closed_form(model, kind):
+    x, el = solid(kind)
+    m = PhaseFieldFE3D(x, el, 100.0, 0.0, Gc=0.01, ell=0.1, model=model, irreversibility="bound", k=0.0)
+    side = np.arange(len(x))
+    for e in np.linspace(0.004, 0.05, 12):
+        U = np.zeros((len(x), 3))
+        U[:, 0] = e * x[:, 0]
+        info = m.step((3 * side[:, None] + np.arange(3)).ravel(), U.ravel())
+        s, d = analytic_homogeneous_response(e, 100.0, 0.01, 0.1, model)
+        end = x[:, 0] > 2 - 1e-9
+        assert abs(m.d - d).max() < 2e-4 and info["reaction"][0::3][end].sum() == pytest.approx(s, rel=2e-3)
+
+
+def test_damage_does_not_heal_and_whole_analyses_run():
+    x, el = solid("hex", (8, 2, 2), 0.0)
+    for irr in ("history", "bound"):
+        m = PhaseFieldFE3D(x, el, 100.0, 0.2, Gc=np.full(len(el), 0.01), ell=0.5, irreversibility=irr)
+        a, b = np.flatnonzero(x[:, 0] < 1e-9), np.flatnonzero(x[:, 0] > 2 - 1e-9)
+        out = run_displacement_control(m, (3 * a[:, None] + np.arange(3)).ravel(), 3 * b, np.ones(len(b)), [0.01, 0.02, 0.03, 0.005])
+        assert not out["failed"] and len(out["force"]) == 4 and m.d.max() > 0.3
+        assert out["fracture"][3] >= out["fracture"][2] * (1 - 1e-6) and out["force"][3] < 0.25 * out["force"][1]
+    trial = m.step((3 * a[:, None] + np.arange(3)).ravel(), 0.0, commit=False)
+    assert "U" in trial and m.U.any()
+
+
+def test_a_flat_crack_has_its_area():
+    m0 = box_mesh(2.0, 2.0, 2.0, 20, 20, 20)
+    m = PhaseFieldFE3D(m0.nodes, m0.elements, 1.0, 0.0, Gc=1.0, ell=0.25)
+    area = m.initialize_crack(abs(m0.nodes[:, 2] - 1.0) < 1e-9)
+    assert area == pytest.approx(4.0, rel=0.04) and m.fracture_energy() == pytest.approx(area)
+
+
+def test_growth_needs_its_parameters():
+    x, el = solid("hex", (1, 1, 1))
+    with pytest.raises(ValueError, match="both"):
+        PhaseFieldFE3D(x, el, E, NU, Gc=1.0)
+    with pytest.raises(ValueError, match="AT1"):
+        PhaseFieldFE3D(x, el, E, NU, Gc=1.0, ell=1.0, model="PFCZM")
+    with pytest.raises(ValueError, match="Gc and ell"):
+        PhaseFieldFE3D(x, el, E, NU).step([0], 0.0)
+    with pytest.raises(NotImplementedError):
+        PhaseFieldFE3D(x, el, E, NU, Gc=1.0, ell=1.0).step([0], 0.0, solver="bfgs")
