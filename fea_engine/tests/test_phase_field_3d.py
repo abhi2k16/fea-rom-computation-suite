@@ -8,7 +8,7 @@ import fea_engine.phase_field_3d as pf3
 from fea_engine import FESystem, Material, Mesh
 from fea_engine.elements import Hex8Solid3D
 from fea_engine.elements.solids import Tet4Solid3D
-from fea_engine.homogenization import orthotropic_stiffness
+from fea_engine.homogenization import orthotropic_solid
 from fea_engine.material import D_solid3d
 from fea_engine.mesh import box_mesh
 from fea_engine.phase_field_3d import PhaseFieldFE3D
@@ -37,7 +37,7 @@ def reference(kind, x, el, D):
 def test_stiffness_is_that_of_the_solid_elements(kind, chunk, monkeypatch):
     monkeypatch.setattr(pf3, "_CHUNK", chunk)
     x, el = solid(kind)
-    for D, kw in ((D_solid3d(Material(E, NU)), dict(E=E, nu=NU)), (orthotropic_stiffness(140e3, 9e3, 8e3, 5e3, 3e3, 4e3, 0.3, 0.25, 0.4), None)):
+    for D, kw in ((D_solid3d(Material(E, NU)), dict(E=E, nu=NU)), (orthotropic_solid(140e3, 9e3, 8e3, 5e3, 3e3, 4e3, 0.3, 0.25, 0.4), None)):
         m = PhaseFieldFE3D(x, el, **(kw or dict(C=D)), k=0.0)
         U = np.random.default_rng(1).normal(size=3 * len(x))
         f, K = m.assemble_u(U)

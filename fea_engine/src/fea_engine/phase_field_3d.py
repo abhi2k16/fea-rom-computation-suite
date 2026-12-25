@@ -155,7 +155,7 @@ class PhaseFieldFE3D:
     def solve_u(self, pdofs, pvals, force=None, d=None, tol=1e-8, maxiter=None, commit=True):
         """Displacements for the prescribed values ``pvals`` of the unknowns ``pdofs``, nodal ``force`` and damage ``d``.
 
-        Starts from the last solution.  ``tol``: residual relative to the largest of the applied and internal forces.  Returns
+        Starts from the last solution.  ``tol``: residual relative to the load (applied forces and those of the prescribed values).  Returns
         ``(U, reaction)``: ``reaction`` = internal minus applied force.  ``iterations`` holds the number of CG steps."""
         free = np.ones(3 * self.nn, bool)
         free[np.asarray(pdofs, int)] = False
