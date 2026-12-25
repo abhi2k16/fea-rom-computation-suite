@@ -903,7 +903,7 @@ These modules are not covered in the detailed sections below. The [API reference
 
 | Task | Modules |
 |---|---|
-| Meshes and refinement | `mesh_io.py` (Abaqus, Nastran, VTK and other files through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py` (tie non-matching 2-D meshes) |
+| Meshes and refinement | `mesh_files.py` (Abaqus, Gmsh and Ansys text files with named sets, no extra package), `mesh_io.py` (the same plus Nastran, VTK and others through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py` (tie non-matching 2-D meshes) |
 | Loads, supports, materials | `boundary.py` (springs, elastic foundations, linear constraints), `facet_loads.py` (edge and face tractions), `coefficients.py` (properties that vary in space), `constraint_elimination.py` (linear constraints in nonlinear analysis) |
 | Results | `fields.py` (solution vectors with named components), `recovery.py` (stress, strain, von Mises, reactions), `series.py` (load and time histories), `units.py` (unit labels), `export.py` (ParaView `.vtu`/`.pvd`) |
 | Linear solves | `linear_system.py` (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |

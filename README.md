@@ -192,7 +192,7 @@ run time (the `fea` extra only installs it for the examples and tests).
 - **Analyses:** static, linear buckling, modal, harmonic / frequency sweep, random vibration (PSD), implicit and explicit transient, nonlinear static with load stepping, displacement control, arc-length and Koiter-Newton, nonlinear transient (Newmark-Newton).
 - **Nonlinearity:** large displacement and rotation, J2 plasticity (isotropic and kinematic hardening), Neo-Hookean hyperelasticity, penalty and Lagrange-multiplier contact.
 - **Fracture and delamination:** stress intensity factors and J-integral, cohesive elements and laws with adaptive insertion, phase-field models (AT1, AT2, PF-CZM; static, dynamic, adaptive), and a sharp-interface delamination model compared with DCB, ENF and MMB experiments. See [Fracture and delamination](#fracture).
-- **Mesh and loads:** structured mesh generators (lines, rectangles, boxes, with holes and notches), graded meshes, multi-block meshes, mesh file I/O (`meshio`), 3-D contour, deformed-shape, animation, slice and full-vs-reduced comparison plots (`pyvista`, optional), edge and face pressure loads by quadrature, adaptive refinement with error estimators.
+- **Mesh and loads:** structured mesh generators (lines, rectangles, boxes, with holes and notches), graded meshes, multi-block meshes, reading Abaqus, Gmsh and Ansys meshes with their named sets (other formats through `meshio`), 3-D contour, deformed-shape, animation, slice and full-vs-reduced comparison plots (`pyvista`, optional), edge and face pressure loads by quadrature, adaptive refinement with error estimators.
 - **Homogenization:** effective stiffness of 2-D and 3-D unit cells, for example a ply from its fibres and epoxy (`UnitCell`, `fibre_cell_mesh`; [User Guide](USER_GUIDE.md#s-17e)).
 - **Viscoelasticity:** creep and relaxation of structures and of composite unit cells, generalised Maxwell material ([User Guide](USER_GUIDE.md#s-17f)).
 - **Viscoplasticity:** permanent deformation that depends on loading speed, Norton creep and cyclic hardening, for structures and composite unit cells ([User Guide](USER_GUIDE.md#s-17g)). Checked against tests on four epoxies, with clear limits (creep at high stress, shear against tension): [validation](fea_engine/examples/epoxy_validation/README.md).
@@ -274,7 +274,7 @@ python -c "import fea_engine, rom_engine; print(fea_engine.__version__, rom_engi
 | Need | Install |
 |---|---|
 | Plotting | `matplotlib` (the `plot` extra of `fea_engine`) |
-| Mesh file I/O | `pip install meshio` |
+| Other mesh formats, writing meshes | `pip install meshio` |
 | 3-D visualization (contours, deformed shape, animation, slices, ROM comparison, VTK export) | `pip install pyvista imageio` (the `viz` extra of `fea_engine`) |
 | PyTorch, CPU only | `pip install torch --index-url https://download.pytorch.org/whl/cpu` |
 | PyTorch, NVIDIA GPU | `pip install torch --index-url https://download.pytorch.org/whl/cu126` (match the `cuXXX` to your driver) |

@@ -225,11 +225,11 @@ LY 556 / Aradur 917 / DY 070: 88 to 96 J/m2, read from a search extract of the d
 
 | Shear, random cell 0, no cooling | Largest load (MPa) | Load at 50% local strain |
 |---|---|---|
-| Strength 74.5 MPa, toughness 92 J/m2 | 51.5 | 49.1 |
-| Toughness 184 / 46 J/m2 | 52.1 / 50.3 | 50.2 / 46.2 |
-| Toughness 9.2 J/m2 (ten times lower) | 41.1 | 38.6 |
-| Strength 88 MPa | 60.1 | 54.5 |
-| Smaller elements, 0.7 instead of 1.05 um | 51.4 | 49.0 |
+| Strength 74.5 MPa, toughness 92 J/m2 | 51.5 | 49.8 |
+| Toughness 184 / 46 J/m2 | 52.1 / 50.3 | 50.4 / 48.2 |
+| Toughness 9.2 J/m2 (ten times lower) | 40.9 | 40.5 |
+| Strength 88 MPa | 60.2 | 55.8 |
+| Smaller elements, 0.7 instead of 1.05 um | 51.4 | 47.9 |
 
 - **Shear strength is reproduced, and hardly depends on the arrangement of the fibres.** Narrow gaps are overstressed early (30 MPa), but they pass load on to the rest of the epoxy instead of breaking.
 - **Why it works, and a simple rule:** the gaps (about 1 um) are far smaller than the length over which this epoxy cracks (`E G / strength^2`, about 60 um). Between the fibres it therefore behaves as if it flowed at constant stress. The ply fails
@@ -237,7 +237,7 @@ LY 556 / Aradur 917 / DY 070: 88 to 96 J/m2, read from a search extract of the d
 - **So the epoxy strength decides, not the toughness.** Halving or doubling the toughness changes the result by 1 MPa. That strength is the weak point: 74.5 MPa is the mean of small tension specimens, which break at flaws, while single pulls in the same paper
   reached 82 to 90 MPa. With 88 MPa the ply would reach 60 MPa, slightly above the measured range.
 - **Large local strains:** at the largest load the most stretched point has a strain of 50 to 90% in the random cells. Epoxy fibres of 0.1 mm reach 20 to 42% in tension in published tests, so this is at or beyond what the material can bear, and beyond small-strain
-  theory. Counting the load at 50% local strain lowers the strength by at most 2.5 MPa.
+  theory. Counting the load at 50% local strain lowers the strength by at most 2 MPa (3.5 MPa with the smaller elements).
 - **Across the fibres nothing changes:** the bond breaks before the epoxy.
 - **The shear loop is still not explained:** 0.92 to 0.96 MPa% in the third cycle at 6 Hz after cooling, against 2.37 measured.
 - **Simplifications:** one damage variable for all directions, the same toughness in opening and sliding, nominal fibre data, pressure coefficient 0.13 taken from two other epoxies, hardener of the ply not named in the paper.

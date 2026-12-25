@@ -4,13 +4,13 @@
 import_abaqus_mesh_demo.py -- an end-to-end example: a mesh written by another program -> loads and constraints -> solve -> ParaView file.
 
 The "other program" is simulated by writing an Abaqus .inp file by hand, as a pre-processor would (nodes, C3D8 elements, node and
-element sets, a material card, boundary conditions and a load step). fea_engine reads only the NODES and the ELEMENT CONNECTIVITY of
-that file; sets, material, boundary conditions and loads are defined again in Python (see Chapter 2 of the book and the user guide).
+element sets, a material card, boundary conditions and a load step). fea_engine reads the nodes, the elements and the NAMED SETS of
+that file; material, boundary conditions and loads are defined again in Python (see Chapter 2 of the book and the user guide).
 
 To use your own file, run:   python import_abaqus_mesh_demo.py path/to/model.inp
-(then edit the selections below: they assume a cantilever along x, clamped at x = 0 and loaded at x = L).
+(then edit the selections below: they assume a cantilever along x, clamped at the node set ROOT, or at x = 0 without it, and loaded at x = L).
 
-Needs the optional `meshio` package:  pip install meshio
+No extra package is needed.
 Writes beam_c3d8.inp (unless a file is given) and beam_c3d8.vtu in the current directory.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -50,11 +50,11 @@ def write_foreign_inp(path, L=10.0, h=1.0, nx=20, ny=2, nz=2):
 
 
 def solve_imported(mesh, E=2.1e11, nu=0.3, P=-1000.0):
-    """Clamp x = 0, spread the vertical load P over the nodes of the plane x = L, solve."""
+    """Clamp the set ROOT of the file (or x = 0), spread the vertical load P over the nodes of the plane x = L, solve."""
     L = mesh.nodes[:, 0].max()
     s = FESystem(mesh, Hex8Solid3D())
     s.assemble_stiffness(D_solid3d(Material(E=E, nu=nu, rho=7850.0)))
-    root = mesh.select_nodes(x=0.0, name="root")
+    root = mesh.node_sets["ROOT"] if "ROOT" in mesh.node_sets else mesh.select_nodes(x=0.0, name="root")
     tip = mesh.select_nodes(x=L, name="tip")
     s.fix_dofs(root, [0, 1, 2])
     s.add_nodal_force(tip, dof_index=2, total_force=P)
@@ -66,7 +66,7 @@ if __name__ == "__main__":
     if len(sys.argv) == 1:
         write_foreign_inp(path)
     mesh = mesh_io.read_mesh(path, dim=3)                       # dim: keep the 3-D cells, drop boundary faces
-    print(f"read {path}: {len(mesh.nodes)} nodes, {len(mesh.elements)} elements")
+    print(f"read {path}: {len(mesh.nodes)} nodes, {len(mesh.elements)} elements, node sets {list(mesh.node_sets)}, element sets {list(mesh.element_sets)}")
     mesh.check_quality(Hex8Solid3D())                           # all Jacobians must be positive (node order, orientation)
     s, U, tip = solve_imported(mesh)
     w = U[3 * tip + 2].mean()

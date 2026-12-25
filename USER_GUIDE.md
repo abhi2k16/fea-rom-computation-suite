@@ -388,24 +388,33 @@ m4 = rectangle_with_hole_mesh_quarter(a=2.0, b=1.0, R=0.3, nr=8, ntheta=12)  # m
 > Gmsh support" section for the fuller note. The structured `mesh.py`
 > front end above is now the only supported meshing path.
 
-**`mesh_io.py` — meshes made in other programs (optional `meshio`):**
+**`mesh_io.py` — meshes made in other programs:**
 
-`read_mesh(path, dim)` reads any format `meshio` understands (Abaqus INP,
-Nastran BDF, Gmsh MSH, VTK/VTU, UNV, MED, ...) into a `Mesh` or
-`MultiBlockMesh`; `write_mesh` goes the other way, and
-`fea_engine.export.write_vtu` writes results for ParaView. Install with
-`pip install fea_engine[meshio]`; the rest of the package does not need it.
+`read_mesh(path, dim)` returns a `Mesh`, or a `MultiBlockMesh` if the file mixes shapes. `dim` is the dimension of the elements to keep.
 
-What is read: node coordinates and the connectivity of nine cell types
-(`line`, `triangle`, `quad`, `tetra`, `hexahedron`, `triangle6`, `quad8`,
-`tetra10`, `hexahedron20`) of the topological dimension `dim` that you ask
-for. What is **not** read: node/element sets, materials, sections,
-boundary conditions and loads of the file. Define those again in Python;
-place loads and constraints by coordinates (`mesh.select_nodes(...)`).
-Cell types the package has no formulation for (wedges, pyramids) are
-skipped **without a message**; a `dim` with no supported cell raises
-`RuntimeError`. CAD geometry (STEP/IGES) cannot be read: mesh it elsewhere
-and import the mesh.
+| File | Read by | Named groups |
+|---|---|---|
+| Abaqus `.inp`, with parts, instances and `*INCLUDE` | own reader, nothing to install | node sets, element sets |
+| Gmsh `.msh`, text format 2.2 or 4.1 | own reader | physical groups |
+| Ansys `.cdb` (from `CDWRITE`) | own reader | components, `material_<n>` |
+| Nastran, VTK/VTU, UNV, MED, binary Gmsh, ... | optional: `pip install fea_engine[meshio]` | if `meshio` provides them |
+
+```python
+from fea_engine.mesh_io import read_mesh
+
+mesh = read_mesh("cell.inp", dim=2)
+print(list(mesh.node_sets), list(mesh.element_sets))
+phase = mesh.element_phase(["EPOXY", "FIBRE"])      # 0 or 1 for every element, for UnitCell, BondedCell, ViscoplasticStructure
+system.fix_dofs("ROOT", ["ux", "uy"])                # node sets can be used by name
+mesh.check_angles()                                  # smallest corner angle, 2-D
+```
+
+- **Groups on edges or faces** become node sets, ready for loads and supports.
+- **Several instances:** sets are called `INSTANCE.SET`; every instance is an element set too.
+- **Warnings** name the elements that were left out (wedges, pyramids, 27-node bricks) and sets that ended up empty.
+- **Not read:** materials, sections, surfaces, boundary conditions and loads. `*NGEN`, `*ELGEN` and similar commands raise an error: export the finished mesh instead.
+- **CAD geometry** (STEP/IGES) cannot be read: mesh it elsewhere and import the mesh.
+- **Writing** (`write_mesh`) needs `meshio`; `fea_engine.export.write_vtu` writes results for ParaView without it.
 
 A complete example, runnable as
 `python fea_engine/examples/import_abaqus_mesh_demo.py` (or with your own
@@ -419,11 +428,11 @@ from fea_engine.elements import Hex8Solid3D
 from fea_engine.solver import FESystem
 from fea_engine.export import write_vtu
 
-mesh = mesh_io.read_mesh("beam.inp", dim=3)          # nodes and C3D8 connectivity only
+mesh = mesh_io.read_mesh("beam.inp", dim=3)          # nodes, elements and named sets
 assert mesh.check_quality(Hex8Solid3D())              # all Jacobians positive: node order/orientation usable
 s = FESystem(mesh, Hex8Solid3D())                     # the element formulation is chosen here, not read from the file
 s.assemble_stiffness(D_solid3d(Material(E=2.1e11, nu=0.3, rho=7850.0)))
-root = mesh.select_nodes(x=0.0, name="root")          # loads and constraints by coordinates
+root = "ROOT"                                         # a node set of the file
 tip = mesh.select_nodes(x=mesh.nodes[:, 0].max(), name="tip")
 s.fix_dofs(root, [0, 1, 2])
 s.add_nodal_force(tip, dof_index=2, total_force=-1000.0)
@@ -440,8 +449,8 @@ through the depth, not an import error. Before trusting an imported mesh:
 run `check_quality` with the element you will use (a different node order
 gives negative Jacobians), compare the element count with the other
 program's, keep one consistent unit system (units are not read), and check
-quadratic elements from formats other than Gmsh or VTU with a patch test
-first (only those two were verified).
+quadratic elements from formats other than Abaqus, Gmsh, Ansys or VTU with a
+patch test first (only those were verified).
 
 <a id="s-13"></a>
 
@@ -1737,6 +1746,8 @@ ply = BondedCell(mesh, [epoxy, fibre], phase, bond)
 for a in np.linspace(0, 1, 13)[1:]:                                       # cooling by 100 K in one hour
     ply.step(300.0, stress=np.zeros(6), thermal=[-100 * a * 60e-6, -100 * a * np.array([10e-6, 10e-6, -0.5e-6, 0, 0, 0])], tol=1e-7)
 ```
+
+The triangles are smoothed: at this element size the smallest angle is about 19 degrees or more. `mesh.check_angles()` shows it.
 
 Across the fibres this gives 36 to 39 MPa without and 40 to 42 MPa with cooling (three arrangements).
 
