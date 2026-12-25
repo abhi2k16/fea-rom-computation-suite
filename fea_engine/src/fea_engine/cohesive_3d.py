@@ -92,7 +92,7 @@ class CohesiveLaw3D:
         m = np.sqrt((p * p).sum(axis=1))
         far = m > old
         big = np.maximum(old, m)
-        safe = np.maximum(m, 1e-300)
+        safe = np.maximum(m, 1e-100)
         B = np.where(m > 0, (p[:, 1] ** 2 + p[:, 2] ** 2) / safe ** 2, 0.0)            # share of sliding
         dm = p / safe[:, None]
         dB = np.where((m > 0)[:, None], 2 * (p * np.array([0.0, 1, 1]) - B[:, None] * p) / (safe ** 2)[:, None], 0.0)
@@ -104,7 +104,7 @@ class CohesiveLaw3D:
         df = 2 * Gc / (K * d0)
         ddf = 2 * dGc / (K * d0) - df / d0 * dd0
         soft = (big > d0) & (big < df)
-        s = np.maximum(big, 1e-300)
+        s = np.maximum(big, 1e-100)
         D = np.where(big >= df, 1.0, np.where(soft, df * (s - d0) / (s * (df - d0)), 0.0))
         grow = soft & (D > D0)
         D = np.maximum(D, D0)
@@ -207,7 +207,7 @@ class DelaminationFE3D:
                         safe[:, 0, 0] = np.where(self.state[4][:, 0] < 0, self.law.K, safe[:, 0, 0])
                         P = (self.K + self._interface(safe)).tocsr()[free][:, free]
                     self._lu, self.factorizations = _sparse_direct.factor(P), self.factorizations + 1
-                M, limit = self._lu.solve, 80 if attempt == 0 else 2000
+                M, limit = self._lu.solve, 10 if attempt == 0 else 2000
             else:
                 d = 1.0 / np.maximum(A.diagonal(), 1e-12 * A.diagonal().max())
                 M, limit = (lambda r: d * r), 20000
