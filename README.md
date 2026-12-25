@@ -467,7 +467,7 @@ Limits: 2-D, small displacements; the sharp-interface crack stays on the given i
 
 ## 🖼️ Example gallery
 
-All gallery examples of both packages, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `rom_07`) and the fracture examples (`fea_11`, `fea_12`). Each script prints its own validation numbers and saves its figure.
+All gallery examples of both packages, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `fea_17`, `rom_07`) and the fracture examples (`fea_11`, `fea_12`). Each script prints its own validation numbers and saves its figure.
 
 <table>
 <tr>
@@ -494,6 +494,9 @@ All gallery examples of both packages, including the contact examples (`fea_03`,
 <td align="center"><a href="fea_engine/examples/gallery/fea_13_homogenization.py"><img src="fea_engine/examples/gallery/fea_13_homogenization.png" width="330"></a><br><sub><b>Homogenization</b>: ply stiffness from fibre and epoxy, checked against published values (<code>fea_13</code>)</sub></td>
 <td align="center"><a href="fea_engine/examples/gallery/fea_14_viscoelastic_ply.py"><img src="fea_engine/examples/gallery/fea_14_viscoelastic_ply.png" width="330"></a><br><sub><b>Viscoelasticity</b>: creep of an epoxy bar and of a ply over 10 years (<code>fea_14</code>)</sub></td>
 <td align="center"><a href="fea_engine/examples/gallery/fea_15_viscoplasticity.py"><img src="fea_engine/examples/gallery/fea_15_viscoplasticity.png" width="330"></a><br><sub><b>Viscoplasticity</b>: cyclic loading, creeping cylinder, ply at three speeds (<code>fea_15</code>)</sub></td>
+</tr>
+<tr>
+<td align="center"><a href="fea_engine/examples/gallery/fea_17_hertz_line_contact.py"><img src="fea_engine/examples/gallery/fea_17_hertz_line_contact.png" width="330"></a><br><sub><b>Hertz line contact</b>: exact Signorini vs Johnson cylinder and wedge (<code>fea_17</code>)</sub></td>
 </tr>
 <tr>
 <td align="center"><a href="rom_engine/examples/gallery/rom_01_pod_basis.py"><img src="rom_engine/examples/gallery/rom_01_pod_basis.png" width="330"></a><br><sub><b>POD basis</b>: singular-value decay and reconstruction error</sub></td>

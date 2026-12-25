@@ -2848,7 +2848,7 @@ Runnable, end-to-end scripts, grouped by workflow.
 
 For a guided, numbered tour instead of this topic-by-topic list, see the
 dedicated galleries: `fea_engine/examples/gallery/` (`fea_01_...` through
-`fea_10_...`, plus the related `fea_scipy_vs_torch_gpu_benchmark.py`
+`fea_17_...`, plus the related `fea_scipy_vs_torch_gpu_benchmark.py`
 solver-backend benchmark one level up) and `rom_engine/examples/gallery/`
 (`rom_01_...` through `rom_07_...`) — each script is self-contained,
 prints its own validation numbers, and saves a plot; see each folder's
