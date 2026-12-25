@@ -491,6 +491,7 @@ All elements of a block share the same shape-function derivatives per Gauss poin
 | Contact | `contact_batch.py`; `FESystem.add_contact_set` | `ContactSet2D` / `ContactSet3D`: penalty contact of many slave-master pairs in one call, with a KD-tree candidate search |
 | Hyper-reduction | `FESystem.element_forces` / `element_tangents`; `rom_engine` `ECSW.fit_batched`, `ecsw_training_matrix_batched`, `nonlinearity_indicator_batched` | Element-level hooks, so ECSW training and the domain-partition indicator run without a Python loop over elements and snapshots |
 | Constraints and torch | `FESystem.eliminate_constraints`; `batched_kernels_torch.py` | Elimination of homogeneous constraints; a torch version of the same kernels (CPU or CUDA) |
+| Epoxy laws with gradients | `polymer_laws_torch.py` | Fits the epoxy and cracking laws to tests, with exact derivatives from torch (optional) |
 
 ```python
 fes.batch_support_report()                                   # which blocks can be batched, and why not

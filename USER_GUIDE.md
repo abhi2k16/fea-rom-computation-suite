@@ -1702,6 +1702,26 @@ for component, name in ((0, "tension"), (3, "shear")):
 | E-862, PR-520 (NASA) | slow pull, stiffness against frequency | relaxation in 1 hour 10.7 / 11.6% (tests 10.0 / 13.1%); shear at 2.5 per s within 1% at large strain, at 700 per s 10 to 14% low |
 | LY556 | two pulls, creep at 50 °C | slowest pull 6%; **loop of a T700 ply in cyclic shear 2 to 3.5 times too small** |
 
+**Fitting to your own tests.** `polymer_laws_torch.fit` finds any of the parameters from pulls, shear and creep tests. With `gradients="torch"` (default, needs PyTorch) the derivatives are exact, also through cracking; `"difference"` needs no PyTorch.
+
+```python
+import numpy as np
+from fea_engine import polymer_laws_torch as pl
+
+# LY556 epoxy pulled at 1200 % per hour: strain, stress in MPa
+e = np.array([0.5, 0.75, 1.0, 1.6, 1.8, 2.1, 2.4, 2.8, 3.1, 3.4, 3.6, 3.8, 3.95]) / 100
+s = [14.3, 21.8, 29.1, 46.0, 51.0, 58.2, 64.6, 72.3, 77.5, 81.8, 84.0, 86.3, 87.6]
+pull = dict(times=e / 0.00333, strain=e, data=s)
+params, result = pl.fit([pull], start=dict(E=3300.0, sigma_0=6.0), fixed=dict(slope=-0.0177, g_inf=0.0),
+                        bounds=dict(E=(2e3, 6e3), sigma_0=(1, 40)), gradients="difference")          # "torch": exact gradients
+print(params)
+```
+
+- **`point_test`** simulates one test and returns a torch tensor that can be differentiated with respect to the parameters, for your own optimisation.
+- **Several tests at once:** each entry of the list may have its own `component` (0 = pull, 4 = shear), `a_T` (temperature shift), `weight` and either `strain` or `stress`. `nan` in `data` marks times without a measurement.
+- **Cracking:** add `strength` and `toughness` to the parameters and `size` (element size) to the test.
+- **It is for fitting, not for speed.** Cells and structures always use the NumPy materials. Complete example: `examples/epoxy_validation/fit_with_gradients.py`.
+
 Limits: small strain, isotropic, no softening after yield, no damage or failure, not tested in compression or unloading. The steps are first-order accurate, so check with smaller ones. Details: [validation](fea_engine/examples/epoxy_validation/README.md#one-model-for-all-stress-activated-relaxation).
 
 <a id="s-17i"></a>
