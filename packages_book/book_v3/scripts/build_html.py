@@ -166,19 +166,119 @@ def load_simple_macros() -> dict[str, str]:
     return macros
 
 
+_MATH_ENVS = frozenset({
+    "equation", "equation*", "align", "align*", "gather", "gather*",
+    "multline", "multline*", "eqnarray", "eqnarray*", "displaymath", "math",
+    "flalign", "flalign*",
+})
+
+
+def _unwrap_dollar_wrap(body: str) -> str:
+    """Strip a wrapping `$...$` or `\\(...\\)` so the body can sit inside math."""
+    b = body.strip()
+    if len(b) >= 2 and b[0] == "$" and b[-1] == "$" and "$" not in b[1:-1]:
+        return b[1:-1]
+    if b.startswith(r"\(") and b.endswith(r"\)"):
+        return b[2:-2]
+    return body
+
+
 def expand_zero_arg_macros(tex: str, macros: dict[str, str]) -> str:
+    """Expand zero-arg macros, unwrapping `$...$` bodies that land inside math.
+
+    Number tables write ``\\newcommand{\\cbtExMomC}{$8$\\xspace}`` so the token
+    works in prose. Blind substitution inside ``$m_2=\\cbtExMomC$`` yields
+    ``$m_2=$8$$``, which the HTML walker treats as display math and MathJax
+    then reports as a recursive-macro / buffer overflow.
+    """
     names = sorted(macros, key=len, reverse=True)
     if not names:
         return tex
     pattern = re.compile(r"\\(" + "|".join(map(re.escape, names)) + r")(\{\})?")
 
-    def repl(m: re.Match) -> str:
-        return macros[m.group(1)]
+    def expand_once(s: str) -> str:
+        out: list[str] = []
+        i, n = 0, len(s)
+        in_inline = False
+        in_display = False
+        math_env: str | None = None
 
-    # Repeat a few times for nested number macros
+        def in_math() -> bool:
+            return in_inline or in_display or math_env is not None
+
+        while i < n:
+            if s[i] == "\\" and i + 1 < n:
+                nxt = s[i + 1]
+                if nxt in "$%&#_{}":
+                    out.append(s[i : i + 2])
+                    i += 2
+                    continue
+                if s.startswith(r"\begin{", i):
+                    close = s.find("}", i + 7)
+                    if close > i:
+                        env = s[i + 7 : close]
+                        out.append(s[i : close + 1])
+                        i = close + 1
+                        if env in _MATH_ENVS:
+                            math_env = env
+                        continue
+                if s.startswith(r"\end{", i):
+                    close = s.find("}", i + 5)
+                    if close > i:
+                        env = s[i + 5 : close]
+                        out.append(s[i : close + 1])
+                        i = close + 1
+                        if math_env == env:
+                            math_env = None
+                        continue
+                if s.startswith(r"\[", i):
+                    in_display = True
+                    out.append(r"\[")
+                    i += 2
+                    continue
+                if s.startswith(r"\]", i):
+                    in_display = False
+                    out.append(r"\]")
+                    i += 2
+                    continue
+                if s.startswith(r"\(", i):
+                    in_inline = True
+                    out.append(r"\(")
+                    i += 2
+                    continue
+                if s.startswith(r"\)", i):
+                    in_inline = False
+                    out.append(r"\)")
+                    i += 2
+                    continue
+                m = pattern.match(s, i)
+                if m:
+                    body = macros[m.group(1)]
+                    if in_math():
+                        body = _unwrap_dollar_wrap(body)
+                    out.append(body)
+                    i = m.end()
+                    continue
+                out.append(s[i])
+                i += 1
+                continue
+            if s[i] == "$":
+                if s.startswith("$$", i):
+                    in_display = not in_display
+                    out.append("$$")
+                    i += 2
+                    continue
+                in_inline = not in_inline
+                out.append("$")
+                i += 1
+                continue
+            out.append(s[i])
+            i += 1
+        return "".join(out)
+
     out = tex
     for _ in range(4):
-        nxt = pattern.sub(repl, out)
+        nxt = expand_once(out)
         if nxt == out:
             break
         out = nxt
@@ -599,9 +699,13 @@ class Converter:
             if ch == "$":
                 if s.startswith("$$", i):
                     k = s.find("$$", i + 2)
-                    math = s[i + 2 : k if k >= 0 else end]
+                    if k < 0:
+                        # Unmatched $$ must not swallow the rest of the chapter.
+                        i += 2
+                        continue
+                    math = s[i + 2 : k]
                     para.append("\\[" + math + "\\]")
-                    i = (k + 2) if k >= 0 else end
+                    i = k + 2
                 else:
                     k = s.find("$", i + 1)
                     math = s[i + 1 : k if k >= 0 else end]
@@ -1369,9 +1473,12 @@ class Converter:
             if s[i] == "$":
                 if s.startswith("$$", i):
                     k = s.find("$$", i + 2)
-                    math = s[i + 2 : k if k >= 0 else n]
+                    if k < 0:
+                        i += 2
+                        continue
+                    math = s[i + 2 : k]
                     out.append(f"\\[{math}\\]")
-                    i = (k + 2) if k >= 0 else n
+                    i = k + 2
                 else:
                     k = s.find("$", i + 1)
                     math = s[i + 1 : k if k >= 0 else n]
