@@ -32,8 +32,8 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import splu
 
+from ._sparse_direct import factor as _factor
 from .homogenization import UnitCell, _stiffness
 from .viscoelasticity import MaxwellMaterial
 
@@ -162,16 +162,6 @@ class ViscoplasticMaterial:
 
 
 # ---------------------------------------------------------------------------------------------- common solver
-def _factor(K):
-    """LU factors.  The pattern of the matrix is symmetric even if its values are not: an ordering for symmetric patterns is 3 to 10 times
-    faster here than the default.  Pivots below 1% of their column are still exchanged; the default ordering is the reserve."""
-    K = K.tocsc()
-    try:
-        return splu(K, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.01, options=dict(SymmetricMode=True))
-    except RuntimeError:                                                        # singular in this order
-        return splu(K)
-
-
 class _Model:
     """Newton solver for ``strain = G q + given``; the subclasses define ``G``, the given strain and the forces."""
 

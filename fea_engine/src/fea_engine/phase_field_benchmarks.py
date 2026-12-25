@@ -29,8 +29,8 @@ import json
 import time
 
 import numpy as np
-from scipy.sparse.linalg import spsolve
 
+from . import _sparse_direct
 from .fracture import fracture_parameters, slit_rectangle_mesh
 from .phase_field import PhaseFieldFE, run_displacement_control
 
@@ -141,7 +141,7 @@ def griffith_reference(n=30, E=210.0, nu=0.3, Gc=2.7e-3, loading="tension"):
     U[pd] = np.r_[fv, pat]
     free = m._free(pd)
     f, K = m.assemble_u(U, np.zeros(m.nn))
-    U[free] += spsolve(K[free][:, free].tocsc(), -f[free])
+    U[free] += _sparse_direct.solve(K[free][:, free], -f[free])
     f = m.assemble_u(U, np.zeros(m.nn), want_K=False)
     res = fracture_parameters(m.nodes, m.elems, U, (0.5, 0.5), E=E, nu=nu,
                               plane_strain=True, r_inner=0.1, r_outer=0.25)

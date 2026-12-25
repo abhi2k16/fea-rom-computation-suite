@@ -39,8 +39,8 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import splu
 
+from . import _sparse_direct
 from .phase_field import PhaseFieldFE
 from .phase_field_delamination import _bcs, _window_grid, _fill
 
@@ -174,7 +174,7 @@ class SharpInterfaceFE:
         self.phi = np.zeros(self.nn)
         self.phi[nodes] = 1.0
         rhs = -(self.Kp @ self.phi)[self._pf]
-        self.phi[self._pf] = splu(self.Kp[self._pf][:, self._pf].tocsc()).solve(rhs)
+        self.phi[self._pf] = _sparse_direct.solve(self.Kp[self._pf][:, self._pf], rhs)
 
     # ------------------------------------------------------------------ interface law
     def _law(self, eps, ph, wold, tangent=True):
@@ -274,7 +274,7 @@ class SharpInterfaceFE:
             if du0 is not None:
                 ru, rp = ru + (Kuu @ du0)[free], rp + (Kpu @ du0)[pf]
             K = sp.bmat([[Kuu[free][:, free], Kup[free][:, pf]], [Kpu[pf][:, free], (Kpp + sp.diags(V))[pf][:, pf]]], format="csc")
-            x = splu(K).solve(-np.r_[ru, rp])
+            x = _sparse_direct.solve(K, -np.r_[ru, rp])
             if not np.all(np.isfinite(x)):
                 break
             dU, dp = np.zeros_like(U), np.zeros_like(ph)
@@ -304,7 +304,7 @@ class SharpInterfaceFE:
             g = f[free]
             if np.linalg.norm(g) <= tol * np.linalg.norm(f) + 1e-14:
                 break
-            dU = splu(Kuu[free][:, free].tocsc()).solve(-g)
+            dU = _sparse_direct.solve(Kuu[free][:, free], -g)
             s0, lo, hi, al = abs(float(g @ dU)), 0.0, 1.0, 1.0
             for _ls in range(20):
                 Un = U.copy()

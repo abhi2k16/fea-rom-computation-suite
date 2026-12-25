@@ -36,8 +36,8 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
 
+from . import _sparse_direct
 from .phase_field import PhaseFieldFE
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -69,7 +69,7 @@ def stable_dt(model, rho, safety=0.9):
 def _fast_damage(model, Hgp, lb):
     """Unconstrained SPD solve (AT2, history field) with clipping to [lb, 1]."""
     A, b = model.damage_system(Hgp)
-    d = spsolve(A.tocsc(), b)
+    d = _sparse_direct.solve(A, b)
     return np.clip(d, lb, 1.0)
 
 

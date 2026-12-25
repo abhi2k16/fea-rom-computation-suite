@@ -40,7 +40,8 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
+
+from . import _sparse_direct
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
@@ -81,7 +82,7 @@ def solve_bounded_spd(A, b, lb, x0=None, fixed=None, fixed_vals=None,
         if I.size:
             A_II = A[I][:, I]
             rhs = b[I] - A[I][:, np.flatnonzero(act)] @ lb[act]
-            xn[I] = spsolve(A_II.tocsc(), rhs)
+            xn[I] = _sparse_direct.solve(A_II, rhs)
         x, prev = xn, act
     return np.maximum(x, lb), max_iter
 
@@ -752,7 +753,7 @@ class PhaseFieldFE:
             if np.linalg.norm(r) <= rtol * max(np.linalg.norm(f), 1e-300) + 1e-14:
                 return U, it, True
             K_ff = K[free][:, free].tocsc()
-            dU = spsolve(K_ff, -r)
+            dU = _sparse_direct.solve(K_ff, -r)
             alpha = 1.0
             if it >= 6 or (self._contact is not None and it >= 1):
                 # cycling (energy split / contact switching): the energy is convex in u, so a
@@ -878,7 +879,6 @@ class PhaseFieldFE:
         active set changes); acceptance is an Armijo energy line search.
         Convergence: ``|r| <= rtol*|r_ref| + 1e-13`` as in the Newton step.
         """
-        from scipy.sparse.linalg import splu
         U = self.U.copy(); d = self.d.copy()
         U[pdofs] = pvals
         free_u = self._free(pdofs)
@@ -891,11 +891,11 @@ class PhaseFieldFE:
             """Block-diagonal initial matrix diag(K_uu, K_dd) at the current state
             (Wu, Huang & Nguyen 2020: re-formed after a fixed number of iterations)."""
             _, _, Kuu_, _, Kdd_ = self._assemble_full(U_, d_, clip_dd=True)
-            facs["u"] = splu(Kuu_[free_u][:, free_u].tocsc())
+            facs["u"] = _sparse_direct.factor(Kuu_[free_u][:, free_u])
             sc = float(abs(Kdd_.diagonal()).mean())
             dg_ = Kdd_.diagonal()
             sh = 1e-10 * sc + max(0.0, -float(dg_.min()) + 1e-6 * sc)   # keep K_dd positive on its diagonal
-            facs["d"] = splu((Kdd_ + sh * sp.identity(nd)).tocsc())
+            facs["d"] = _sparse_direct.factor(Kdd_ + sh * sp.identity(nd))
 
         refactor(U, d)
 
@@ -1004,7 +1004,7 @@ class PhaseFieldFE:
             shift = 0.0
             for _ in range(12):
                 try:
-                    dx = spsolve(Kmat + shift * sp.identity(Kmat.shape[0], format="csc"), -r)
+                    dx = _sparse_direct.solve(Kmat + shift * sp.identity(Kmat.shape[0], format="csc"), -r)
                 except Exception:
                     dx = None
                 if dx is not None and np.all(np.isfinite(dx)) and float(r @ dx) < 0:
