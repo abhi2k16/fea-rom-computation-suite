@@ -171,6 +171,11 @@ _MATH_ENVS = frozenset({
     "multline", "multline*", "eqnarray", "eqnarray*", "displaymath", "math",
     "flalign", "flalign*",
 })
+_TABULAR_MATH_ENVS = _MATH_ENVS | frozenset({
+    "bmatrix", "pmatrix", "vmatrix", "Bmatrix", "Vmatrix",
+    "matrix", "smallmatrix", "cases", "aligned", "alignedat",
+    "gathered", "split", "array",
+})
 
 
 def _unwrap_dollar_wrap(body: str) -> str:
@@ -1107,46 +1112,115 @@ class Converter:
                 rows.append(list(row))
             row.clear()
 
+        in_inline = False
+        in_display = False
+        math_env = 0
+        brace = 0
+
+        def protected() -> bool:
+            return in_inline or in_display or math_env > 0 or brace > 0
+
         while i < n:
-            if inner.startswith("\\multicolumn", i):
-                j = i + len("\\multicolumn")
-                ncols, j = parse_group(inner, j)
-                _, j = parse_group(inner, j)
-                text, j = parse_group(inner, j)
-                flush_cell()
-                if row and not row[-1]:
-                    row.pop()
-                row.append(f"COLSPAN:{ncols}:{text}")
-                i = j
-                continue
-            name_i = cmd_name_at(inner, i) if inner.startswith("\\", i) else None
-            if name_i and name_i[0] in rule_cmds:
-                _, j = name_i
-                opt, j = parse_optional(inner, j)
-                if j < n and inner[j] == "(":
-                    rp = inner.find(")", j)
-                    j = n if rp < 0 else rp + 1
-                j2 = skip_space(inner, j)
-                if name_i[0] in ("cmidrule", "cline") and j2 < n and inner[j2] == "{":
-                    _, j = parse_group(inner, j2)
-                i = j
-                continue
-            if inner.startswith("\\\\", i):
-                flush_cell()
-                flush_row()
-                i += 2
-                if i < n and inner[i] == "*":
-                    i += 1
-                opt, i = parse_optional(inner, i)
-                continue
-            if inner[i] == "&":
-                flush_cell()
-                i += 1
-                continue
             if inner[i] == "%" and (i == 0 or inner[i - 1] != "\\"):
                 nl = inner.find("\n", i)
                 i = n if nl < 0 else nl
                 continue
+            if inner.startswith("\\", i) and i + 1 < n:
+                nxt = inner[i + 1]
+                if nxt in "$%&#_{}":
+                    cell.append(inner[i : i + 2])
+                    i += 2
+                    continue
+                if not protected() and inner.startswith("\\multicolumn", i):
+                    j = i + len("\\multicolumn")
+                    ncols, j = parse_group(inner, j)
+                    _, j = parse_group(inner, j)
+                    text, j = parse_group(inner, j)
+                    flush_cell()
+                    if row and not row[-1]:
+                        row.pop()
+                    row.append(f"COLSPAN:{ncols}:{text}")
+                    i = j
+                    continue
+                name_i = cmd_name_at(inner, i)
+                if not protected() and name_i and name_i[0] in rule_cmds:
+                    _, j = name_i
+                    opt, j = parse_optional(inner, j)
+                    if j < n and inner[j] == "(":
+                        rp = inner.find(")", j)
+                        j = n if rp < 0 else rp + 1
+                    j2 = skip_space(inner, j)
+                    if name_i[0] in ("cmidrule", "cline") and j2 < n and inner[j2] == "{":
+                        _, j = parse_group(inner, j2)
+                    i = j
+                    continue
+                if inner.startswith("\\begin{", i):
+                    close = inner.find("}", i + 7)
+                    env = inner[i + 7 : close] if close > i else ""
+                    end_at = close + 1 if close > i else i + 1
+                    cell.append(inner[i:end_at])
+                    i = end_at
+                    if env in _TABULAR_MATH_ENVS:
+                        math_env += 1
+                    continue
+                if inner.startswith("\\end{", i):
+                    close = inner.find("}", i + 5)
+                    env = inner[i + 5 : close] if close > i else ""
+                    end_at = close + 1 if close > i else i + 1
+                    cell.append(inner[i:end_at])
+                    i = end_at
+                    if env in _TABULAR_MATH_ENVS and math_env:
+                        math_env -= 1
+                    continue
+                if inner.startswith(r"\[", i) and (i == 0 or inner[i - 1] != "\\"):
+                    in_display = True
+                    cell.append(r"\[")
+                    i += 2
+                    continue
+                if inner.startswith(r"\]", i) and (i == 0 or inner[i - 1] != "\\"):
+                    in_display = False
+                    cell.append(r"\]")
+                    i += 2
+                    continue
+                if inner.startswith(r"\(", i) and (i == 0 or inner[i - 1] != "\\"):
+                    in_inline = True
+                    cell.append(r"\(")
+                    i += 2
+                    continue
+                if inner.startswith(r"\)", i) and (i == 0 or inner[i - 1] != "\\"):
+                    in_inline = False
+                    cell.append(r"\)")
+                    i += 2
+                    continue
+                if not protected() and inner.startswith("\\\\", i):
+                    flush_cell()
+                    flush_row()
+                    i += 2
+                    if i < n and inner[i] == "*":
+                        i += 1
+                    opt, i = parse_optional(inner, i)
+                    continue
+                cell.append(inner[i])
+                i += 1
+                continue
+            if inner[i] == "$":
+                if inner.startswith("$$", i):
+                    in_display = not in_display
+                    cell.append("$$")
+                    i += 2
+                    continue
+                in_inline = not in_inline
+                cell.append("$")
+                i += 1
+                continue
+            if inner[i] == "&" and not protected():
+                flush_cell()
+                i += 1
+                continue
+            if inner[i] == "{":
+                brace += 1
+            elif inner[i] == "}":
+                brace = max(0, brace - 1)
             cell.append(inner[i])
             i += 1
         flush_cell()

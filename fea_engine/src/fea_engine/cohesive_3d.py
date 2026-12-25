@@ -207,7 +207,7 @@ class DelaminationFE3D:
                         safe[:, 0, 0] = np.where(self.state[4][:, 0] < 0, self.law.K, safe[:, 0, 0])
                         P = (self.K + self._interface(safe)).tocsr()[free][:, free]
                     self._lu, self.factorizations = _sparse_direct.factor(P), self.factorizations + 1
-                M, limit = self._lu.solve, 10 if attempt == 0 else 2000
+                M, limit = self._lu.solve, 60 if attempt == 0 else 2000
             else:
                 d = 1.0 / np.maximum(A.diagonal(), 1e-12 * A.diagonal().max())
                 M, limit = (lambda r: d * r), 20000
