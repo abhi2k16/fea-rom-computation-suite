@@ -239,7 +239,7 @@ class DelaminationFE3D:
             if size <= max(tol * ref, floor):
                 self.newton += it
                 return U, f, new
-            dx = self._solve(C, -f[free], free, 1e-6)
+            dx = self._solve(C, -f[free], free, 1e-3)
             if dx is None:
                 return None
             best = None
