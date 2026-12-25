@@ -159,10 +159,15 @@ pre code { background: none; border: none; color: inherit; padding: 0; }
   color: #3F9BE0;
 }
 
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 0.8em 0 1.2em;
+}
 table.docutils {
   border-collapse: collapse;
   width: 100%;
-  margin: 0.8em 0 1.2em;
+  margin: 0;
   font-size: 0.9em;
 }
 table.docutils th, table.docutils td {
@@ -175,7 +180,13 @@ table.docutils th {
   color: var(--hnavy);
   font-weight: 700;
 }
+table.docutils td.section, table.docutils th.section {
+  background: #e8eef4;
+  font-weight: 600;
+  color: var(--hsec);
+}
 table.docutils tr:nth-child(even) td { background: #fafbfc; }
+table.docutils tr:nth-child(even) td.section { background: #e8eef4; }
 
 .figure {
   margin: 1.2em 0;

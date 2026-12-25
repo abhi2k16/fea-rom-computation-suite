@@ -472,6 +472,8 @@ SKIP_CMDS = {
     "addcontentsline", "markboth", "markright", "thispagestyle",
     "pagestyle", "chapterrefs", "bibliographystyle", "bibliography",
     "hypersetup", "captionsetup", "setlist", "lstset", "tcbset",
+    "begingroup", "endgroup", "linewidth", "textwidth", "textheight",
+    "columnwidth",
 }
 
 MATH_ENVS = {
@@ -650,6 +652,14 @@ class Converter:
                     flush()
                     html, i = self.handle_tikzfigure(s, j)
                     out.append(html)
+                    continue
+                if name == "adjustbox":
+                    flush()
+                    _, j = parse_group(s, j)
+                    g, j = parse_group(s, j)
+                    html, _ = self.flow(g, 0, len(g))
+                    out.append(html)
+                    i = j
                     continue
                 if name == "includegraphics":
                     flush()
@@ -974,17 +984,19 @@ class Converter:
         if inner.startswith("{"):
             _, k = parse_group(inner, 0)
             inner = inner[k:]
-        inner = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)\b", "\\\\", inner)
         inner = re.sub(r"\\addlinespace(\[[^\]]*\])?", "", inner)
         rows, row = [], []
         i, n = 0, len(inner)
         cell = []
+        rule_cmds = ("toprule", "midrule", "bottomrule", "hline", "cmidrule", "cline")
 
         def flush_cell():
             row.append("".join(cell).strip())
             cell.clear()
 
         def flush_row():
+            while row and not str(row[-1]).strip():
+                row.pop()
             cleaned = [c.strip() for c in row]
             if any(c and c not in ("\\",) for c in cleaned):
                 rows.append(list(row))
@@ -997,20 +1009,36 @@ class Converter:
                 _, j = parse_group(inner, j)
                 text, j = parse_group(inner, j)
                 flush_cell()
-                row.append(f'COLSPAN:{ncols}:{text}')
+                if row and not row[-1]:
+                    row.pop()
+                row.append(f"COLSPAN:{ncols}:{text}")
+                i = j
+                continue
+            name_i = cmd_name_at(inner, i) if inner.startswith("\\", i) else None
+            if name_i and name_i[0] in rule_cmds:
+                _, j = name_i
+                opt, j = parse_optional(inner, j)
+                if j < n and inner[j] == "(":
+                    rp = inner.find(")", j)
+                    j = n if rp < 0 else rp + 1
+                j2 = skip_space(inner, j)
+                if name_i[0] in ("cmidrule", "cline") and j2 < n and inner[j2] == "{":
+                    _, j = parse_group(inner, j2)
                 i = j
                 continue
             if inner.startswith("\\\\", i):
                 flush_cell()
                 flush_row()
                 i += 2
+                if i < n and inner[i] == "*":
+                    i += 1
                 opt, i = parse_optional(inner, i)
                 continue
             if inner[i] == "&":
                 flush_cell()
                 i += 1
                 continue
-            if inner[i] == "%":
+            if inner[i] == "%" and (i == 0 or inner[i - 1] != "\\"):
                 nl = inner.find("\n", i)
                 i = n if nl < 0 else nl
                 continue
@@ -1022,24 +1050,27 @@ class Converter:
         def cell_html(c: str, header: bool) -> str:
             tag = "th" if header else "td"
             span = ""
+            cls = ""
             if c.startswith("COLSPAN:"):
                 _, ncols, text = c.split(":", 2)
-                span = f' colspan="{ncols}"'
+                span = f' colspan="{htmlmod.escape(ncols)}"'
+                cls = ' class="section"'
                 c = text
-            return f"<{tag}{span}>{self.inline(c)}</{tag}>"
+                tag = "th" if header else "td"
+            return f"<{tag}{span}{cls}>{self.inline(c)}</{tag}>"
 
         if not rows:
-            return "<table class='docutils'></table>\n"
+            return "<div class='table-wrap'><table class='docutils'></table></div>\n"
         thead = rows[0]
         body = rows[1:]
-        html = ["<table class='docutils'><thead><tr>"]
+        html = ["<div class='table-wrap'><table class='docutils'><thead><tr>"]
         html.extend(cell_html(c, True) for c in thead)
         html.append("</tr></thead><tbody>")
         for r in body:
             html.append("<tr>")
             html.extend(cell_html(c, False) for c in r)
             html.append("</tr>")
-        html.append("</tbody></table>\n")
+        html.append("</tbody></table></div>\n")
         return "".join(html)
 
     def handle_figure(self, inner: str) -> str:
