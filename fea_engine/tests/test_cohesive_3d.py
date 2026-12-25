@@ -195,10 +195,10 @@ def test_circular_delamination_grows_at_the_closed_form_load():
 
 
 def test_a_front_that_breaks_at_once_is_passed_as_a_jump():
-    """Coarse strip, so that a whole row of elements breaks together; the load stays near beam theory."""
-    m = box_mesh(40.0, 1.0, 3.0, 40, 1, 2)
+    """One element wide, so that a whole row breaks together; the load stays near beam theory."""
+    m = box_mesh(40.0, 1.0, 3.0, 80, 1, 2)
     x, el, minus, plus = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 2] > 1.5)
-    law = CohesiveLaw3D(1e5, 60, 60, 0.28, 0.28, eta=1.0)
+    law = CohesiveLaw3D(1e5, 45, 45, 0.28, 0.28, eta=1.0)
     f = DelaminationFE3D(x, el, minus, plus, law, 70e3, 0.0, cracked=x[minus].mean(axis=1)[:, 0] < 20)
     end = np.flatnonzero(x[:, 0] > 40 - 1e-9)
     lo, up = (np.unique(s[x[s][:, :, 0] < 1e-9]) for s in (minus, plus))

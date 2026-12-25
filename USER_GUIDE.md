@@ -1799,6 +1799,51 @@ in shear and tension 6 are enough. Details: [validation](fea_engine/examples/epo
 
 Limits: 2-D cross-section, small strain, one damage variable for all directions. Details: [validation](fea_engine/examples/epoxy_validation/README.md#epoxy-that-softens-and-cracks).
 
+<a id="s-17j"></a>
+## 🧱 Delamination in 3-D: curved crack fronts
+
+`DelaminationFE3D` joins two solid parts of bricks or tetrahedra with an interface that can open and slide. The front of the delamination takes its own shape.
+
+```python
+import numpy as np
+from fea_engine import CohesiveLaw3D, DelaminationFE3D, split_interface
+from fea_engine.mesh import box_mesh
+
+m = box_mesh(40.0, 5.0, 3.0, 80, 5, 4)                                       # beam 40 x 10 x 3 mm, half of the width
+above = m.nodes[m.elements].mean(axis=1)[:, 2] > 1.5
+nodes, elements, minus, plus = split_interface(m.nodes, m.elements, above)     # cut open at half height
+law = CohesiveLaw3D(K=1e5, t_n=30, t_s=30, G_Ic=0.28, G_IIc=0.8, eta=2.0, viscosity=0.001)
+beam = DelaminationFE3D(nodes, elements, minus, plus, law, E=70e3, nu=0.3,
+                        cracked=nodes[minus].mean(axis=1)[:, 0] < 20)              # cracked up to x = 20
+
+end = np.flatnonzero(nodes[:, 0] > 39.99)
+middle = np.setdiff1d(np.flatnonzero(nodes[:, 1] < 0.01), end)                    # plane of symmetry
+low, high = (np.unique(face[nodes[face][:, :, 0] < 0.01]) for face in (minus, plus))
+held = np.r_[3 * end, 3 * end + 1, 3 * end + 2, 3 * middle + 1, 3 * low + 2, 3 * high + 2]       # unknown = 3 * node + direction
+for v in np.linspace(0.1, 2.0, 20):                                           # opening
+    beam.step(held, np.r_[np.zeros(3 * len(end) + len(middle)), np.full(len(low), -v / 2), np.full(len(high), v / 2)])
+print(round(2 * beam.reaction[3 * high + 2].sum(), 1), round(beam.cracked_area(), 1), beam.jumped)
+# 26.9 132.2 0      load for the full width (N), cracked area of the half (mm2), sudden jumps
+```
+
+- **Laminates:** give `C` with one 6x6 stiffness per ply direction and `phase`, the number of the stiffness of every element, instead of `E, nu`.
+- **Element length:** at least three elements in the softening zone ahead of the crack, whose length is about `E * G / t_n**2` or less in thin arms. Too coarse is unsafe: 1 mm elements with a 60 MPa interface made a similar beam 40% too strong. A lower strength `t_n` allows longer elements and hardly changes the crack growth.
+- **`viscosity`** helps convergence, but must stay far below `t_n**2 / (2 K G_Ic)`. In the validation 0.02 made the beam 10% too strong, 0.001 changed nothing.
+- **Sudden jumps:** if a whole front breaks at once, no small step can follow it. The jump is passed with temporary viscosity and counted in `jumped`; `jumps=False` in `step` raises an error instead.
+- **Partly cut planes:** `split_interface(..., region=...)` cuts only the faces you choose.
+- **Results:** `U`, `reaction`, `damage`, `traction`, `separation` (opening and two slidings), `dissipated()`, `cracked_area()`.
+
+![Curved crack fronts](fea_engine/examples/delamination_3d/curved_fronts.png)
+
+| Validation | Result |
+|---|---|
+| Double cantilever beam, 20 mm wide | load within 2% of beam theory; the front runs 1.5 mm ahead in the middle; straight without Poisson effect |
+| Circular delamination in a plate, central load | grows at constant load, 3% below thin-plate theory |
+
+Both change by less than 0.1% with finer elements. Script: `examples/delamination_3d/curved_fronts.py`.
+
+Limits: small strain and small rotations, linear elastic plies, no friction on the cracked faces, the crack stays in the given plane.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
