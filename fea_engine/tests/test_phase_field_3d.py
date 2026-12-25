@@ -110,31 +110,26 @@ def test_wrong_input_is_refused():
 
 
 # ------------------------------------------------------------------------------------------------------- item 251: damage
-def strip(n=16, model="AT2", irr="history", **kw):
-    """Plate with an edge crack in tension: 2-D plane strain, and one layer of bricks that cannot move sideways."""
-    m2 = rectangle_mesh(1.0, 1.0, n, n)
-    a = PhaseFieldFE(m2.nodes, m2.elements, 210.0, 0.3, 2.7e-3, 0.12, model=model, split="none", irreversibility=irr, k=1e-6, **kw)
-    nn, x = len(m2.nodes), m2.nodes
-    x3 = np.vstack([np.c_[x, np.zeros(nn)], np.c_[x, np.full(nn, 0.25)]])
-    b = PhaseFieldFE3D(x3, np.hstack([m2.elements, m2.elements + nn]), 210.0, 0.3, Gc=2.7e-3, ell=0.12, model=model, irreversibility=irr, **kw)
-    return a, b, nn
-
-
 @pytest.mark.parametrize("model,irr", [("AT2", "history"), ("AT2", "bound"), ("AT1", "bound")])
 def test_a_layer_in_plane_strain_is_the_2d_model(model, irr):
-    a, b, nn = strip(model=model, irr=irr)
-    x = a.nodes
-    crack = (abs(x[:, 1] - 0.5) < 1e-9) & (x[:, 0] < 0.5 + 1e-9)
-    La = a.initialize_crack([0.0, 0.5], [0.5, 0.5])
-    assert b.initialize_crack(np.tile(crack, 2)) == pytest.approx(0.25 * La, rel=1e-9)
-    low, top = np.flatnonzero(x[:, 1] < 1e-9), np.flatnonzero(x[:, 1] > 1 - 1e-9)
-    p2 = np.r_[2 * low, 2 * low + 1, 2 * top, 2 * top + 1]
+    """Edge crack in tension, upper half of the plate: in the whole plate a running crack may turn up or down, and rounding decides.
+    2-D plane strain against one layer of bricks that cannot move sideways, until the plate is broken; toughness differs by element."""
+    m2 = rectangle_mesh(1.0, 0.5, 20, 10)
+    Gc = np.where(m2.nodes[m2.elements].mean(axis=1)[:, 0] > 0.8, 4e-3, 2.7e-3)
+    a = PhaseFieldFE(m2.nodes, m2.elements, 210.0, 0.3, Gc, 0.1, model=model, split="none", irreversibility=irr, k=1e-6)
+    nn, x = len(m2.nodes), m2.nodes
+    x3 = np.vstack([np.c_[x, np.zeros(nn)], np.c_[x, np.full(nn, 0.25)]])
+    b = PhaseFieldFE3D(x3, np.hstack([m2.elements, m2.elements + nn]), 210.0, 0.3, Gc=Gc, ell=0.1, model=model, irreversibility=irr)
+    La = a.initialize_crack([0.0, 0.0], [0.5, 0.0])
+    assert b.initialize_crack(np.tile((x[:, 1] < 1e-9) & (x[:, 0] < 0.5 + 1e-9), 2)) == pytest.approx(0.25 * La, rel=1e-9)
+    low, top = np.flatnonzero((x[:, 1] < 1e-9) & (x[:, 0] > 0.5 + 1e-9)), np.flatnonzero(x[:, 1] > 0.5 - 1e-9)
+    p2 = np.r_[2 * low + 1, 2 * top, 2 * top + 1]
     both = lambda i: np.r_[i, i + nn]
-    p3 = np.r_[3 * both(low), 3 * both(low) + 1, 3 * both(top), 3 * both(top) + 1, 3 * np.arange(2 * nn) + 2]
+    p3 = np.r_[3 * both(low) + 1, 3 * both(top), 3 * both(top) + 1, 3 * np.arange(2 * nn) + 2]
     F = []
-    for v in np.r_[np.linspace(1e-3, 5e-3, 5), np.linspace(5.2e-3, 7.6e-3, 9)]:
-        ia = a.step(p2, np.r_[np.zeros(3 * len(low)), np.full(len(top), v)], max_iter=2000)
-        ib = b.step(p3, np.r_[np.zeros(6 * len(low)), np.full(2 * len(top), v), np.zeros(2 * nn)], tol_res=1e-10, max_iter=2000)
+    for v in np.linspace(5e-4, 5e-3, 10):
+        ia = a.step(p2, np.r_[np.zeros(len(low) + len(top)), np.full(len(top), v)], max_iter=2000)
+        ib = b.step(p3, np.r_[np.zeros(2 * (len(low) + len(top))), np.full(2 * len(top), v), np.zeros(2 * nn)], tol_res=1e-11, max_iter=2000)
         assert ia["converged"] and ib["converged"] and ib["iterations"] == ia["iterations"]
         assert ib["energy"] == pytest.approx(0.25 * ia["energy"], rel=1e-6) and ib["fracture"] == pytest.approx(0.25 * ia["fracture"], rel=1e-6)
         assert abs(b.d - np.tile(a.d, 2)).max() < 1e-6 and abs(b.U.reshape(-1, 3)[:nn, :2] - a.U.reshape(-1, 2)).max() < 1e-6 * v

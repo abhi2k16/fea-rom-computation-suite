@@ -52,6 +52,16 @@ def _rule(npe):
     return f.prod(axis=2) / 8, np.stack([s[:, k] * f[..., (k + 1) % 3] * f[..., (k + 2) % 3] / 8 for k in range(3)], axis=1), np.ones(8)
 
 
+class _Projected:
+    """The matrix ``K`` restricted to the unknowns ``free``."""
+
+    def __init__(self, K, free):
+        self.K, self.free = K, free
+
+    def __matmul__(self, v):
+        return np.where(self.free, self.K @ v, 0.0)
+
+
 class PhaseFieldFE3D:
     """``nodes (N, 3)``, ``elements (E, 8 | 4)``; ``E, nu`` or ``C`` (6x6 stiffness, any elastic symmetry); ``k``: share of the
     stiffness that is never lost.  Plies of different direction: ``C (m, 6, 6)`` and ``phase (E,)``, the number of the stiffness of each
@@ -191,10 +201,7 @@ class PhaseFieldFE3D:
         def precondition(r):
             return np.where(free, np.einsum("nij,nj->ni", D, r.reshape(-1, 3)).ravel(), 0.0)
 
-        class Projected:
-            def __matmul__(self, v):
-                return np.where(free, K @ v, 0.0)
-        return preconditioned_cg(Projected(), np.where(free, b, 0.0), M=precondition, x0=None if x0 is None else np.where(free, x0, 0.0),
+        return preconditioned_cg(_Projected(K, free), np.where(free, b, 0.0), M=precondition, x0=None if x0 is None else np.where(free, x0, 0.0),
                                  tol=tol, maxiter=maxiter or max(2000, 20 * int(np.sqrt(3 * self.nn))))
 
     def solve_u(self, pdofs, pvals, force=None, d=None, tol=1e-8, maxiter=None, commit=True):
@@ -287,7 +294,7 @@ class PhaseFieldFE3D:
         self.d_prev, self._pre = self.d.copy(), self.d.copy()
         return self.crack_surface()
 
-    def step(self, pdofs, pvals, solver="staggered", tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, max_iter=None, commit=True):
+    def step(self, pdofs, pvals, solver="staggered", tol_energy=1e-6, tol_d=1e-4, tol_res=1e-6, max_iter=None, commit=True):
         """One load step with the values ``pvals`` for the unknowns ``pdofs``, alternating between displacements and damage until the energy
         changes by less than ``tol_energy`` (relative) and the damage by less than ``tol_d``.  ``tol_res``: tolerance of the iterative
         solver.  Returns a dict as ``PhaseFieldFE.step``: ``converged, iterations, elastic, fracture, energy, reaction, cg``, and ``U, d`` if
