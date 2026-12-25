@@ -18,8 +18,8 @@ cells' linearised geometry.
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
 
-from .pyvista_plot import (_bar, _finish, _make_plotter, _resolve_field, _auto_scale, displacement_vectors,
-                           to_pyvista)
+from .pyvista_plot import (_auto_scale, _bar, _finish, _make_plotter, _mesh_form, _resolve_field,
+                           displacement_vectors, to_pyvista)
 
 __all__ = ["slice_field", "clip_field", "threshold_field", "plot_slice", "plot_clipped", "plot_threshold"]
 
@@ -38,16 +38,17 @@ def _normal(normal):
     return n / np.linalg.norm(n)
 
 
-def _prepared_grid(mesh, field, U, scale, component, name):
+def _prepared_grid(mesh, field, U, scale, component, name, formulation=None):
     """Grid (deformed if U and scale) with the resolved field attached as ``name``; returns (grid, assoc, name)."""
+    mesh, formulation = _mesh_form(mesh, formulation)
     _need_3d(mesh)
-    grid = to_pyvista(mesh)
-    assoc, values, auto = _resolve_field(grid, mesh, field, U, component)
+    grid = to_pyvista(mesh, formulation=formulation)
+    assoc, values, auto = _resolve_field(grid, mesh, field, U, component, formulation=formulation)
     name = name or auto
     heading = auto
     if U is not None and scale:
-        s = _auto_scale(mesh, U) if scale == "auto" else float(scale)
-        grid.point_data["_u"] = displacement_vectors(mesh, U)
+        s = _auto_scale(mesh, U, formulation=formulation) if scale == "auto" else float(scale)
+        grid.point_data["_u"] = displacement_vectors(mesh, U, formulation=formulation)
         grid = grid.warp_by_vector("_u", factor=s)
         heading += f"  (deformation x{s:.3g})"
     (grid.point_data if assoc == "point" else grid.cell_data)[name] = np.asarray(values, dtype=float)
