@@ -1,0 +1,287 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""Delamination in 3-D solids: cohesive interface between bricks or tetrahedra, with opening and two sliding directions.
+
+- ``split_interface`` cuts a mesh open along the faces between two groups of elements.
+- ``CohesiveLaw3D``: bilinear law with mixed-mode toughness; same formulas as ``BilinearCohesiveLaw`` in 2-D, for many points at once.
+- ``DelaminationFE3D``: elastic solid (small strain) with such an interface, load steps with prescribed displacements.
+
+The interface is evaluated at the nodes of its faces, the usual choice for stiff interfaces.  Faces that are cracked from the start stay
+in the model with full damage: they carry no tension, but cannot pass through each other.
+
+The bulk is linear, so its stiffness is assembled once.  Every Newton step is solved iteratively.  Up to ``direct_limit`` unknowns, an
+LU factorization of the uncracked body serves as preconditioner, often for the whole analysis; above that, the 3 x 3 node blocks.
+
+References (methods in this module are adopted from)
+----------------------------------------------------
+- Camanho & Davila (2002) NASA/TM-2002-211737 (bilinear mixed-mode law, elements).
+- Benzeggagh & Kenane (1996) Compos. Sci. Technol. 56:439 (mixed-mode toughness).
+- Schellekens & de Borst (1993) Int. J. Numer. Meth. Engng 36:43 (integration at the nodes).
+- Gao & Bower (2004) Model. Simul. Mater. Sci. Eng. 12:453 (viscosity against sudden jumps).
+- Paige & Saunders (1975) SIAM J. Numer. Anal. 12:617 (MINRES, for softening).
+"""
+from __future__ import annotations
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import LinearOperator, minres
+
+from . import _sparse_direct
+from .iterative_solvers import preconditioned_cg
+from .phase_field_3d import PhaseFieldFE3D
+
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+
+__all__ = ["CohesiveLaw3D", "DelaminationFE3D", "split_interface"]
+
+_FACES = {8: [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]],            # seen from outside, counter-clockwise
+          4: [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]}
+
+
+def split_interface(nodes, elements, above, region=None):
+    """Cut the mesh open between the elements marked in ``above`` (mask) and the others.
+
+    ``region(x)``: optional, tells for face centres ``x (F, 3)`` which faces to cut.  A node at the edge of the cut keeps both sides
+    together if an uncut face between the two groups touches it.  Returns ``(nodes, elements, minus, plus)``: the last two are the
+    paired face nodes on the lower and upper side; the normal of ``minus`` points to the upper side."""
+    x, el, above = np.asarray(nodes, float), np.array(elements, int), np.asarray(above, bool)
+    if el.shape[1] not in _FACES or above.shape != (len(el),):
+        raise ValueError("needs bricks or tetrahedra and one entry of `above` per element")
+    F = np.array(_FACES[el.shape[1]])
+    lower, upper = el[~above][:, F].reshape(-1, F.shape[1]), el[above][:, F].reshape(-1, F.shape[1])
+    keys = np.vstack([np.sort(lower, axis=1), np.sort(upper, axis=1)])
+    _, code = np.unique(keys, axis=0, return_inverse=True)
+    code = np.ravel(code)
+    minus = lower[np.isin(code[:len(lower)], code[len(lower):])]
+    if not len(minus):
+        raise ValueError("the two groups of elements share no face")
+    cut = np.ones(len(minus), bool) if region is None else np.asarray(region(x[minus].mean(axis=1)), bool)
+    if not cut.any():
+        raise ValueError("no face lies in the region")
+    double = np.setdiff1d(minus[cut], minus[~cut])
+    new = np.arange(len(x))
+    new[double] = len(x) + np.arange(len(double))
+    el[above] = new[el[above]]
+    return np.vstack([x, x[double]]), el, minus[cut], new[minus[cut]]
+
+
+class CohesiveLaw3D:
+    """``K``: stiffness before damage (stress per length).  ``t_n, t_s``: strength in opening and sliding.  ``G_Ic, G_IIc``: toughness in
+    opening and sliding, the same for both sliding directions.  ``eta``: exponent of the mixed-mode law
+    ``G_c = G_Ic + (G_IIc - G_Ic) (G_II / G)^eta``.  ``viscosity``: relaxation time of the damage over the step length, 0 = none.
+    ``residual``: share of the stiffness kept by a broken interface."""
+
+    def __init__(self, K, t_n, t_s, G_Ic, G_IIc, eta=2.0, viscosity=0.0, residual=1e-8):
+        if min(K, t_n, t_s, G_Ic, G_IIc, eta) <= 0 or viscosity < 0 or not 0 <= residual < 1:
+            raise ValueError("stiffness, strengths, toughnesses and eta must be positive")
+        if t_n ** 2 / (2 * K) >= G_Ic or t_s ** 2 / (2 * K) >= G_IIc:
+            raise ValueError("strength^2 / (2 K) must be smaller than the toughness")
+        self.K, self.t_n, self.t_s, self.G_Ic, self.G_IIc, self.eta = (float(v) for v in (K, t_n, t_s, G_Ic, G_IIc, eta))
+        self.viscosity, self.residual = float(viscosity), float(residual)
+
+    def virgin(self, n):
+        """State: largest separation, damage, damage in the stress, traction, separation, dissipated energy per area."""
+        return np.zeros(n), np.zeros(n), np.zeros(n), np.zeros((n, 3)), np.zeros((n, 3)), np.zeros(n)
+
+    def update(self, delta, state):
+        """``delta (n, 3)``: opening and two slidings.  Returns traction, tangent ``(n, 3, 3)`` and new state."""
+        old, D0, V0, T0, last, G0 = state
+        K, n = self.K, len(delta)
+        up = np.where(delta[:, 0] > 0, 1.0, 0.0)
+        p = delta * np.c_[up, np.ones(n), np.ones(n)]                              # the part that damages
+        m = np.sqrt((p * p).sum(axis=1))
+        far = m > old
+        big = np.maximum(old, m)
+        safe = np.maximum(m, 1e-300)
+        B = np.where(m > 0, (p[:, 1] ** 2 + p[:, 2] ** 2) / safe ** 2, 0.0)            # share of sliding
+        dm = p / safe[:, None]
+        dB = np.where((m > 0)[:, None], 2 * (p * np.array([0.0, 1, 1]) - B[:, None] * p) / (safe ** 2)[:, None], 0.0)
+        a, b = (K / self.t_n) ** 2, (K / self.t_s) ** 2
+        q = (1 - B) * a + B * b
+        d0, dd0 = q ** -0.5, -0.5 * q ** -1.5 * (b - a)
+        Gc = self.G_Ic + (self.G_IIc - self.G_Ic) * B ** self.eta
+        dGc = (self.G_IIc - self.G_Ic) * self.eta * np.where(B > 0, np.maximum(B, 1e-300) ** (self.eta - 1), 0.0 if self.eta > 1 else 1.0)
+        df = 2 * Gc / (K * d0)
+        ddf = 2 * dGc / (K * d0) - df / d0 * dd0
+        soft = (big > d0) & (big < df)
+        s = np.maximum(big, 1e-300)
+        D = np.where(big >= df, 1.0, np.where(soft, df * (s - d0) / (s * (df - d0)), 0.0))
+        grow = soft & (D > D0)
+        D = np.maximum(D, D0)
+        w = 1.0 / (s * (df - d0))
+        D_s = np.where(grow & far, df * d0 * w / s, 0.0)                            # derivatives of D
+        D_B = np.where(grow, df * s * w * w * ((s - df) * dd0) - (s - d0) * d0 * s * w * w * ddf, 0.0)
+        full = D > 1 - self.residual
+        D_s, D_B = np.where(full, 0.0, D_s), np.where(full, 0.0, D_B)
+        D = np.minimum(D, 1 - self.residual)
+        r = 1.0 / (1.0 + self.viscosity)
+        V = r * D + (1 - r) * V0
+        T = (1 - V)[:, None] * K * p
+        T[:, 0] += K * np.minimum(delta[:, 0], 0.0)                                 # contact
+        C = np.zeros((n, 3, 3))
+        C[:, 1, 1] = C[:, 2, 2] = (1 - V) * K
+        C[:, 0, 0] = np.where(up > 0, (1 - V) * K, K)
+        C -= K * r * p[:, :, None] * (D_s[:, None] * dm + D_B[:, None] * dB)[:, None, :]
+        G = G0 + 0.5 * ((T0 + T) * (delta - last)).sum(axis=1) - 0.5 * (T * delta).sum(axis=1) + 0.5 * (T0 * last).sum(axis=1)
+        return T, C, (big, D, V, T, delta.copy(), G)
+
+
+class DelaminationFE3D:
+    """Elastic solid with a cohesive interface.
+
+    ``nodes, elements, minus, plus`` from :func:`split_interface`; ``E, nu`` or ``C`` (and ``phase``) as in ``PhaseFieldFE3D``.
+    ``cracked``: mask of the faces that are open from the start.  After each step: ``U``, ``reaction`` (nodal forces, three per node),
+    ``damage (F, corners)``, ``traction`` and ``separation`` (opening, two slidings), ``iterations``."""
+
+    def __init__(self, nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, cracked=None, direct_limit=60000):
+        self.solid, self.law = PhaseFieldFE3D(nodes, elements, E, nu, C, k=0.0, phase=phase), law
+        self.nodes, self.minus, self.plus = self.solid.nodes, np.asarray(minus, int), np.asarray(plus, int)
+        self.n = 3 * len(self.nodes)
+        (nf, m), x = self.minus.shape, 0.5 * (self.nodes[self.minus] + self.nodes[self.plus])
+        if m not in (3, 4) or self.minus.shape != self.plus.shape:
+            raise ValueError("minus and plus must be paired faces with 3 or 4 nodes")
+        a, b = np.roll(x, -1, axis=1) - x, np.roll(x, 1, axis=1) - x                    # the two edges at every corner
+        normal = np.cross(a, b)
+        size = np.linalg.norm(normal, axis=2)
+        if (size <= 0).any():
+            raise ValueError("an interface face has no area")
+        self.weight = (size / (4.0 if m == 4 else 6.0)).ravel()
+        nn = (normal / size[..., None]).reshape(-1, 3)
+        t = a.reshape(-1, 3)
+        t = t / np.linalg.norm(t, axis=1)[:, None]
+        self.frame = np.stack([nn, t, np.cross(nn, t)], axis=1)                         # rows: normal, two directions in the face
+        M = nf * m
+        rows = np.repeat(np.arange(3 * M), 6)
+        cols = np.hstack([np.repeat(3 * i.ravel(), 3)[:, None] + np.arange(3) for i in (self.minus, self.plus)]).ravel()
+        R = self.frame.reshape(-1, 3)
+        self.J = sp.csr_matrix((np.hstack([-R, R]).ravel(), (rows, cols)), shape=(3 * M, self.n))
+        self.JT = self.J.T.tocsr()
+        self.K = self.solid.assemble_u(np.zeros(self.n))[1].tocsr()
+        self.state = law.virgin(M)
+        if cracked is not None:
+            c = np.repeat(np.asarray(cracked, bool), m)
+            far = 4 * max(law.G_Ic / law.t_n, law.G_IIc / law.t_s)
+            self.state = (np.where(c, far, 0.0), np.where(c, 1 - law.residual, 0.0), np.where(c, 1 - law.residual, 0.0)) + self.state[3:]
+        self.initial = self.state[5].copy()
+        self.U, self.reaction, self.iterations = np.zeros(self.n), np.zeros(self.n), 0
+        self.direct_limit, self._lu, self._free, self.newton, self.factorizations = direct_limit, None, None, 0, 0
+
+    @property
+    def damage(self):
+        return self.state[1].reshape(self.minus.shape)
+
+    @property
+    def traction(self):
+        return self.state[3].reshape(self.minus.shape + (3,))
+
+    @property
+    def separation(self):
+        return self.state[4].reshape(self.minus.shape + (3,))
+
+    def dissipated(self):
+        """Energy lost in the interface so far."""
+        return float(self.state[5] @ self.weight)
+
+    def cracked_area(self, limit=0.99):
+        return float(self.weight[self.state[1] >= limit].sum())
+
+    def _interface(self, C):
+        M = len(C)
+        r = np.arange(3 * M).reshape(M, 3)
+        S = 0.5 * (C + C.transpose(0, 2, 1)) * self.weight[:, None, None]
+        D = sp.csr_matrix((S.ravel(), (np.repeat(r, 3, axis=1).ravel(), np.tile(r, (1, 3)).ravel())), shape=(3 * M, 3 * M))
+        return self.JT @ D @ self.J
+
+    def _solve(self, C, b, free, tol):
+        """Newton correction.  The matrix is symmetrized; conjugate gradients, or MINRES if softening makes it indefinite."""
+        A = (self.K + self._interface(C)).tocsr()[free][:, free]
+        n = A.shape[0]
+        for attempt in range(2):
+            if n <= self.direct_limit:
+                if self._lu is None or attempt:
+                    P = A
+                    if attempt or not self._fresh:                                    # softening parts replaced by their secant
+                        V = self.state[2]
+                        safe = np.zeros_like(C)
+                        safe[:, [0, 1, 2], [0, 1, 2]] = ((1 - V) * self.law.K)[:, None]
+                        safe[:, 0, 0] = np.where(self.state[4][:, 0] < 0, self.law.K, safe[:, 0, 0])
+                        P = (self.K + self._interface(safe)).tocsr()[free][:, free]
+                    self._lu, self.factorizations = _sparse_direct.factor(P), self.factorizations + 1
+                M, limit = self._lu.solve, 80 if attempt == 0 else 2000
+            else:
+                d = 1.0 / np.maximum(A.diagonal(), 1e-12 * A.diagonal().max())
+                M, limit = (lambda r: d * r), 20000
+            try:
+                x, it = preconditioned_cg(A, b, M=M, tol=tol, maxiter=limit)
+                self.iterations += it
+                return x
+            except (np.linalg.LinAlgError, RuntimeError):                               # indefinite, or preconditioner out of date
+                count = [0]
+                x, info = minres(A, b, M=LinearOperator((n, n), matvec=M), rtol=0.1 * tol, maxiter=limit,
+                                 callback=lambda _x: count.__setitem__(0, count[0] + 1))
+                self.iterations += count[0]
+                if info == 0 and np.linalg.norm(A @ x - b) <= 100 * tol * np.linalg.norm(b):
+                    return x
+                if n > self.direct_limit:
+                    break
+        return x if np.isfinite(x).all() else None
+
+    def _newton(self, U, free, tol, max_iter):
+        def residual(U):
+            T, C, new = self.law.update((self.J @ U).reshape(-1, 3), self.state)
+            fi = self.JT @ (T * self.weight[:, None]).ravel()
+            f = self.K @ U + fi
+            return f, C, new, np.abs(self.K).dot(np.abs(U)).max() * 1e-14
+        f, C, new, floor = residual(U)
+        size = np.linalg.norm(f[free])
+        for it in range(max_iter):
+            ref = max(np.linalg.norm(f[~free]), np.linalg.norm(self.JT @ (new[3] * self.weight[:, None]).ravel()))
+            if size <= max(tol * ref, floor):
+                self.newton += it
+                return U, f, new
+            dx = self._solve(C, -f[free], free, 1e-6)
+            if dx is None:
+                return None
+            best = None
+            for cut in (1.0, 0.5, 0.25, 0.125):                                       # shorten the step if the forces get worse
+                V = U.copy()
+                V[free] += cut * dx
+                trial = residual(V)
+                s = np.linalg.norm(trial[0][free])
+                if best is None or s < best[0]:
+                    best = (s, V, trial)
+                if s < (1 - 0.3 * cut) * size:
+                    break
+            size, U, (f, C, new, floor) = best
+        return None
+
+    def step(self, pdofs, pvals, tol=1e-6, max_iter=25, cutbacks=6):
+        """Move the unknowns ``pdofs`` to the total values ``pvals``.  Without convergence the step is halved, ``cutbacks`` times at
+        most.  Returns ``U``."""
+        pdofs = np.asarray(pdofs, int)
+        free = np.ones(self.n, bool)
+        free[pdofs] = False
+        if self._free is None or not np.array_equal(free, self._free):
+            self._free, self._lu = free, None
+        self.iterations, self.newton = 0, 0
+        start, goal = self.U[pdofs].copy(), np.broadcast_to(np.asarray(pvals, float), pdofs.shape)
+        done, part, cuts, dU = 0.0, 1.0, 0, None
+        while done < 1 - 1e-12:
+            a = min(1.0, done + part)
+            self._fresh = not (self.state[1] > 0).any()
+            U = self.U.copy() if dU is None else self.U + dU * (a - done)
+            U[pdofs] = start + a * (goal - start)
+            out = self._newton(U, free, tol, max_iter)
+            if out is None and dU is not None:                                        # the guess may be bad: start from the last state
+                U = self.U.copy()
+                U[pdofs] = start + a * (goal - start)
+                out = self._newton(U, free, tol, max_iter)
+            if out is None:
+                part, cuts = 0.5 * part, cuts + 1
+                if cuts > cutbacks:
+                    raise RuntimeError("no equilibrium found; use smaller steps, a finer mesh at the crack front or some viscosity")
+                continue
+            dU = (out[0] - self.U) / (a - done)
+            self.U, self.reaction, self.state = out
+            done = a
+        return self.U

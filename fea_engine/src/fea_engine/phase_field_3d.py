@@ -42,11 +42,12 @@ def _rule(npe):
 
 class PhaseFieldFE3D:
     """``nodes (N, 3)``, ``elements (E, 8 | 4)``; ``E, nu`` or ``C`` (6x6 stiffness, any elastic symmetry); ``k``: share of the
-    stiffness that is never lost.
+    stiffness that is never lost.  Plies of different direction: ``C (m, 6, 6)`` and ``phase (E,)``, the number of the stiffness of each
+    element.
 
     ``solve_u`` finds the displacements for a given damage field.  ``U`` has three entries per node: ``U[3 * node + direction]``."""
 
-    def __init__(self, nodes, elements, E=None, nu=None, C=None, k=1e-6):
+    def __init__(self, nodes, elements, E=None, nu=None, C=None, k=1e-6, phase=None):
         self.nodes, self.elems = np.asarray(nodes, float), np.asarray(elements, int)
         if self.nodes.ndim != 2 or self.nodes.shape[1] != 3 or self.elems.ndim != 2 or self.elems.shape[1] not in (4, 8):
             raise ValueError("needs nodes (N, 3) and elements with 8 (brick) or 4 (tetrahedron) nodes")
@@ -56,9 +57,13 @@ class PhaseFieldFE3D:
             l, m = E * nu / ((1 + nu) * (1 - 2 * nu)), E / (2 * (1 + nu))
             C = np.diag([2 * m] * 3 + [m] * 3)
             C[:3, :3] += l
-        self.C = np.array(C, float)
-        if self.C.shape != (6, 6) or not np.allclose(self.C, self.C.T) or np.linalg.eigvalsh(self.C)[0] <= 0:
+        self.C, self.phase = np.array(C, float), None if phase is None else np.asarray(phase, int)
+        many = self.C.reshape(-1, 6, 6) if self.C.shape[-2:] == (6, 6) else np.zeros((1, 1, 1))
+        if many.shape[1] != 6 or not np.allclose(many, many.transpose(0, 2, 1)) or np.linalg.eigvalsh(many).min() <= 0:
             raise ValueError("C must be a symmetric positive definite 6x6 matrix")
+        if (self.C.ndim == 3) != (phase is not None) or (phase is not None and (self.phase.shape != (len(self.elems),)
+                                                                                 or not 0 <= self.phase.min() <= self.phase.max() < len(many))):
+            raise ValueError("several stiffnesses (m, 6, 6) need the number of one of them for every element: phase (E,)")
         if not 0 <= k < 1:
             raise ValueError("k must be between 0 and 1")
         self.k, self.nn, (self.ne, self.npe) = float(k), len(self.nodes), self.elems.shape
@@ -85,6 +90,10 @@ class PhaseFieldFE3D:
 
     def _chunks(self):
         return [slice(a, min(a + _CHUNK, self.ne)) for a in range(0, self.ne, _CHUNK)]
+
+    def _Cc(self, c):
+        """Stiffness of the elements ``c``, ready to multiply arrays ``(e, q, 6, ...)``."""
+        return self.C if self.phase is None else self.C[self.phase[c]][:, None]
 
     def _B(self, c):
         """Strain operator of the elements ``c``: ``(e, q, 6, 3 n)``."""
@@ -114,7 +123,7 @@ class PhaseFieldFE3D:
             e = len(B)
             w = self._degradation(d, c) * self.detw[c]
             B = B.reshape(e, -1, 3 * n)                                           # Gauss points and components in one axis
-            S = (self.C @ B.reshape(e, self.ng, 6, 3 * n) * w[:, :, None, None]).reshape(e, -1, 3 * n)
+            S = (self._Cc(c) @ B.reshape(e, self.ng, 6, 3 * n) * w[:, :, None, None]).reshape(e, -1, 3 * n)
             sig = np.einsum("eia,ea->ei", S, self._ue(U, c))                       # stress times volume
             fe = np.einsum("eia,ei->ea", B, sig).reshape(-1, 3)
             nodes = self.elems[c].ravel()
@@ -134,7 +143,7 @@ class PhaseFieldFE3D:
         total = 0.0
         for c in self._chunks():
             e = np.einsum("eqia,ea->eqi", self._B(c), self._ue(U, c), optimize=True)
-            total += 0.5 * float(np.einsum("eq,eqi,eqi->", self._degradation(d, c) * self.detw[c], e @ self.C, e, optimize=True))
+            total += 0.5 * float(np.einsum("eq,eqi,eqi->", self._degradation(d, c) * self.detw[c], (self._Cc(c) @ e[..., None])[..., 0], e, optimize=True))
         return total
 
     def _linear(self, K, b, free, x0=None, tol=1e-8, maxiter=None):
