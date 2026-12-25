@@ -205,7 +205,14 @@ def mesh_from_meshio(raw, dim):
 def _copy_sets(raw, mesh, dim, remap):
     """Named point and cell sets of a `meshio.Mesh`; sets of lower-dimensional cells (edges, faces) become node sets."""
     points = {name: [np.asarray(ids, dtype=int)] for name, ids in raw.point_sets.items()}
-    for name, per_block in raw.cell_sets.items():
+    groups = {k: v for k, v in raw.cell_sets.items() if not k.startswith("gmsh:")}
+    if "gmsh:physical" in raw.cell_data:                                         # binary Gmsh files: group numbers per cell
+        label = {(int(v[1]), int(v[0])): k for k, v in raw.field_data.items() if len(np.atleast_1d(v)) == 2}
+        tags = raw.cell_data["gmsh:physical"]
+        for d, g in {(_MESHIO_CELL_INFO[c.type][1], int(i)) for c, t in zip(raw.cells, tags) if c.type in _MESHIO_CELL_INFO for i in np.unique(t) if i}:
+            name = label.get((d, g), f"{('point', 'line', 'surface', 'volume')[d]}_{g}")
+            groups[name] = [np.flatnonzero(t == g) if _MESHIO_CELL_INFO.get(c.type, (0, -1))[1] == d else [] for c, t in zip(raw.cells, tags)]
+    for name, per_block in groups.items():
         here, first = {}, {}
         for cells, ids in zip(raw.cells, per_block):
             info = _MESHIO_CELL_INFO.get(cells.type)

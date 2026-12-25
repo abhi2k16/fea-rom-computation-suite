@@ -85,7 +85,7 @@ class _Raw:
             if here:
                 mesh.add_element_set(name, here[one] if one else here)
             on = {n for e in numbers if e in lower for n in lower[e]}
-            if on:                                                              # a group of edges or faces
+            if on and not here:                                                       # a group of edges or faces
                 points.setdefault(name, set()).update(on)
             elif not here:
                 empty.append(name)
