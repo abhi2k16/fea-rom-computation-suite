@@ -1727,7 +1727,7 @@ print(ply.stress[1].round(1), ply.damage.max().round(2))                  # 36.9
 | Strength across the fibres (MPa) | 61 to 77 | **37 to 43** (fitted) | 33 to 34 | 36 +- 5 |
 | Strength in shear (MPa) | 48 (see below) | 49 (see below) | 29 | 52 +- 5 |
 
-The bond sets the strength across the fibres. **The shear values hold for regular packing only:** with random fibres they range from 30 to 50 MPa, depending on how much of the epoxy must reach its strength, so shear strength is not predicted. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [validation](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
+The bond sets the strength across the fibres. **The shear values of this table hold for regular packing only;** with random fibres use an epoxy that cracks, see below. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [validation](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
 
 **Random fibres and cooling.** Replace the mesh by a periodic cell with randomly placed fibres, and add thermal strains (one per phase; they are kept in later steps):
 
@@ -1740,7 +1740,28 @@ for a in np.linspace(0, 1, 13)[1:]:                                       # cool
 
 Across the fibres this gives 36 to 39 MPa without and 40 to 42 MPa with cooling (three arrangements).
 
-Limits: no cracks inside the epoxy (the ply counts as broken when the epoxy reaches its strength), 2-D cross-section.
+**Epoxy that softens and cracks.** `CrackingMaterial` adds a strength and a toughness to any material of this chapter. The strength of the ply is then the largest load; no extra failure rule is needed:
+
+```python
+from fea_engine import CrackingMaterial
+
+tough = CrackingMaterial(epoxy, strength=74.5, toughness=92.0)            # MPa in tension, J/m2; both from tests of the pure resin
+mesh, phase = fibre_cell_mesh(0.61, "hexagonal", h=1.05, radius=3.5)
+ply = BondedCell(mesh, [tough, fibre], phase, bond)
+for g in np.linspace(0, 0.026, 27)[1:]:                                   # shear along the fibres at 2e-4 per s
+    ply.step(g / 2e-4 - ply.time, strain=4 * [np.nan] + [g, np.nan], tol=1e-7)
+print(ply.stress[4].round(1))                                             # SNIP  (MPa)
+```
+
+![Epoxy that softens and cracks](fea_engine/examples/epoxy_validation/ply_cracking.png)
+
+- **Shear strength of the T700/LY556 ply: 50 to 55 MPa** for three random arrangements with and without cooling, measured 52 +- 5. Nothing was fitted to it. It follows the strength of the epoxy, about 0.71 times its tensile strength. Toughness hardly matters, because the gaps between fibres are far smaller than the length
+  over which epoxy cracks.
+- **Element size** is taken into account: the energy per crack area does not depend on the mesh. Elements must be smaller than `2 E toughness / strength**2`.
+- **`max_strain`:** cells refuse local strains above 0.5. Set `ply.max_strain = 2.0` to follow the load past its maximum, but do not trust details there.
+- **`p`** at the Gauss points holds the strain used for tearing.
+
+Limits: 2-D cross-section, small strain, one damage variable for all directions. Details: [validation](fea_engine/examples/epoxy_validation/README.md#epoxy-that-softens-and-cracks).
 
 <a id="s-17b"></a>
 
