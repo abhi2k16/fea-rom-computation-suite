@@ -12,10 +12,13 @@ Panel 2: indicator on the optimized mesh.
 Panel 3: von Mises on the optimized mesh.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fea_engine import Material, D_plane_stress, Tri3PlaneStress, FESystem
 from fea_engine.adaptivity import element_stresses

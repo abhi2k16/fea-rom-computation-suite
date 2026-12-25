@@ -1937,6 +1937,43 @@ alternative estimator; `marking="threshold"`/`"equidistribution"` the
 alternative marking strategies; pass `tol=` instead of relying on
 `max_refinements` to stop once the estimated error meets a target.
 
+**Mesh optimization** (`mesh_optimization.py`) — the same Rivara splits,
+driven by a callback instead of a built-in estimator, so you can improve
+a mesh from **element quality** (no solve) or from a **ZZ1 relative
+energy error** after each plane-stress solve:
+
+```python
+from fea_engine import D_plane_stress, Material, optimize_mesh
+from fea_engine.mesh import rectangle_mesh
+from fea_engine.mesh_optimization import (
+    split_quads_to_tri3, make_quality_criterion, make_zz1_criterion,
+)
+
+mat = Material(E=2.1e11, nu=0.3)
+mesh = split_quads_to_tri3(rectangle_mesh(2.0, 1.0, 8, 4))
+mesh, hist = optimize_mesh(
+    mesh, make_quality_criterion(quality=0.8, ratio=0.85), max_iter=8
+)
+
+def setup(fs, mesh):
+    fs.fix_dofs(mesh.nodes_on_line(0, 0.0), [0, 1])
+    fs.add_nodal_force(mesh.nodes_on_line(0, 2.0), 1, -1.0e4)
+
+mesh, hist = optimize_mesh(
+    mesh, make_zz1_criterion(setup, D_plane_stress(mat), threshold=0.03),
+    max_iter=5, fraction=0.3,
+)
+```
+
+`zz1_error` is `|W - W*| / W` with `W` from the raw CST stress and `W*`
+from the nodally recovered field (Zienkiewicz & Zhu 1987 recovery, already
+in `adaptivity.py`). New nodes are edge midpoints of the current
+triangulation — there is no CAD remesh. Nested gallery:
+`fea_engine/examples/gallery/mesh_optimization/` (`mesh_optim0` quality,
+`mesh_optim1` L-bracket, `mesh_optim2` cantilever, `mesh_optim3` plate
+with a hole). Build the local HTML index with `python build_html.py` in
+that folder (package docs, not the book site).
+
 <a id="s-19"></a>
 
 ## 🔥 Differentiability and GPU backends
@@ -2973,6 +3010,7 @@ package's own `README.md`, and `API_REFERENCE.md` lists every public name with i
 | `damping.py` | `RayleighDamping` and calibration helpers |
 | `iterative_solvers.py` | `preconditioned_cg`, `jacobi_preconditioner`, `ssor_preconditioner`, `incomplete_cholesky0`, `multigrid_solve` |
 | `adaptivity.py` | `adaptive_refine_solve` and its estimator/marking strategies |
+| `mesh_optimization.py` | `optimize_mesh` with quality and ZZ1 criteria (Tri3, Rivara) |
 | `torch_sparse_solver.py`, `autograd_tangent.py` | The `backend="torch"`/`method="autograd"` dispatch points |
 | `differentiable.py` | The full-order differentiable-correction layer (see "Advanced capabilities") |
 | `mesh_transform.py`, `vectorized_assembly.py`, `backend_dispatch.py`, `batched_solve.py`, `topopt.py`, `mixed_assembly.py` | The architecture-upgrade modules (see "Advanced capabilities") |

@@ -437,6 +437,19 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 
 Click an image to open the script that produced it. `fea_08` also writes two animated GIFs; `fea_07` and `fea_08` need the optional `pyvista` package. Gallery figures are in `examples/gallery/` of each package.
 
+Nested gallery **mesh optimization** (`examples/gallery/mesh_optimization/`): `optimize_mesh` on Tri3, quality or ZZ1. Build the local HTML index with `python build_html.py` in that folder (package docs, not the book).
+
+<table>
+<tr>
+<td align="center"><a href="examples/gallery/mesh_optimization/mesh_optim0.py"><img src="examples/gallery/mesh_optimization/mesh_optim0.png" width="330"></a><br><sub><b>mesh_optim0</b>: quality on a perturbed plate</sub></td>
+<td align="center"><a href="examples/gallery/mesh_optimization/mesh_optim1.py"><img src="examples/gallery/mesh_optimization/mesh_optim1.png" width="330"></a><br><sub><b>mesh_optim1</b>: ZZ1 on an L-bracket</sub></td>
+</tr>
+<tr>
+<td align="center"><a href="examples/gallery/mesh_optimization/mesh_optim2.py"><img src="examples/gallery/mesh_optimization/mesh_optim2.png" width="330"></a><br><sub><b>mesh_optim2</b>: ZZ1 on a cantilever, tip vs beam theory</sub></td>
+<td align="center"><a href="examples/gallery/mesh_optimization/mesh_optim3.py"><img src="examples/gallery/mesh_optimization/mesh_optim3.png" width="330"></a><br><sub><b>mesh_optim3</b>: ZZ1 on a plate with a hole</sub></td>
+</tr>
+</table>
+
 <a id="batched"></a>
 
 ## ⚡ Important note: batched nonlinear element kernels and vectorised assembly
@@ -903,7 +916,7 @@ These modules are not covered in the detailed sections below. The [API reference
 
 | Task | Modules |
 |---|---|
-| Meshes and refinement | `mesh_files.py` (Abaqus, Gmsh and Ansys text files with named sets, no extra package), `mesh_io.py` (the same plus Nastran, VTK and others through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py` (tie non-matching 2-D meshes) |
+| Meshes and refinement | `mesh_files.py` (Abaqus, Gmsh and Ansys text files with named sets, no extra package), `mesh_io.py` (the same plus Nastran, VTK and others through `meshio`), `adaptivity.py` (error estimators and local refinement of triangles), `mesh_optimization.py` (quality / ZZ1 criteria and `optimize_mesh` on Tri3), `mesh_transform.py` (cached shape functions and Jacobians), `mortar.py` (tie non-matching 2-D meshes) |
 | Loads, supports, materials | `boundary.py` (springs, elastic foundations, linear constraints), `facet_loads.py` (edge and face tractions), `coefficients.py` (properties that vary in space), `constraint_elimination.py` (linear constraints in nonlinear analysis) |
 | Results | `fields.py` (solution vectors with named components), `recovery.py` (stress, strain, von Mises, reactions), `series.py` (load and time histories), `units.py` (unit labels), `export.py` (ParaView `.vtu`/`.pvd`) |
 | Linear solves | `linear_system.py` (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |

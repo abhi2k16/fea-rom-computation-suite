@@ -6,6 +6,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added (fea_engine, mesh_optimization)
+- **Mesh optimization module** (`mesh_optimization.py`): `optimize_mesh(mesh, criterion)` refines a Tri3 mesh until a callback `criterion(mesh) -> (converged, error_e)` is met, using the existing Rivara longest-edge bisection. Quality criterion (`element_quality`, `quality_criterion`; aspect / inradius-circumradius / min-angle) needs no solve; ZZ1 relative energy error (`zz1_error`, `make_zz1_criterion`) uses the existing nodal stress recovery. Nested gallery `examples/gallery/mesh_optimization/` (`mesh_optim0`–`mesh_optim3`) with a local HTML index (`python build_html.py`). Tests in `tests/test_mesh_optimization.py`. Not a CAD remesh; ideas only from the quality/ZZ1 loop pattern, original code.
+
 ### Added (fea_engine, visualization)
 - **Better triangles in random fibre cells.** Outline corners are evenly spaced between the sides of the cell, and the points in between are smoothed. Smallest angle over 40 cells with 6 fibres (1.05 um elements): 18.7 instead of 5.9 degrees; the fibre fraction is now exact. Regular cells are unchanged. The ply strengths change by at most 0.3 MPa. New: `Mesh.check_angles()`, `min_angles()`.
 - **Own reader for Abaqus, Gmsh and Ansys mesh files, with named sets** (`mesh_files.py`, used by `mesh_io.read_mesh`; `meshio` is no longer needed for these). `Mesh.element_sets`, `add_element_set()`, `element_phase()`. Elements that are left out are now reported. Compared with the `meshlane` package on files written by it: eight element shapes, same meshes.

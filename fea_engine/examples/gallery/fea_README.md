@@ -39,6 +39,23 @@ package's reduced-order-modeling tools instead (see that folder's own
 | 15 | `fea_15_viscoplasticity.py` | Cyclic loading of a metal at two speeds, thick cylinder redistributing its stress by creep, carbon/epoxy ply at three speeds (`ViscoplasticStructure`, `ViscoplasticCell`). Data made up for illustration. About 30 seconds | Cylinder within 0.002% of the exact steady creep stress; cyclic amplitude within 0.3% of the known formula |
 | 16 | `fea_16_pyvista_model.py` | Structural PyVista plots (needs `pip install fea_engine[viz]`): Beam2D deformed shape, plane-stress model with supports and loads, von Mises along mid-height, iso-surfaces of x on a box | Beam tip equals Euler-Bernoulli `P L^3/(3EI)`; box probe of x recovers x; iso-surface x = 1 has area 1 |
 
+## Nested gallery: mesh optimization
+
+[`mesh_optimization/`](mesh_optimization/README.md) is a separate folder of four scripts for `fea_engine.mesh_optimization.optimize_mesh` (package module, not the book HTML):
+
+| Script | What it shows | Cross-check used |
+|---|---|---|
+| `mesh_optim0.py` | Aspect-quality refinement of a deliberately perturbed rectangle | Mean quality and the fraction of elements above the target both rise; area is preserved |
+| `mesh_optim1.py` | ZZ1 relative energy error on an L-bracket in bending | Global ZZ1 % falls while elements concentrate at the re-entrant corner |
+| `mesh_optim2.py` | ZZ1 on a Tri3 cantilever | Tip deflection moves toward Euler-Bernoulli `PL³/(3EI)` |
+| `mesh_optim3.py` | ZZ1 on a plate with a hole in tension | Elements concentrate at the hole; von Mises peaks on the hole boundary |
+
+```
+cd fea_engine/examples/gallery/mesh_optimization
+python mesh_optim0.py
+python build_html.py
+```
+
 ## Related: solver-backend benchmark
 
 `../fea_scipy_vs_torch_gpu_benchmark.py` (one level up, not part of

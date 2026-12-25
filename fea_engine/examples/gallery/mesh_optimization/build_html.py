@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import html as htmlmod
 import shutil
-import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

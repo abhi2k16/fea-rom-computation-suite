@@ -13,10 +13,13 @@ Panel 2: quality after Rivara bisection.
 Panel 3: quality histograms before and after.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fea_engine.mesh import rectangle_mesh
 from fea_engine.mesh_optimization import (

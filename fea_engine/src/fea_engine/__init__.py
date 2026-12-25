@@ -53,6 +53,11 @@ adaptivity       : a posteriori error estimation,
                     local refinement, mesh-hierarchy tracking, and the
                     solution-driven adaptive refinement loop. Scoped to
                     Tri3PlaneStress -- see the module's own docstring.
+mesh_optimization: quality and ZZ1 (relative energy) criteria plus
+                    optimize_mesh(), a criterion-driven Rivara loop on
+                    Tri3 meshes (quality-only or after a plane-stress
+                    solve). Nested gallery:
+                    examples/gallery/mesh_optimization/.
 visualization    : optional 3-D visualization with PyVista
                     (visualization.pyvista_plot, `pip install fea_engine[viz]`):
                     Mesh -> pyvista grid, field contours, deformed shapes,
@@ -72,7 +77,8 @@ docstring for the specific extension point.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from . import (material, damping, mesh, grading, build_mesh, geometry, elements, loads, solver,
-               postprocess, nonlinear_solver, iterative_solvers, adaptivity, fracture)
+               postprocess, nonlinear_solver, iterative_solvers, adaptivity, mesh_optimization,
+               fracture)
 
 # Flat re-exports: every script in this project imports its handful of
 # needed names directly off `fea_engine` (`from fea_engine import
@@ -140,6 +146,11 @@ from .adaptivity import (
     fixed_fraction_marking, threshold_marking, equidistribution_marking,
     RefinementRecord, refine_triangle_mesh_longest_edge, adaptive_refine_solve,
 )
+from .mesh_optimization import (
+    split_quads_to_tri3, element_areas, signed_element_areas, element_quality,
+    quality_criterion, make_quality_criterion, zz1_error, make_zz1_criterion,
+    perturb_interior_nodes, optimize_mesh,
+)
 
 from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, FractureResult,
                        crack_face_edges, crack_face_pressure_load, to_quadratic_mesh, crack_direction,
@@ -180,7 +191,8 @@ from .mortar import dual_mortar_operator, MortarTie2D
 
 __all__ = [
     "material", "damping", "mesh", "grading", "build_mesh", "geometry", "elements",
-    "loads", "solver", "postprocess", "nonlinear_solver", "iterative_solvers", "adaptivity", "fracture",
+    "loads", "solver", "postprocess", "nonlinear_solver", "iterative_solvers", "adaptivity",
+    "mesh_optimization", "fracture",
     "fracture_parameters", "fracture_rings", "ring_spread", "slit_rectangle_mesh", "FractureResult",
     "crack_face_edges", "crack_face_pressure_load", "to_quadratic_mesh", "crack_direction", "KinkResult", "crack_tip_geometry", "TipGeometry", "thermal_initial_strain",
     "insert_interfaces", "interior_edges", "InsertionResult", "AdaptiveInterfaceInserter", "solve_transient_explicit_subcycled",
@@ -238,6 +250,9 @@ __all__ = [
     "element_stresses", "zz_recovery_estimator", "jump_residual_estimator",
     "fixed_fraction_marking", "threshold_marking", "equidistribution_marking",
     "RefinementRecord", "refine_triangle_mesh_longest_edge", "adaptive_refine_solve",
+    "split_quads_to_tri3", "element_areas", "signed_element_areas", "element_quality",
+    "quality_criterion", "make_quality_criterion", "zz1_error", "make_zz1_criterion",
+    "perturb_interior_nodes", "optimize_mesh",
 ]
 
 __version__ = "1.0.1"
