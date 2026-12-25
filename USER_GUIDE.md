@@ -1750,7 +1750,7 @@ mesh, phase = fibre_cell_mesh(0.61, "hexagonal", h=1.05, radius=3.5)
 ply = BondedCell(mesh, [tough, fibre], phase, bond)
 for g in np.linspace(0, 0.026, 27)[1:]:                                   # shear along the fibres at 2e-4 per s
     ply.step(g / 2e-4 - ply.time, strain=4 * [np.nan] + [g, np.nan], tol=1e-7)
-print(ply.stress[4].round(1))                                             # SNIP  (MPa)
+print(ply.stress[4].round(1))                                             # 51.3  (MPa)
 ```
 
 ![Epoxy that softens and cracks](fea_engine/examples/epoxy_validation/ply_cracking.png)
