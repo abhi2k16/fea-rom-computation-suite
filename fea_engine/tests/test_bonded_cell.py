@@ -108,7 +108,8 @@ def test_random_cells_are_periodic_and_keep_the_gap(n, fraction):
         assert (np.linalg.norm(d, axis=2) + 99 * np.eye(n)).min() > 7.42 - 1e-6
         mesh, phase = fibre_cell_mesh(fraction, "random", h=1.4, radius=3.5, n_fibres=n, seed=seed)
         cell = BondedCell(mesh, [EPOXY, GLASS], phase, Bond(50, 100, 5, 1e5))               # fails if opposite sides do not match
-        assert UnitCell(mesh, [EPOXY, GLASS], phase).fractions[1] == pytest.approx(fraction, abs=2e-3)
+        assert UnitCell(mesh, [EPOXY, GLASS], phase).fractions[1] == pytest.approx(fraction, abs=1e-9)
+        assert mesh.check_angles(verbose=False) > 11                                     # smoothed; 6 before
         assert cell.bond_weight.sum() == pytest.approx(n * 7 * np.pi, rel=0.01)              # whole fibre outlines are bonded
 
 
