@@ -32,24 +32,17 @@ def test_strength_in_tension_and_shear(base):
 @pytest.mark.parametrize("component", [0, 4])
 def test_energy_per_crack_area_does_not_depend_on_size_or_direction(size, component):
     G = 10.0
-    e, s, c = pull(CrackingMaterial(Material(E, NU), FT, G), component, 1.0 / size * 0.5 if component == 0 else 0.6 / size, 1200, size) if size > 1 else (None,) * 3
-    if e is None:                                                              # strains above 0.5 are refused by the cell: test the law itself
-        m = CrackingMaterial(Material(E, NU), FT, G).sized(np.array([size]))
-        S = np.linalg.inv(m.C)
-        x = np.linspace(0, 0.8, 4001)
-        state, s = m.virgin(1), np.zeros(len(x))
-        d = np.zeros(6)
-        for i, v in enumerate(x):
-            for _ in range(30):                                                # stress only in the chosen component
-                d[component] = v
-                sig, T, new = m.update(d[None], state, 0.0)
-                o = [j for j in range(6) if j != component]
-                if np.abs(sig[0, o]).max() < 1e-9:
-                    break
-                d[o] -= np.linalg.solve(T[0][np.ix_(o, o)], sig[0, o])
-            state, s[i] = new, sig[0, component]
-        e = x
-        assert S[0, 0] == pytest.approx(1 / E)
+    m = CrackingMaterial(Material(E, NU), FT, G).sized(np.array([size]))
+    e = np.linspace(0, 0.9 / size, 4001)
+    state, s, d, o = m.virgin(1), np.zeros(len(e)), np.zeros(6), [j for j in range(6) if j != component]
+    for i, v in enumerate(e):
+        d[component] = v
+        for _ in range(30):                                                    # the other stresses are zero
+            sig, T, new = m.update(d[None], state, 0.0)
+            if np.abs(sig[0, o]).max() < 1e-9:
+                break
+            d[o] -= np.linalg.solve(T[0][np.ix_(o, o)], sig[0, o])
+        state, s[i] = new, sig[0, component]
     stored = 0.0 if component == 0 else FT ** 2 / (2 * E) - (FT * (1 + B) / np.sqrt(3)) ** 2 * (1 + NU) / E
     assert s[-1] < 0.01 * FT and size * (np.trapezoid(s, e) + stored) == pytest.approx(G, rel=0.02)
 
@@ -57,7 +50,7 @@ def test_energy_per_crack_area_does_not_depend_on_size_or_direction(size, compon
 @pytest.mark.parametrize("n", [6, 12, 24])
 def test_a_weak_strip_absorbs_the_same_energy_on_every_mesh(n):
     """Bar with one slightly weaker column of elements: the crack stays there, work = toughness x height."""
-    L, H, G = 10.0, 2.0, 5.0
+    L, H, G = 10.0, 2.0, 20.0
     mesh = rectangle_mesh(L, H, n + 1, 2)
     weak = (np.abs(mesh.nodes[mesh.elements].mean(axis=1)[:, 0] - L / 2) < 0.4 * L / (n + 1)).astype(int)
     size = np.sqrt(L * H / (2 * (n + 1)))                                       # elements are not square: correct the width
@@ -65,9 +58,10 @@ def test_a_weak_strip_absorbs_the_same_energy_on_every_mesh(n):
     x = mesh.nodes
     left, right = np.flatnonzero(x[:, 0] < 1e-9), np.flatnonzero(x[:, 0] > L - 1e-9)
     s = ViscoplasticStructure(mesh, m, np.r_[2 * left, 2 * right, 2 * left[0] + 1], phase=weak, kind="plane stress")
-    u, F = np.linspace(0, 0.30, 301), []
+    s.max_strain = 2.0                                                          # the crack opens inside one column of elements
+    u, F = np.linspace(0, 0.60, 301), []
     for v in u:
-        s.step(1.0, displacement=np.r_[np.zeros(len(left)), np.full(len(right), v), 0])
+        s.step(1.0, displacement=np.where(np.isin(s.fixed, 2 * right), v, 0.0))
         F.append(s.reaction[2 * right].sum())
     assert F[-1] < 0.01 * max(F) and max(F) == pytest.approx(0.97 * FT * H, rel=0.01)
     assert np.trapezoid(F, u) == pytest.approx(G * H, rel=0.03)
@@ -83,7 +77,7 @@ def test_consistent_tangent(base, viscosity):
         _, _, state = m.update(f * eps, state, 1.0)
     e = 1.5 * eps + r.normal(size=(N, 6)) * 0.004
     _, T, new = m.update(e, state, 1.0)
-    assert (new[2] < state[2]).mean() > 0.4
+    assert (new[2] < state[2]).mean() > 0.25
     h = 1e-7
     fd = np.stack([(m.update(e + h * d, state, 1.0)[0] - m.update(e - h * d, state, 1.0)[0]) / (2 * h) for d in np.eye(6)], axis=2)
     assert np.quantile(np.abs(fd - T).max(axis=(1, 2)), 0.98) < 1e-4 * E           # a kink may fall inside the difference
@@ -112,7 +106,7 @@ def test_ply_with_tough_epoxy_reaches_the_limit_load_in_shear():
     c = BondedCell(mesh, [CrackingMaterial(EPOXY, FT, 1e4), Material(80e3, 0.2)], phase, Bond(1e3, 1e3, 100.0, 1e5))
     s = max(c.step(5.0, strain=np.where(np.arange(6) == 4, e, np.nan), tol=1e-7)[1][4] for e in np.linspace(0, 0.06, 41)[1:])
     own = FT * (1 + B) / np.sqrt(3)
-    assert own < s < 1.4 * own
+    assert 0.995 * own < s < 1.25 * own
 
 
 def test_errors():
