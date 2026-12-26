@@ -92,20 +92,26 @@ def twist(beta, ell=0.1, h=0.05, L=1.2, split="none"):
     return build
 
 
-def slopes(x, d, limit=0.9):
-    """Angle (degrees) of the crack about the x axis in every plane x = const, from the damaged points near the middle."""
+def slopes(x, d):
+    """Angle (degrees) of the crack about the x axis in every plane x = const: straight line through the middle of the damage band."""
     out = []
     for v in np.unique(x[:, 0].round(6)):
-        q = (abs(x[:, 0] - v) < 1e-5) & (d > limit) & (abs(x[:, 2]) < 0.4) & (abs(x[:, 1]) < 0.5)
-        y, z = x[q, 1], x[q, 2]
-        out.append((v, np.degrees(np.arctan2(*np.linalg.svd(np.c_[y - y.mean(), z - z.mean()], full_matrices=False)[2][0])) if q.sum() > 8 else np.nan, int(q.sum())))
+        centre = []
+        for w in np.unique(x[abs(x[:, 2]) < 0.41, 2].round(6)):
+            q = (abs(x[:, 0] - v) < 1e-5) & (abs(x[:, 2] - w) < 1e-5) & (abs(x[:, 1]) < 0.45)
+            weight = np.maximum(d[q] - 0.5, 0.0)
+            if weight.sum() > 0:
+                centre.append((w, weight @ x[q, 1] / weight.sum()))
+        c = np.array(centre)
+        out.append((v, -np.degrees(np.arctan(np.polyfit(c[:, 0], c[:, 1], 1)[0])) if len(c) > 5 else np.nan))
     return np.array(out)
 
 
 STRAIN = np.r_[1.0, 3.0, 3.5, np.arange(3.6, 5.6, 0.04)]
 broken = lambda o: o[-1][1] < 0.9 * max(q[1] for q in o)
 JOBS = {"penny_%g" % ell: (penny(ell), np.r_[1.0, STRAIN[STRAIN >= start]], broken) for ell, start in ((0.15, 3.4), (0.1, 3.8), (0.07, 4.0))}
-JOBS["twist"] = (twist(30.0), np.r_[0.5, np.arange(0.8, 3.0, 0.1)], lambda o: False)
+for angle in (30, 20):
+    JOBS["twist_%d" % angle] = (twist(float(angle)), np.r_[0.5, np.arange(0.8, 3.0, 0.1)], lambda o: False)
 
 
 def compute(args):
