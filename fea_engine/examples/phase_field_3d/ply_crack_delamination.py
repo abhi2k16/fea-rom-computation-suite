@@ -12,7 +12,8 @@ ply_crack_delamination.py -- a crack in a ply meets an interface: it runs throug
    without crack and from the stiffness A of the laminate and A_0 of the 0 degree ply (per width):
       tunnelling at the strain  e_c = sqrt(G_c h_90 / (2 (u - u_cracked)))   (u: energy per strain^2 and width of the half model),
       delamination at the load  N_d = sqrt(2 G_i / (1 / A_0 - 1 / A)).
-   Material data are typical values, not a measured laminate.
+   Material data are typical values, not a measured laminate.  The strength of the interface must be below that of the ply in the model,
+   sqrt(3 G Gc / (8 ell)) in shear = 53 MPa here; with 60 MPa the ply softened beside the interface and no delamination started.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -81,7 +82,7 @@ def switch(q):
 
 # --------------------------------------------------------------------------------------------------- 2. [0/90]s laminate
 H90, H0, WIDTH, LENGTH, NOTCH, ELL, HZ, HX, HY = 0.5, 0.25, 1.2, 2.0, 0.3, 0.08, 0.5 / 12, 0.04, 0.05
-GC, GI, STRONG = 0.2e-3, 0.1e-3, 0.06
+GC, GI, STRENGTH = 0.2e-3, 0.1e-3, 0.035                                            # the interface must be weaker than the ply, see below
 C0 = orthotropic_solid(140.0, 9.0, 9.0, 5.0, 5.0, 3.0, 0.3, 0.3, 0.45, "x")                 # fibres along the load
 C90 = orthotropic_solid(140.0, 9.0, 9.0, 5.0, 5.0, 3.0, 0.3, 0.3, 0.45, "z")                # fibres along the width (third axis of the mesh)
 XS = np.unique(np.r_[np.arange(0, 0.32 + 1e-9, HX), 0.32 + 1.68 * np.linspace(0, 1, 9) ** 1.4].round(9))
@@ -90,7 +91,7 @@ ZS = np.r_[np.linspace(0, H90, 13), H90 + H0 * np.arange(1, 4) / 3]
 
 def laminate(ys):
     x, el, lo, up, above = solid(XS, ZS, ys, H90)
-    law = CohesiveLaw3D(3e3, STRONG, STRONG, GI, GI, eta=1.0, viscosity=1e-3)
+    law = CohesiveLaw3D(3e3, STRENGTH, STRENGTH, GI, GI, eta=1.0, viscosity=1e-3)
     return x, el, lo, up, above, law
 
 
