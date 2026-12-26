@@ -13,16 +13,15 @@ import sys
 
 import numpy as np
 import pyvista as pv
-import vtk
 
 import ch22_assets as base                                                      # paths to the examples, figure style
 from ch22_assets import BLUE, EDGE, GOLD, RED, TAB, mt, save, table
 from fea_engine import visualization as viz
+from mesh_pictures import FIBRE_C, LOWER, RESIN_C, STEEL, UPPER, Picture, arrow, measure, show
 from fea_engine.mesh import Mesh, box_mesh, extrude_mesh
 from fea_engine.phase_field_sharp_interface import _sharp_mesh
 import matplotlib.pyplot as plt
 
-UPPER, LOWER, RESIN_C, FIBRE_C, STEEL = "#a9cfdb", "#dbeaf0", "#e4eef2", "#5b7f8c", "#8d8d8d"
 NUM = {}
 TESTS = {"AS4/PEEK": (mt.AS4_PEEK, {"dcb": ("DCB", 32.9, None), "mmb": ("MMB 50%", 34.1, 42.2), "enf": ("ENF", 39.3, None)}, 0.33, {"dcb": 4.0, "mmb": 4.0, "enf": 6.0}),
          "HTS45/LY556": (mt.CARBON_EPOXY, {"dcb": ("DCB", 48.8, None), "mmb": ("MMB", 28.1, 43.7), "enf": ("ENF", 35.4, None)}, 0.5, {"dcb": 36.0, "mmb": 21.0, "enf": 14.0})}
@@ -38,49 +37,6 @@ def specimen(lam, kind):
     L = mat["length"] if kind == "dcb" else mat["half_span"]; a = tests[kind][1]
     nodes, el, layer, xs, t, _ = _sharp_mesh(kind, L, mat["arm_thickness"], a, ell, 12, (1.5, win[kind]), a)
     return nodes, el, layer, t
-
-
-class Picture:
-    """A PyVista scene that also tells where a point of the model lies in the image."""
-
-    def __init__(self, size=(1800, 900)):
-        self.size, self.pl = size, pv.Plotter(off_screen=True, window_size=list(size)); self.pl.set_background("white"); self.pl.enable_anti_aliasing("ssaa")
-
-    def view(self, direction, up=(0, 1, 0), zoom=1.0, focus=None, parallel=True):
-        self.pl.camera_position = [tuple(np.asarray(direction, float) * 400), (0, 0, 0), up]
-        if parallel:
-            self.pl.enable_parallel_projection()
-        self.pl.reset_camera()
-        if focus is not None:
-            d = np.array(self.pl.camera.position) - np.array(self.pl.camera.focal_point); self.pl.camera.focal_point = tuple(focus); self.pl.camera.position = tuple(np.asarray(focus, float) + d)
-        self.pl.camera.zoom(zoom)
-
-    def image(self, flat=False):
-        for a in self.pl.actors.values():                                        # pale colours: little shading
-            if isinstance(a, pv.Actor):
-                a.prop.ambient, a.prop.diffuse, a.prop.specular = (1.0, 0.0, 0.0) if flat else (0.5, 0.55, 0.0)
-        self.pl.render(); im = self.pl.screenshot(return_img=True); self.scale = im.shape[1] / self.size[0]; return im
-
-    def at(self, p):
-        c = vtk.vtkCoordinate(); c.SetCoordinateSystemToWorld(); c.SetValue(*[float(v) for v in p]); x, y = c.GetComputedDoubleDisplayValue(self.pl.renderer)
-        return np.array([x, self.size[1] - y]) * self.scale
-
-
-def show(ax, pic, title=None, flat=False, pad=(20, 20, 20, 20)):
-    """Draw the image and cut the white margins, leaving ``pad`` = left, right, top, bottom for the lettering."""
-    im = pic.image(flat); used = (im[:, :, :3].min(axis=2) < 250); i, j = np.flatnonzero(used.any(axis=1)), np.flatnonzero(used.any(axis=0)); ax.imshow(im, interpolation="lanczos"); ax.axis("off"); ax.set(xlim=(j[0] - pad[0], j[-1] + pad[1]), ylim=(i[-1] + pad[3], i[0] - pad[2]))
-    if title:
-        ax.set_title(title)
-    return im
-
-
-def measure(ax, pic, p, q, text, shift=(0, 0), color="k"):
-    a, b = pic.at(p), pic.at(q)
-    ax.annotate("", a, b, arrowprops=dict(arrowstyle="<->", lw=0.9, color=color, shrinkA=0, shrinkB=0)); ax.text(*(0.5 * (a + b) + np.array(shift)), text, ha="center", va="center", fontsize=11, color=color)
-
-
-def arrow(pic, tip, d, length=9.0, color=BLUE):
-    d = np.asarray(d, float); pic.pl.add_mesh(pv.Arrow(start=np.asarray(tip, float) - length * d, direction=d, scale=length, tip_length=0.35, tip_radius=0.13, shaft_radius=0.05), color=color)
 
 
 def beam(kind, lam="AS4/PEEK"):
