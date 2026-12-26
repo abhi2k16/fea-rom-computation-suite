@@ -141,7 +141,7 @@ def run(until):
         part.with_suffix(".new").write_bytes(pickle.dumps((p, x, held, moved, out, shots)))
         part.with_suffix(".new").replace(part)
         p._lu = keep
-    for e in np.r_[np.linspace(1e-3, 3e-3, 3), np.arange(3.25e-3, 1.0e-2, 2.5e-4)][len(out):]:
+    for e in np.r_[1e-3, 3e-3, 4e-3, np.arange(5e-3, 1.0e-2, 2.5e-4)][len(out):]:
         while True:                                                             # in pieces, so that long steps can be interrupted too
             if time.time() > until:
                 return None
@@ -168,4 +168,9 @@ def run(until):
 if __name__ == "__main__":
     CACHE.mkdir(exist_ok=True)
     print("references: tunnelling at strain %.3f%%, delamination at %.4f kN/mm, stiffness %.1f kN/mm" % ((100 * references()[0],) + references()[1:]))
-    r = run(time.time() + float(sys.argv[1]) if len(sys.argv) > 1 else np.inf)
+    until = time.time() + float(sys.argv[1]) if len(sys.argv) > 1 else np.inf
+    with ProcessPoolExecutor(3) as pool:
+        table = dict(zip([(r, s) for s in STRENGTHS for r in RATIOS], pool.map(switch, [(r, s) for s in STRENGTHS for r in RATIOS])))
+    for s in STRENGTHS:
+        print("interface strength %.1f GPa: " % s + ", ".join("%g %s" % (r, "through" if table[r, s] else "along") for r in RATIOS))
+    r = run(until)
