@@ -1844,6 +1844,45 @@ Both change by less than 0.1% with finer elements. Script: `examples/delaminatio
 
 Limits: small strain and small rotations, linear elastic plies, no friction on the cracked faces, the crack stays in the given plane.
 
+<a id="s-17k"></a>
+## 🧊 Phase-field cracks in 3-D
+
+`PhaseFieldFE3D` is the 3-D version of `PhaseFieldFE` for 8-node bricks and 4-node tetrahedra: cracks start, grow and turn without a given path.
+
+```python
+import numpy as np
+from fea_engine import PhaseFieldFE3D
+from fea_engine.mesh import box_mesh
+
+m = box_mesh(1.0, 0.5, 0.25, 20, 10, 5)                                    # mm; upper half of a plate with an edge crack
+x = m.nodes
+plate = PhaseFieldFE3D(x, m.elements, E=210.0, nu=0.3, Gc=2.7e-3, ell=0.1, split="he", irreversibility="bound")       # kN, mm
+area = plate.initialize_crack((x[:, 1] < 1e-9) & (x[:, 0] < 0.501))            # nodes of the crack from the start
+
+ahead = np.flatnonzero((x[:, 1] < 1e-9) & (x[:, 0] > 0.501))                  # plane of symmetry, not cracked yet
+top = np.flatnonzero(x[:, 1] > 0.499)
+held = np.unique(np.r_[3 * ahead + 1, 3 * top, 3 * top + 1, 3 * top + 2])       # unknown = 3 * node + direction
+for v in np.linspace(5e-4, 4e-3, 8):
+    info = plate.step(held, np.where(np.isin(held, 3 * top + 1), v, 0.0))
+    print(round(v, 4), info["iterations"], round(info["reaction"][3 * top + 1].sum(), 3), round(plate.crack_surface(), 3))
+# opening, iterations, force (kN), crack area (mm2)
+# 0.0025 10 0.092 0.08
+# 0.003 24 0.089 0.09
+# 0.004 7 0.01 0.145          broken
+```
+
+- **Energy split:** `split="he"` is the general choice, also for plies; `"amor"` is for isotropic material; `"none"` is 2 to 3 times faster, but material then cracks under compression too. Always use a split if parts are pressed or sheared.
+- **Plies:** `C` (6x6) instead of `E, nu`, and `A=fibre_tensor([1, 0, 0], ratio)` if a crack across the fibres costs `ratio` times as much. Several plies: one `C` and `A` each and `phase`, the number for every element.
+- **Models:** `"AT2"` (default) softens from the first load on, `"AT1"` is elastic up to a threshold.
+- **Elements:** at least two per `ell` where the crack runs; keep neighbouring elements of similar size.
+- **Whole analyses:** `phase_field_run_displacement_control(model, fixed_dofs, load_dofs, pattern, amplitudes)` works as in 2-D.
+- **Symmetric models:** a running crack may turn up or down equally well, and rounding decides. Model half of the part if you need a unique result.
+- **Cost, one core:** 16,000 elements with `split="none"` 3 minutes until broken; 65,000 elements need 0.6 GB. A step takes 4 to 13 iterations before the crack runs and about 100 while it runs.
+
+Checked: one layer of bricks agrees with the 2-D code to 1e-6 (without split) and 1e-5 (with split, isotropic and ply at 30 degrees). Cracks with truly three-dimensional shape are not validated yet.
+
+Limits: small strain, static, no cohesive model (PF-CZM), no friction in closed cracks.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly

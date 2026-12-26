@@ -933,6 +933,7 @@ These modules are not covered in the detailed sections below. The [API reference
 | Rate-dependent plasticity | `viscoplasticity.py` (`ViscoplasticMaterial`, `ViscoplasticStructure`, `ViscoplasticCell`), see the [User Guide](../USER_GUIDE.md#s-17g) and the [comparison with epoxy tests](examples/epoxy_validation/README.md) |
 | Epoxy and other glassy polymers | `glassy_polymer.py` (`GlassyPolymerMaterial`), see the [User Guide](../USER_GUIDE.md#s-17h) |
 | Material that softens and cracks | `cracking.py` (`CrackingMaterial`), see the [User Guide](../USER_GUIDE.md#s-17i) |
+| Phase-field cracks in 3-D | `phase_field_3d.py` (`PhaseFieldFE3D`), see the [User Guide](../USER_GUIDE.md#s-17k) |
 | Delamination in 3-D | `cohesive_3d.py` (`split_interface`, `CohesiveLaw3D`, `DelaminationFE3D`), see the [User Guide](../USER_GUIDE.md#s-17j) |
 | Fibres that come loose | `bonded_cell.py` (`Bond`, `BondedCell`), see the [User Guide](../USER_GUIDE.md#s-17i) |
 | Mixed fields | `mixed_assembly.py` (displacement-pressure elements) |
