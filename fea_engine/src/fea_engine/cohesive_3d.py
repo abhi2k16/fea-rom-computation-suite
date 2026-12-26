@@ -370,7 +370,7 @@ class CrackedLaminateFE3D(DelaminationFE3D):
         options.setdefault("irreversibility", "bound")
         self.solid = PhaseFieldFE3D(nodes, elements, E, nu, C, phase=phase, Gc=Gc, ell=ell, **options)
         self.solid._need_crack()
-        self.work, self._linear_bulk = 0.0, self.solid.split == "none"
+        self.work, self._linear_bulk, self._trial = 0.0, self.solid.split == "none", None
 
     @property
     def d(self):
@@ -399,7 +399,8 @@ class CrackedLaminateFE3D(DelaminationFE3D):
 
     def step(self, pdofs, pvals, tol=1e-6, tol_energy=1e-6, tol_d=1e-4, max_iter=1000, newton=25, jumps=True):
         """Move the unknowns ``pdofs`` to the total values ``pvals``.  ``tol``: forces; ``tol_energy, tol_d``: changes of energy (relative) and
-        damage between two rounds.  Returns a dict: ``converged, iterations`` and the :meth:`energies`."""
+        damage between two rounds.  Returns a dict: ``converged, iterations`` and the :meth:`energies`.  A step that stops at ``max_iter`` is not
+        accepted; call ``step`` again with the same values to continue it."""
         pdofs = np.asarray(pdofs, int)
         free = np.ones(self.n, bool)
         free[pdofs] = False
@@ -409,6 +410,9 @@ class CrackedLaminateFE3D(DelaminationFE3D):
         goal, before, d = np.broadcast_to(np.asarray(pvals, float), pdofs.shape), self.U[pdofs].copy(), solid.d.copy()
         lower = np.maximum(solid._pre, solid.d_prev) if solid.irrev == "bound" else solid._pre
         guess, last, done = self.U, None, False
+        if self._trial is not None and np.array_equal(self._trial[0], goal) and len(self._trial[0]) == len(goal):
+            _, guess, d, last = self._trial
+        self._trial = None
         for it in range(1, max_iter + 1):
             self._d, self._fresh = d, False
             if self._linear_bulk:
@@ -430,7 +434,7 @@ class CrackedLaminateFE3D(DelaminationFE3D):
             new, _ = solid.solve_damage(np.maximum(solid.H, plus) if solid.irrev == "history" else plus, lower, d)
             change, d = float(np.abs(new - d).max()), new
             total = solid._stored(whole, plus, d) + solid.fracture_energy(d) + sum(self._interface_energy(state))
-            done = (it == 1 and change < 1e-13) or (last is not None and abs(total - last) <= tol_energy * max(abs(total), 1e-300) and change <= tol_d)
+            done = (it == 1 and last is None and change < 1e-13) or (last is not None and abs(total - last) <= tol_energy * max(abs(total), 1e-300) and change <= tol_d)
             if done:
                 break
             last = total
@@ -438,4 +442,6 @@ class CrackedLaminateFE3D(DelaminationFE3D):
             self.work += 0.5 * float((self.reaction[pdofs] + force[pdofs]) @ (goal - before))
             self.U, self.reaction, self.state = guess, force, state
             solid.commit_step({"U": guess, "d": d})
+        else:
+            self._trial = (goal.copy(), guess, d, last)
         return {"converged": bool(done), "iterations": it, **self.energies()}

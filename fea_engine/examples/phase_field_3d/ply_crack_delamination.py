@@ -135,21 +135,29 @@ def run(until):
         held, moved, outer = supports(x, el, above, (x[:, 2] < NOTCH + 1e-9))
         p.initialize_crack((x[:, 0] < 1e-9) & (x[:, 2] < NOTCH + 1e-9) & ~outer)
         p._lu, out, shots, p.start = None, [], [], p.energies()["cracks"]
+
+    def save():
+        keep, p._lu = p._lu, None
+        part.with_suffix(".new").write_bytes(pickle.dumps((p, x, held, moved, out, shots)))
+        part.with_suffix(".new").replace(part)
+        p._lu = keep
     for e in np.r_[np.linspace(1e-3, 3e-3, 3), np.arange(3.25e-3, 1.0e-2, 2.5e-4)][len(out):]:
-        if time.time() > until:
-            return None
-        i = p.step(held, np.where(moved, e * LENGTH, 0.0))
-        if not i["converged"]:
-            raise RuntimeError("no convergence")
+        while True:                                                             # in pieces, so that long steps can be interrupted too
+            if time.time() > until:
+                return None
+            i = p.step(held, np.where(moved, e * LENGTH, 0.0), max_iter=15)
+            p.rounds = getattr(p, "rounds", 0) + i["iterations"]
+            if i["converged"]:
+                break
+            save()
         front = x[(x[:, 0] < 1e-9) & (x[:, 1] < 1e-9) & (p.d > 0.95), 2].max()
         balance = i["elastic"] + i["cracks"] - p.start + i["delamination"]
-        out.append([float(e), p.reaction[held[moved]].sum() / WIDTH, float(front), p.cracked_area(), i["work"], balance, i["cracks"] - p.start, i["delamination"], i["iterations"]])
+        out.append([float(e), p.reaction[held[moved]].sum() / WIDTH, float(front), p.cracked_area(), i["work"], balance, i["cracks"] - p.start, i["delamination"], p.rounds])
         shots.append((p.d.copy(), p.damage.copy()))
         print("strain %.3f%%: load %.4f kN/mm, crack at y = %.2f mm, delaminated %.3f mm2, energy kept %.4f, %d rounds, %d jumps"
-              % (100 * e, out[-1][1], front, out[-1][3], balance / i["work"], i["iterations"], p.jumped), flush=True)
-        keep, p._lu = p._lu, None
-        part.write_bytes(pickle.dumps((p, x, held, moved, out, shots)))
-        p._lu = keep
+              % (100 * e, out[-1][1], front, out[-1][3], balance / i["work"], p.rounds, p.jumped), flush=True)
+        p.rounds = 0
+        save()
         if out[-1][3] > 0.6:
             break
     done.write_bytes(pickle.dumps((x, p.minus, np.array(out), shots)))
