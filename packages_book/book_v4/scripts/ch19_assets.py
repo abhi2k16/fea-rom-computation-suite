@@ -410,6 +410,57 @@ def part_law():
     num("cczAtNN", "%.0f" % (100 * s99 / df)); num("cczTNN", "%.0f" % (100 * (df - s99) / (df - d0)))
 
 
+def part_theory():
+    """Figures of the theory sections: the beam cut at the crack and the stability of the tests; an elastic body that pulls a softening point."""
+    fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.7), layout="constrained", width_ratios=(1.25, 1))
+    x = ax[0]; skin, dark = "#cfe3ea", "#5b7f8c"
+    x.fill([0, 4.2, 4.2, 0], [1.05, 1.05, 2.05, 2.05], color=skin, ec=dark); x.fill([0, 4.2, 4.2, 0], [-0.05, -0.05, 0.95, 0.95], color=skin, ec=dark)
+    x.fill([4.2, 8.4, 8.4, 4.2], [-0.05, -0.05, 2.05, 2.05], color=skin, ec=dark); x.plot([4.2, 8.4], [1, 1], ":", color=dark); x.plot([0, 4.2], [1, 1], color=RED, lw=2)
+    x.fill([4.2, 5.2, 5.2, 4.2], [-0.05, -0.05, 2.05, 2.05], color="#f3d3a2", ec=dark, lw=0.6); x.text(4.7, 2.2, r"$\mathrm{d}a$", ha="center", fontsize=12)
+    for y0, lab in ((1.55, "$M_1$"), (0.45, "$M_2$")):
+        x.annotate("", xy=(-0.25, y0 + 0.42), xytext=(-0.25, y0 - 0.42), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(-1.0, y0, lab, ha="right", va="center", fontsize=12)
+    x.annotate("", xy=(8.65, 0.45), xytext=(8.65, 1.55), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(9.35, 1, "$M_1+M_2$", va="center", fontsize=12)
+    x.text(2.1, -0.55, "two arms, $I$ each", ha="center", fontsize=11); x.text(6.8, -0.55, "one beam, $8I$", ha="center", fontsize=11)
+    x.set(xlim=(-2.0, 12.0), ylim=(-1.0, 2.7), title="The beam near the crack tip"); x.axis("off")
+    a = np.linspace(0.05, 1, 300)
+    for f, lab, col in ((lambda a: 0.3 ** 4 / a ** 4, "opening", BLUE), (lambda a: (a / (7 * a ** 3 + 1)) ** 2, "mixed", GOLD), (lambda a: (a / (3 * a ** 3 + 1)) ** 2, "sliding", RED)):
+        g = f(a) if lab == "opening" else f(a) / f(a).max()
+        ax[1].plot(a, g, color=col, label=lab)
+    ax[1].set(title="Held at a fixed displacement", xlabel="crack length $a/L$", ylabel="$G$ (scaled)", ylim=(0, 1.15), xlim=(0, 1)); ax[1].legend()
+    save(fig, "ch19_beams.pdf")
+
+    t, df = 30.0, 1e3 * 2 * GI / 30.0                                                               # MPa, micrometres
+    fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.8), layout="constrained", sharey=True)
+    for x, kb, ttl in zip(ax, (3.2, 0.8), ("stiff body: breaks step by step", "soft body: jumps")):
+        x.plot([0, 0, df, 45], [0, t, 0, 0], color="k", lw=2, label="law of the interface")
+        for v in ((12, 14, 16) if kb > 2 else (24, 31, t / kb)):
+            q = np.array([0, v]); x.plot(q, kb * (v - q), color=BLUE, lw=1, label="body, pulled further and further" if v in (12, 24) else None)
+            m = t / df; d = (kb * v - t) / (kb - m) if kb * v > t and kb > m else 0.0
+            if 0 <= d < df and kb > m:
+                x.plot(d, t - m * d, "o", color=RED)
+            elif kb * v <= t + 1e-9:
+                x.plot(0, min(kb * v, t), "o", color=RED)
+        if kb < 2:
+            v = t / kb; x.fill([0, df, v], [t, 0, 0], color="#f3d3a2"); x.plot(v, 0, "o", color=RED); x.annotate("", xy=(v - 1, 1.2), xytext=(1.2, t - 0.6), arrowprops=dict(arrowstyle="->", color=RED, connectionstyle="arc3,rad=-0.25")); x.text(18.5, 3.2, "set free", fontsize=11)
+        x.set(title=ttl, xlabel=r"separation ($\mu$m)", xlim=(-1, 42), ylim=(0, 36))
+    ax[0].set_ylabel("traction (MPa)"); ax[0].legend(loc="upper right")
+    save(fig, "ch19_loadline.pdf")
+    num("cczSlopeLimit", "%.0f" % (t ** 2 / (2 * GI))); num("cczTwelve", "%.2f" % 12 ** -0.25)
+
+
+def ordered(first, fraction, n=20000):
+    """One point that slides (or opens) by a share of its breaking separation and then opens (or slides) until it breaks: share of sliding in the
+    work done, energy lost."""
+    law, k = CohesiveLaw3D(1e6, 30.0, 30.0, GI, GII, eta=ETA, residual=0.0), 1 if first == "slide" else 0
+    lim = 2 * (GII if k else GI) / 30.0
+    a, b = np.zeros(3), np.zeros(3); a[k] = fraction * lim; b[k] = a[k]; b[1 - k] = 0.08
+    state, last, T0, A = law.virgin(1), np.zeros(3), np.zeros(3), np.zeros(3)
+    for p, q in ((np.zeros(3), a), (a, b)):
+        for v in np.linspace(0, 1, n)[1:]:
+            d = p + v * (q - p); T, _, state = law.update(d[None], state); A += 0.5 * (T[0] + T0) * (d - last); last, T0 = d, T[0]
+    return A[1] / A.sum(), float(state[5][0])
+
+
 def part_mesh():
     rows, pts, mean, lo, hi = [], [], [], [], []
     for n in CASES:
@@ -502,11 +553,19 @@ def part_modes():
     d = np.sqrt(s[:, 0] + np.maximum(s[:, 1], 0) ** 2)
     b = s[:, 0] / np.maximum(d, 1e-30) ** 2
     k = (s[:, 2] > 0) & (s[:, 2] < 1 - 1e-9)
-    fig, ax = plt.subplots(figsize=(5.2, 3.7), layout="constrained")
-    ax.plot(1e3 * d[k], b[k], "o-", color=BLUE, ms=4, label="point 3 mm ahead of the first tip")
-    ax.axhline(3 / 7, color=GREY, ls="--", label="beam theory")
-    ax.set(xlabel=r"separation of the point ($\mu$m)", ylabel=r"share of sliding $\beta$", ylim=(0, 1.02)); ax.legend(fontsize=10.5)
+    fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.9), layout="constrained")
+    ax[0].plot(1e3 * d[k], b[k], "o-", color=BLUE, ms=4, label="point 3 mm ahead of the first tip")
+    ax[0].axhline(3 / 7, color=GREY, ls="--", label="beam theory")
+    ax[0].set(title="One point of the beam", xlabel=r"separation of the point ($\mu$m)", ylabel=r"share of sliding $\beta$", ylim=(0, 1.02)); ax[0].legend(fontsize=10.5)
+    z = np.linspace(0, 1, 50); ax[1].plot(z, GI + (GII - GI) * z ** ETA, color=GREY, label="constant share")
+    curves = {f: np.array([ordered(f, q, 4000) for q in np.linspace(0, 0.98, 25)]) for f in ("slide", "open")}
+    ax[1].plot(*curves["slide"].T, color=BLUE, label="slides first, then opens"); ax[1].plot(*curves["open"].T, color=RED, label="opens first, then slides")
+    got = growth("mixed")["G"].mean() * (GI + (GII - GI) * (3 / 7) ** ETA)
+    ax[1].plot(case("mixed")["work"][1] / case("mixed")["work"].sum(), got, "s", color="k", ms=7, label="mixed test of the beam")
+    ax[1].set(title="The order matters", xlabel="share of sliding in the work", ylabel="energy lost (N/mm)", ylim=(0, None), xlim=(0, 1)); ax[1].legend(fontsize=10.5, loc="upper left")
     save(fig, "ch19_share.pdf")
+    for f, nm in (("slide", "Slide"), ("open", "Open")):
+        c = curves[f][np.argsort(curves[f][:, 0])]; num("cczOrder" + nm, "%.2f" % np.interp(3 / 7, c[:, 0], c[:, 1]))
     num("cczShareFirst", "%.2f" % b[k][0]); num("cczShareLast", "%.2f" % b[k][-1])
     num("cczMixGiven", "%.2f" % (growth("mixed")["G"].mean() * (GI + (GII - GI) * (3 / 7) ** ETA))); num("cczMixEnd", "%.2f" % (GI + (GII - GI) * b[k][-1] ** ETA)); num("cczMixGlobal", "%.2f" % (GI + (GII - GI) * (3 / 7) ** ETA)); num("cczMixTheory", "%.2f" % (3 / 7))
 
@@ -572,7 +631,7 @@ def main():
     CACHE.mkdir(exist_ok=True)
     with ProcessPoolExecutor(4) as pool:
         list(pool.map(case, CASES))
-    for part in (part_places, part_model, part_sharp, part_law, part_mesh, part_tricks, part_modes, part_jump, part_3d, listings):
+    for part in (part_places, part_theory, part_model, part_sharp, part_law, part_mesh, part_tricks, part_modes, part_jump, part_3d, listings):
         part(); print(part.__name__, flush=True)
     num("cczMachine", "%s, NumPy %s" % (platform.system(), np.__version__))
     (TAB / "numbers_ch19.tex").write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items()))
