@@ -81,16 +81,20 @@ def sneddon(a):
     return np.sqrt(np.pi * E * GC / (4 * (1 - NU ** 2) * a))
 
 
-def twist(beta, ell=0.1, h=0.05, L=1.2, split="none"):
+def twist(beta, ell=0.1, h=0.05, L=1.2, split="none", shift=0.0, seed=0):
     """Cube with a flat notch in the mesh plane y = 0, 0.3 deep in x.  Its four faces across y and z follow a uniform stretch in the direction
     n = (0, cos beta, sin beta): tension and out-of-plane shear at the notch.  Without the notch the material would crack across n,
-    so the crack has to turn by beta about the x axis."""
+    so the crack has to turn by beta about the x axis.  ``shift``: inner nodes are moved at random by up to this share of ``h`` in every
+    direction, so that the mesh has no flat planes."""
     def build():
         k = int(round(L / h))
         m = block(np.linspace(0, L, k + 1), np.linspace(-L / 2, L / 2, k + 1), np.linspace(-L / 2, L / 2, k + 1))
+        grid = m.nodes.copy()
+        inner = (abs(grid[:, 1:]) < L / 2 - 1e-9).all(axis=1) & (grid[:, 0] > 1e-9) & (grid[:, 0] < L - 1e-9)
+        m.nodes[inner] += shift * h * np.random.default_rng(seed).uniform(-1, 1, (int(inner.sum()), 3))
         x, n = m.nodes, np.array([0.0, np.cos(np.radians(beta)), np.sin(np.radians(beta))])
         p = PhaseFieldFE3D(x, m.elements, E, NU, Gc=GC, ell=ell, model="AT1", irreversibility="bound", split=split)
-        p.initialize_crack((abs(x[:, 1]) < 1e-9) & (x[:, 0] < 0.3 + 1e-9) & (abs(x[:, 2]) < L / 2 - 0.1))
+        p.initialize_crack((abs(grid[:, 1]) < 1e-9) & (grid[:, 0] < 0.3 + 1e-9) & (abs(grid[:, 2]) < L / 2 - 0.1))
         face = np.flatnonzero((abs(x[:, 1:]) > L / 2 - 1e-9).any(axis=1))
         held = (3 * face[:, None] + np.arange(3)).ravel()
         shape = ((x[face] @ n)[:, None] * n).ravel()
@@ -98,18 +102,19 @@ def twist(beta, ell=0.1, h=0.05, L=1.2, split="none"):
     return build
 
 
-def slopes(x, d):
-    """Angle (degrees) of the crack about the x axis in every plane x = const: straight line through the middle of the damage band."""
-    out = []
-    for v in np.unique(x[:, 0].round(6)):
+def slopes(x, d, h=0.05):
+    """Angle (degrees) of the crack about the x axis for every plane x = const (within h / 2): straight line through the middle of the
+    damage band."""
+    out, i, k = [], np.round(x[:, 0] / h), np.round(x[:, 2] / h)
+    for v in np.unique(i):
         centre = []
-        for w in np.unique(x[abs(x[:, 2]) < 0.41, 2].round(6)):
-            q = (abs(x[:, 0] - v) < 1e-5) & (abs(x[:, 2] - w) < 1e-5) & (abs(x[:, 1]) < 0.45)
+        for w in np.unique(k[abs(k * h) < 0.41]):
+            q = (i == v) & (k == w) & (abs(x[:, 1]) < 0.45)
             weight = np.maximum(d[q] - 0.5, 0.0)
             if weight.sum() > 0:
-                centre.append((w, weight @ x[q, 1] / weight.sum()))
+                centre.append((weight @ x[q, 2] / weight.sum(), weight @ x[q, 1] / weight.sum()))
         c = np.array(centre)
-        out.append((v, -np.degrees(np.arctan(np.polyfit(c[:, 0], c[:, 1], 1)[0])) if len(c) > 5 else np.nan))
+        out.append((v * h, -np.degrees(np.arctan(np.polyfit(c[:, 0], c[:, 1], 1)[0])) if len(c) > 5 else np.nan))
     return np.array(out)
 
 
