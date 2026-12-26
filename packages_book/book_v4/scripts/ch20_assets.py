@@ -401,12 +401,13 @@ def part_strength():
     ax[1].loglog(z, np.sqrt((1 + 0.75 * h) / np.pi / z), "--", color="k", lw=1.2, label="toughness (Griffith)")
     ax[1].axhline(s0 / u, color=GREY, ls=":", label="strength of the model")
     ax[1].loglog(a, cut / g / u, "o-", color=RED, label="cut notch"); ax[1].loglog(a, grown / g / u, "s-", color=BLUE, label="grown crack")
-    ax[1].set(title="Plate with a crack", xlabel=r"half crack length $a/\ell$", ylabel=r"stress at failure / $\sqrt{E'G_c/\ell}$", ylim=(0.12, 1.1), yticks=[0.2, 0.4, 0.6, 1.0], yticklabels=["0.2", "0.4", "0.6", "1.0"], xticks=[0.5, 1, 2, 4, 8, 16], xticklabels=["0.5", "1", "2", "4", "8", "16"]); ax[1].minorticks_off(); ax[1].legend(loc="lower left")
+    ax[1].set(title="Plate with a crack", xlabel=r"half crack length $a/\ell$", ylabel=r"stress at failure / $\sqrt{E'G_c/\ell}$", ylim=(0.055, 1.1), yticks=[0.2, 0.4, 0.6, 1.0], yticklabels=["0.2", "0.4", "0.6", "1.0"], xticks=[0.5, 1, 2, 4, 8, 16], xticklabels=["0.5", "1", "2", "4", "8", "16"]); ax[1].minorticks_off(); ax[1].legend(loc="lower left")
     save(fig, "ch20_strength.pdf")
     ref = np.sqrt((1 + 0.75 * h) / np.pi / a) * u * g
     num("cpfStrErr", "%.1f" % (100 * abs(s0 / np.sqrt(3 / 8 * Ep) - 1)))
     for k, i in (("Sixteen", 5), ("Four", 3), ("Two", 2), ("Half", 0)):
         num("cpfCut" + k, "%.2f" % (cut[i] / ref[i])); num("cpfGrown" + k, "%.2f" % (grown[i] / ref[i]))
+    num("cpfSigModel", "%.0f" % np.sqrt(3 * E / (1 - NU ** 2) * GC / (8 * ELL))); num("cpfEllExample", "%.2f" % (3 * E / (1 - NU ** 2) * GC / (8 * 2000.0 ** 2)))
     num("cpfCross", "%.2f" % ((1 + 0.75 * h) * 8 / (3 * np.pi)))
 
 

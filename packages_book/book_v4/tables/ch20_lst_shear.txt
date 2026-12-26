@@ -1,0 +1,8 @@
+v =  4.0 um  load 185.7 N/mm  crack tip (0.50, 0.50)
+v =  8.0 um  load 371.1 N/mm  crack tip (0.50, 0.50)
+v =  9.0 um  load 416.7 N/mm  crack tip (0.50, 0.50)
+v = 10.0 um  load 461.2 N/mm  crack tip (0.50, 0.50)
+v = 11.0 um  load 451.6 N/mm  crack tip (0.90, 1.00)
+v = 12.0 um  load 374.9 N/mm  crack tip (0.53, 0.40)
+v = 13.0 um  load 355.8 N/mm  crack tip (0.58, 0.33)
+v = 14.0 um  load 344.7 N/mm  crack tip (0.62, 0.28)
