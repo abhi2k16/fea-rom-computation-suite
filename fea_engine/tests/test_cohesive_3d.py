@@ -4,11 +4,12 @@
 import numpy as np
 import pytest
 
-from fea_engine.cohesive_3d import CohesiveLaw3D, DelaminationFE3D, split_interface
+from fea_engine.cohesive_3d import CohesiveLaw3D, CrackedLaminateFE3D, DelaminationFE3D, split_interface
 from fea_engine.elements.cohesive import Cohesive2D
 from fea_engine.materials.cohesive_laws import BilinearCohesiveLaw
-from fea_engine.mesh import box_mesh
+from fea_engine.mesh import Mesh, box_mesh, extrude_mesh, rectangle_mesh_from_partitions
 from fea_engine.phase_field import PhaseFieldFE
+from fea_engine.phase_field_3d import PhaseFieldFE3D
 
 E, NU = 135e3, 0.3
 P = dict(K=1e5, t_n=30.0, t_s=50.0, G_Ic=0.3, G_IIc=0.9, eta=1.8)
@@ -233,3 +234,79 @@ def test_wrong_input_is_refused():
     m = box_mesh(1, 1, 1, 1, 1, 2)
     with pytest.raises(ValueError, match="no face"):
         split_interface(m.nodes, m.elements, [True, True])
+
+
+# ------------------------------------------------------------------------------------------------- item 258: ply cracks that meet an interface
+def pulled_strip(**kw):
+    """One element thick, plane strain; x = load, y = direction of the ply crack, interface at y = 0.6."""
+    m = box_mesh(1.5, 1.2, 0.05, 15, 12, 1)
+    x, el, lo, up = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 1] > 0.6)
+    end = np.flatnonzero(x[:, 0] > 1.5 - 1e-9)
+    return x, el, lo, up, end
+
+
+def test_without_cracks_it_is_the_delamination_model():
+    x, el, lo, up, end = pulled_strip()
+    law = CohesiveLaw3D(3e3, 0.05, 0.05, 2e-4, 2e-4, viscosity=1e-3)
+    left = np.flatnonzero(x[:, 0] < 1e-9)
+    low = np.zeros(len(x), bool)
+    low[el[x[el].mean(axis=1)[:, 1] < 0.6]] = True
+    held = np.unique(np.r_[3 * left[~low[left]], 3 * end, 3 * np.arange(len(x)) + 2, 3 * end[x[end, 1] < 1e-9] + 1])
+    a = DelaminationFE3D(x, el, lo, up, law, 70.0, 0.3, incompatible=False)
+    b = CrackedLaminateFE3D(x, el, lo, up, law, 70.0, 0.3, Gc=1e3, ell=0.2, model="AT1", k=0.0)
+    for v in np.linspace(1e-3, 6e-3, 6):
+        val = np.where(np.isin(held, 3 * end), v, 0.0)
+        a.step(held, val)
+        info = b.step(held, val)
+        assert info["converged"] and b.d.max() < 1e-9 and b.U == pytest.approx(a.U, abs=1e-6 * v)
+    assert b.damage.max() > 0.99 and b.damage == pytest.approx(a.damage, abs=1e-4)
+    stable = info["work"] - info["elastic"] - info["delamination"]
+    assert abs(stable) < 0.02 * info["work"] or a.jumped
+
+
+def test_with_a_strong_interface_it_is_the_phase_field_model():
+    x, el, lo, up, end = pulled_strip()
+    m = box_mesh(1.5, 1.2, 0.05, 15, 12, 1)
+    top = CohesiveLaw3D(1e6, 1e3, 1e3, 1e3, 1e3)
+    a = PhaseFieldFE3D(m.nodes, m.elements, 70.0, 0.3, Gc=1e-3, ell=0.2, model="AT2", irreversibility="bound")
+    b = CrackedLaminateFE3D(x, el, lo, up, top, 70.0, 0.3, Gc=1e-3, ell=0.2, model="AT2")
+    b.solid._edge = None
+    F = []
+    for q, y in ((a, m.nodes), (b, x)):
+        q.initialize_crack((y[:, 0] < 1e-9) & (y[:, 1] < 0.21))
+        far = np.flatnonzero(y[:, 0] > 1.5 - 1e-9)
+        held = np.unique(np.r_[3 * np.flatnonzero((y[:, 0] < 1e-9) & (y[:, 1] > 0.21)), 3 * far, 3 * np.arange(len(y)) + 2, 3 * far[y[far, 1] < 1e-9] + 1])
+        info = q.step(held, np.where(np.isin(held, 3 * far), 3e-3, 0.0))
+        F.append((q.U @ np.where(np.isin(np.arange(len(q.U)), 3 * far), 0, 0), (info["reaction"] if "reaction" in info else q.reaction)[3 * far].sum()))
+    assert F[1][1] == pytest.approx(F[0][1], rel=5e-3)
+
+
+def test_a_crack_along_the_interface_costs_the_full_toughness():
+    """Damage 1 on the lower face: with the correction the energy is that of a whole crack, without it half."""
+    m = box_mesh(1.0, 1.0, 4.0, 1, 1, 80)
+    x, el, lo, up = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 2] > 2.0)
+    p = CrackedLaminateFE3D(x, el, lo, up, CohesiveLaw3D(1e5, 1, 1, 1, 1), 1.0, 0.0, Gc=1.0, ell=0.2, model="AT2")
+    p.initialize_crack(np.unique(lo))
+    assert p.solid.fracture_energy() == pytest.approx(1.0, rel=0.02) and p.solid.crack_surface() == pytest.approx(0.5, rel=0.02)
+
+
+@pytest.mark.parametrize("ratio,through", [(0.1, False), (1.0, True)])
+def test_a_ply_crack_turns_at_a_weak_interface_and_passes_a_strong_one(ratio, through):
+    xs, zs = np.r_[np.arange(0, 0.33, 0.04), 0.5, 0.75, 1.1, 1.5], np.r_[np.arange(0, 0.81, 0.04), 1.0, 1.2]
+    f = rectangle_mesh_from_partitions(xs, zs)
+    m = extrude_mesh(Mesh(f.nodes, f.elements, 2), 0.04, 1)
+    x, el, lo, up = split_interface(m.nodes, m.elements, m.nodes[m.elements].mean(axis=1)[:, 1] > 0.6)
+    p = CrackedLaminateFE3D(x, el, lo, up, CohesiveLaw3D(3e3, 0.1, 0.1, ratio * 1e-3, ratio * 1e-3, eta=1.0, viscosity=1e-3), 70.0, 0.3, Gc=1e-3, ell=0.08, model="AT1")
+    left, end = x[:, 0] < 1e-9, x[:, 0] > 1.5 - 1e-9
+    start = p.initialize_crack(left & (x[:, 1] < 0.29))
+    held = np.unique(np.r_[3 * np.flatnonzero(left & (x[:, 1] > 0.29)), 3 * np.flatnonzero(end), 3 * np.arange(len(x)) + 2, 3 * np.flatnonzero(end & (x[:, 1] < 1e-9)) + 1])
+    first = p.energies()["cracks"]
+    for v in np.r_[2e-3, 4e-3, np.arange(4.5e-3, 8e-3, 5e-4)]:
+        info = p.step(held, np.where(np.isin(held, 3 * np.flatnonzero(end)), v, 0.0), max_iter=20)
+        while not info["converged"]:                                               # continued with the same values
+            info = p.step(held, np.where(np.isin(held, 3 * np.flatnonzero(end)), v, 0.0), max_iter=20)
+        kept = info["elastic"] + info["cracks"] - first + info["delamination"]
+        assert kept <= info["work"] * (1 + 1e-3)
+        if p.cracked_area() > 0.2 * 0.04 or (p.d[left & (x[:, 1] > 0.7)] > 0.95).any():
+            break
+    assert (p.d[left & (x[:, 1] > 0.7)] > 0.95).any() == through and (p.cracked_area() > 0.2 * 0.04) != through and start > 0

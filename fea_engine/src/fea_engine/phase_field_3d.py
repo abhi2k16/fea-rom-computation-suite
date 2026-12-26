@@ -169,6 +169,7 @@ class PhaseFieldFE3D:
             if self.Gc.min() <= 0 or ell <= 0:
                 raise ValueError("Gc and ell must be positive")
             self.d_prev, self.H = np.zeros(self.nn), np.zeros((self.ne, self.ng))
+            self._edge = None                                                         # extra energy 0.5 * _edge * d^2 per node
             self._pre = np.zeros(self.nn)                                             # cracks from the start never heal
             self._NN = np.einsum("qa,qb->qab", self.Nq, self.Nq).reshape(self.ng, -1)
             lap = np.zeros(len(self._col))
@@ -393,7 +394,9 @@ class PhaseFieldFE3D:
 
     def fracture_energy(self, d=None):
         self._need_crack()
-        return float(((self._density(self.d if d is None else d) * self.detw).sum(axis=1) * self.Gc).sum())
+        d = self.d if d is None else d
+        extra = 0.0 if self._edge is None else 0.5 * float(self._edge @ (d * d))
+        return float(((self._density(d) * self.detw).sum(axis=1) * self.Gc).sum()) + extra
 
     def total_energy(self, U, d):
         return self.elastic_energy(U, d) + self.fracture_energy(d)
@@ -403,6 +406,8 @@ class PhaseFieldFE3D:
         g = self.Gc[:, None] / self.ell
         react, src = (2 * H + g, 2 * H) if self.model == "AT2" else (2 * H, 2 * H - 3 * g / 8)
         data, b = self._lap.copy(), np.zeros(self.nn)
+        if self._edge is not None:
+            data[self._diag] += self._edge
         for c in self._chunks():
             data += np.bincount(self._slot[c].ravel(), ((react[c] * self.detw[c]) @ self._NN).ravel(), len(self._col))
             b += np.bincount(self.elems[c].ravel(), ((src[c] * self.detw[c]) @ self.Nq).ravel(), self.nn)

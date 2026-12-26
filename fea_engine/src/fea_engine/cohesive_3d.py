@@ -362,6 +362,10 @@ class CrackedLaminateFE3D(DelaminationFE3D):
     one per element), ``ell`` and ``options`` (``model, split, A, k, irreversibility``) as in ``PhaseFieldFE3D``.  A crack ends at the interface:
     the damage fields on both sides are separate, and the solid opens only if the interface does or if the next ply cracks too.
 
+    The interface cuts the damage profile of a crack that runs inside a ply directly along it.  Such a crack would cost only half of ``Gc``
+    and take the place of the delamination, so the missing part of the profile, ``Gc / 2 d^2`` per area, is added on both faces
+    (exact for AT2, close for AT1).
+
     ``d``: damage of the solid.  Each step alternates between displacements with interface and damage until both rest."""
 
     def __init__(self, nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, Gc=None, ell=None, cracked=None,
@@ -370,6 +374,10 @@ class CrackedLaminateFE3D(DelaminationFE3D):
         options.setdefault("irreversibility", "bound")
         self.solid = PhaseFieldFE3D(nodes, elements, E, nu, C, phase=phase, Gc=Gc, ell=ell, **options)
         self.solid._need_crack()
+        toughness = np.full(self.solid.nn, np.inf)                                    # of the ply on the side of every interface node
+        np.minimum.at(toughness, self.solid.elems.ravel(), np.repeat(self.solid.Gc, self.solid.npe))
+        area = sum(np.bincount(f.ravel(), self.weight, self.solid.nn) for f in (self.minus, self.plus))
+        self.solid._edge = np.where(area > 0, toughness, 0.0) * area
         self.work, self._linear_bulk, self._trial = 0.0, self.solid.split == "none", None
 
     @property
