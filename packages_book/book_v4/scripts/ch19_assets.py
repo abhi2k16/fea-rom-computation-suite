@@ -33,7 +33,7 @@ BOOK = Path(__file__).resolve().parents[1]
 ROOT = BOOK.parents[1]
 FIG, TAB, CACHE = BOOK / "figures", BOOK / "tables", BOOK / "cache"
 sys.path.insert(0, str(ROOT / "fea_engine" / "examples" / "delamination_3d"))
-plt.rcParams.update({"font.size": 9, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
+plt.rcParams.update({"font.size": 12.5, "axes.titlesize": 12.5, "axes.labelsize": 12.5, "xtick.labelsize": 11.5, "ytick.labelsize": 11.5, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
 BLUE, RED, GOLD, GREY = "#2a788e", "#d1495b", "#e8a33d", "0.45"
 E, H, L, GI, GII, ETA = 135e3, 1.5, 60.0, 0.28, 0.84, 2.0                                     # N, mm
 NUM = {}
@@ -248,6 +248,75 @@ def save(fig, name):
 
 
 # ------------------------------------------------------------------------------------------------ the parts of the chapter
+def part_places():
+    """Sketches of the places where delamination starts, and the strain at which a delaminated layer buckles."""
+    ply, dark = ("#cfe3ea", "#a9cfdb"), "#5b7f8c"
+    fig, axs = plt.subplots(2, 3, figsize=(9.0, 4.8), layout="constrained")
+    ax = axs.ravel()
+
+    def band(a, x, lo, hi, n):
+        a.fill_between(x, lo, hi, color=ply[n % 2], ec=dark, lw=0.6)
+
+    def crack(a, x, y):
+        a.plot(x, y, color=RED, lw=2.2, solid_capstyle="round")
+
+    def arrow(a, p, q, c="k"):
+        a.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color=c, lw=1.3))
+
+    x = np.array([0.0, 8.0])
+    for i in range(4):
+        band(ax[0], x, i, i + 1, i)
+    crack(ax[0], [6.0, 8.0], [2, 2]); ax[0].text(8.2, 1.7, "free edge", fontsize=10.5)
+    for u in (1.5, 3.5):
+        ax[0].plot(u, 2.5 if u > 2 else 1.5, "o", mfc="w", mec="k", ms=8); ax[0].plot(u, 2.5 if u > 2 else 1.5, "k.", ms=3)
+    ax[0].set_title("(a) free edge or hole")
+
+    x = np.linspace(0, 10, 200); s = np.clip((x - 4) / 2.2, 0, 1); drop = 1.2 * (1 - s)
+    band(ax[1], x, 0, 1, 0); ax[1].fill_between(x[x <= 5.0], 1, 2.2, color=ply[1], ec=dark, lw=0.6); ax[1].fill_between(x, 1 + np.where(x <= 5, 1.2, 1.2 * np.clip((6.6 - x) / 1.6, 0, 1)), 2 + np.where(x <= 5, 1.2, 1.2 * np.clip((6.6 - x) / 1.6, 0, 1)), color=ply[0], ec=dark, lw=0.6)
+    ax[1].fill([5, 6.6, 5], [1, 1, 2.2], color="0.85", ec=dark, lw=0.6)
+    crack(ax[1], [2.6, 5.0], [2.2, 2.2]); crack(ax[1], [6.6, 8.2], [1, 1])
+    arrow(ax[1], (-0.1, 1.6), (-1.5, 1.6)); arrow(ax[1], (10.1, 1.0), (11.5, 1.0)); ax[1].set_title("(b) ply that ends inside")
+
+    w = np.linspace(0, np.pi / 2, 60)
+    for i in range(4):
+        r0, r1 = 2.4 + 0.6 * i, 3.0 + 0.6 * i
+        X = lambda r: np.r_[-3, -r * np.sin(w[::-1]) * 0 - 0, 0]
+        px = np.r_[-3.2, r0 * np.sin(w), r0, r1, r1 * np.sin(w[::-1]), -3.2]
+        py = np.r_[r0, r0 * np.cos(w), -1.6, -1.6, r1 * np.cos(w[::-1]), r1]
+        ax[2].fill(px, py, color=ply[i % 2], ec=dark, lw=0.6)
+    v = np.linspace(0.45, 1.12, 30); crack(ax[2], 3.6 * np.sin(v), 3.6 * np.cos(v))
+    arrow(ax[2], (-3.0, 5.0), (-3.0, 6.3)); arrow(ax[2], (5.0, -1.4), (6.3, -1.4)); ax[2].set_title("(c) curved part, bent open")
+
+    x = np.array([0.0, 10.0])
+    for i, (lo, hi) in enumerate(((0, 1), (1, 3), (3, 4))):
+        band(ax[3], x, lo, hi, i)
+    ax[3].plot([5, 5], [1, 3], color="k", lw=1.6); crack(ax[3], [3.9, 6.1], [3, 3]); crack(ax[3], [3.9, 6.1], [1, 1])
+    arrow(ax[3], (-0.1, 2), (-1.5, 2)); arrow(ax[3], (10.1, 2), (11.5, 2)); ax[3].text(5.2, 1.75, "ply crack", fontsize=10.5); ax[3].set_title("(d) crack inside a ply")
+
+    for i in range(5):
+        band(ax[4], x, i, i + 1, i)
+    for i, half in ((4, 0.7), (3, 1.3), (2, 1.9), (1, 2.5)):
+        crack(ax[4], [5 - half, 5 - 0.25], [i, i]); crack(ax[4], [5 + 0.25, 5 + half], [i, i])
+        for sg in (-1, 1):
+            ax[4].plot([5 + sg * half, 5 + sg * (half + 0.55)], [i, i - 1], color="k", lw=1.1)
+    arrow(ax[4], (5, 7.0), (5, 5.1)); ax[4].set_title("(e) impact")
+
+    for i in range(3):
+        band(ax[5], x, i, i + 1, i)
+    x = np.linspace(0, 10, 300); bump = np.where(abs(x - 5) < 2.6, 0.75 * (1 + np.cos(np.pi * (x - 5) / 2.6)), 0.0)
+    band(ax[5], x, 3 + bump, 3.7 + bump, 1); k = abs(x - 5) <= 2.6
+    ax[5].plot(x[k], 3 + 0 * x[k], color=RED, lw=1.8); ax[5].plot(x[k], 3 + bump[k], color=RED, lw=1.8)
+    arrow(ax[5], (-1.5, 1.8), (-0.1, 1.8)); arrow(ax[5], (11.5, 1.8), (10.1, 1.8)); ax[5].set_title("(f) consequence: buckling")
+    for a in ax:
+        a.axis("off"); a.title.set_fontsize(12); a.set_aspect("equal")
+    lim = ((-1, 11, -0.6, 4.6), (-1.8, 11.8, -1, 4.2), (-4, 7.5, -2.2, 6.6), (-1.8, 11.8, -0.6, 4.6), (-1, 11, -0.4, 7.2), (-1.8, 11.8, -0.4, 5.6))
+    for a, q in zip(ax, lim):
+        a.set_xlim(q[:2]); a.set_ylim(q[2:])
+    save(fig, "ch19_places.pdf")
+    t, whole, length = 0.5, 4.0, 40.0
+    num("cczBucT", "%g" % t); num("cczBucH", "%g" % whole); num("cczBucL", "%g" % length); num("cczBucEps", "%.2f" % (100 * np.pi ** 2 / 3 * (t / length) ** 2)); num("cczBucRatio", "%.0f" % (whole / t) ** 2)
+
+
 def part_model():
     """The solved model problem: deformed beam, separation and traction along the interface, and the conditions it must satisfy."""
     f = CACHE / "model.json"
@@ -263,7 +332,7 @@ def part_model():
     k = np.unique(x.round(6), return_index=True)[1]
     tip, end = x[broken].max(), x[zone].max()
     b, U = Beam(size=0.25), np.array(q["U"]).reshape(-1, 3)
-    fig, ax = plt.subplots(1, 2, figsize=(8.6, 2.9), layout="constrained")
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.7), layout="constrained")
     front = b.x[:, 1] < 1e-9
     top = np.zeros(len(b.x), bool); top[b.f.plus.ravel()] = True
     upper = front & (top | (b.x[:, 2] > H + 1e-9)); lower = front & ~upper
@@ -273,17 +342,17 @@ def part_model():
         rim = [r[np.argsort(b.x[r, 0])] for r in rim]
         p = b.x[:, [0, 2]] + U[:, [0, 2]]
         ax[0].fill(np.r_[p[rim[0], 0], p[rim[1][::-1], 0]], np.r_[p[rim[0], 1], p[rim[1][::-1], 1]], color="#cfe3ea", ec=BLUE, lw=0.8)
-    ax[0].axvline(tip, color=RED, lw=0.8); ax[0].text(tip + 0.6, 4.6, "crack tip", color=RED, fontsize=8)
-    ax[0].plot([25, 25], [-1.3, -0.6], color=GREY, lw=0.8); ax[0].text(25, -2.0, "first crack tip", color=GREY, fontsize=8, ha="center")
+    ax[0].axvline(tip, color=RED, lw=0.8); ax[0].text(tip + 0.6, 4.6, "crack tip", color=RED, fontsize=10.5)
+    ax[0].plot([25, 25], [-1.3, -0.6], color=GREY, lw=0.8); ax[0].text(24, -2.0, "tip at the start", color=GREY, fontsize=10.5, ha="right")
     ax[0].set(title="Beam at an opening of 2 mm", xlabel="mm", ylabel="mm", ylim=(-2.4, 5.4), xlim=(-2, 62)); ax[0].grid(False); ax[0].axvspan(60, 62, color="0.7")
     ax[1].axvspan(20, tip, color="0.93"); ax[1].axvspan(tip, end, color="#fbe9d0")
     ax[1].plot(x[k], t[k], "o-", ms=2.5, color=BLUE)
     for a, lab in ((tip - 2.6, "broken"), ((tip + end) / 2, "breaking"), (end + 3.4, "intact")):
-        ax[1].text(a, 33.5, lab, fontsize=8, ha="center")
+        ax[1].text(a, 35.0, lab, fontsize=10.5, ha="center")
     ax[1].axhline(30, color=GREY, ls="--", lw=0.8)
-    ax[1].set(title="Traction of the interface", xlabel="position along the beam (mm)", ylabel="opening traction (MPa)", xlim=(tip - 5, end + 7), ylim=(-12, 38))
+    ax[1].set(title="Traction of the interface", xlabel="position along the beam (mm)", ylabel="opening traction (MPa)", xlim=(tip - 5, end + 7), ylim=(-36, 42))
     save(fig, "ch19_model.pdf")
-    num("cczModP", "%.2f" % q["P"]); num("cczModTip", "%.2f" % tip); num("cczModZone", "%.1f" % (end - tip)); num("cczModPts", int(len(np.unique(x[zone].round(6)))))
+    num("cczModP", "%.2f" % q["P"]); num("cczModTip", "%.1f" % tip); num("cczModZone", "%.1f" % (end - tip)); num("cczModPts", int(len(np.unique(x[zone].round(6)))))
     num("cczModTmax", "%.1f" % t.max()); num("cczModBroken", sci(max(np.abs(t[broken]).max(), 1e-99), 0)); num("cczModClose", "%.0f" % -t.min()); num("cczModPen", sci(-d.min() * 1e6, 0) if -d.min() * 1e6 < 0.1 else "%.0f" % (-d.min() * 1e6))
     num("cczModRest", sci(q["rest"], 0)); num("cczModN", b.f.n - len(b.clamp) - len(b.dofs)); num("cczModM", int(len(x) // 2))
     g, a = toughness(np.array([[0, 0], [2.0, q["P"]]]), "dcb"); num("cczModG", "%.3f" % g[0])
@@ -297,15 +366,16 @@ def part_sharp():
     q = np.array(json.loads(f.read_text()))
     a = np.cbrt(q[-1, 4] * E * H ** 3 / 8)
     ref = 12 * a ** 2 / (E * H ** 3)
-    fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.1), layout="constrained")
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.7), layout="constrained")
     ax[0].loglog(q[:, 0], q[:, 1], "o-", color=RED, label="finite elements")
     ax[0].loglog(q[:, 0], q[-1, 1] * np.sqrt(q[-1, 0] / q[:, 0]), "--", color=GREY, label=r"slope $-1/2$")
-    ax[0].set(title="Stress ahead of the crack tip", xlabel="element size (mm)", ylabel="stress for a load of 1 N/mm (MPa)")
+    ax[0].set(title="Stress ahead of the crack tip", xlabel="element size (mm)", ylabel="stress (MPa)")
     ax[1].semilogx(q[:, 0], q[:, 2] * 1e3, "o-", color=BLUE, label="J-integral")
     ax[1].axhline(ref * 1e3, color=GREY, ls="--", label="from the compliance")
-    ax[1].set(title="Energy release rate", xlabel="element size (mm)", ylabel=r"$G$ for a load of 1 N/mm ($10^{-3}$ N/mm)", ylim=(0, 21))
+    ax[1].set(title="Energy release rate", xlabel="element size (mm)", ylabel=r"$G$ ($10^{-3}$ N/mm)", ylim=(0, 21))
+    ax[0].set_yticks([20, 50, 100], ["20", "50", "100"])
     for x in ax:
-        x.legend(fontsize=8)
+        x.set_xticks([0.03, 0.1, 0.3], ["0.03", "0.1", "0.3"]); x.minorticks_off(); x.legend(fontsize=10.5)
     save(fig, "ch19_sharp.pdf")
     num("cczSharpCoarse", "%.0f" % q[0, 1]); num("cczSharpFine", "%.0f" % q[-1, 1]); num("cczSharpHCoarse", "%.1f" % q[0, 0]); num("cczSharpHFine", "%.2f" % q[-1, 0])
     num("cczSharpLast", "%.2f" % (q[-1, 1] / q[-2, 1])); num("cczJErrCoarse", "%.0f" % (100 * abs(q[0, 2] / ref - 1))); num("cczJErrFine", "%.2f" % (100 * abs(q[-1, 2] / ref - 1)))
@@ -313,14 +383,14 @@ def part_sharp():
 
 
 def part_law():
-    fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.1), layout="constrained")
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.7), layout="constrained")
     for d, lab, col in (((1, 0, 0), "opening", BLUE), ((0, 1, 0), "sliding", RED), ((1, 1, 0), "both, equal parts", GOLD)):
         s, T, _ = law_path(d, 0.04)
         ax[0].plot(1e3 * s, T, color=col, label=lab)
     s, T, _ = law_path((1, 0, 0), 0.04, unload=0.008)
     ax[0].plot(1e3 * s[4000:5000], T[4000:5000], ":", color=BLUE, label="unloading and reloading")
     ax[0].set(title="Traction and separation", xlabel=r"separation ($\mu$m)", ylabel="traction (MPa)", xlim=(0, 32), ylim=(0, None))
-    ax[0].legend(fontsize=8)
+    ax[0].legend(fontsize=10.5)
     b = np.linspace(0, 1, 50)
     for e, st in ((1.0, ":"), (ETA, "-")):
         ax[1].plot(b, GI + (GII - GI) * b ** e, st, color=GREY, label=r"equation, $\eta=%g$" % e)
@@ -330,7 +400,7 @@ def part_law():
         err.append(G / (GI + (GII - GI) * x ** ETA) - 1)
         ax[1].plot(x, G, "o", color=BLUE, label="energy lost by the law" if x == 0 else None)
     ax[1].set(title="Toughness", xlabel=r"share of sliding $\beta$", ylabel="toughness (N/mm)", ylim=(0, None))
-    ax[1].legend(fontsize=8)
+    ax[1].legend(fontsize=10.5)
     save(fig, "ch19_law.pdf")
     num("cczLawErr", "%.3f" % (100 * np.abs(err).max()))
     law = CohesiveLaw3D(1e6, 30, 30, GI, GII)
@@ -350,14 +420,14 @@ def part_mesh():
         pts.append(q["points"]); mean.append(q["G"].mean()); lo.append(q["G"].min()); hi.append(q["G"].max())
     order = sorted(range(len(rows)), key=lambda i: (float(rows[i][0]), -float(rows[i][1])))
     table("ch19_mesh.tex", "rrrrrrrr", "strength & element & breaking zone & points & $G/G_{Ic}$ & range & jumps & energy set \\\\\n(MPa) & (mm) & (mm) & in it & mean & & & free (\\%)", [rows[i] for i in order])
-    fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.3), layout="constrained")
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.9), layout="constrained")
     v, P = beam_load("dcb", GI, np.linspace(26, 38, 100))
     ax[0].plot(v, P, "--", color="k", lw=1.2, label="beam theory", zorder=5)
     for n, col in (("mesh_60_1", RED), ("mesh_60_0.5", GOLD), ("mesh_60_0.25", BLUE)):
         o = case(n)["rows"]
         ax[0].plot(o[:, 0], o[:, 1], color=col, label="%g mm elements" % CASES[n]["size"])
-    ax[0].set(title="Load curve, strength 60 MPa", xlabel="opening (mm)", ylabel="load (N per mm width)", ylim=(0, None), xlim=(0, None))
-    ax[0].legend(fontsize=8, loc="lower right")
+    ax[0].set(title="Load curve, strength 60 MPa", xlabel="opening (mm)", ylabel="load (N/mm)", ylim=(0, None), xlim=(0, None))
+    ax[0].legend(fontsize=10.5, loc="lower right")
     pts, mean, lo, hi = map(np.array, (pts, mean, lo, hi))
     ax[1].errorbar(pts, mean, [mean - lo, hi - mean], fmt="o", color=BLUE, ecolor="0.6", capsize=2, ms=4)
     ax[1].axhline(1, color=GREY, ls="--")
@@ -379,7 +449,7 @@ def part_mesh():
 
 def part_tricks():
     base = growth("mesh_30_0.5")
-    fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.3), layout="constrained")
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.9), layout="constrained")
     v, P = beam_load("dcb", GI, np.linspace(26, 38, 100))
     for x in ax:
         x.plot(v, P, "--", color="k", lw=1.2, label="beam theory", zorder=5)
@@ -388,9 +458,9 @@ def part_tricks():
         o = case(n)["rows"]; ax[0].plot(o[:, 0], o[:, 1], color=col, label="viscosity " + lab)
     for n, lab, col in (("mesh_30_0.5", r"$10^{-12}$", BLUE), ("residual", r"$10^{-8}$", RED)):
         o = case(n)["rows"]; ax[1].plot(o[:, 0], o[:, 1], color=col, label="stiffness left: " + lab)
-    ax[0].set(title="Viscosity", ylabel="load (N per mm width)"); ax[1].set(title="Stiffness left after breaking")
+    ax[0].set(title="Viscosity", ylabel="load (N/mm)"); ax[1].set(title="Stiffness left after breaking")
     for x in ax:
-        x.legend(fontsize=8, loc="lower right")
+        x.legend(fontsize=10.5, loc="lower right")
     save(fig, "ch19_tricks.pdf")
     rows = [["0", "%.3f" % base["G"].mean(), str(base["jumps"])]] + [[sci(CASES[n]["viscosity"], 0), "%.3f" % growth(n)["G"].mean(), str(growth(n)["jumps"])] for n in ("visc_0.0001", "visc_0.001", "visc_0.01")]
     table("ch19_visc.tex", "rrr", "viscosity & mean $G/G_{Ic}$ & jumps", rows)
@@ -407,7 +477,7 @@ def part_tricks():
 
 
 def part_modes():
-    fig, ax = plt.subplots(1, 3, figsize=(10.5, 2.5), layout="constrained")
+    fig, ax = plt.subplots(1, 3, figsize=(9.4, 2.4), layout="constrained")
     for x, (n, ttl) in zip(ax, (("mesh_30_0.25", "opening"), ("mixed", "mixed"), ("shear", "sliding"))):
         b = Beam(**CASES[n]); U = case(n)["U"].reshape(-1, 3)
         front = np.flatnonzero(b.x[:, 1] < 1e-9); mag = 1.0 if n == "shear" else 1.5
@@ -417,7 +487,7 @@ def part_modes():
             for side in ((b.lo, b.f.plus) if abs(lev - H) < 1e-9 else (None,)):
                 k = np.flatnonzero(abs(b.x[front, 2] - lev) < 1e-6) if side is None else np.flatnonzero(np.isin(front, side) | ((abs(b.x[front, 2] - lev) < 1e-6) & False))
                 k = k[np.argsort(p[k, 0])]; x.plot(*p[k].T, color=BLUE, lw=1.2 if lev in (0, H, 2 * H) else 0.4)
-        x.set(title=ttl, aspect="equal", xlabel="mm", xlim=(-3, 63)); x.grid(False); x.axvspan(60, 63, color="0.7")
+        x.set(title=ttl, aspect="equal", xlabel="mm", xlim=(-3, 63), yticks=[]); x.grid(False); x.axvspan(60, 63, color="0.7")
     save(fig, "ch19_tests.pdf")
     rows = []
     for n, lab, b in (("mesh_30_0.25", "opening", 0), ("mixed", "mixed", 3 / 7), ("shear", "sliding", 1), ("same", "mixed, equal toughnesses", 3 / 7)):
@@ -432,10 +502,10 @@ def part_modes():
     d = np.sqrt(s[:, 0] + np.maximum(s[:, 1], 0) ** 2)
     b = s[:, 0] / np.maximum(d, 1e-30) ** 2
     k = (s[:, 2] > 0) & (s[:, 2] < 1 - 1e-9)
-    fig, ax = plt.subplots(figsize=(4.8, 3.0), layout="constrained")
+    fig, ax = plt.subplots(figsize=(5.2, 3.7), layout="constrained")
     ax.plot(1e3 * d[k], b[k], "o-", color=BLUE, ms=4, label="point 3 mm ahead of the first tip")
     ax.axhline(3 / 7, color=GREY, ls="--", label="beam theory")
-    ax.set(xlabel=r"separation of the point ($\mu$m)", ylabel=r"share of sliding $\beta$", ylim=(0, 1.02)); ax.legend(fontsize=8)
+    ax.set(xlabel=r"separation of the point ($\mu$m)", ylabel=r"share of sliding $\beta$", ylim=(0, 1.02)); ax.legend(fontsize=10.5)
     save(fig, "ch19_share.pdf")
     num("cczShareFirst", "%.2f" % b[k][0]); num("cczShareLast", "%.2f" % b[k][-1])
     num("cczMixGiven", "%.2f" % (growth("mixed")["G"].mean() * (GI + (GII - GI) * (3 / 7) ** ETA))); num("cczMixEnd", "%.2f" % (GI + (GII - GI) * b[k][-1] ** ETA)); num("cczMixGlobal", "%.2f" % (GI + (GII - GI) * (3 / 7) ** ETA)); num("cczMixTheory", "%.2f" % (3 / 7))
@@ -448,15 +518,15 @@ def part_jump():
     P = w * 2 * E * H ** 3 / (3 * aa ** 3 + L ** 3)
     free = np.sum((2.25 * (P * aa) ** 2 / (E * H ** 3) - GII)[1:] * np.diff(aa))
     bal = o[:, 3] - o[:, 4] - o[:, 5]
-    fig, ax = plt.subplots(1, 2, figsize=(8.6, 3.3), layout="constrained")
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.9), layout="constrained")
     al = np.linspace(20, 57, 300); v, Pl = beam_load("shear", GII, al)
     ax[0].plot(v, Pl, "--", color="k", lw=1.2, label="beam theory, growing crack")
     ax[0].plot(o[:, 0], o[:, 1], "o-", ms=2.5, color=BLUE, label="computed")
-    ax[0].set(title="Load curve", xlabel="displacement (mm)", ylabel="load (N per mm width)", xlim=(0, 6.5), ylim=(0, 19)); ax[0].legend(fontsize=8, loc="upper left")
+    ax[0].set(title="Load curve", xlabel="displacement (mm)", ylabel="load (N/mm)", xlim=(0, 6.5), ylim=(0, 19)); ax[0].legend(fontsize=10.5, loc="upper left")
     for col, lab, c in ((3, "work of the load", "0.3"), (4, "stored", BLUE), (5, "used by the crack", RED)):
         ax[1].plot(o[:, 0], o[:, col], color=c, label=lab)
     ax[1].plot(o[:, 0], bal, color=GOLD, label="set free")
-    ax[1].set(title="Energy", xlabel="displacement (mm)", ylabel="energy (N mm per mm width)"); ax[1].legend(fontsize=8)
+    ax[1].set(title="Energy", xlabel="displacement (mm)", ylabel="energy (N mm/mm)"); ax[1].legend(fontsize=10.5)
     save(fig, "ch19_jump.pdf")
     num("cczJumpAt", "%.2f" % w); num("cczJumpFrom", "%.0f" % a[i]); num("cczJumpTo", "%.0f" % a[i + 1]); num("cczJumpFree", "%.2f" % (bal[i + 2] - bal[i + 1])); num("cczJumpTheory", "%.2f" % free)
     num("cczJumpAfter", "%.1f" % (100 * np.abs(g[i + 1:] - 1).max())); num("cczJumpBal", "%.2f" % abs(bal[i + 1])); num("cczJumpCount", q["jumps"])
@@ -465,17 +535,17 @@ def part_jump():
 def part_3d():
     import curved_fronts as cf
     res = {n: cf.compute(n) for n in cf.CASES}
-    fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.2), layout="constrained")
+    fig, ax = plt.subplots(1, 3, figsize=(9.6, 3.7), layout="constrained")
     for n, col, lab in (("dcb, 0.375 mm", RED, r"$\nu=0.3$"), ("dcb, nu = 0", GREY, r"$\nu=0$")):
         y, x = res[n]["front"]; ax[0].plot(np.r_[-y[::-1], y], np.r_[x[::-1], x] - x.max(), "o-", ms=2.5, color=col, label=lab)
-    ax[0].set(title="Front of a beam 20 mm wide", xlabel="across the width (mm)", ylabel="behind the foremost point (mm)", ylim=(-3, 0.5)); ax[0].legend(fontsize=8)
+    ax[0].set(title="Front of the beam", xlabel="across the width (mm)", ylabel="behind the front (mm)", ylim=(-3, 0.5)); ax[0].legend(fontsize=10.5)
     ax[1].axhline(cf.circle_theory(), color=GREY, ls="--", label="thin-plate theory")
     for n, col in (("circle, 1 mm elements", BLUE), ("circle, 0.75 mm", RED)):
         ax[1].plot(res[n]["radius"], res[n]["P"], color=col, label=n.split(", ")[1].replace(" elements", "") + " elements")
-    ax[1].set(title="Circular delamination", xlabel="radius (mm)", ylabel="load (N)", ylim=(0, None)); ax[1].legend(fontsize=8)
+    ax[1].set(title="Circular delamination", xlabel="radius (mm)", ylabel="load (N)", ylim=(0, None)); ax[1].legend(fontsize=10.5)
     q = res["circle, 0.75 mm"]; p, d = q["points"], q["damage"]
     ax[2].scatter(np.r_[p[:, 0], -p[:, 0], p[:, 0], -p[:, 0]], np.r_[p[:, 1], p[:, 1], -p[:, 1], -p[:, 1]], c=np.tile(d, 4), s=3, cmap="magma_r", rasterized=True)
-    ax[2].set(title="Its area at the end", aspect="equal", xlabel="mm", ylabel="mm", xlim=(-30, 30), ylim=(-30, 30)); ax[2].grid(False)
+    ax[2].set(title="Its area at the end", aspect="equal", xlabel="mm", ylabel="mm", xlim=(-30, 30), ylim=(-30, 30)); ax[2].grid(False); ax[2].set_facecolor("#fcfdbf")
     save(fig, "ch19_fronts.pdf")
     for n, k in (("dcb, 0.375 mm", "Fine"), ("dcb, 0.5 mm elements", "Coarse")):
         q = res[n]; s = q["v"] >= 2.2; num("cczWide" + k + "Lo", "%.3f" % (q["P"][s] / cf.dcb_theory(q["v"][s], stiff=cf.E / (1 - cf.NU ** 2))).mean()); num("cczWide" + k + "Hi", "%.3f" % (q["P"][s] / cf.dcb_theory(q["v"][s])).mean())
@@ -502,7 +572,7 @@ def main():
     CACHE.mkdir(exist_ok=True)
     with ProcessPoolExecutor(4) as pool:
         list(pool.map(case, CASES))
-    for part in (part_model, part_sharp, part_law, part_mesh, part_tricks, part_modes, part_jump, part_3d, listings):
+    for part in (part_places, part_model, part_sharp, part_law, part_mesh, part_tricks, part_modes, part_jump, part_3d, listings):
         part(); print(part.__name__, flush=True)
     num("cczMachine", "%s, NumPy %s" % (platform.system(), np.__version__))
     (TAB / "numbers_ch19.tex").write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items()))
