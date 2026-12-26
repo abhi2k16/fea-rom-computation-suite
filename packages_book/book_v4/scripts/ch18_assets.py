@@ -116,7 +116,7 @@ def part_kinds():
         e = [0.0]
         for q in t[1:]:
             e.append(np.ravel(c.step(q - c.time, stress=np.r_[f * np.interp(q, up, lv), np.zeros(5)])[0])[0])
-        a.plot(t, 100 * np.array(e), color=BLUE, lw=2); a.axvspan(1, 101, color=RESIN, alpha=0.7); a.set(title=name, xlabel="time", xticks=[]); a.set_ylim(0, None)
+        a.plot(t, 100 * np.array(e), color=BLUE, lw=2); a.axvspan(1, 101, color=RESIN, alpha=0.7); a.set(title=name, xlabel="time", xticks=[]); a.set_ylim(0, 2.35)
     ax[0].set_ylabel("strain (%)")
     save(fig, "ch18_kinds.pdf")
 
@@ -299,7 +299,7 @@ def part_joint():
     ax[0].set(xlim=(-13, 13), ylim=(-0.3, 12), aspect="equal", title="Pressure through the thickness", xlabel="mm", ylabel="mm"); ax[0].grid(False); plt.colorbar(im, ax=ax[0], shrink=0.7, orientation="horizontal", label="pressure / largest pressure")
     q = np.r_[1:61]
     ax[1].semilogx(t[q] / DAY, 100 * np.array(r["free"])[q], "--", color=GREY, label="laminate, thickness held"); ax[1].fill_between(t[q] / DAY, 100 * np.array(r["bolt"])[q], 100 * np.array(r["washer"])[q], color=BLUE, alpha=0.3); ax[1].semilogx(t[q] / DAY, 100 * np.array(r["bolt"])[q], color=BLUE, lw=2, label="joint, with and without bolt head")
-    ax[1].semilogx(TIMES / DAY, 100 - NASA, "o", color=RED, label="report, finite elements"); ax[1].semilogx([100], [88], "k*", ms=11, label="report, test"); ax[1].set(xlabel="time (days)", ylabel="clamping force left (%)", ylim=(40, 102)); ax[1].legend(loc="lower left")
+    ax[1].semilogx(TIMES / DAY, 100 - NASA, "o", color=RED, label="report, finite elements"); ax[1].semilogx([100], [88], "k*", ms=11, label="report, test (hollow bolt)"); ax[1].set(xlabel="time (days)", ylabel="clamping force left (%)", ylim=(40, 102)); ax[1].legend(loc="lower left")
     save(fig, "ch18_joint.pdf")
     rows = [[n] + ["%.0f" % (100 * (1 - v)) for v in np.array(r[key])[k]] for n, key in (("laminate alone, thickness held", "free"), ("joint, bolt with head", "bolt"), ("joint, washer only", "washer"))] + [[r"report, finite elements"] + ["%d" % v for v in NASA]]
     table("ch18_joint.tex", "@{}lrrrr@{}", "Clamping force lost (\\%) & 1 day & 1 month & 1 year & 20 years", rows)
@@ -409,7 +409,7 @@ def part_epoxy():
             for k, col, ls in (("lin", GOLD, ":"), ("vp", RED, "--"), ("gl", BLUE, "-")):
                 ax[0].plot(np.r_[0, x], np.r_[0, pred[k]], ls, color=col)
         if "24 h" in name:
-            ax[1].semilogx(t.t, 100 * t.y, "o", ms=4, mfc="none", color="k", label="test")
+            ax[1].semilogx(t.t, 100 * t.y, "o", ms=4, mfc="none", color="k", label="test, rebuilt")
             for k, col, ls, lab in (("lin", GOLD, ":", "linear viscoelastic"), ("vp", RED, "--", "viscoplastic"), ("gl", BLUE, "-", "stress-activated")):
                 ax[1].semilogx(t.t, 100 * pred[k], ls, color=col, label=lab)
     ax[0].set(xlabel="strain (%)", ylabel="stress (MPa)", title="Pulled, 0.01 and 0.0001 per s"); ax[1].set(xlabel="time (s)", ylabel="strain (%)", title="Creep at 6 MPa, 24 hours"); ax[1].legend(loc="upper left", fontsize=9)

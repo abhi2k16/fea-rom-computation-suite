@@ -1,0 +1,6 @@
+tension  1e-04 per s: stress at 5% strain 62.3 MPa
+tension  1e-02 per s: stress at 5% strain 68.4 MPa
+shear    1e-04 per s: stress at 5% strain 32.4 MPa
+shear    1e-02 per s: stress at 5% strain 35.2 MPa
+creep at 5 MPa: strain grows by 21 %
+creep at 25 MPa: strain grows by 43 %

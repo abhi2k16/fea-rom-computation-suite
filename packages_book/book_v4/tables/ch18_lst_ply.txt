@@ -1,0 +1,4 @@
+day       stress left 90 %
+month     stress left 82 %
+year      stress left 73 %
+20 years  stress left 59 %
