@@ -82,6 +82,10 @@ explicit_reduced_dynamics      : central-difference stepping with the reduced ac
 
 adaptive_rom                   : training-free adaptive POD-ECSW controller with pluggable refresh policies.
 
+roh_phase_field                : Fish eigendeformation reduced-order homogenization with a matrix AT1/AT2
+                                 phase field (Liu & Yuan 2023). Duck-types a periodic unit cell; does not
+                                 import fea_engine. Gallery rom_08_roh_phase_field.py.
+
 history_recovery               : gappy, catch-up and refresh recovery of the history variables of left-out elements.
 
 domain_partition               : linear / nonlinear domain partitioning with static condensation of the linear
@@ -385,6 +389,7 @@ from .contact_hyper_reduction import (ecsw_weights_with_required, fit_contact_aw
                                       solve_reduced_contact_newton, ReducedContactNewtonResult)
 from .domain_split import DomainSplit, split_elements
 from .explicit_reduced_dynamics import ReducedExplicitIntegrator, stable_step, step_operations
+from .roh_phase_field import ReducedOrderHomogenization, ROHPhaseFieldCell, split_matrix_partitions
 from .adaptive_rom import (AdaptiveROMController, RefreshPolicy, FixedInterval, IndicatorPolicy, CallablePolicy,
                            pod_ecsw_builder)
 from .history_recovery import GappyRecovery, CatchUpRecovery, RefreshRecovery, recovery_error
@@ -459,6 +464,7 @@ __all__ = [
     "EmpiricalCubature", "cubature_weights",
     "DomainSplit", "split_elements", "ReducedExplicitIntegrator", "stable_step", "step_operations",
     "AdaptiveROMController", "RefreshPolicy", "FixedInterval", "IndicatorPolicy", "CallablePolicy", "pod_ecsw_builder",
+    "ReducedOrderHomogenization", "ROHPhaseFieldCell", "split_matrix_partitions",
     "GappyRecovery", "CatchUpRecovery", "RefreshRecovery", "recovery_error",
     "ecsw_training_matrix", "ecsw_training_matrix_batched", "ECSW", "reduced_force_error", "HyperReducedNonlinearROM",
     "newmark_linear", "modal_superposition", "piecewise_linear_exact", "galerkin_transient",

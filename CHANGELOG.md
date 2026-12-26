@@ -6,6 +6,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added (rom_engine)
+- **Reduced-order homogenization with a matrix phase field** (`roh_phase_field.py`): Fish eigendeformation ROH (offline concentration ``A`` and interaction ``D`` on partitions of a periodic unit cell) with AT1/AT2 damage in the matrix only (Liu & Yuan 2023). The library does not import `fea_engine`; it duck-types `UnitCell`. Fibres stay elastic. Damage is uniform in each partition; `split_matrix_partitions` is the reduced spatial resolution. Homogeneous cell matches the closed-form AT1/AT2 bar; elastic `C_eff` matches `UnitCell`; hydrostatic compression with the Amor split does not damage. Gallery `rom_08_roh_phase_field.py`. Not a nested FE² mesh-in-mesh, and not a resolved crack path inside the matrix.
+
 ### Added (fea_engine, contact)
 - **Quantitative Hertz line contact** (`contact_hertz.py`): Johnson cylinder and wedge closed forms; exact Signorini indent of a plane-strain Quad4 block (`indent_hertz_cylinder`, `indent_wedge`). Gallery `fea_17_hertz_line_contact.py` compares p(x) at the load read from the reactions (not a fitted patch width). On the gallery mesh: half-width 5%, peak pressure 1.5%, inner-patch mean 1% vs Hertz. `fea_03` stays the qualitative penalty/friction wrapping demo. 8 tests.
 

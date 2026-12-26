@@ -16,8 +16,11 @@ strength of the matrix law, not a resolved process-zone width.
 For isotropic degradation, ``μ^α = (1 - g(d^α)) ε_+^α`` with ``g = (1-d)^2 + k``.  The Laplacian of a
 piecewise-constant damage is dropped; the local AT1/AT2 stationarity condition remains.
 
-Component order: ``xx, yy, zz, xy, yz, zx`` (or ``xx, yy, xy`` in plane stress), engineering shear, as in
-``homogenization.py``.
+The library does not import ``fea_engine``.  Offline construction duck-types a periodic unit cell with the
+operators of ``fea_engine.UnitCell`` (``B``, ``D``, ``K``, ``W``, ``w``, ``C``, ``phase``, …).  Tests and the
+gallery use a real ``UnitCell`` as that object.
+
+Component order: ``xx, yy, zz, xy, yz, zx`` (or ``xx, yy, xy`` in plane stress), engineering shear.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -32,17 +35,18 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 
-from .homogenization import UnitCell
-
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
 __all__ = ["ReducedOrderHomogenization", "ROHPhaseFieldCell", "split_matrix_partitions"]
+
+_CELL_ATTRS = ("B", "D", "K", "nodes", "elements", "phase", "C", "w", "volume", "nc", "nu")
 
 
 def split_matrix_partitions(mesh, phase, n_matrix=1, matrix=0, seed=0):
     """Element partition index: ``n_matrix`` groups of the matrix (k-means on centroids) and one group per other phase.
 
-    ``n_matrix=1`` is one partition per phase.  Returns an array of length ``n_elements`` with compact labels ``0 …``."""
+    ``n_matrix=1`` is one partition per phase.  Returns an array of length ``n_elements`` with compact labels ``0 …``.
+    ``mesh`` is ``(nodes, elements)`` or an object with those attributes."""
     nodes, el = (mesh.nodes, mesh.elements) if hasattr(mesh, "nodes") else mesh
     phase = np.asarray(phase, int)
     if phase.shape != (len(el),):
@@ -80,7 +84,7 @@ def split_matrix_partitions(mesh, phase, n_matrix=1, matrix=0, seed=0):
 
 
 def _periodic_factor(cell):
-    """``(T, lu)`` for the fluctuation of a periodic cell, as in ``UnitCell.solve``."""
+    """``(T, lu)`` for the fluctuation of a periodic cell."""
     m = cell._masters()
     nn, nu = len(cell.nodes), cell.nu
     free = m == np.arange(nn)
@@ -98,20 +102,23 @@ def _element_mean(cell, gp):
 
 
 class ReducedOrderHomogenization:
-    """Offline ROH operators of a periodic ``UnitCell``.
+    """Offline ROH operators of a periodic unit cell.
 
+    ``cell`` is any object with the operators of ``fea_engine.UnitCell`` (this module does not import it).
     ``partition``: one label per element (default: the cell's ``phase``).  Each partition must be a single
     phase.  After construction: ``A`` (n_part, nc, nc) elastic concentration, ``D`` (n_part, n_part, nc, nc)
-    eigenstrain interaction, ``C_part``, volume fractions ``c``, and the elastic ``C_eff`` (must match
-    ``cell.C_eff``)."""
+    eigenstrain interaction, ``C_part``, volume fractions ``c``, and the elastic ``C_eff``."""
 
     def __init__(self, cell, partition=None, bc="periodic"):
-        if not isinstance(cell, UnitCell):
-            raise TypeError("cell must be a UnitCell")
+        missing = [k for k in _CELL_ATTRS if not hasattr(cell, k)]
+        if missing:
+            raise TypeError("cell needs the periodic unit-cell operators %s (got none of %s)" % (_CELL_ATTRS, missing))
         if bc != "periodic":
             raise ValueError("ROH is implemented for periodic cells")
         if not hasattr(cell, "W"):
             cell.solve(bc)
+        if not hasattr(cell, "_masters"):
+            raise TypeError("cell needs _masters() for periodic reduction")
         part = cell.phase if partition is None else np.asarray(partition, int)
         if part.shape != (len(cell.elements),):
             raise ValueError("partition needs one label per element")
@@ -188,7 +195,7 @@ class ROHPhaseFieldCell:
         if split not in ("none", "amor"):
             raise ValueError("split must be 'none' or 'amor'")
         if split == "amor" and roh.nc != 6:
-            raise ValueError("split='amor' needs kind='full' (six strain components)")
+            raise ValueError("split='amor' needs six strain components")
         self.roh, self.Gc, self.ell = roh, float(Gc), float(ell)
         if self.Gc <= 0 or self.ell <= 0:
             raise ValueError("Gc and ell must be positive")
@@ -208,14 +215,13 @@ class ROHPhaseFieldCell:
         self.tangent = roh.C_eff.copy()
 
     @classmethod
-    def from_mesh(cls, mesh, phases, Gc, ell, phase=None, partition=None, n_matrix=1, matrix=0,
-                  seed=0, model="AT2", damage_phases=(0,), k=1e-8, split="none", kind="full"):
-        """Build the cell, the ROH operators and this object.  ``n_matrix`` splits the matrix if ``partition`` is omitted."""
-        cell = UnitCell(mesh, phases, phase, kind=kind)
-        cell.solve("periodic")
+    def from_cell(cls, cell, Gc, ell, partition=None, n_matrix=1, matrix=0, seed=0, **opts):
+        """Build the ROH operators from a periodic unit cell and this object.
+
+        ``n_matrix`` splits the matrix if ``partition`` is omitted.  ``opts`` are constructor keywords."""
         if partition is None:
-            partition = split_matrix_partitions(mesh, cell.phase, n_matrix, matrix, seed)
-        return cls(ReducedOrderHomogenization(cell, partition), Gc, ell, model, damage_phases, k, split)
+            partition = split_matrix_partitions(cell, cell.phase, n_matrix, matrix, seed)
+        return cls(ReducedOrderHomogenization(cell, partition), Gc, ell, **opts)
 
     def copy(self):
         """Independent state, shared offline operators."""

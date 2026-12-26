@@ -1550,7 +1550,7 @@ C = orthotropic_stiffness(c["E1"], c["E2"], c["E3"], c["G12"], c["nu12"], c["nu1
 The first ply was measured by Bru et al. (2016); the AS4/3501-6 values come from secondary sources that cite Soden et al. (1998), not from the paper itself. The first ply agrees well, the second does not in shear (-30%). The fibre properties across the fibre direction are hard to measure and are only typical values here, so do not expect better than
 about 10 to 30% for `E2` and `G12` without data for your own fibre and epoxy. Square packing gives 4 to 11% higher `E2` and `G12`.
 
-Limits: linear elastic, perfect bonding, rectangular cells; no random fibre arrangements, no strength or toughness of the ply.
+Limits: linear elastic, perfect bonding, rectangular cells. Random fibre packings are available (`fibre_cell_mesh(..., packing="random")`). For a ply that *breaks*, see [reduced-order homogenization with a matrix phase field](#s-roh-pfm) in `rom_engine`.
 
 <a id="s-17f"></a>
 ## ⏳ Viscoelasticity: creep and relaxation
@@ -2680,6 +2680,40 @@ u_left = joined.expand(0, shapes[:, 0])                   # full-order shape of 
 ```
 
 For a clamped-clamped beam split in two, keeping all fixed-interface modes reproduces the full model's frequencies (error about 1e-9 relative to the first frequency); with 5 modes per half the error is about 8e-3 and with 10 about 4e-4. `guyan()` (static condensation) is exact for static loads on the kept DOFs but misses internal dynamics, so prefer Craig-Bampton for vibration.
+
+<a id="s-roh-pfm"></a>
+**Reduced-order homogenization with a matrix phase field (`roh_phase_field.py`).** A few partitions of a periodic unit cell carry a piecewise-constant eigenstrain. The influence of each unit eigenstrain is computed once from the cell's periodic operators. Online, only those partition averages are unknown. The matrix partitions follow AT1 or AT2; the fibres stay elastic. This is Fish's eigendeformation ROH with Liu & Yuan's matrix phase field. Damage is **uniform inside a partition**. Extra matrix partitions (`split_matrix_partitions`) are the reduced spatial resolution. `ell` sets the homogeneous strength of the matrix law, not a resolved process-zone width. The library does not import `fea_engine`; pass a solved `UnitCell` (or anything with the same operators).
+
+```python
+import numpy as np
+from fea_engine import Material, UnitCell, fibre_cell_mesh, orthotropic_solid
+from rom_engine import ROHPhaseFieldCell, split_matrix_partitions
+
+epoxy = Material(3.5, 0.35)                                              # GPa, mm
+carbon = orthotropic_solid(230, 15, 15, 15, 15, 5.7, 0.2, 0.2, 0.3, axis="z")
+mesh, phase = fibre_cell_mesh(0.5, "square", h=0.28, quadratic=False)
+cell = UnitCell(mesh, [epoxy, carbon], phase)
+cell.solve()
+part = split_matrix_partitions(mesh, phase, n_matrix=4)
+ply = ROHPhaseFieldCell.from_cell(cell, Gc=1e-4, ell=0.05, partition=part, model="AT1")
+E = np.full(6, np.nan)
+E[0] = 0.03
+E[3] = E[4] = E[5] = 0.0
+ply.step(E, stress=np.zeros(6))
+print(ply.stress[0], ply.damage[ply.damaging].mean())
+```
+
+| Check | Result |
+|---|---|
+| Homogeneous epoxy cell vs closed-form AT1/AT2 (`analytic_homogeneous_response`) | equal to rounding |
+| Elastic `C_eff` vs `UnitCell.solve` | equal to rounding |
+| Unloading | damage does not heal |
+| Hydrostatic compression, Amor split | no damage |
+| Transverse tension of a square fibre cell | matrix damages, fibres do not |
+
+Limits: periodic cells; matrix damage only; no resolved crack path, no fibre breaking, no interface debonding. The online problem is a dense system of size `(n_partitions × n_strain)`.
+
+![Homogeneous AT2, matrix damage in a fibre cell, ply softening](rom_engine/examples/gallery/rom_08_roh_phase_field.png)
 
 **Linear time histories (`linear_dynamics.py`).** `newmark_linear(M, C, K, load, dt, n_steps)` (one factorisation, second order), `modal_superposition(K, M, load, dt, n_steps, n_modes, rayleigh=(a, b))` (each mode integrated exactly for a load that is linear between samples) and `galerkin_transient(rom, load, dt, n_steps, C=C)` for a `GalerkinROM`.
 

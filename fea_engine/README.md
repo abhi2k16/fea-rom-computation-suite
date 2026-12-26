@@ -406,7 +406,7 @@ Limits: 2-D, small displacements; the sharp-interface crack stays on the given i
 
 ## 🖼️ Example gallery
 
-The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `fea_17`) and the fracture examples (`fea_11`, `fea_12`). Each script prints its own validation numbers and saves its figure; see `examples/gallery/fea_README.md` for the cross-check of every example.
+The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `fea_17`), the fracture examples (`fea_11`, `fea_12`) and the homogenization examples (`fea_13`, `fea_18`). Each script prints its own validation numbers and saves its figure; see `examples/gallery/fea_README.md` for the cross-check of every example.
 
 <table>
 <tr>
@@ -436,6 +436,7 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 </tr>
 <tr>
 <td align="center"><a href="examples/gallery/fea_17_hertz_line_contact.py"><img src="examples/gallery/fea_17_hertz_line_contact.png" width="330"></a><br><sub><b>Hertz line contact</b>: exact Signorini vs Johnson cylinder and wedge (<code>fea_17</code>)</sub></td>
+<td align="center"><a href="examples/gallery/fea_18_roh_phase_field.py"><img src="examples/gallery/fea_18_roh_phase_field.png" width="330"></a><br><sub><b>ROH-PFM</b>: matrix phase field on a fibre cell, ply softening (<code>fea_18</code>)</sub></td>
 </tr>
 </table>
 
@@ -928,7 +929,7 @@ These modules are not covered in the detailed sections below. The [API reference
 | Linear solves | `linear_system.py` (the reduced system as an object), `batched_solve.py` (many loads, one factorisation), `iterative_solvers.py` (reordering, preconditioners, CG, multigrid), `backend_dispatch.py` and `torch_sparse_solver.py` (automatic or PyTorch solves) |
 | Nonlinear options and speed | `newton_options.py` (one options object for the Newton drivers), `vectorized_assembly.py`, `beam2d_reissner_vectorized.py` and `beam2d_reissner_vectorized_torch.py` (batched assembly) |
 | Shell elements | `elements/shells_director.py` (director-based shell), `elements/shells_marguerre.py` (shallow shell for moderate deflections) |
-| Composites and microstructures | `homogenization.py` (effective stiffness of 2-D and 3-D unit cells: `UnitCell`, `fibre_cell_mesh`, `laminate_stiffness`, bounds), see the [User Guide](../USER_GUIDE.md#s-17e) |
+| Composites and microstructures | `homogenization.py` (effective stiffness of 2-D and 3-D unit cells: `UnitCell`, `fibre_cell_mesh`, `laminate_stiffness`, bounds), `roh_phase_field.py` (Fish ROH with matrix AT1/AT2), see the [User Guide](../USER_GUIDE.md#s-17e) and [ROH-PFM](../USER_GUIDE.md#s-17e2) |
 | Creep and relaxation | `viscoelasticity.py` (`MaxwellMaterial`, `ViscoelasticStructure`, `ViscoelasticCell`, `fit_prony`), see the [User Guide](../USER_GUIDE.md#s-17f) |
 | Rate-dependent plasticity | `viscoplasticity.py` (`ViscoplasticMaterial`, `ViscoplasticStructure`, `ViscoplasticCell`), see the [User Guide](../USER_GUIDE.md#s-17g) and the [comparison with epoxy tests](examples/epoxy_validation/README.md) |
 | Epoxy and other glassy polymers | `glassy_polymer.py` (`GlassyPolymerMaterial`), see the [User Guide](../USER_GUIDE.md#s-17h) |
