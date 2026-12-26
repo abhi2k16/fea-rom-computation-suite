@@ -117,7 +117,7 @@ for angle in (30, 20):
 def compute(args):
     name, until = args
     build, values, stop = JOBS[name]
-    return drive(name, build, values, until, stop, runaway=110 if name[0] == "p" else None)
+    return drive(name, build, values, until, stop, runaway=100 if name[0] == "p" else None)
 
 
 def main():
