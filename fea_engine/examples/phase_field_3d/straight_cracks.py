@@ -148,6 +148,41 @@ def main():
     with ProcessPoolExecutor(4) as pool:
         res = dict(zip(JOBS, pool.map(compute, [(n, until) for n in JOBS])))
     print({n: "running" if r is None else "%d steps" % len(r) for n, r in res.items()})
+    if any(r is None for r in res.values()):
+        return
+    res = {n: np.array(r) for n, r in res.items()}
+    for load in ("pull", "shear"):
+        a, b = res[load + "_2d"], res[load + "_3d"]
+        print("plate, %-6s largest difference of the load between 3-D and 2-D: %.1e of the largest load" % (load, abs(a[:, 1] - b[:, 1]).max() / a[:, 1].max()))
+    q = res["dcb"]
+    k = q[:, 3] > A0 + 0.25
+    for v, P, W, mid, side, it in q[k]:
+        print("DCB: opening %.2f mm, load %.1f N, beam theory %.1f to %.1f N, ratio %.3f to %.3f; front %.2f mm in the middle, %.2f at the side; %d iterations"
+              % (v, P, beam(v), beam(v, E / (1 - NU ** 2)), P / beam(v), P / beam(v, E / (1 - NU ** 2)), mid, side, it))
+    g = q[k]
+    area = B * (g[:, 3] + g[:, 4]) / 2
+    print("DCB: energy spent per crack area, divided by Gc: %.3f" % (np.polyfit(area, g[:, 2], 1)[0] / G))
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(1, 3, figsize=(16, 4.9), layout="constrained")
+    for load, col in (("pull", "#2a788e"), ("shear", "#d1495b")):
+        a, b = (np.vstack([np.zeros((1, 4)), res[load + d]]) for d in ("_2d", "_3d"))
+        ax[0].plot(1e3 * a[:, 0], a[:, 1], color=col, lw=4, alpha=0.35, label="%s, 2-D" % {"pull": "pulled", "shear": "sheared"}[load])
+        ax[0].plot(1e3 * b[:, 0], b[:, 1], "k.-", lw=0.8, ms=5, label="3-D" if load == "shear" else None)
+    ax[0].set(title="Plate with an edge crack, plane strain", xlabel="displacement (um)", ylabel="load (kN)", xlim=(0, None), ylim=(0, None))
+    e = np.load(CACHE / "shear_3d_end.npz")
+    f = abs(e["x"][:, 2] - 0.1) < 1e-9
+    im = ax[1].tricontourf(e["x"][f, 0], e["x"][f, 1], np.clip(e["d"][f], 0, 1), np.linspace(0, 1, 11), cmap="magma_r")
+    fig.colorbar(im, ax=ax[1], label="damage")
+    ax[1].set(title="Sheared plate, middle of the thickness", aspect="equal", xlabel="mm", ylabel="mm")
+    v = np.linspace(0.15, 0.25, 50)
+    ax[2].fill_between(v, beam(v), beam(v, E / (1 - NU ** 2)), color="0.75", label="beam theory (narrow to wide)")
+    ax[2].plot(np.r_[0, q[:, 0]], np.r_[0, q[:, 1]], "o-", ms=4, color="#2a788e", label="3-D phase field")
+    ax[2].set(title="Double cantilever beam", xlabel="opening (mm)", ylabel="load (N)", xlim=(0, None), ylim=(0, None))
+    for a in ax[::2]:
+        a.legend(fontsize=9, loc="lower right" if a is ax[2] else "upper right")
+    fig.savefig(Path(__file__).with_suffix(".png"), dpi=110)
 
 
 if __name__ == "__main__":
