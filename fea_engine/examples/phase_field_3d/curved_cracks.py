@@ -73,3 +73,24 @@ def radius(ell, a=1.0, size=5.0):
 
 def sneddon(a):
     return np.sqrt(np.pi * E * GC / (4 * (1 - NU ** 2) * a))
+
+
+STRAIN = np.r_[1.0, 3.0, 3.6, 4.0, np.arange(4.1, 5.6, 0.05)]
+JOBS = {"penny_0.15": (penny(0.15), STRAIN, lambda o: o[-1][1] < 0.9 * max(q[1] for q in o)), "penny_0.1": (penny(0.1), STRAIN, lambda o: o[-1][1] < 0.9 * max(q[1] for q in o))}
+
+
+def compute(args):
+    name, until = args
+    build, values, stop = JOBS[name]
+    return drive(name, build, values, until, stop)
+
+
+def main():
+    until = time.time() + float(sys.argv[1]) if len(sys.argv) > 1 else np.inf
+    with ProcessPoolExecutor(4) as pool:
+        res = dict(zip(JOBS, pool.map(compute, [(n, until) for n in JOBS])))
+    print({n: "running" if r is None else "%d steps" % len(r) for n, r in res.items()})
+
+
+if __name__ == "__main__":
+    main()
