@@ -46,11 +46,11 @@ def stored(name, run):
     return {k: np.array(v) for k, v in json.loads(f.read_text()).items()}
 
 
-def front(f, x, minus, along, across, limit=0.99):
+def front(f, x, minus, along, across):
     """Largest coordinate ``along`` of broken points for every value of ``across``."""
-    p, D = x[minus].reshape(-1, 3), f.damage.ravel()
+    p, gone = x[minus].reshape(-1, 3), f.broken.ravel()
     w = np.unique(p[:, across].round(6))
-    return [w.tolist(), [float(p[(abs(p[:, across] - v) < 1e-5) & (D >= limit), along].max(initial=0)) for v in w]]
+    return [w.tolist(), [float(p[(abs(p[:, across] - v) < 1e-5) & gone, along].max(initial=0)) for v in w]]
 
 
 def dcb(size, layers=2, b=20.0, h=1.5, a0=25.0, G=0.28, strength=30.0, nu=NU):

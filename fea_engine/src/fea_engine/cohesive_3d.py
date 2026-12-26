@@ -78,9 +78,10 @@ class CohesiveLaw3D:
     opening and sliding, the same for both sliding directions.  ``eta``: exponent of the mixed-mode law
     ``G_c = G_Ic + (G_IIc - G_Ic) (G_II / G)^eta``.  ``viscosity``: relaxation time of the damage over the step length, 0 = none;
     keep it far below ``t_n^2 / (2 K G_Ic)``, otherwise a broken interface still carries load.
-    ``residual``: share of the stiffness kept by a broken interface."""
+    ``residual``: share of the stiffness kept by a broken interface; ``residual * K`` times the opening is a stress on the whole open crack
+    and must stay negligible (1e-8 made a stiff beam model 17% too tough)."""
 
-    def __init__(self, K, t_n, t_s, G_Ic, G_IIc, eta=2.0, viscosity=0.0, residual=1e-8):
+    def __init__(self, K, t_n, t_s, G_Ic, G_IIc, eta=2.0, viscosity=0.0, residual=1e-12):
         if min(K, t_n, t_s, G_Ic, G_IIc, eta) <= 0 or viscosity < 0 or not 0 <= residual < 1:
             raise ValueError("stiffness, strengths, toughnesses and eta must be positive")
         if t_n ** 2 / (2 * K) >= G_Ic or t_s ** 2 / (2 * K) >= G_IIc:
@@ -215,8 +216,16 @@ class DelaminationFE3D:
         """Energy lost in the interface so far."""
         return float(self.state[5] @ self.weight)
 
-    def cracked_area(self, limit=0.99):
-        return float(self.weight[self.state[1] >= limit].sum())
+    @property
+    def broken(self):
+        """Points of every face that carry no load any more ``(F, corners)``.  Do not use a limit such as ``damage > 0.99`` for this: the
+        damage of a stiff interface is close to 1 long before it breaks."""
+        return self.damage >= 1 - max(1e-9, 2 * self.law.residual)
+
+    def cracked_area(self, limit=None):
+        """Area of the broken interface, or of all points with a damage of at least ``limit``."""
+        cracked = self.broken if limit is None else self.damage >= limit
+        return float(self.weight[cracked.ravel()].sum())
 
     def _interface(self, C):
         M = len(C)
