@@ -215,24 +215,9 @@ def run_fibre(angle, ratio):
     return dict(rows=np.array([[r[0], r[1], r[2], r[3]]]), d=np.asarray(r[4])[None], x=f.mesh(0.01)[0], el=f.mesh(0.01)[1])
 
 
-def run_refined():
-    from fea_engine.phase_field_adaptive import quads_to_tris, run_adaptive
-    gx = np.linspace(0, 1, 21)
-    x, el = notched(gx, gx)
-    x, el = quads_to_tris(x, el)
-    m = PhaseFieldFE(x, el, E, NU, GC, 0.045, model="AT1", split="spectral", irreversibility="bound")
-
-    def bc(x):
-        low, top = np.flatnonzero(x[:, 1] < 1e-9), np.flatnonzero(x[:, 1] > 1 - 1e-9)
-        return np.r_[2 * low, 2 * low + 1, 2 * top + 1], np.zeros(2 * len(low) + len(top)), 2 * top, np.ones(len(top))
-    t = time.perf_counter()
-    m, r = run_adaptive(m, bc, FEW, 0.015, solver="staggered", seeds=[(0.5, 0.5)], max_iter=3000)
-    return dict(rows=np.c_[r["amp"], r["force"], r["elastic"], r["fracture"], r["n_elements"]], d=m.d[None], x=m.nodes, el=m.elems, seconds=np.array(time.perf_counter() - t))
-
-
 CASES = dict(model=(run_model,), split_none=(run_split, "none"), split_amor=(run_split, "amor"), split_spectral=(run_split, "spectral"),
-             alternate=(run_solver, "staggered"), loose=(run_solver, "staggered", 1e-3), coupled=(run_solver, "monolithic"),
-             mesh_a=(run_mesh, 0.02, 0.06), mesh_b=(run_mesh, 0.01, 0.06), refined=(run_refined,))
+             alternate=(run_solver, "staggered"), coupled=(run_solver, "monolithic"),
+             mesh_a=(run_mesh, 0.02, 0.06), mesh_b=(run_mesh, 0.01, 0.06))
 CASES.update({"surf_%s_%d" % (q, n): (run_surf, q, n) for q in ("AT1", "AT2") for n in (2, 3, 4)})
 CASES.update({"size_%g" % a: (run_size, a) for a in (0, 0.5, 1, 2, 4, 8, 16)})
 CASES.update({"cut_%g" % a: (run_size, a, 1 / 3, False) for a in (0.5, 1, 2, 4, 8, 16)})
@@ -248,5 +233,300 @@ def case(name):
     return dict(np.load(f))
 
 
+# ---------------------------------------------------------------------------------------------- figures, tables, numbers
+plt.rcParams.update({"font.size": 12.5, "axes.titlesize": 12.5, "axes.labelsize": 12.5, "xtick.labelsize": 11.5, "ytick.labelsize": 11.5, "legend.fontsize": 10.5,
+                     "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
+BLUE, RED, GOLD, GREY = "#2a788e", "#d1495b", "#e8a33d", "0.45"
+NUM = {}
+
+
+def num(k, v):
+    NUM[k] = str(v)
+
+
+def sci(x, d=1):
+    m, e = f"{x:.{d}e}".split("e")
+    return f"${m}\\times10^{{{int(e)}}}$"
+
+
+def table(name, cols, head, rows):
+    (TAB / name).write_text("\\begin{tabular}{%s}\n\\toprule\n%s \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % (cols, head, " \\\\\n".join(" & ".join(r) for r in rows)))
+
+
+def save(fig, name):
+    fig.savefig(FIG / name, bbox_inches="tight")
+    plt.close(fig)
+
+
+def paint(a, q, d, title="", box=(0, 1, 0, 1)):
+    el = q["el"]
+    im = a.tripcolor(q["x"][:, 0], q["x"][:, 1], np.vstack([el[:, [0, 1, 2]], el[:, [0, 2, 3]]]), d, cmap="magma_r", vmin=0, vmax=1, shading="gouraud", rasterized=True)
+    a.set(aspect="equal", title=title, xlim=box[:2], ylim=box[2:]); a.grid(False)
+    return im
+
+
+def part_places():
+    fig, ax = plt.subplots(1, 3, figsize=(9.4, 2.9), layout="constrained")
+    skin, dark = "#cfe3ea", "#5b7f8c"
+    a = ax[0]
+    a.fill([0, 10, 10, 0], [0, 0, 6, 6], color=skin, ec=dark)
+    for x in (2, 8):
+        a.fill([x - 0.35, x + 0.35, x + 0.35, x - 0.35], [0, 0, 6, 6], color="#8fb9c6", ec=dark, lw=0.6)
+    a.plot([4, 6], [3, 3], color="k", lw=2.5)
+    t = np.linspace(0, 1, 30)
+    for sg in (-1, 1):
+        a.plot(5 + sg * (1 + 1.55 * t), 3 + 2.1 * t ** 2.2, color=RED, lw=2.2)
+    a.text(5, 3.45, "flap", ha="center", fontsize=10.5); a.text(2, -0.9, "strap", ha="center", fontsize=10.5); a.text(8, -0.9, "strap", ha="center", fontsize=10.5)
+    a.set_title("(a) aircraft skin under pressure")
+    a = ax[1]
+    for k, (lo, hi) in enumerate(((0, 1.4), (1.4, 4.6), (4.6, 6))):
+        a.fill([0, 10, 10, 0], [lo, lo, hi, hi], color=(skin, "#a9cfdb")[k % 2], ec=dark, lw=0.6)
+    for x in (2.5, 5, 7.5):
+        a.plot([x, x], [1.4, 4.6], color=RED, lw=2.2)
+    a.annotate("", xy=(-1.4, 3), xytext=(0, 3), arrowprops=dict(arrowstyle="-|>")); a.annotate("", xy=(11.4, 3), xytext=(10, 3), arrowprops=dict(arrowstyle="-|>"))
+    a.set_title("(b) cracks across a ply")
+    a = ax[2]
+    a.fill([0, 10, 10, 0], [0, 0, 6, 6], color=skin, ec=dark)
+    a.add_patch(plt.Circle((5, 3), 1.1, color="w", ec=dark))
+    a.plot([6.1, 7.4], [3, 3], color=RED, lw=2.2); a.plot([2.6, 3.9], [3, 3], color=RED, lw=2.2)
+    for x in (2, 5, 8):
+        a.annotate("", xy=(x, 7.2), xytext=(x, 6), arrowprops=dict(arrowstyle="-|>")); a.annotate("", xy=(x, -1.2), xytext=(x, 0), arrowprops=dict(arrowstyle="-|>"))
+    a.set_title("(c) crack that starts at a hole")
+    for a in ax:
+        a.axis("off"); a.set_aspect("equal"); a.set_xlim(-1.6, 11.6); a.set_ylim(-1.5, 7.4)
+    save(fig, "ch20_places.pdf")
+
+
+def path_length(p):
+    """Length of the broken band of nodes from its uppermost to its lowest point."""
+    return float(np.hypot(*(p[np.argmin(p[:, 1])] - p[np.argmax(p[:, 1])])))
+
+
+def part_model():
+    q = case("model"); o, x = q["rows"], q["x"]
+    W = np.r_[0.5 * o[0, 1] * o[0, 0], 0.5 * o[0, 1] * o[0, 0] + np.cumsum(0.5 * (o[1:, 1] + o[:-1, 1]) * np.diff(o[:, 0]))]
+    n, peak = len(o) - 1, int(np.argmax(o[:, 1]))
+    fig = plt.figure(figsize=(9.4, 7.0), layout="constrained"); g = fig.add_gridspec(2, 6, height_ratios=(1, 0.95))
+    shown = (peak, peak + 1, n)
+    for k, i in enumerate(shown):
+        a = fig.add_subplot(g[0, 2 * k:2 * k + 2]); im = paint(a, q, q["d"][i], r"$v=%.1f\ \mu$m" % (1e3 * o[i, 0])); a.set_xticks([0, 0.5, 1]); a.set_yticks([0, 0.5, 1]); a.plot([0, 0.5], [0.5, 0.5], color="k", lw=1.5)
+    fig.colorbar(im, ax=fig.axes, label="damage", shrink=0.85)
+    a = fig.add_subplot(g[1, :3]); a.plot(1e3 * np.r_[0, o[:, 0]], np.r_[0, o[:, 1]], color=BLUE)
+    a.plot(1e3 * o[list(shown), 0], o[list(shown), 1], "o", color=RED); a.set(title="Load curve", xlabel=r"displacement ($\mu$m)", ylabel="load (N/mm)", xlim=(0, None), ylim=(0, None))
+    a = fig.add_subplot(g[1, 3:])
+    for y, lab, c in ((W, "work of the load", "0.3"), (o[:, 2], "stored", BLUE), (o[:, 3], "used by the crack", RED)):
+        a.plot(1e3 * np.r_[0, o[:, 0]], np.r_[0, y], color=c, label=lab)
+    a.set(title="Energy", xlabel=r"displacement ($\mu$m)", ylabel="energy (N mm/mm)", xlim=(0, None)); a.legend()
+    save(fig, "ch20_model.pdf")
+    first, last = x[q["d"][peak + 1] > 0.95], x[q["d"][n] > 0.95]
+    lowest = lambda p: p[np.argmin(p[:, 1])]
+    e = lowest(last) - lowest(first)
+    num("cpfModN", "%d" % len(x)); num("cpfModEl", "%d" % len(q["el"])); num("cpfModPeak", "%.0f" % o[peak, 1]); num("cpfModAt", "%.1f" % (1e3 * o[peak, 0])); num("cpfModNext", "%.1f" % (1e3 * o[peak + 1, 0]))
+    num("cpfModDmax", "%.2f" % q["d"][peak].max()); num("cpfModJump", "%.2f" % path_length(np.r_[first, [[0.5, 0.5]]])); num("cpfModEnd", "%.2f" % path_length(np.r_[last, [[0.5, 0.5]]]))
+    num("cpfModAngle", "%.0f" % abs(np.degrees(np.arctan2(*(lowest(first) - [0.5, 0.5])[::-1])))); num("cpfModFree", "%.2f" % (W[peak + 1] - o[peak + 1, 2] - o[peak + 1, 3] - (W[peak] - o[peak, 2] - o[peak, 3])))
+    num("cpfModBalance", "%.1f" % (100 * abs(W[peak] - o[peak, 2] - o[peak, 3]) / W[peak])); num("cpfModHeal", "%.0f" % (1e3 * max(0, -np.diff(q["d"], axis=0).min())) if -np.diff(q["d"], axis=0).min() > 5e-4 else "0")
+    num("cpfModGain", "%.2f" % ((o[n, 3] - o[peak + 1, 3]) / GC / np.hypot(*e)))
+    # sharp crack: G and direction
+    from fea_engine.fracture import crack_direction
+    m, held, unit = plate(h=0.01)
+    m.Gq = m.Gq * 1e9; m.step(held, 1e-3 * unit, solver="staggered")
+    f = fracture_parameters(m.nodes, m.elems, m.U, (0.5, 0.5), E=E, nu=NU, plane_strain=True, r_inner=0.02, r_outer=0.05)
+    k = crack_direction(max(f.K_I, 0.0), abs(f.K_II), "mts")
+    num("cpfSharpAngle", "%.0f" % abs(k.degrees)); num("cpfSharpAt", "%.1f" % (1e3 * 1e-3 * np.sqrt(GC * E / (1 - NU ** 2)) / k.K_eq))
+    num("cpfSharpMore", "%.0f" % (100 * (o[peak, 0] / (1e-3 * np.sqrt(GC * E / (1 - NU ** 2)) / k.K_eq) - 1)))
+
+
+def profile(model, cells, size=8.0):
+    """Damage around a crack plane in one dimension (one broken element) and its energy; ell = Gc = 1."""
+    n = int(round(2 * size * cells)) | 1
+    gx = np.arange(n + 1) / cells - n / 2 / cells
+    x = np.vstack([np.c_[gx, 0 * gx], np.c_[gx, 0 * gx + 1]])
+    i = np.arange(n)
+    m = PhaseFieldFE(x, np.c_[i, i + 1, i + n + 2, i + n + 1], 1.0, 0.0, 1.0, 1.0, model=model, split="none", irreversibility="bound")
+    fixed = np.flatnonzero(abs(x[:, 0]) < 0.51 / cells)
+    d = m.solve_damage(np.zeros((m.ne, m.ng)), lb=np.zeros(m.nn), fixed=fixed, fixed_vals=np.ones(len(fixed)))
+    d = d[0] if isinstance(d, tuple) else d
+    return gx, d[: n + 1], m.fracture_energy(d)
+
+
+def factor(model, cells):
+    return 1 + 3 / (8 * cells) if model == "AT1" else 1 + 1 / (2 * cells)
+
+
+def part_profile():
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.8), layout="constrained")
+    z = np.linspace(-4, 4, 401); c = np.linspace(0, 0.55, 50)
+    for model, col in (("AT1", BLUE), ("AT2", RED)):
+        gx, d, _ = profile(model, 20)
+        exact = np.clip(1 - abs(z) / 2, 0, None) ** 2 if model == "AT1" else np.exp(-abs(z))
+        ax[0].plot(z, exact, color=col, label=model); ax[0].plot(gx[::4], d[::4], "o", ms=3.5, color=col)
+        ax[1].plot(c, 1 + (0.375 if model == "AT1" else 0.5) * c, color=col, label=model + ", formula")
+        q = np.array([(1 / n, profile(model, n)[2]) for n in (2, 3, 4, 6, 10)])
+        ax[1].plot(q[:, 0], q[:, 1], "o", color=col, ms=5)
+        J = np.array([(1 / n, case("surf_%s_%d" % (model, n))["rows"][-5:, 2].mean()) for n in (2, 3, 4)])
+        ax[1].plot(J[:, 0], J[:, 1], "s", mfc="w", mec=col, ms=7)
+        for n, j in zip((2, 3, 4), J[:, 1]):
+            num("cpfJ%s%s" % (model.replace("1", "One").replace("2", "Two"), {2: "Two", 3: "Three", 4: "Four"}[n]), "%.3f" % j)
+    ax[0].set(title="Damage across a crack", xlabel=r"distance / $\ell$", ylabel="damage $d$", xlim=(-4, 4)); ax[0].legend()
+    ax[1].set(title="Energy of the discrete crack", xlabel=r"element size $h/\ell$", ylabel=r"energy / $G_c$", ylim=(0.98, 1.32), xlim=(0, 0.55)); ax[1].legend(loc="upper left")
+    save(fig, "ch20_profile.pdf")
+    rows = []
+    err = 0
+    for n in (2, 3, 4):
+        r = ["1/%d" % n]
+        for model in ("AT1", "AT2"):
+            j = case("surf_%s_%d" % (model, n))["rows"][-5:, 2].mean(); err = max(err, abs(j / factor(model, n) - 1))
+            r += ["%.3f" % factor(model, n), "%.3f" % profile(model, n)[2], "%.3f" % j]
+        rows.append(r)
+    table("ch20_factor.tex", "r|rrr|rrr", "$h/\\ell$ & AT1 & crack at & running & AT2 & crack at & running \\\\\n & formula & rest & crack & formula & rest & crack", rows)
+    num("cpfFactorErr", "%.1f" % (100 * err))
+
+
+def part_strength():
+    from fea_engine.phase_field import analytic_homogeneous_response
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.9), layout="constrained")
+    e = np.linspace(0, 3, 601)
+    for model, col in (("AT1", BLUE), ("AT2", RED)):
+        r = analytic_homogeneous_response(e, 1.0, 1.0, 1.0, model)
+        s = r["sigma"] if isinstance(r, dict) else r[0]
+        ax[0].plot(e, s, color=col, label=model); num("cpfPeak" + model.replace("1", "One").replace("2", "Two"), "%.3f" % np.max(s))
+    ax[0].plot(e[e < 0.75], e[e < 0.75], ":", color=GREY, label="elastic"); ax[0].set(title="Bar without a crack", xlabel=r"strain / $\sqrt{G_c/(E'\ell)}$", ylabel=r"stress / $\sqrt{E'G_c/\ell}$", ylim=(0, 0.75)); ax[0].legend()
+    Ep, h = 1 / (1 - 0.09), 1 / 3
+    a = np.array([0.5, 1, 2, 4, 8, 16]); S = np.maximum(30, 5 * a)
+    g = np.sqrt(np.cos(np.pi * a / 2 / S))                                                                # finite plate
+    u = np.sqrt(Ep)
+    cut, grown = (np.array([case("%s_%g" % (k, v))["rows"][:, 1].max() for v in a]) for k in ("cut", "size"))
+    s0 = case("size_0")["rows"][:, 1].max()
+    z = np.geomspace(0.3, 25, 100)
+    ax[1].loglog(z, np.sqrt((1 + 0.75 * h) / np.pi / z), "--", color="k", lw=1.2, label="toughness (Griffith)")
+    ax[1].axhline(s0 / u, color=GREY, ls=":", label="strength of the model")
+    ax[1].loglog(a, cut / g / u, "o-", color=RED, label="cut notch"); ax[1].loglog(a, grown / g / u, "s-", color=BLUE, label="grown crack")
+    ax[1].set(title="Plate with a crack", xlabel=r"half crack length $a/\ell$", ylabel=r"stress at failure / $\sqrt{E'G_c/\ell}$", ylim=(0.12, 1.1), yticks=[0.2, 0.4, 0.6, 1.0], yticklabels=["0.2", "0.4", "0.6", "1.0"], xticks=[0.5, 1, 2, 4, 8, 16], xticklabels=["0.5", "1", "2", "4", "8", "16"]); ax[1].minorticks_off(); ax[1].legend(loc="lower left")
+    save(fig, "ch20_strength.pdf")
+    ref = np.sqrt((1 + 0.75 * h) / np.pi / a) * u * g
+    num("cpfStrErr", "%.1f" % (100 * abs(s0 / np.sqrt(3 / 8 * Ep) - 1)))
+    for k, i in (("Sixteen", 5), ("Four", 3), ("Two", 2), ("Half", 0)):
+        num("cpfCut" + k, "%.2f" % (cut[i] / ref[i])); num("cpfGrown" + k, "%.2f" % (grown[i] / ref[i]))
+    num("cpfCross", "%.2f" % ((1 + 0.75 * h) * 8 / (3 * np.pi)))
+
+
+def part_split():
+    fig, ax = plt.subplots(1, 3, figsize=(9.4, 3.2), layout="constrained")
+    for a, (n, t) in zip(ax, (("split_none", "no split"), ("split_amor", "volume and shape"), ("split_spectral", "tension and compression"))):
+        q = case(n); im = paint(a, q, q["d"][-1], t); a.set_xticks([0, 0.5, 1]); a.set_yticks([0, 0.5, 1]); a.plot([0, 0.5], [0.5, 0.5], color="k", lw=1.5)
+        num("cpf%sEnd" % n[6:].capitalize(), "%.0f" % q["rows"][-1, 1]); num("cpf%sPeak" % n[6:].capitalize(), "%.0f" % q["rows"][:, 1].max())
+    fig.colorbar(im, ax=ax, label="damage", shrink=0.85)
+    save(fig, "ch20_split.pdf")
+
+
+def part_solver():
+    A, B = case("alternate")["rows"], case("coupled")["rows"]
+    table("ch20_solver.tex", "lrrr", "solver & iterations & time (s) & load at the end (N/mm)", [["alternating", "%d" % A[:, 5].sum(), "%.0f" % A[:, 6].sum(), "%.1f" % A[-1, 1]], ["coupled", "%d" % B[:, 5].sum(), "%.0f" % B[:, 6].sum(), "%.1f" % B[-1, 1]]])
+    num("cpfSolRatio", "%.1f" % (A[:, 6].sum() / B[:, 6].sum())); num("cpfSolDiff", "%.1f" % (100 * np.abs(A[:, 1] / B[:, 1] - 1).max())); num("cpfSolWorst", "%d" % A[:, 5].max()); num("cpfSolWorstC", "%d" % B[:, 5].max())
+    rows = []
+    for n, h, l in (("mesh_a", 0.02, 0.06), ("mesh_b", 0.01, 0.06), ("coupled", 0.015, 0.045), ("model", 0.01, 0.03)):
+        q = case(n); o = q["rows"]
+        rows.append(["%g" % l, "1/%.0f" % (l / h), "%.0f" % o[:, 1].max(), "%.1f" % (1e3 * o[np.argmax(o[:, 1]), 0]), "%.2f" % o[-1, 3]])
+    table("ch20_mesh.tex", "rrrrr", "$\\ell$ & $h/\\ell$ & largest load & at displacement & crack energy at $14\\,\\mu$m \\\\\n(mm) & & (N/mm) & ($\\mu$m) & (N mm/mm)", rows)
+
+
+def part_fibre():
+    from fea_engine.phase_field_anisotropic import fibre_tensor, kink_angle
+    fig, ax = plt.subplots(1, 3, figsize=(9.4, 3.3), layout="constrained")
+    err = []
+    for a, ang in zip(ax, (30, 45, 60)):
+        q = case("fibre_%d_2" % ang); t = kink_angle(0.0, fibre_tensor(ang, 2.0))[0]; got = q["rows"][0, 2]; err.append(got - t)
+        im = paint(a, q, q["d"][-1], "fibres at %d degrees" % ang, (-0.1, 0.3, -0.12, 0.28))
+        r = np.radians(ang)
+        for c in np.arange(-0.5, 0.6, 0.06):
+            a.plot([-np.cos(r) - c * np.sin(r), np.cos(r) - c * np.sin(r)], [-np.sin(r) + c * np.cos(r), np.sin(r) + c * np.cos(r)], color="0.75", lw=0.5)
+        a.plot([0, 0.3 * np.cos(np.radians(t))], [0, 0.3 * np.sin(np.radians(t))], "--", color="#19a7b5", lw=2); a.set_xticks([0, 0.2]); a.set_yticks([0, 0.2])
+        num("cpfFib%sGot" % {30: "Three", 45: "Four", 60: "Six"}[ang], "%.0f" % got); num("cpfFib%sTheory" % {30: "Three", 45: "Four", 60: "Six"}[ang], "%.0f" % t)
+    fig.colorbar(im, ax=ax, label="damage", shrink=0.85); save(fig, "ch20_fibre.pdf")
+    num("cpfFibErrMin", "%.0f" % min(abs(np.array(err)))); num("cpfFibErrMax", "%.0f" % max(abs(np.array(err)))); num("cpfFibIso", "%.0f" % abs(case("fibre_0_1")["rows"][0, 2]))
+
+
+def part_3d():
+    sys.path.insert(0, str(ROOT / "fea_engine" / "examples" / "phase_field_3d"))
+    import curved_cracks as cc
+    import straight_cracks as sc
+    load = lambda n: np.array([r[:4] for r in json.loads((cc.CACHE / (n + ".json")).read_text())])
+    for k in ("pull", "shear"):
+        a, b = load(k + "_2d"), load(k + "_3d"); num("cpf3dPlate".replace("3d", "Three") + k.capitalize(), sci(np.abs(a[:, 1] - b[:, 1]).max() / a[:, 1].max(), 0))
+    q = np.array(json.loads((cc.CACHE / "dcb.json").read_text())); q = q[q[:, 3] > sc.A0 + 0.25]
+    r = np.r_[q[:, 1] / sc.beam(q[:, 0]), q[:, 1] / sc.beam(q[:, 0], sc.E / (1 - sc.NU ** 2))]; num("cpfDcbLo", "%.2f" % r.min()); num("cpfDcbHi", "%.2f" % r.max())
+    ells, ratio = (0.15, 0.1, 0.07), []
+    for ell in ells:
+        o = load("penny_%g" % ell); i = int(np.argmax(o[:, 1])); s = cc.sneddon(cc.radius(ell)); ratio.append((o[i, 1] / s, o[i, 1] * o[i + 1, 0] / o[i, 0] / s))
+    mid = np.mean(ratio, axis=1); fit = np.polyfit(ells, mid, 1)
+    for k, v in zip(("Coarse", "Mid", "Fine"), mid):
+        num("cpfPenny" + k, "%.2f" % v)
+    num("cpfPennyZero", "%.2f" % fit[1])
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained", width_ratios=(1, 1.25, 1))
+    ax[0].errorbar(ells, mid, yerr=np.ptp(ratio, axis=1) / 2, fmt="o", color=BLUE, capsize=3); ax[0].plot([0, 0.16], np.polyval(fit, [0, 0.16]), "--", color=BLUE, lw=1); ax[0].axhline(1, color=GREY, lw=1.5)
+    ax[0].set(title="Penny-shaped crack", xlabel=r"$\ell/a$", ylabel="failure stress / theory", xlim=(0, 0.17), ylim=(0.8, 1.05))
+    for angle, col in ((30, RED), (20, BLUE)):
+        ax[1].axhline(angle, color=col, lw=4, alpha=0.3)
+        for (ell, h), ls in zip(cc.TWIST.items(), (":", "--", "-")):
+            z = np.load(cc.CACHE / ("twist_%d_%g_end.npz" % (angle, ell))); t = cc.slopes(z["x"], z["d"], h)
+            ax[1].plot(t[:, 0], t[:, 1], ls, color=col, label=r"$\ell=%g$" % ell if angle == 20 else None)
+            num("cpfTwist%s%s" % ({30: "Thirty", 20: "Twenty"}[angle], {0.15: "Coarse", 0.1: "Mid", 0.07: "Fine"}[ell]), "%.0f" % t[-3:, 1].mean())
+    ax[1].axvline(0.3, color=GREY, lw=1, ls=":"); ax[1].set(title="Twisting crack", xlabel="distance in growth direction", ylabel="angle (degrees)", ylim=(-6, 34)); ax[1].legend(loc="lower right")
+    z = np.load(cc.CACHE / "twist_30_0.07_end.npz"); x, d = z["x"], z["d"]; k = abs(np.round(x[:, 0] * 34 / 1.2) - round(0.9 * 34 / 1.2)) < 0.5
+    ax[2].tricontourf(x[k, 2], x[k, 1], np.clip(d[k], 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r"); w = np.array([-0.6, 0.6]); ax[2].plot(w, -np.tan(np.radians(30)) * w, "--", color="#19a7b5")
+    ax[2].set(title="Cut across it", aspect="equal", xlabel="$z$", ylabel="$y$", ylim=(-0.6, 0.6), xticks=[-0.5, 0, 0.5], yticks=[-0.5, 0, 0.5]); ax[2].grid(False)
+    save(fig, "ch20_3d.pdf")
+
+
+def part_laminate():
+    import ply_crack_delamination as pd
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.8), layout="constrained")
+    for s in pd.STRENGTHS:
+        for r in pd.RATIOS:
+            t = json.loads((pd.CACHE / ("switch_%g_%g.json" % (r, s))).read_text())
+            ax[0].plot(r, 1000 * s, "o" if t else "s", ms=8, color=RED if t else BLUE, label={(0.6, 0.3): "runs through", (0.15, 0.1): "turns along"}.get((r, s)))
+    ax[0].axvspan(0.24, 0.27, color="0.85"); ax[0].set(title="Crack meets an interface", xlabel="toughness ratio", ylabel="interface strength (MPa)", ylim=(50, 390), xlim=(0.1, 0.65)); ax[0].legend(loc="upper right")
+    q = np.load(pd.CACHE / "laminate.npz"); x, o = q["x"], q["steps"]
+    try:
+        refs = json.loads((CACHE / "ch20_refs.json").read_text())
+    except FileNotFoundError:
+        refs = [float(v) for v in pd.references()]; (CACHE / "ch20_refs.json").write_text(json.dumps(refs))
+    ax[1].plot(100 * np.r_[0, o[:, 0]], 1e3 * np.r_[0, o[:, 1]], "o-", ms=3, color=BLUE); ax[1].axvline(100 * refs[0], color=RED, ls="--", lw=1.2); ax[1].set(title="[0/90]s laminate", xlabel="strain (%)", ylabel="load (N/mm)", xlim=(0, 0.85), ylim=(0, 330))
+    k = abs(x[:, 2] - pd.WIDTH / 2) < 1e-6; d = q["d"][-1]
+    ax[2].scatter(x[k, 0], x[k, 1], c=np.clip(d[k], 0, 1), s=16, cmap="magma_r", vmin=0, vmax=1, marker="s"); ax[2].axhline(pd.H90, color="#19a7b5", lw=1.2)
+    ax[2].set(title="Section at 0.80%", xlabel="length (mm)", ylabel="thickness (mm)", xlim=(-0.03, 0.6)); ax[2].grid(False)
+    save(fig, "ch20_laminate.pdf")
+    tip = o[o[:, 2] > 0.31]; de = o[o[:, 3] > 0][0]; keep = o[:, 5] / o[:, 4]; i = int(np.argmin(keep))
+    num("cpfTunLo", "%.2f" % (100 * tip[0, 0])); num("cpfTunHi", "%.3f" % (100 * o[o[:, 2] > pd.WIDTH - 1e-6][0, 0])); num("cpfTunRef", "%.2f" % (100 * refs[0])); num("cpfDelAt", "%.3f" % (100 * de[0])); num("cpfDelOver", "%.0f" % (100 * (de[1] / refs[1] - 1)))
+    num("cpfLamEnergy", "%.1f" % (100 * (1 - keep.min()))); num("cpfLamJump", "%.0f" % (100 * (o[i, 4] - o[i, 5]) / o[i, 6]))
+
+
+def listings():
+    tex = BOOK / "chapters" / "ch20.tex"
+    if not tex.exists():
+        return
+    space = {}
+    for label, body in re.findall(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:pf-(\w+)\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S):
+        out, t = io.StringIO(), time.time()
+        with contextlib.redirect_stdout(out):
+            exec(compile(body, label, "exec"), space)
+        (TAB / ("ch20_lst_%s.txt" % label)).write_text(out.getvalue())
+        print(label, "%.0f s" % (time.time() - t), out.getvalue())
+
+
+def main():
+    CACHE.mkdir(exist_ok=True)
+    with ProcessPoolExecutor(4) as pool:
+        list(pool.map(case, CASES))
+    only = sys.argv[1:]
+    for part in (part_places, part_model, part_profile, part_strength, part_split, part_solver, part_fibre, part_3d, part_laminate, listings):
+        if not only or part.__name__ in only:
+            r = part(); print(part.__name__, flush=True)
+    if not only:
+        (TAB / "numbers_ch20.tex").write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items()))
+        print("wrote", len(NUM), "macros")
+    return NUM
+
+
 if __name__ == "__main__":
-    pass
+    main()
