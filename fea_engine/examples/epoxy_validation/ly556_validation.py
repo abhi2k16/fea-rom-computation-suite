@@ -14,7 +14,7 @@ The data below were read from the figures embedded in the paper (about +-1 MPa i
 References (methods in this module are adopted from)
 ----------------------------------------------------
 - I. Koch et al., "Evaluation and Modeling of the Fatigue Damage Behavior of Polymer Composites at Reversed Cyclic Loading" (2019) Materials 12:1727,
-  doi 10.3390/ma12111727, open access: Table 1 (ply), Table 2 and eq. 3 (temperature shift), Fig. 8 (curves).
+  doi 10.3390/ma12111727, CC BY 4.0: Table 1 (ply), Table 2 and eq. 3 (temperature shift), Fig. 8 (curves).
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from pathlib import Path

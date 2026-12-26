@@ -15,7 +15,7 @@ The first three parts test the general viscoelastic and viscoplastic models and 
 ## SR 1500 epoxy
 
 Compares `fea_engine.viscoelasticity` and `fea_engine.viscoplasticity` with room-temperature tension tests on SR 1500 / SD 2503 epoxy
-(Guedes & Morais 2025, Materials 18:404, open access).
+(Guedes & Morais 2025, [Materials 18:404](https://doi.org/10.3390/ma18020404), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ```
 python run_validation.py          # about 15 seconds
@@ -59,7 +59,7 @@ python ly556_validation.py        # about 30 seconds
 
 ![LY556 epoxy and T700/LY556 ply](ly556_validation.png)
 
-Data: Koch et al. (2019) Materials 12:1727, open access. Curves were read from the figures (about +-1 MPa). Both models were fitted to the two faster pulls of the pure epoxy only (the linear one up to 1.6% strain). Everything
+Data: Koch et al. (2019) [Materials 12:1727](https://doi.org/10.3390/ma12111727), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Curves were read from the figures (about +-1 MPa). Both models were fitted to the two faster pulls of the pure epoxy only (the linear one up to 1.6% strain). Everything
 else is prediction. Fibre data are nominal values for a standard carbon fibre, not measured on T700.
 
 | Predicted | Viscoplastic | Linear viscoelastic | Test |
