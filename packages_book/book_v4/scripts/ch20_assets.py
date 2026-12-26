@@ -192,9 +192,10 @@ def run_size(a, h=1 / 3, grown=True, tol=1e-10, tol_d=1e-5):
     low, top, left = np.flatnonzero((x[:, 1] < 1e-9) & ((x[:, 0] > a + 1e-9) | grown | (a == 0))), np.flatnonzero(x[:, 1] > S - 1e-9), np.flatnonzero(x[:, 0] < 1e-9)
     held = np.r_[2 * low + 1, 2 * left, 2 * top + 1]
     unit = np.r_[np.zeros(len(low) + len(left)), np.full(len(top), S * (1 - nu ** 2))]     # displacement for a mean stress of about 1
-    if a:
-        m.d[(x[:, 1] < (1.01 * h if grown else 1e-9)) & (x[:, 0] < a + 1e-9)] = 1.0
-        m.step(held, 0 * unit, solver="staggered"); m.d_prev = m.d.copy()
+    if a and grown:
+        m.d[(x[:, 1] < 1.01 * h) & (x[:, 0] < a + 1e-9)] = 1.0
+        m.d_prev = m.d.copy()                                                              # before the first step: damage cannot fall below it
+        m.step(held, 0 * unit, solver="staggered")
     guess = min(np.sqrt(3 / 8 / (1 - nu ** 2)), np.sqrt(1 / (1 - nu ** 2) / np.pi / max(a, 1e-9)))
     out = []
     for f in np.arange(0.5, 1.4, 0.02):
