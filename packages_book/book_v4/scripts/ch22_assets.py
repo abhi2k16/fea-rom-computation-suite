@@ -101,7 +101,7 @@ def cohesive(kind, he=0.2):
 # ---------------------------------------------------------------- figures
 def part_ladder():
     fig, ax = plt.subplots(figsize=(9.6, 3.9), layout="constrained"); ax.axis("off"); ax.set(xlim=(0, 12), ylim=(0, 5.2))
-    steps = [("fibre, resin, bond", "Case 3: four epoxies", 7.4), ("ply", "Case 4: T700/LY556", 5.8), ("bonded plies", "Cases 1 and 2: delamination", 4.2), ("joint, stiffener, panel", "Chapter 9: bolted joint", 2.7), ("whole structure", "not in this book", 1.3)]
+    steps = [("fibre, resin, bond", "Case 3: four epoxies", 7.4), ("ply", "Case 4: T700/LY556", 5.8), ("bonded plies", "Cases 1 and 2: delamination", 4.2), ("joint, stiffener, panel", "Chapter 9: bolted joint", 3.1), ("whole structure", "not in this book", 2.1)]
     for i, (a, b, w) in enumerate(steps):
         ax.add_patch(plt.Rectangle((3.9 - w / 2, 0.15 + i), w, 0.88, fc=(RESIN, "#a9cfdb")[i % 2], ec=EDGE)); ax.text(3.9, 0.59 + i, a, ha="center", va="center", fontsize=12)
         ax.text(8.0, 0.59 + i, b, ha="left", va="center", fontsize=12, color=GREY if i == 4 else "k")
@@ -219,7 +219,7 @@ def part_epoxy():
         ax[1, 0].semilogx(t, 100 * s / s[0], "o", mfc="none", color=col, label=name); ax[1, 0].semilogx(t, 100 * q / q[0], color=col); lost = 100 * (1 - q[-1] / q[0]), 100 * (1 - s[-1] / s[0])
         lin = na.linear(np.array(r["storage"])); E = np.array([1 / np.linalg.inv(lin.relaxation(60 * v))[0, 0] for v in t]); ax[1, 0].semilogx(t, 100 * E / E[0], ":", color=col); lostl = 100 * (1 - E[-1] / E[0])
         rows += [[name, "slow pull, 0.00006 per s", "fitted", "", "", r"%.1f\,\%% rms" % fit], ["", "loss modulus at 1.6 Hz (MPa)", "predicted", "%.1f" % r["loss"], "%.1f" % loss, pct(loss, r["loss"]) + r"\,\%"], ["", r"stress lost in an hour (\%)", "predicted", "%.1f" % lost[1], "%.1f" % lost[0], pct(lost[0], lost[1]) + r"\,\%"]]
-        num("cexLost%s" % tag, "%.1f" % lost[0]); num("cexLostTest%s" % tag, "%.1f" % lost[1]); num("cexLostLin%s" % tag, "%.1f" % lostl); ALL.extend([(name, "loss modulus", r["loss"], None, loss, "predicted"), (name, "relaxation", lost[1], None, lost[0], "predicted")])
+        num("cexLost%s" % tag, "%.1f" % lost[0]); num("cexLostTest%s" % tag, "%.1f" % lost[1]); num("cexLostLin%s" % tag, "%.1f" % lostl); ALL.extend([(name, "loss modulus", r["loss"], None, loss, "predicted"), (name, "relaxation, linear", lost[1], None, lostl, "predicted"), (name, "relaxation", lost[1], None, lost[0], "predicted")])
         for i, (rt, y) in enumerate(r["shear"].items()):
             q = gv.rate_curve(m, 3, rt, na.GAMMA); rows.append(["", "shear at %s per s, 15\\,\\%% strain (MPa)" % {0: "0.00013", 1: "%.1f" % rt, 2: "700"}[i], ("linked", "predicted", "predicted")[i], "%.1f" % y[-1], "%.1f" % q[-1], pct(q[-1], y[-1]) + r"\,\%"])
             if i:
@@ -287,7 +287,7 @@ def part_ply():
             m = np.mean(bond(p, b)); num("cexStr%s%s" % (k, tag), "%.0f" % abs(100 * (m / v - 1)))
         ALL.append(("T700/LY556 ply", p + " strength", v, s, np.mean(bond(p, names[1])), "linked" if p == "tension" else "predicted"))
     num("cexPressFirst", "%.0f" % np.mean([press(s, k, 1) for s in (0, 1, 2) for k in (0, 1)])); num("cexNoPressure", "%.0f" % press(0, 0, 0, (("alpha", 0.0),))); num("cexShearTwo", "%.0f" % st(0, 4, 0)); num("cexShearQuarter", "%.0f" % st(0, 4, 0, 4))
-    num("cexGapRule", "%.0f" % (74.5 * (1 + np.sqrt(3) * 0.13) / np.sqrt(3))); num("cexStrong", "%.0f" % pc.strength(pc.case((0, 4, 0, 88.0, 92.0, 1.05))[1][0])[0]); num("cexTough", "%.0f" % pc.strength(pc.case((0, 4, 0, 74.5, 184.0, 1.05))[1][0])[0]); num("cexBaseShear", "%.0f" % crack(0, 4, 0))
+    num("cexGapRule", "%.0f" % (74.5 * (1 + np.sqrt(3) * 0.13) / np.sqrt(3))); num("cexStrong", "%.0f" % pc.strength(pc.case((0, 4, 0, 88.0, 92.0, 1.05))[1][0])[0]); num("cexTough", "%.1f" % pc.strength(pc.case((0, 4, 0, 74.5, 184.0, 1.05))[1][0])[0]); num("cexBaseShear", "%.1f" % crack(0, 4, 0))
 
 
 def part_all():

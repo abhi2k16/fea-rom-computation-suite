@@ -1,0 +1,5 @@
+opening        141.7 N  +- 7 %   test  147.1 N  difference -3.7 %
+20 % sliding   103.4 N  +- 7 %   test  108.1 N  difference -4.3 %
+50 % sliding   276.8 N  +- 7 %   test  275.4 N  difference +0.5 %
+80 % sliding   502.4 N  +- 7 %   test  518.7 N  difference -3.1 %
+sliding        758.2 N  +- 7 %   test  734.0 N  difference +3.3 %
