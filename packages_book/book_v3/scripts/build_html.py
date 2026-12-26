@@ -1702,7 +1702,7 @@ class Converter:
             return f"<em>Evidence: {self.inline(g)}</em>", j
         if name == "todo":
             g, j = parse_group(s, j)
-            return f'<strong style="color:#c0392b">[to do: {self.inline(g)}]</strong>', j
+            return f'<strong style="color:#f0b27a">[to do: {self.inline(g)}]</strong>', j
         if name in ("label",):
             g, j = parse_group(s, j)
             hid = slugify_label(g)
@@ -1870,7 +1870,7 @@ window.MathJax = {
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
 """
 
-PYGMENTS_CSS = HtmlFormatter(style="default").get_style_defs(".highlight") if highlight else ""
+PYGMENTS_CSS = HtmlFormatter(style="monokai").get_style_defs(".highlight") if highlight else ""
 
 
 def sidebar_html(current: str, prefix: str) -> str:
@@ -2014,7 +2014,7 @@ def gallery_body(figures: list[FigureRec], prefix: str = "../") -> str:
                     f'<div class="caption">{cap}</div></a>'
                 )
             chunks.append("</div>")
-    chunks.append('<p style="clear:both;color:#888;font-size:0.85em">Gallery generated from the book figures.</p>')
+    chunks.append('<p style="clear:both;color:#a8a8a8;font-size:0.85em">Gallery generated from the book figures.</p>')
     return "\n".join(chunks)
 
 
