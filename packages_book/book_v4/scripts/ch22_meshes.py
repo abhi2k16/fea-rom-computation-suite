@@ -130,7 +130,7 @@ def fig_tipmesh():
         pic.view((0, 0, 1)); pic.pl.camera.focal_point = focus; pic.pl.camera.position = (focus[0], focus[1], focus[2] + 400); pic.pl.camera.parallel_scale = half; return pic
     gs = ax[0, 0].get_gridspec(); ax[0, 0].remove(); ax[0, 1].remove(); top = fig.add_subplot(gs[0, :])
     m = Mesh(nodes, el, 2)
-    pic = side(m, col, (2600, 420), (51.0, 0, 0), 9.0); show(top, pic, "Whole beam in side view, 102 mm long", True, (10, 10, 70, 10)); p, q = pic.at((a - 1.2, 1.9, 0)), pic.at((a + 1.6, -1.9, 0)); top.add_patch(plt.Rectangle(p, *(q - p), fc="none", ec=RED, lw=1.6)); top.text(q[0] + 15, p[1] - 30, "enlarged below", color=RED, fontsize=11.5)
+    pic = side(m, col, (2600, 420), (51.0, 0, 0), 9.0); show(top, pic, "Whole beam in side view, 102 mm long", True, (10, 10, 70, 10)); p, q = pic.at((a - 0.6, 0.6, 0)), pic.at((a + 0.8, -0.6, 0)); top.add_patch(plt.Rectangle(p, *(q - p), fc="none", ec=RED, lw=1.6)); top.text(q[0] + 15, p[1] - 45, "enlarged below", color=RED, fontsize=11.5)
     pic = side(m, col, (1300, 1000), (a + 0.15, 0, 0), 0.45); show(ax[1, 0], pic, "Phase-field interface: quadrilaterals", True, (0, 0, 0, 0)); ax[1, 0].annotate("crack tip", pic.at((a, 0, 0)), pic.at((a - 0.3, 0.2, 0)), color=RED, fontsize=12, arrowprops=dict(arrowstyle="->", color=RED, lw=1.4), bbox=dict(fc="w", ec="none", alpha=0.9, pad=1.5))
     # brick mesh of the cohesive computation (cohesive() in ch22_assets.py)
     he = 0.2; xs = np.r_[np.linspace(0, a - 4, int((a - 4) / 2) + 1)[:-1], np.arange(a - 4, a + 10 + 1e-9, he)]; xs = np.unique(np.round(np.r_[xs, np.linspace(xs[-1], 102.0, int((102.0 - xs[-1]) / 2) + 2)[1:], 51.0], 9)); xs = xs[np.r_[True, np.diff(xs) > 1e-6]]
@@ -184,7 +184,7 @@ def geometry_table():
     for lam, (mat, tests, ell, win) in TESTS.items():
         cracks = {"AS4/PEEK": "32.9 / 31.4 to 34.1 / 39.3", "HTS45/LY556": "48.8 / 28.1 / 35.4"}[lam]; levers = {"AS4/PEEK": "27.6 to 97.4", "HTS45/LY556": "43.7*"}[lam]
         n = {k: specimen(lam, k) for k in ("dcb", "mmb", "enf")}; count = " / ".join("{:,}".format(len(v[1])).replace(",", "\\,") for v in n.values())
-        rows.append((lam, "%.2f" % mat["width"], "%.2f" % mat["arm_thickness"], "%.0f" % mat["length"], ("%.0f" % (2 * mat["half_span"])) + ("*" if lam != "AS4/PEEK" else ""), cracks, levers, "%.3f" % n["dcb"][3], count))
+        rows.append((lam, "%.1f" % mat["width"], "%.2f" % mat["arm_thickness"], "%.0f" % mat["length"], ("%.0f" % (2 * mat["half_span"])) + ("*" if lam != "AS4/PEEK" else ""), cracks, levers, "%.3f" % n["dcb"][3], count))
     names = ("width", "thickness of an arm", "length, opening test", "span, mixed and sliding", "crack: opening / mixed / sliding", "lever $c$", "smallest element", "elements: opening / mixed / sliding")
     table("ch22_geometry.tex", "@{}lrr@{}", " & " + " & ".join(r[0] for r in rows), [[n, rows[0][i + 1], rows[1][i + 1]] for i, n in enumerate(names)])
 
