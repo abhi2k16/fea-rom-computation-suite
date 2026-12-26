@@ -199,6 +199,7 @@ run time (the `fea` extra only installs it for the examples and tests).
 - **Epoxy model:** relaxation that speeds up with stress and depends on pressure, checked against tests on four resins ([User Guide](USER_GUIDE.md#s-17h)).
 - **Cracks in 3-D solids:** phase field for bricks and tetrahedra, also for plies (`PhaseFieldFE3D`; [User Guide](USER_GUIDE.md#s-17k)).
 - **Delamination in 3-D:** cohesive interfaces with curved crack fronts (`DelaminationFE3D`; [User Guide](USER_GUIDE.md#s-17j)).
+- **Ply cracks that start a delamination:** both models together in 3-D (`CrackedLaminateFE3D`; [User Guide](USER_GUIDE.md#s-17l)).
 - **Ply strength:** unit cells whose fibre bond can open, slide and rub (`BondedCell`), and epoxy between them can soften and crack (`CrackingMaterial`; [User Guide](USER_GUIDE.md#s-17i)).
 - **Performance and GPU:** opt-in batched nonlinear element kernels (Quad4/Hex8/Hex20/Tet10 total-Lagrangian), sparse Newton path, batched contact sets and hyper-reduction hooks (`fea_engine/docs/batched_nonlinear_kernels_plan.md`), vectorised assembly, sparse and iterative solvers (CG with Jacobi/SSOR preconditioning), batched multi-load solves, torch CPU/GPU solve backends, autograd tangents, topology optimisation.
 

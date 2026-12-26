@@ -1921,6 +1921,57 @@ Cost on one core. A load step takes 4 to 13 iterations before the crack runs, 10
 
 Limits: small strain, static, no cohesive model (PF-CZM), no friction in closed cracks.
 
+<a id="s-17l"></a>
+## 🧊 Ply cracks that start a delamination
+
+`CrackedLaminateFE3D` joins the two models above: plies crack by phase field, the interface opens by cohesive elements. A ply crack that arrives at the interface runs through it or turns along it.
+
+```python
+import numpy as np
+from fea_engine import CohesiveLaw3D, CrackedLaminateFE3D, split_interface
+from fea_engine.mesh import box_mesh
+
+m = box_mesh(1.52, 1.2, 0.04, 38, 30, 1)                                       # mm; half of a strip pulled along x, one element thick
+above = m.nodes[m.elements].mean(axis=1)[:, 1] > 0.6
+x, el, lower, upper = split_interface(m.nodes, m.elements, above)              # interface at y = 0.6
+Gc, ell, h = 1e-3, 0.08, 0.04                                                  # kN, mm
+weak = CohesiveLaw3D(3e3, 0.1, 0.1, 0.1 * Gc, 0.1 * Gc, eta=1.0, viscosity=1e-3)
+strip = CrackedLaminateFE3D(x, el, lower, upper, weak, E=70.0, nu=0.3, Gc=Gc / (1 + 0.75 * h / ell), ell=ell, model="AT1")
+
+left, end = x[:, 0] < 1e-9, np.flatnonzero(x[:, 0] > 1.519)
+strip.initialize_crack(left & (x[:, 1] < 0.29))                                # notch, runs straight at the interface
+held = np.unique(np.r_[3 * np.flatnonzero(left & (x[:, 1] > 0.29)), 3 * end, 3 * np.arange(len(x)) + 2, 3 * end[x[end, 1] < 1e-9] + 1])
+for v in np.arange(3e-3, 6.1e-3, 5e-4):
+    values = np.where(np.isin(held, 3 * end), v, 0.0)
+    info = strip.step(held, values, max_iter=50)
+    while not info["converged"]:                                               # a long step: go on with the same values
+        info = strip.step(held, values, max_iter=50)
+    crack = x[left & (strip.d > 0.95), 1].max()
+    print(round(v, 4), round(crack, 2), round(strip.cracked_area() / 0.04, 2))
+# end moved by, tip of the ply crack, length of the delamination (mm)
+# 0.004 0.28 0.0
+# 0.0045 0.48 0.02
+# 0.006 0.56 0.42         stopped below the interface, delamination grows
+```
+
+- **Interface strength below ply strength:** in an AT1 model the ply softens in shear at `sqrt(3 G Gc / (8 ell))`. If the interface is stronger, the ply softens beside it and no delamination starts.
+- **Toughness and mesh:** correct `Gc` for the element size as in the section on phase-field cracks.
+- **Long steps:** `step` stops after `max_iter` rounds. While `converged` is `False`, call it again with the same values.
+- **Energy:** `energies()` and the result of `step` give elastic energy, ply cracks and delamination; compare their sum with `work`. Subtract the energy of the notch first.
+- **Cracks along the interface inside a ply** cost the full toughness; the missing half of their damage profile is added automatically.
+
+![Ply crack and delamination](fea_engine/examples/phase_field_3d/ply_crack_delamination.png)
+
+| Validation (`examples/phase_field_3d/ply_crack_delamination.py`) | Result |
+|---|---|
+| Crack arrives at an interface of 100 MPa | turns along it up to a toughness ratio of 0.25, runs through from 0.3; He & Hutchinson: about 1/4 |
+| Same, stronger interface | 200 MPa: turns only at 0.15; 300 MPa: always runs through |
+| [0/90]s laminate, ply crack tunnels across the width | at 0.55 to 0.575% strain, thin-crack theory 0.627% |
+| Same, delamination | starts at 0.725% strain, 14% above the load at which a long one grows by itself |
+| Energy balance of the laminate | within 0.3% of the work. The only loss is at the sudden tunnelling step, 11% of the crack energy there |
+
+Limits: the run ends at 0.80% strain; at 0.825% the delamination jumps along the whole length and the step did not finish in reasonable time. Material data of the laminate are typical values, and it was not compared with a test. The run takes about an hour.
+
 <a id="s-17b"></a>
 
 ## ⚡ Batched nonlinear element kernels and vectorised assembly
