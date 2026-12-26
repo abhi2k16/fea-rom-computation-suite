@@ -1,0 +1,13 @@
+opening 0.2 mm  load 0.644 N/mm  crack 26.1 mm  G 0.007 N/mm
+opening 0.4 mm  load 1.260 N/mm  crack 26.2 mm  G 0.029 N/mm
+opening 0.6 mm  load 1.849 N/mm  crack 26.4 mm  G 0.063 N/mm
+opening 0.8 mm  load 2.413 N/mm  crack 26.6 mm  G 0.109 N/mm
+opening 1.0 mm  load 2.945 N/mm  crack 26.8 mm  G 0.165 N/mm
+opening 1.2 mm  load 3.427 N/mm  crack 27.1 mm  G 0.227 N/mm
+opening 1.4 mm  load 3.706 N/mm  crack 27.8 mm  G 0.280 N/mm
+opening 1.6 mm  load 3.468 N/mm  crack 29.7 mm  G 0.280 N/mm
+opening 1.8 mm  load 3.269 N/mm  crack 31.5 mm  G 0.280 N/mm
+opening 2.0 mm  load 3.103 N/mm  crack 33.2 mm  G 0.280 N/mm
+opening 2.2 mm  load 2.953 N/mm  crack 34.9 mm  G 0.279 N/mm
+opening 2.4 mm  load 2.833 N/mm  crack 36.4 mm  G 0.280 N/mm
+jumps: 0

@@ -248,6 +248,48 @@ def save(fig, name):
 
 
 # ------------------------------------------------------------------------------------------------ the parts of the chapter
+def part_model():
+    """The solved model problem: deformed beam, separation and traction along the interface, and the conditions it must satisfy."""
+    f = CACHE / "model.json"
+    if not f.exists():
+        b = Beam(size=0.25)
+        q = b.run(np.linspace(0.1, 2.0, 20), stop=99)
+        T, d, D, g = b.f.state[3], b.f.state[4], b.f.state[1], b.f
+        inner = np.setdiff1d(np.arange(g.n), np.r_[b.clamp, b.dofs])
+        f.write_text(json.dumps(dict(x=b.xi.tolist(), t=T[:, 0].tolist(), d=d[:, 0].tolist(), D=D.tolist(), U=g.U.tolist(), P=q["rows"][-1][1],
+                                     rest=float(np.linalg.norm(g.reaction[inner]) / np.linalg.norm(g.reaction[b.dofs])), limit=b.broken, top=float(np.abs(T[:, 1:]).max()))))
+    q = json.loads(f.read_text()); x, t, d, D = (np.array(q[k]) for k in ("x", "t", "d", "D"))
+    broken, zone = D >= q["limit"], (D > 0) & (D < q["limit"])
+    k = np.unique(x.round(6), return_index=True)[1]
+    tip, end = x[broken].max(), x[zone].max()
+    b, U = Beam(size=0.25), np.array(q["U"]).reshape(-1, 3)
+    fig, ax = plt.subplots(1, 2, figsize=(8.6, 2.9), layout="constrained")
+    front = b.x[:, 1] < 1e-9
+    top = np.zeros(len(b.x), bool); top[b.f.plus.ravel()] = True
+    upper = front & (top | (b.x[:, 2] > H + 1e-9)); lower = front & ~upper
+    for side in (lower, upper):
+        i = np.flatnonzero(side); lev = np.unique(b.x[i, 2].round(6))
+        rim = [i[abs(b.x[i, 2] - z) < 1e-6] for z in (lev[0], lev[-1])]
+        rim = [r[np.argsort(b.x[r, 0])] for r in rim]
+        p = b.x[:, [0, 2]] + U[:, [0, 2]]
+        ax[0].fill(np.r_[p[rim[0], 0], p[rim[1][::-1], 0]], np.r_[p[rim[0], 1], p[rim[1][::-1], 1]], color="#cfe3ea", ec=BLUE, lw=0.8)
+    ax[0].axvline(tip, color=RED, lw=0.8); ax[0].text(tip + 0.6, 4.6, "crack tip", color=RED, fontsize=8)
+    ax[0].plot([25, 25], [-1.3, -0.6], color=GREY, lw=0.8); ax[0].text(25, -2.0, "first crack tip", color=GREY, fontsize=8, ha="center")
+    ax[0].set(title="Beam at an opening of 2 mm", xlabel="mm", ylabel="mm", ylim=(-2.4, 5.4), xlim=(-2, 62)); ax[0].grid(False); ax[0].axvspan(60, 62, color="0.7")
+    ax[1].axvspan(20, tip, color="0.93"); ax[1].axvspan(tip, end, color="#fbe9d0")
+    ax[1].plot(x[k], t[k], "o-", ms=2.5, color=BLUE)
+    for a, lab in ((tip - 2.6, "broken"), ((tip + end) / 2, "breaking"), (end + 3.4, "intact")):
+        ax[1].text(a, 33.5, lab, fontsize=8, ha="center")
+    ax[1].axhline(30, color=GREY, ls="--", lw=0.8)
+    ax[1].set(title="Traction of the interface", xlabel="position along the beam (mm)", ylabel="opening traction (MPa)", xlim=(tip - 5, end + 7), ylim=(-12, 38))
+    save(fig, "ch19_model.pdf")
+    num("cczModP", "%.2f" % q["P"]); num("cczModTip", "%.2f" % tip); num("cczModZone", "%.1f" % (end - tip)); num("cczModPts", int(len(np.unique(x[zone].round(6)))))
+    num("cczModTmax", "%.1f" % t.max()); num("cczModBroken", sci(max(np.abs(t[broken]).max(), 1e-99), 0)); num("cczModClose", "%.0f" % -t.min()); num("cczModPen", sci(-d.min() * 1e6, 0) if -d.min() * 1e6 < 0.1 else "%.0f" % (-d.min() * 1e6))
+    num("cczModRest", sci(q["rest"], 0)); num("cczModN", b.f.n - len(b.clamp) - len(b.dofs)); num("cczModM", int(len(x) // 2))
+    g, a = toughness(np.array([[0, 0], [2.0, q["P"]]]), "dcb"); num("cczModG", "%.3f" % g[0])
+    print("tip", tip, "end", end, "slide", q["top"])
+
+
 def part_sharp():
     f = CACHE / "sharp.json"
     if not f.exists():
@@ -355,13 +397,13 @@ def part_tricks():
     num("cczViscLimit", sci(30 ** 2 / (2 * 1e6 * GI))); num("cczViscBad", "%.0f" % (100 * growth("visc_0.01")["G"].mean() - 100)); num("cczViscMid", "%.0f" % (100 * growth("visc_0.001")["G"].mean() - 100))
     q = growth("residual"); num("cczResEnd", "%.0f" % (100 * q["G"][-1] - 100)); num("cczResStart", "%.0f" % (100 * q["G"][0] - 100))
     a, w = q["o"][-1, 2], q["o"][-1, 0]
-    num("cczResForce", "%.2f" % (1e-8 * 1e6 * w * a / 3)); num("cczResP", "%.1f" % q["o"][-1, 1]); num("cczResStress", "%.2f" % (1e-2 * w))
+    num("cczResForce", "%.2f" % (1e-8 * 1e6 * w * a * 3 / 8)); num("cczResP", "%.1f" % q["o"][-1, 1]); num("cczResStress", "%.2f" % (1e-2 * w))
     rows = []
     for K, n in ((1e4, "soft_1e4"), (1e5, "soft_1e5"), (1e6, "mesh_30_0.25")):
         q = growth(n); o = q["o"]; ref = growth("mesh_30_0.25")["o"]
         rows.append([sci(K, 0), "%.1f" % (K * H / E), "%.3f" % stack(K), "%.3f" % (o[1, 1] / ref[1, 1]), "%.3f" % q["G"].mean()])
         num("cczStack" + {1e4: "Low", 1e5: "Mid", 1e6: "High"}[K], "%.0f" % (100 * stack(K) - 100)); num("cczStackErr", sci(max(abs(stack(k) / (1 + 5 / 6 * E / (k * 0.25)) - 1) for k in (1e4, 1e5, 1e6)), 0))
-    table("ch19_stiff.tex", "rrrrr", "$K$ & $Kh/E$ & stretch of & initial load & mean \\\\\n(N/mm$^3$) & & the column & of the beam & $G/G_{Ic}$", rows)
+    table("ch19_stiff.tex", "rrrrr", "$k$ & $kh/E$ & stretch of & initial load & mean \\\\\n(N/mm$^3$) & & the column & of the beam & $G/G_{Ic}$", rows)
 
 
 def part_modes():
@@ -448,8 +490,7 @@ def listings():
     if not tex.exists():
         return
     space = {}
-    for body, label in re.findall(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:cz-(\w+)\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S) and \
-            [(b, l) for l, b in re.findall(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:cz-(\w+)\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S)]:
+    for label, body in re.findall(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:cz-(\w+)\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             exec(compile(body, label, "exec"), space)
@@ -461,7 +502,7 @@ def main():
     CACHE.mkdir(exist_ok=True)
     with ProcessPoolExecutor(4) as pool:
         list(pool.map(case, CASES))
-    for part in (part_sharp, part_law, part_mesh, part_tricks, part_modes, part_jump, part_3d, listings):
+    for part in (part_model, part_sharp, part_law, part_mesh, part_tricks, part_modes, part_jump, part_3d, listings):
         part(); print(part.__name__, flush=True)
     num("cczMachine", "%s, NumPy %s" % (platform.system(), np.__version__))
     (TAB / "numbers_ch19.tex").write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items()))
