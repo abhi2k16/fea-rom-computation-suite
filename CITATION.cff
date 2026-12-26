@@ -17,10 +17,4 @@ keywords:
   - model order reduction
   - structural mechanics
   - Python
-# After the arXiv paper appears, add:
-# preferred-citation:
-#   type: article
-#   title: "A verification-first Python toolkit for structural finite element analysis and reduced-order modelling: fea_engine and rom_engine"
-#   authors: [{family-names: "Kumar", given-names: "Abhijeet"}]
-#   year: 2026
-#   notes: "arXiv:XXXX.XXXXX"
+
