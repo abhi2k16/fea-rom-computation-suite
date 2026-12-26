@@ -3,7 +3,7 @@
 """
 ply_crack_delamination.py -- a crack in a ply meets an interface: it runs through, or stops and starts a delamination.
 
-  python ply_crack_delamination.py [seconds]      writes ply_crack_delamination.png   (can be stopped and started again)
+  python ply_crack_delamination.py [seconds]      writes ply_crack_delamination.png   (~1 h on 4 cores; can be stopped and started again)
 
 1. Notched strip in tension, the crack runs straight at an interface inside one and the same material.  He & Hutchinson: it turns into the
    interface if G_interface / G_solid is below about 1/4.  With cohesive interfaces the strength matters as well (Parmigiani & Thouless).
@@ -12,6 +12,8 @@ ply_crack_delamination.py -- a crack in a ply meets an interface: it runs throug
    without crack and from the stiffness A of the laminate and A_0 of the 0 degree ply (per width):
       tunnelling at the strain  e_c = sqrt(G_c h_90 / (2 (u - u_cracked)))   (u: energy per strain^2 and width of the half model),
       delamination at the load  N_d = sqrt(2 G_i / (1 / A_0 - 1 / A)).
+   N_d is the load at which a long delamination grows by itself.  A new one needs more load to start; the run ends at 0.80% strain, because at
+   0.825% the delamination jumps along the whole length.
    Material data are typical values, not a measured laminate.  The strength of the interface must be below that of the ply in the model,
    sqrt(3 G Gc / (8 ell)) in shear = 53 MPa here; with 60 MPa the ply softened beside the interface and no delamination started.
 
@@ -142,7 +144,7 @@ def run(until):
         part.with_suffix(".new").write_bytes(pickle.dumps((p, x, held, moved, out, shots)))
         part.with_suffix(".new").replace(part)
         p._lu = keep
-    for e in np.r_[1e-3, 3e-3, 4e-3, np.arange(5e-3, 1.0e-2, 2.5e-4)][len(out):]:
+    for e in np.r_[1e-3, 3e-3, 4e-3, np.arange(5e-3, 8.01e-3, 2.5e-4)][len(out):]:
         while True:                                                             # in pieces, so that long steps can be interrupted too
             if time.time() > until:
                 return None
@@ -159,19 +161,62 @@ def run(until):
               % (100 * e, out[-1][1], front, out[-1][3], balance / i["work"], p.rounds, p.jumped), flush=True)
         p.rounds = 0
         save()
-        if out[-1][3] > 0.6:
-            break
     done.write_bytes(pickle.dumps((x, p.minus, np.array(out), shots)))
     part.unlink(missing_ok=True)
     return pickle.loads(done.read_bytes())
 
 
-if __name__ == "__main__":
+def main():
     CACHE.mkdir(exist_ok=True)
-    print("references: tunnelling at strain %.3f%%, delamination at %.4f kN/mm, stiffness %.1f kN/mm" % ((100 * references()[0],) + references()[1:]))
+    refs = references()
+    print("references: tunnelling at strain %.3f%%, delamination at %.4f kN/mm, stiffness %.1f kN/mm" % ((100 * refs[0],) + refs[1:]))
     until = time.time() + float(sys.argv[1]) if len(sys.argv) > 1 else np.inf
     with ProcessPoolExecutor(3) as pool:
         table = dict(zip([(r, s) for s in STRENGTHS for r in RATIOS], pool.map(switch, [(r, s) for s in STRENGTHS for r in RATIOS])))
     for s in STRENGTHS:
         print("interface strength %.1f GPa: " % s + ", ".join("%g %s" % (r, "through" if table[r, s] else "along") for r in RATIOS))
     r = run(until)
+    if r is None:
+        return
+    x, minus, o, shots = r
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(2, 3, figsize=(16, 8.6), layout="constrained")
+    for (q, s), through in table.items():
+        ax[0, 0].plot(q, 1000 * s, "o" if through else "s", ms=11, color="#d1495b" if through else "#2a788e",
+                      label={(0.6, 0.3): "runs through", (0.15, 0.1): "turns into the interface"}.get((q, s)))
+    ax[0, 0].axvspan(0.24, 0.27, color="0.85", label="He & Hutchinson, about 1/4")
+    ax[0, 0].set(title="Ply crack arrives at an interface", xlabel="toughness of the interface / of the solid", ylabel="strength of the interface (MPa)", ylim=(50, 350), xlim=(0.1, 0.65))
+    ax[0, 0].legend(fontsize=9, loc="upper right")
+    ax[0, 1].plot(100 * np.r_[0, o[:, 0]], 1000 * np.r_[0, o[:, 1]], "o-", ms=4, color="#2a788e", label="load")
+    e_t, N_d, A = refs
+    ax[0, 1].axvline(100 * e_t, color="#d1495b", ls="--", lw=1.2, label="tunnelling, thin crack")
+    ax[0, 1].axhline(1000 * N_d, color="0.4", ls="--", lw=1.2, label="growth of a long delamination")
+    ax[0, 1].set(title="[0/90]s laminate, quarter model", xlabel="strain (%)", ylabel="load per width (N/mm)", xlim=(0, None), ylim=(0, None))
+    ax[0, 1].legend(fontsize=9, loc="lower right")
+    for col, lab, c in ((4, "work of the load", "0.3"), (5, "elastic + cracks + delamination", "#2a788e"), (6, "ply crack", "#d1495b"), (7, "delamination", "#e8a33d")):
+        ax[0, 2].plot(100 * o[:, 0], 1e3 * o[:, col], "--" if col == 5 else "-", color=c, label=lab)
+    ax[0, 2].set(title="Energy balance", xlabel="strain (%)", ylabel="energy (N mm)", xlim=(0, None), ylim=(0, None))
+    ax[0, 2].legend(fontsize=9)
+    y = x[minus].reshape(-1, 3)
+    for a, i, what in ((ax[1, 0], int(np.argmin(abs(o[:, 2] - 0.6))), "crack"), (ax[1, 1], -1, "section"), (ax[1, 2], -1, "interface")):
+        d, D = shots[i]
+        if what == "crack":
+            q = (x[:, 0] < 1e-9) & (x[:, 1] < H90 + 1e-9)
+            im = a.tricontourf(x[q, 2], x[q, 1], np.clip(d[q], 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r")
+            a.set(title="Crack plane at %.2f%%: it tunnels across the width" % (100 * o[i, 0]), xlabel="width (mm)", ylabel="thickness of the 90 degree plies (mm)")
+        elif what == "section":
+            q = abs(x[:, 2] - WIDTH / 2) < 1e-6
+            a.scatter(x[q, 0], x[q, 1], c=np.clip(d[q], 0, 1), s=26, cmap="magma_r", vmin=0, vmax=1, marker="s")
+            a.axhline(H90, color="#19a7b5", lw=1)
+            a.set(title="Section at mid width, %.2f%%: stopped by the 0 degree ply" % (100 * o[i, 0]), xlabel="length (mm)", ylabel="thickness (mm)", xlim=(-0.03, 0.8))
+        else:
+            im = a.tricontourf(y[:, 0], y[:, 2], np.clip(D.ravel(), 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r")
+            a.set(title="Interface at %.2f%%: delamination along the ply crack" % (100 * o[i, 0]), xlabel="length (mm)", ylabel="width (mm)", xlim=(0, 0.8))
+    fig.colorbar(im, ax=ax[1], label="damage")
+    fig.savefig(Path(__file__).with_suffix(".png"), dpi=100)
+
+
+if __name__ == "__main__":
+    main()
