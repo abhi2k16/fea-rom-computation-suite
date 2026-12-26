@@ -310,31 +310,32 @@ class PhaseFieldFE3D:
     def _newton_u(self, free, lift, F, d, tol, maxiter, max_newton=60):
         """The energy is convex in the displacements: Newton steps, shortened by a search along the step where they overshoot."""
         U = np.where(free, self.U, lift)
-        self.iterations, first = 0, True
+        self.iterations, self.newton = 0, 0
         for it in range(max_newton):
             f, K = self.assemble_u(U, d)
             r = np.where(free, F - f, 0.0)
-            size, ref = np.linalg.norm(r), max(np.linalg.norm(f), np.linalg.norm(F), 1e-300)
-            if not first and size <= tol * ref:
-                self.newton = it
+            if it == 0:                                                             # size of the load, as in the linear case
+                ref = max(np.linalg.norm(F), np.linalg.norm((K @ lift)[free]), 1e-300)
+                goal = tol * ref
+            size = np.linalg.norm(r)
+            if size <= goal * (1e-3 if it == 0 else 1.0):
                 return U, f - F
-            if first and size <= 1e-2 * tol * ref:
-                self.newton = 0
-                return U, f - F
-            first = False
-            dx, n = self._linear(K, r, free, None, min(0.01, max(0.3 * tol * ref / size, 1e-12)), maxiter)
-            self.iterations += n
-            step, slope0 = 1.0, float(r @ dx)
-            slope = float((F - self.assemble_u(U + dx, d, False)) @ dx)                 # > 0: energy still falls at the end of the step
-            if slope < -0.5 * slope0:
+            dx, n = self._linear(K, r, free, None, min(0.01, max(0.5 * goal / size, 1e-12)), maxiter)
+            self.iterations, self.newton = self.iterations + n, it + 1
+            del K
+            step, slope0, new = 1.0, float(r @ dx), self.assemble_u(U + dx, d, False)
+            if float((F - new) @ dx) < -0.5 * slope0:                                  # overshoot: the energy rises at the end of the step
                 lo, hi = 0.0, 1.0
                 for _ in range(20):
                     step = 0.5 * (lo + hi)
-                    slope = float((F - self.assemble_u(U + step * dx, d, False)) @ dx)
+                    new = self.assemble_u(U + step * dx, d, False)
+                    slope = float((F - new) @ dx)
                     if abs(slope) <= 0.2 * slope0:
                         break
                     lo, hi = (step, hi) if slope > 0 else (lo, step)
             U = U + step * dx
+            if np.linalg.norm((F - new)[free]) <= goal:
+                return U, new - F
         raise RuntimeError("no equilibrium after %d Newton iterations" % max_newton)
 
     # ------------------------------------------------------------------------------------------------------------- damage

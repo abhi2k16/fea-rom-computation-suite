@@ -245,7 +245,7 @@ def test_split_in_plane_strain_is_the_2d_model(split):
         for v in np.linspace(1e-3, 6e-3, 6):
             ia = A2.step(p2, np.r_[np.zeros(2 * len(low)), np.full(len(top), 1.2 * v), np.full(len(top), 0.6 * v)], max_iter=2000)
             ib = B3.step(p3, np.r_[np.zeros(4 * len(low)), np.full(2 * len(top), 1.2 * v), np.full(2 * len(top), 0.6 * v), np.zeros(2 * nn)],
-                         tol_res=1e-9, max_iter=2000)
+                         tol_res=1e-11, max_iter=2000)
             assert ia["converged"] and ib["converged"]
             assert ib["energy"] == pytest.approx(0.25 * ia["energy"], rel=1e-6) and abs(B3.d - np.tile(A2.d, 2)).max() < 1e-5
         assert ib["fracture"] > 1.05 * 0.25 * 2.7e-3 * 0.5 and B3.newton >= 1
