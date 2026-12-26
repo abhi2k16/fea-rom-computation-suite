@@ -280,7 +280,7 @@ def part_plies():
     for name, (f, E1, Em, test) in PLIES.items():
         e = ply(f, carbon(E1), Material(Em, 0.35))[1]
         rows.append([name, "cell"] + ["%.*f" % (d, e[k]) for k, d in (("E1", 0), ("E2", 1), ("G12", 2), ("nu12", 2))]); rows.append(["", "measured"] + ["%.0f" % test[0], "%.1f" % test[1], "%.2f" % test[2], "%.2f" % test[3]])
-        rows.append(["", "difference"] + ["$%+.0f\\,\\%%$" % (100 * (e[k] / t - 1)) for k, t in zip(("E1", "E2", "G12", "nu12"), test)])
+        rows.append(["", "difference"] + [("$%+.0f\\,\\%%$" % (100 * (e[k] / t - 1))).replace("$-0", "$0").replace("$+0", "$0") for k, t in zip(("E1", "E2", "G12", "nu12"), test)])
         tag = name[:2].capitalize().replace("Ht", "Hts").replace("As", "Asf")
         for k, t in zip(("E1", "E2", "G12"), test):
             num("cho%s%s" % (tag, {"E1": "EOne", "E2": "ETwo", "G12": "G"}[k]), "%.0f" % abs(100 * (e[k] / t - 1)))
