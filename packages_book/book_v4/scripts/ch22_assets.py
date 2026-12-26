@@ -44,7 +44,7 @@ def num(k, v):
 
 
 def save(fig, name):
-    fig.savefig(FIG / name, bbox_inches="tight")
+    fig.savefig(FIG / name, bbox_inches="tight", dpi=250)
     plt.close(fig)
 
 
