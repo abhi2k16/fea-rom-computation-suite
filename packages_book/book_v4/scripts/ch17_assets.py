@@ -111,7 +111,7 @@ def save(fig, name):
 
 
 def paint(ax, x, el, values, title="", **kw):
-    im = ax.tripcolor(x[:, 0], x[:, 1], el[:, :3], facecolors=values, **kw)
+    im = ax.tripcolor(x[:, 0], x[:, 1], el[:, :3], facecolors=values, edgecolors="face", lw=0.2, **kw)
     ax.set(aspect="equal", title=title, xticks=[], yticks=[]); ax.grid(False)
     return im
 
