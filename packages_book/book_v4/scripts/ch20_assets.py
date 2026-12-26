@@ -157,7 +157,7 @@ def run_surf(model, cells):
     core = h * (np.arange(rows + 1) - rows / 2)
     up = graded((core[-1], core[-1], core[-1], 14.0), h)[1:]
     gy = np.r_[-up[::-1], core, up]
-    gx = h * np.arange(int(round(36 * cells)) + 1)
+    gx = h * np.arange(int(round(30 * cells)) + 1)
     X, Y = np.meshgrid(gx, gy, indexing="ij")
     n = len(gy)
     x = np.c_[X.ravel(), Y.ravel()]
@@ -169,11 +169,11 @@ def run_surf(model, cells):
     edge = np.flatnonzero((x[:, 0] < 1e-9) | (x[:, 0] > gx[-1] - 1e-9) | (abs(x[:, 1]) > gy[-1] - 1e-9))
     held, K = np.r_[2 * edge, 2 * edge + 1], 1.1 * np.sqrt(1 / (1 - nu ** 2))
     out = []
-    for tip in np.arange(8.0, 25.1, 0.5):
+    for tip in np.arange(8.0, 18.1, 0.5):
         r, th = np.hypot(x[edge, 0] - tip, x[edge, 1]), np.arctan2(x[edge, 1], x[edge, 0] - tip)
         f = K * np.sqrt(r / (2 * np.pi)) * (1 + nu) * (3 - 4 * nu - np.cos(th))
         s = m.step(held, np.r_[f * np.cos(th / 2), f * np.sin(th / 2)], solver="staggered", tol_energy=1e-7, max_iter=3000)
-        out.append([tip, x[(m.d > 0.95), 0].max(), j_integral(m, (3.0, 33.0, 8.0)), s["fracture"], float(s["converged"])])
+        out.append([tip, x[(m.d > 0.95), 0].max(), j_integral(m, (3.0, 27.0, 8.0)), s["fracture"], float(s["converged"])])
     return dict(rows=np.array(out))
 
 
@@ -187,7 +187,7 @@ def run_size(a, h=1 / 3):
     X, Y = np.meshgrid(gx, gy, indexing="ij"); n = len(gy)
     x = np.c_[X.ravel(), Y.ravel()]
     i = np.add.outer(np.arange(len(gx) - 1) * n, np.arange(n - 1)).ravel()
-    m = PhaseFieldFE(x, np.c_[i, i + n, i + n + 1, i + 1], 1.0, nu, 1 / (1 + 0.75 * h), 1.0, model="AT1", split="none", irreversibility="bound", k=1e-6)
+    m = PhaseFieldFE(x, np.c_[i, i + n, i + n + 1, i + 1], 1.0, nu, 1.0, 1.0, model="AT1", split="none", irreversibility="bound", k=1e-6)
     low, top, left = np.flatnonzero((x[:, 1] < 1e-9) & (x[:, 0] > a + 1e-9 if a else True)), np.flatnonzero(x[:, 1] > S - 1e-9), np.flatnonzero(x[:, 0] < 1e-9)
     held = np.r_[2 * low + 1, 2 * left, 2 * top + 1]
     unit = np.r_[np.zeros(len(low) + len(left)), np.full(len(top), S * (1 - nu ** 2))]     # displacement for a mean stress of about 1
@@ -228,7 +228,7 @@ def run_refined():
 CASES = dict(model=(run_model,), split_none=(run_split, "none"), split_amor=(run_split, "amor"), split_spectral=(run_split, "spectral"),
              alternate=(run_solver, "staggered"), loose=(run_solver, "staggered", 1e-3), coupled=(run_solver, "monolithic"),
              mesh_a=(run_mesh, 0.02, 0.06), mesh_b=(run_mesh, 0.01, 0.06), refined=(run_refined,))
-CASES.update({"surf_%s_%d" % (q, n): (run_surf, q, n) for q in ("AT1", "AT2") for n in (2, 3, 5)})
+CASES.update({"surf_%s_%d" % (q, n): (run_surf, q, n) for q in ("AT1", "AT2") for n in (2, 3, 4)})
 CASES.update({"size_%g" % a: (run_size, a) for a in (0, 0.5, 1, 2, 4, 8, 16)})
 CASES.update({"fibre_%d_%g" % q: (run_fibre,) + q for q in ((0, 1.0), (30, 2.0), (45, 2.0), (60, 2.0))})
 
