@@ -233,10 +233,20 @@ def part_epoxy():
 
 def part_ply():
     import glassy_polymer_validation as gv, ly556_validation as ly, ply_random_fibres as pr, ply_cracking as pc, ply_compression as pp, ply_measured_bond as pb, ply_strength as ps
-    mesh, phase = fibre_cell_mesh(ly.FIBRES, "hexagonal", h=0.25); c = engineering_constants(UnitCell(mesh, [Material(gv.FITTED["LY556"][0], 0.35), ly.T700], phase).solve()); rows = []
+    mesh, phase = fibre_cell_mesh(ly.FIBRES, "hexagonal", h=0.25); sudden = engineering_constants(UnitCell(mesh, [Material(gv.FITTED["LY556"][0], 0.35), ly.T700], phase).solve()); rows = []
+
+    def at_speed():
+        """Chord moduli between 0.05 and 0.25% strain in pulls at 1e-4 per s, as a testing laboratory reads them."""
+        out = {}
+        for k, comp in (("E1", 2), ("E2", 0), ("G12", 4)):
+            cell = ViscoplasticCell(mesh, [gv.material("LY556"), ly.T700], phase); e, s = ly.history(cell, np.linspace(0, 25, 26), comp, strain=lambda v: 1e-4 * v); out[k] = float((s[25] - s[5]) / (e[25] - e[5]))
+            if k == "E1":
+                out["nu12"] = float(-cell.strain[0] / cell.strain[2])
+        return out
+    c = stored("speed", at_speed)
     for k, name in (("E1", "$E_1$ (GPa)"), ("E2", "$E_2$ (GPa)"), ("G12", "$G_{12}$ (GPa)"), ("nu12", r"$\nu_{12}$")):
-        v, s = ly.PLY[k]; x = c[k] / (1 if k == "nu12" else 1e3); d = {"E1": 0, "nu12": 3}.get(k, 2); rows.append([name, "$%.*f\\pm%.*f$" % (d, v, d, s), "%.*f" % (d, x), pct(x, v) + r"\,\%"]); ALL.append(("T700/LY556 ply", k, v, s, x, "predicted")); num("cexPly" + {"E1": "EOne", "E2": "ETwo", "G12": "G", "nu12": "Nu"}[k], "%.0f" % abs(100 * (x / v - 1)))
-    table("ch22_plystiff.tex", "@{}lrrr@{}", "Constant & test & cell & difference", rows)
+        v, s = ly.PLY[k]; f = 1 if k == "nu12" else 1e-3; x, y = c[k] * f, sudden[k] * f; d = {"E1": 0, "nu12": 3}.get(k, 2); rows.append([name, "$%.*f\\pm%.*f$" % (d, v, d, s), "%.*f" % (d, x), pct(x, v) + r"\,\%", "%.*f" % (d, y), pct(y, v) + r"\,\%"]); ALL.append(("T700/LY556 ply", k, v, s, x, "predicted")); num("cexPly" + {"E1": "EOne", "E2": "ETwo", "G12": "G", "nu12": "Nu"}[k], "%.0f" % abs(100 * (x / v - 1)))
+    table("ch22_plystiff.tex", "@{}lrrrrr@{}", "Constant & test & at the speed of a test & & right after loading &", rows)
 
     def loops():
         out = {}; m2, p2 = fibre_cell_mesh(ly.FIBRES, "hexagonal", h=0.35)
