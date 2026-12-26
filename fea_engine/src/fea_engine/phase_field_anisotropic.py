@@ -41,11 +41,17 @@ def orthotropic_stiffness(E1, E2, E3, G12, nu12, nu13, nu23, angle=0.0):
 
 
 def fibre_tensor(angle, ratio):
-    """Tensor ``A`` for which a crack along the fibres costs ``Gc`` and one across the fibres ``ratio * Gc``."""
+    """Tensor ``A`` for which a crack along the fibres costs ``Gc`` and one across the fibres ``ratio * Gc``.
+
+    ``angle``: degrees from x to the fibre in the plane (2x2 tensor), or a vector along the fibre in 3-D (3x3 tensor, for
+    ``PhaseFieldFE3D``)."""
     if ratio <= 0:
         raise ValueError("ratio must be positive")
-    f = np.array([np.cos(np.radians(angle)), np.sin(np.radians(angle))])
-    return np.eye(2) + (ratio ** 2 - 1.0) * np.outer(f, f)
+    if np.ndim(angle):
+        f = np.asarray(angle, float) / np.linalg.norm(angle)
+    else:
+        f = np.array([np.cos(np.radians(angle)), np.sin(np.radians(angle))])
+    return np.eye(len(f)) + (ratio ** 2 - 1.0) * np.outer(f, f)
 
 
 def surface_energy(direction, A, Gc=1.0):

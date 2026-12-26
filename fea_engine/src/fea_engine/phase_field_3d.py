@@ -1,15 +1,16 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Phase-field fracture in 3-D solids.  In progress (roadmap items 250-255): cracks grow, but the energy is not split yet, so material
-also cracks under compression.
+"""Phase-field fracture in 3-D solids: cracks that start, grow and turn without a given path.  Roadmap items 250-255.
 
 ``PhaseFieldFE3D`` holds a solid of 8-node bricks or 4-node tetrahedra, small strain.  With damage ``d`` (0 = sound, 1 = broken) it finds
 the smallest energy, alternating between displacements and damage, under the condition that damage does not heal::
 
-    int g(d) psi(eps) + Gc / c_w (w(d) / ell + ell |grad d|^2) dV,    g = (1 - d)^2 + k
+    int g(d) psi+(eps) + psi-(eps) + Gc / c_w (w(d) / ell + ell grad d . A . grad d) dV,    g = (1 - d)^2 + k
 
-``AT2``: w = d^2, c_w = 2, damage from the first load on.  ``AT1``: w = d, c_w = 8/3, elastic up to ``psi = 3 Gc / (16 ell)``.  Same
-formulation and names as the 2-D ``PhaseFieldFE``.  Use at least two elements per ``ell`` where the crack runs.
+``AT2``: w = d^2, c_w = 2, damage from the first load on.  ``AT1``: w = d, c_w = 8/3, elastic up to ``psi = 3 Gc / (16 ell)``.  ``split`` says which part ``psi+`` of the
+elastic energy a crack releases: ``"none"`` = all of it, so material also cracks under compression; ``"amor"`` = expansion and change of
+shape (isotropic material); ``"he"`` = the tensile part for any elastic symmetry, the choice for plies.  With a split, closed cracks
+carry pressure.  ``A``: cracks with unit normal ``n`` cost ``Gc sqrt(n . A . n)`` per area, see ``fibre_tensor``.  Same formulation and names as the 2-D ``PhaseFieldFE``.  Use at least two elements per ``ell`` where the crack runs.
 
 It assembles in blocks of elements and solves with conjugate gradients, because a
 direct solver runs out of memory in 3-D at some ten thousand elements.  The matrix is stored in blocks of 3 x 3; supports are kept by
@@ -22,6 +23,9 @@ References (methods in this module are adopted from)
 ----------------------------------------------------
 - Bourdin, Francfort & Marigo (2000) J. Mech. Phys. Solids 48:797 (energy, alternating minimization).
 - Pham, Amor, Marigo & Maurini (2011) Int. J. Damage Mech. 20:618 (AT1).
+- Amor, Marigo & Maurini (2009) J. Mech. Phys. Solids 57:1209 (split into expansion and the rest).
+- He & Shao (2019) J. Appl. Mech. 86:041005 (split for any elastic symmetry).
+- Teichtmeister, Kienle, Aldakheel & Keip (2017) Int. J. Non-Linear Mech. 97:1 (tensor ``A``).
 - Miehe, Hofacker & Welschinger (2010) Comput. Methods Appl. Mech. Engrg. 199:2765 (history field).
 - Hintermueller, Ito & Kunisch (2002) SIAM J. Optim. 13:865 (active set for the bounds, in ``phase_field.py``).
 - Hughes (2000) The Finite Element Method, Dover (elements).
@@ -71,10 +75,12 @@ class PhaseFieldFE3D:
     ``"history"`` (largest energy so far drives the damage) or ``"bound"`` (damage itself may not decrease).  ``step`` advances one load
     step; ``run_displacement_control`` of ``phase_field.py`` drives a whole analysis.
 
+    ``split``: ``"none"``, ``"amor"`` or ``"he"``.  ``A``: 3x3 tensor of the direction-dependent toughness, or ``(m, 3, 3)`` with ``phase``.
+
     ``solve_u`` finds the displacements for a given damage field.  ``U`` has three entries per node: ``U[3 * node + direction]``."""
 
     def __init__(self, nodes, elements, E=None, nu=None, C=None, k=1e-6, phase=None, Gc=None, ell=None, model="AT2",
-                 irreversibility="history"):
+                 irreversibility="history", split="none", A=None):
         self.nodes, self.elems = np.asarray(nodes, float), np.asarray(elements, int)
         if self.nodes.ndim != 2 or self.nodes.shape[1] != 3 or self.elems.ndim != 2 or self.elems.shape[1] not in (4, 8):
             raise ValueError("needs nodes (N, 3) and elements with 8 (brick) or 4 (tetrahedron) nodes")
@@ -93,6 +99,21 @@ class PhaseFieldFE3D:
             raise ValueError("several stiffnesses (m, 6, 6) need the number of one of them for every element: phase (E,)")
         if not 0 <= k < 1:
             raise ValueError("k must be between 0 and 1")
+        self.split = split
+        if split not in ("none", "amor", "he"):
+            raise ValueError("split must be 'none', 'amor' or 'he'")
+        if split == "amor" and E is None:
+            raise ValueError("split='amor' is for isotropic material (E and nu); use split='he'")
+        if split == "amor":
+            self._bulk, self._mu = E / (3 * (1 - 2 * nu)), E / (2 * (1 + nu))
+        if split == "he":                                                            # root of the stiffness, engineering -> orthonormal
+            v = np.r_[np.ones(3), np.full(3, np.sqrt(2.0))]
+            w, Q = np.linalg.eigh(many * np.outer(v, v))
+            self._R = ((Q * np.sqrt(w)[:, None, :]) @ Q.transpose(0, 2, 1) / v).reshape(self.C.shape)
+        self.A = None if A is None else np.array(A, float)
+        if self.A is not None and (self.A.shape[-2:] != (3, 3) or self.A.ndim not in (2, 3) or not np.allclose(self.A, np.swapaxes(self.A, -1, -2))
+                                   or np.linalg.eigvalsh(self.A).min() <= 0 or (self.A.ndim == 3 and (phase is None or len(self.A) != len(many)))):
+            raise ValueError("A must be a symmetric positive definite 3x3 tensor, or one per stiffness together with phase")
         self.k, self.nn, (self.ne, self.npe) = float(k), len(self.nodes), self.elems.shape
         self.Nq, dN, wq = _rule(self.npe)
         self.ng = len(wq)
@@ -130,7 +151,7 @@ class PhaseFieldFE3D:
             for c in self._chunks():
                 w = (0.75 if self.model == "AT1" else 1.0) * ell * self.Gc[c][:, None] * self.detw[c]
                 G = self.G[c].reshape(-1, 3 * self.ng, self.npe)
-                Ke = np.matmul((G * np.repeat(w, 3, axis=1)[..., None]).transpose(0, 2, 1), G)
+                Ke = np.matmul((self._flux(self.G[c], c) * w[..., None, None]).reshape(G.shape).transpose(0, 2, 1), G)
                 lap += np.bincount(self._slot[c].ravel(), Ke.ravel(), len(self._col))
             self._lap = lap
 
@@ -140,6 +161,49 @@ class PhaseFieldFE3D:
     def _Cc(self, c):
         """Stiffness of the elements ``c``, ready to multiply arrays ``(e, q, 6, ...)``."""
         return self.C if self.phase is None else self.C[self.phase[c]][:, None]
+
+    def _flux(self, g, c):
+        """``A g`` for gradients ``(e, q, 3, ...)``."""
+        return g if self.A is None else (self.A if self.A.ndim == 2 else self.A[self.phase[c]][:, None]) @ g
+
+    def _strain(self, U, c):
+        return np.einsum("eqia,ea->eqi", self._B(c), self._ue(U, c), optimize=True)
+
+    def _split(self, e, c, tangent=True):
+        """Tensile energy, its stress and tangent for strains ``e (elements, q, 6)``: ``(psi+, sig+, C+)``."""
+        if self.split == "none":
+            s = (self._Cc(c) @ e[..., None])[..., 0]
+            return 0.5 * (e * s).sum(axis=-1), s, None
+        if self.split == "amor":
+            K, mu, one = self._bulk, self._mu, np.array([1.0, 1, 1, 0, 0, 0])
+            Q = np.diag([1, 1, 1, 0.5, 0.5, 0.5]) - np.outer(one, one) / 3
+            tr = e[..., :3].sum(axis=-1)
+            q, up = e @ Q, np.maximum(tr, 0.0)
+            C = K * (tr > 0)[..., None, None] * np.outer(one, one) + 2 * mu * Q if tangent else None
+            return 0.5 * K * up ** 2 + mu * (e * q).sum(axis=-1), K * up[..., None] * one + 2 * mu * q, C
+        R = self._R if self.phase is None else self._R[self.phase[c]][:, None]
+        x, h = (R @ e[..., None])[..., 0], np.sqrt(0.5)                              # root of C times strain, orthonormal components
+        T = np.empty(e.shape[:-1] + (3, 3))
+        for j, (a, b) in enumerate(((0, 0), (1, 1), (2, 2), (0, 1), (1, 2), (2, 0))):
+            T[..., a, b] = T[..., b, a] = x[..., j] * (1.0 if j < 3 else h)
+        w, V = np.linalg.eigh(T)
+        p = np.maximum(w, 0.0)
+        kelvin = lambda M: np.stack([M[..., 0, 0], M[..., 1, 1], M[..., 2, 2], M[..., 0, 1] / h, M[..., 1, 2] / h, M[..., 2, 0] / h], axis=-1)
+        plus = kelvin((V * p[..., None, :]) @ np.swapaxes(V, -1, -2))
+        sig = (np.swapaxes(R, -1, -2) @ plus[..., None])[..., 0]
+        C = None
+        if tangent:                                                              # derivative of the tensile part, in its eigen-directions
+            N, share = [], []
+            for a in range(3):
+                for b in range(a, 3):
+                    O = V[..., :, a, None] * V[..., None, :, b]
+                    N.append(kelvin(O if a == b else h * (O + np.swapaxes(O, -1, -2))))
+                    gap = w[..., b] - w[..., a]
+                    near = gap <= 1e-12 * (np.abs(w).max(axis=-1) + 1e-300)
+                    share.append((w[..., a] > 0).astype(float) if a == b else np.where(near, (w[..., a] > 0), (p[..., b] - p[..., a]) / np.where(near, 1.0, gap)))
+            N, share = np.stack(N, axis=-2) @ R, np.stack(share, axis=-1)
+            C = np.swapaxes(N, -1, -2) @ (share[..., None] * N)
+        return 0.5 * (p * p).sum(axis=-1), sig, C
 
     def _B(self, c):
         """Strain operator of the elements ``c``: ``(e, q, 6, 3 n)``."""
@@ -157,7 +221,7 @@ class PhaseFieldFE3D:
 
     def strain(self, U):
         """Strain at all Gauss points ``(E, q, 6)``."""
-        return np.concatenate([np.einsum("eqia,ea->eqi", self._B(c), self._ue(U, c), optimize=True) for c in self._chunks()])
+        return np.concatenate([self._strain(U, c) for c in self._chunks()])
 
     def assemble_u(self, U, d=None, want_K=True):
         """Internal forces and, unless ``want_K=False``, the stiffness (sparse, 3 x 3 blocks) at ``U`` and damage ``d``."""
@@ -167,10 +231,17 @@ class PhaseFieldFE3D:
         for c in self._chunks():
             B = self._B(c)
             e = len(B)
-            w = self._degradation(d, c) * self.detw[c]
+            g, w = self._degradation(d, c), self.detw[c]
+            if self.split == "none":
+                S = (self._Cc(c) @ B * (g * w)[:, :, None, None]).reshape(e, -1, 3 * n)
+                sig = np.einsum("eia,ea->ei", S, self._ue(U, c))                   # stress times volume
+            else:
+                eps = np.einsum("eqia,ea->eqi", B, self._ue(U, c), optimize=True)
+                _, plus, Cp = self._split(eps, c, want_K)                          # C = g C+ + C-, C- = C0 - C+
+                sig = (((self._Cc(c) @ eps[..., None])[..., 0] + (g - 1)[..., None] * plus) * w[..., None]).reshape(e, -1)
+                if want_K:
+                    S = ((self._Cc(c) + (g - 1)[..., None, None] * Cp) @ B * w[:, :, None, None]).reshape(e, -1, 3 * n)
             B = B.reshape(e, -1, 3 * n)                                           # Gauss points and components in one axis
-            S = (self._Cc(c) @ B.reshape(e, self.ng, 6, 3 * n) * w[:, :, None, None]).reshape(e, -1, 3 * n)
-            sig = np.einsum("eia,ea->ei", S, self._ue(U, c))                       # stress times volume
             fe = np.einsum("eia,ei->ea", B, sig).reshape(-1, 3)
             nodes = self.elems[c].ravel()
             for j in range(3):
@@ -188,8 +259,9 @@ class PhaseFieldFE3D:
         d = self.d if d is None else np.asarray(d, float)
         total = 0.0
         for c in self._chunks():
-            e = np.einsum("eqia,ea->eqi", self._B(c), self._ue(U, c), optimize=True)
-            total += 0.5 * float(np.einsum("eq,eqi,eqi->", self._degradation(d, c) * self.detw[c], (self._Cc(c) @ e[..., None])[..., 0], e, optimize=True))
+            e = self._strain(U, c)
+            whole, plus = 0.5 * (e * (self._Cc(c) @ e[..., None])[..., 0]).sum(axis=-1), self._split(e, c, False)[0]
+            total += float(((whole + (self._degradation(d, c) - 1) * plus) * self.detw[c]).sum())
         return total
 
     def _linear(self, K, b, free, x0=None, tol=1e-8, maxiter=None):
@@ -208,12 +280,19 @@ class PhaseFieldFE3D:
         """Displacements for the prescribed values ``pvals`` of the unknowns ``pdofs``, nodal ``force`` and damage ``d``.
 
         Starts from the last solution.  ``tol``: residual relative to the load (applied forces and those of the prescribed values).  Returns
-        ``(U, reaction)``: ``reaction`` = internal minus applied force.  ``iterations`` holds the number of CG steps."""
+        ``(U, reaction)``: ``reaction`` = internal minus applied force.  ``iterations`` holds the number of CG steps.  With an energy split
+        the problem is nonlinear (cracks open and close): Newton iterations, ``newton`` holds their number."""
         free = np.ones(3 * self.nn, bool)
         free[np.asarray(pdofs, int)] = False
         F = np.zeros(3 * self.nn) if force is None else np.asarray(force, float)
         lift = np.zeros(3 * self.nn)
         lift[np.asarray(pdofs, int)] = pvals
+        if self.split != "none":
+            U, R = self._newton_u(free, lift, F, self.d if d is None else np.asarray(d, float), tol, maxiter)
+            if commit:
+                self.U, self.d = U, self.d if d is None else np.array(d, float)
+            return U, R
+        self.newton = 1
         _, K = self.assemble_u(self.U, d)
         b = F - K @ lift
         x0 = np.where(free, self.U, 0.0)
@@ -228,17 +307,46 @@ class PhaseFieldFE3D:
                 self.d = np.array(d, float)
         return U, K @ U - F
 
+    def _newton_u(self, free, lift, F, d, tol, maxiter, max_newton=60):
+        """The energy is convex in the displacements: Newton steps, shortened by a search along the step where they overshoot."""
+        U = np.where(free, self.U, lift)
+        self.iterations, first = 0, True
+        for it in range(max_newton):
+            f, K = self.assemble_u(U, d)
+            r = np.where(free, F - f, 0.0)
+            size, ref = np.linalg.norm(r), max(np.linalg.norm(f), np.linalg.norm(F), 1e-300)
+            if not first and size <= tol * ref:
+                self.newton = it
+                return U, f - F
+            if first and size <= 1e-2 * tol * ref:
+                self.newton = 0
+                return U, f - F
+            first = False
+            dx, n = self._linear(K, r, free, None, min(0.01, max(0.3 * tol * ref / size, 1e-12)), maxiter)
+            self.iterations += n
+            step, slope0 = 1.0, float(r @ dx)
+            slope = float((F - self.assemble_u(U + dx, d, False)) @ dx)                 # > 0: energy still falls at the end of the step
+            if slope < -0.5 * slope0:
+                lo, hi = 0.0, 1.0
+                for _ in range(20):
+                    step = 0.5 * (lo + hi)
+                    slope = float((F - self.assemble_u(U + step * dx, d, False)) @ dx)
+                    if abs(slope) <= 0.2 * slope0:
+                        break
+                    lo, hi = (step, hi) if slope > 0 else (lo, step)
+            U = U + step * dx
+        raise RuntimeError("no equilibrium after %d Newton iterations" % max_newton)
+
     # ------------------------------------------------------------------------------------------------------------- damage
     def _need_crack(self):
         if self.Gc is None:
             raise ValueError("give Gc and ell to let cracks grow")
 
     def psi_plus(self, U):
-        """Energy density that drives the damage, at the Gauss points ``(E, q)``.  Without a split this is the whole elastic energy."""
+        """Energy density that drives the damage, at the Gauss points ``(E, q)``.  With ``split="none"`` the whole elastic energy."""
         out = np.empty((self.ne, self.ng))
         for c in self._chunks():
-            e = np.einsum("eqia,ea->eqi", self._B(c), self._ue(U, c), optimize=True)
-            out[c] = 0.5 * np.einsum("eqi,eqi->eq", (self._Cc(c) @ e[..., None])[..., 0], e)
+            out[c] = self._split(self._strain(U, c), c, False)[0]
         return out
 
     def _density(self, d):
@@ -247,11 +355,11 @@ class PhaseFieldFE3D:
         for c in self._chunks():
             de = d[self.elems[c]]
             v, g = de @ self.Nq.T, np.einsum("eqkn,en->eqk", self.G[c], de, optimize=True)
-            out[c] = ((v ** 2 if self.model == "AT2" else v) / self.ell + self.ell * (g * g).sum(axis=2)) / (2.0 if self.model == "AT2" else 8 / 3)
+            out[c] = ((v ** 2 if self.model == "AT2" else v) / self.ell + self.ell * (g * self._flux(g[..., None], c)[..., 0]).sum(axis=2)) / (2.0 if self.model == "AT2" else 8 / 3)
         return out
 
     def crack_surface(self, d=None):
-        """Crack area from the damage field."""
+        """Crack area from the damage field; with ``A`` each part counts ``sqrt(n . A . n)`` times."""
         self._need_crack()
         return float((self._density(self.d if d is None else d) * self.detw).sum())
 
@@ -307,7 +415,7 @@ class PhaseFieldFE3D:
         info = {"converged": False}
         for it in range(1, (max_iter or 500) + 1):
             try:
-                self.U, R = self.solve_u(pdofs, pvals, d=d, tol=tol_res, commit=False)          # self.U: start of the next solution
+                self.U, _ = self.solve_u(pdofs, pvals, d=d, tol=tol_res, commit=False)          # self.U: start of the next solution
             except RuntimeError as why:
                 info["reason"] = str(why)
                 break
