@@ -958,6 +958,11 @@ class Converter:
         self.bib: list[BibEntry] = []
         self.cite_num: dict[str, int] = {}
         self.cite_short: dict[str, str] = {}
+        self.sec_no = 0
+        self.sub_no = 0
+        self.subsub_no = 0
+        self.sec_word = "Section"
+        self.sec_num = ""
 
     def prepare_bibliography(self) -> None:
         if not self.page.source:
@@ -1064,8 +1069,8 @@ class Converter:
             num = self.ch_disp or tail
             word = "Appendix" if (self.page.part or "").startswith("Appendix") else "Chapter"
         elif kind == "sec":
-            num = self.headings[-1][1] if self.headings else tail
-            word = "Section"
+            num = self.sec_num or (self.headings[-1][1] if self.headings else tail)
+            word = self.sec_word
         else:
             num, word = tail, ""
         self.label_meta[lab] = {
@@ -1249,24 +1254,53 @@ class Converter:
         # optional \label after heading
         k = skip_space(s, j)
         hid = None
+        label = None
         if s.startswith("\\label", k):
-            grp, j = parse_group(s, k + 6)
-            hid = slugify_label(grp)
-            self.record_label(grp, hid)
+            label, j = parse_group(s, k + 6)
+            hid = slugify_label(label)
         if name == "chapter":
             self.title = title_plain or self.page.title
             if hid is None:
                 hid = self.page.slug
+            self.sec_no = self.sub_no = self.subsub_no = 0
+            self.sec_num = ""
             self.headings.append((hid, title_plain, 1))
+            if label:
+                self.record_label(label, hid)
             num = f"Chapter {self.chapter_no}. " if (self.chapter_no and not star) else ""
             return f'<h1 id="{hid}">{num}{title_html}</h1>\n', j
         level = {"section": 2, "subsection": 3, "subsubsection": 4, "paragraph": 4}[name]
+        num_prefix = ""
+        if not star and self.ch_disp and name in ("section", "subsection", "subsubsection"):
+            if name == "section":
+                self.sec_no += 1
+                self.sub_no = 0
+                self.subsub_no = 0
+                self.sec_word = "Section"
+                self.sec_num = f"{self.ch_disp}.{self.sec_no}"
+            elif name == "subsection":
+                self.sub_no += 1
+                self.subsub_no = 0
+                self.sec_word = "Subsection"
+                self.sec_num = f"{self.ch_disp}.{self.sec_no}.{self.sub_no}"
+            else:
+                self.subsub_no += 1
+                self.sec_word = "Subsubsection"
+                self.sec_num = f"{self.ch_disp}.{self.sec_no}.{self.sub_no}.{self.subsub_no}"
+            num_prefix = self.sec_num + " "
+        elif star and name in ("section", "subsection", "subsubsection"):
+            # Unnumbered heading: a reference names it, and does not borrow the previous number.
+            self.sec_word = {"section": "Section", "subsection": "Subsection", "subsubsection": "Subsubsection"}[name]
+            self.sec_num = title_plain
         if hid is None:
             hid = slugify_label(title_plain.lower()[:40] or f"h-{len(self.headings)}")
         self.headings.append((hid, title_plain, level))
+        if label:
+            self.record_label(label, hid)
+        shown = f"{num_prefix}{title_html}"
         if name == "paragraph":
-            return f'<h4 id="{hid}">{title_html}</h4> ', j
-        return f'<h{level} id="{hid}">{title_html}</h{level}>\n', j
+            return f'<h4 id="{hid}">{shown}</h4> ', j
+        return f'<h{level} id="{hid}">{shown}</h{level}>\n', j
 
     def handle_begin(self, s: str, i: int, end: int) -> tuple[str, int]:
         # \begin{name}
@@ -2194,7 +2228,10 @@ class Converter:
         sep = " and " if len(parts) == 2 else ", "
         if cmd == "eqref" and parts:
             return "(" + parts[0] + ")"
-        return sep.join(parts)
+        joined = sep.join(parts)
+        if len(parts) > 1 and cmd in ("Cref", "cref", "autoref"):
+            return f'<span class="cref-group" data-cmd="{htmlmod.escape(cmd)}">{joined}</span>'
+        return joined
 
 
 # ---------------------------------------------------------------------------
@@ -2340,8 +2377,67 @@ def rewrite_xrefs(
             f'href="{href}">{text}</a>'
         )
 
-    return re.sub(
+    html = re.sub(
         r'<a class="xref" data-label="([^"]+)"(?: data-cmd="([^"]*)")? href="#([^"]+)"[^>]*>(.*?)</a>',
+        repl,
+        html,
+        flags=re.S,
+    )
+    return format_cref_groups(html)
+
+
+_CREF_PLURAL = {
+    "Section": "Sections",
+    "Subsection": "Subsections",
+    "Subsubsection": "Subsubsections",
+    "Chapter": "Chapters",
+    "Appendix": "Appendices",
+    "Figure": "Figures",
+    "Table": "Tables",
+    "Listing": "Listings",
+    "Algorithm": "Algorithms",
+    "Eq.": "Equations",
+    "Equation": "Equations",
+}
+
+
+def format_cref_groups(html: str) -> str:
+    """clevereref-style plural for one \\Cref with several labels of the same kind."""
+
+    def repl(m: re.Match) -> str:
+        cmd = m.group(1)
+        inner = m.group(2)
+        anchors = re.findall(
+            r'<a class="xref"[^>]*>(.*?)</a>',
+            inner,
+            flags=re.S,
+        )
+        if len(anchors) < 2:
+            return inner
+        words = []
+        nums = []
+        for text in anchors:
+            plain = re.sub(r"<[^>]+>", "", text).replace("&nbsp;", " ").strip()
+            bits = plain.split(" ", 1)
+            if len(bits) != 2 or bits[0] not in _CREF_PLURAL:
+                return inner
+            words.append(bits[0])
+            nums.append(bits[1])
+        if len(set(words)) != 1:
+            return inner
+        plural = _CREF_PLURAL[words[0]]
+        if cmd == "cref":
+            plural = plural.lower()
+        links = re.findall(r'(<a class="xref"[^>]*>).*?(</a>)', inner, flags=re.S)
+        pieces = [f"{open_a}{htmlmod.escape(num)}{close_a}" for (open_a, close_a), num in zip(links, nums)]
+        if len(pieces) == 2:
+            body = f"{pieces[0]} and {pieces[1]}"
+        else:
+            body = ", ".join(pieces[:-1]) + f" and {pieces[-1]}"
+        return f"{plural}&nbsp;{body}"
+
+    return re.sub(
+        r'<span class="cref-group" data-cmd="([^"]+)">(.*?)</span>',
         repl,
         html,
         flags=re.S,
