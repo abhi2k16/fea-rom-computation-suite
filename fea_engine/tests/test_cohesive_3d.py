@@ -112,7 +112,7 @@ def test_plane_strain_strip_is_in_equilibrium_in_2d_too():
     new = np.full(len(x), -1)
     new[front] = np.arange(len(front))
     m2 = PhaseFieldFE(x[front][:, [0, 2]], new[el[:, [0, 1, 5, 4]]], E, NU, 1.0, 1.0, split="none", k=0.0)
-    law2 = BilinearCohesiveLaw(1e5, 20.0, 20.0, 0.3, 0.3, viscosity=0.02, residual_stiffness=1e-8)
+    law2 = BilinearCohesiveLaw(1e5, 20.0, 20.0, 0.3, 0.3, viscosity=0.02, residual_stiffness=1e-12)
     pairs = []
     for a, b in zip(minus, plus):
         k = [i for i in range(4) if x[a[i], 1] < 1e-9]
@@ -120,11 +120,11 @@ def test_plane_strain_strip_is_in_equilibrium_in_2d_too():
         pairs.append([new[a[k[0]]], new[a[k[1]]], new[b[k[0]]], new[b[k[1]]]])
     open_ = x[minus].mean(axis=1)[:, 0] < 8.0
     fresh = law2.init_state()
-    broken = {**fresh, "d_max": 0.06, "D": 1 - 1e-8, "Dv": 1 - 1e-8}
+    broken = {**fresh, "d_max": 0.06, "D": 1 - 1e-12, "Dv": 1 - 1e-12}
     states = [{"pts": [dict(broken if o else fresh) for _ in range(2)]} for o in open_]
     fixed2 = np.r_[[2 * new[p // 3] + (p % 3 == 2) for p in pd if p % 3 != 1 and new[p // 3] >= 0]]
     peak = 0.0
-    for v in np.linspace(0.02, 0.5, 25):
+    for v in np.linspace(0.02, 0.7, 35):
         f.step(pd, val(v), tol=1e-9)
         U = f.U.reshape(-1, 3)
         assert abs(U[:, 1]).max() == 0
@@ -308,3 +308,25 @@ def test_a_ply_crack_turns_at_a_weak_interface_and_passes_a_strong_one(ratio, th
         if p.cracked_area() > 0.2 * 0.04 or (p.d[left & (x[:, 1] > 0.7)] > 0.95).any():
             break
     assert (p.d[left & (x[:, 1] > 0.7)] > 0.95).any() == through and (p.cracked_area() > 0.2 * 0.04) != through and start > 0
+
+
+def test_broken_means_no_load():
+    """The damage of a stiff interface exceeds 0.99 long before it breaks; ``broken`` and ``cracked_area`` count only points without load."""
+    x, el, minus, plus = block("hex")
+    law = CohesiveLaw3D(1e6, 30.0, 30.0, 0.3, 0.3, eta=1.0)                                            # breaks at 0.02
+    f = DelaminationFE3D(x, el, minus, plus, law, E, NU)
+    top = np.isin(np.arange(len(x)), el[x[el].mean(axis=1)[:, 2] > 1.0])
+    for v, area in ((0.01, 0.0), (0.0199, 0.0), (0.0201, 12.0)):
+        f.step(np.arange(f.n), (top[:, None] * np.array([0, 0, v])).ravel())
+        assert f.damage.min() > 0.99 and f.cracked_area(0.99) == pytest.approx(12.0) and f.cracked_area() == pytest.approx(area)
+    assert f.broken.all()
+
+
+def test_a_broken_interface_does_not_pull():
+    """Default values, very stiff interface, wide open: the force left is below a millionth of the strength."""
+    x, el, minus, plus = block("hex")
+    law = CohesiveLaw3D(1e6, 30.0, 30.0, 0.3, 0.3, eta=1.0)
+    f = DelaminationFE3D(x, el, minus, plus, law, E, NU, cracked=np.ones(len(minus), bool))
+    top = np.isin(np.arange(len(x)), el[x[el].mean(axis=1)[:, 2] > 1.0])
+    f.step(np.arange(f.n), (top[:, None] * np.array([0, 0, 5.0])).ravel())
+    assert abs(f.reaction.reshape(-1, 3)[top, 2].sum()) < 1e-6 * 30.0 * 12 and f.cracked_area() == pytest.approx(12.0)
