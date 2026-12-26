@@ -75,8 +75,9 @@ def sneddon(a):
     return np.sqrt(np.pi * E * GC / (4 * (1 - NU ** 2) * a))
 
 
-STRAIN = np.r_[1.0, 3.0, 3.6, 4.0, np.arange(4.1, 5.6, 0.05)]
-JOBS = {"penny_0.15": (penny(0.15), STRAIN, lambda o: o[-1][1] < 0.9 * max(q[1] for q in o)), "penny_0.1": (penny(0.1), STRAIN, lambda o: o[-1][1] < 0.9 * max(q[1] for q in o))}
+STRAIN = np.r_[1.0, 3.0, 3.5, np.arange(3.6, 5.6, 0.04)]
+broken = lambda o: o[-1][1] < 0.9 * max(q[1] for q in o)
+JOBS = {"penny_%g" % ell: (penny(ell), np.r_[1.0, STRAIN[STRAIN >= start]], broken) for ell, start in ((0.15, 3.4), (0.1, 3.8), (0.07, 4.0))}
 
 
 def compute(args):
