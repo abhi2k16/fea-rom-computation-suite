@@ -11,6 +11,9 @@ curved_cracks.py -- phase-field cracks that only exist in 3-D.
    8 (1 - nu^2) s^2 a^3 / (3 E) at the stress s.
 2. Notch under tension and out-of-plane shear.  A crack turns until it is pulled straight open.  Here the stretch of the surroundings gives
    that plane exactly: beta = 30 and 20 degrees from the plane of the notch, which is also a plane of the mesh.
+   Result: the crack twists smoothly to 25 degrees for 30, but only to 9 for 20.  Flat planes of the mesh hold it back.  Angle at the far
+   side minus angle at the notch, beta = 20, ell = 0.15 (cube 1.2 wide), elements h = ell/1.5, ell/2, ell/3, ell/4:  1.2, 0.9, 5.8, 7.6
+   degrees; for ell = 0.1, h = ell/2: 7.5.  So it is not converged at these sizes; `twist(beta, ell, h)` repeats this study.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------

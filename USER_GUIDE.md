@@ -1894,8 +1894,13 @@ for v in np.linspace(5e-4, 4e-3, 8):
 |---|---|
 | Plate with edge crack in plane strain, pulled and sheared, until broken | load equal to the 2-D code to 1e-6; the sheared crack turns the same way |
 | Double cantilever beam, `Gc` corrected beforehand | load 0.97 to 1.01 of beam theory, front ahead in the middle of the width |
+| Penny-shaped crack (`curved_cracks.py`) | critical stress 0.89 / 0.92 / 0.94 of Sneddon's for `ell` = 0.15 / 0.10 / 0.07 of the crack radius |
+| Crack under tension and out-of-plane shear (`curved_cracks.py`) | twists the right way, but not far enough: 25 degrees where 30 are expected, 9 where 20 are expected |
 
-Cracks with truly three-dimensional shape are not validated yet.
+![Curved cracks in 3-D](fea_engine/examples/phase_field_3d/curved_cracks.png)
+
+- **Cracks that turn need fine elements.** Flat planes of a brick mesh hold a crack that wants to turn by a small angle. With 2 elements per `ell` it hardly turned (1 degree), with 4 it turned by 8 of the expected 20. Use at least 3 to 4 elements per `ell`, compare two meshes, and do not trust small angles.
+- **Small cracks:** the critical stress is too low by roughly `0.9 ell / a` for a crack of radius `a`.
 
 Limits: small strain, static, no cohesive model (PF-CZM), no friction in closed cracks.
 
