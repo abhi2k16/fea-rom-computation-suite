@@ -1879,7 +1879,23 @@ for v in np.linspace(5e-4, 4e-3, 8):
 - **Symmetric models:** a running crack may turn up or down equally well, and rounding decides. Model half of the part if you need a unique result.
 - **Cost, one core:** 16,000 elements with `split="none"` 3 minutes until broken; 65,000 elements need 0.6 GB. A step takes 4 to 13 iterations before the crack runs and about 100 while it runs.
 
-Checked: one layer of bricks agrees with the 2-D code to 1e-6 (without split) and 1e-5 (with split, isotropic and ply at 30 degrees). Cracks with truly three-dimensional shape are not validated yet.
+- **Toughness and mesh:** the broken row of elements costs energy itself, so the crack is tougher than the `Gc` you give. Divide `Gc` by the factor below, with `h` = element height at the crack. Example: `h = ell / 2` and AT1 make a full model 19% and a half model 38% too tough.
+
+| | Crack inside the model | Half model, crack on its edge |
+|---|---|---|
+| AT1 | 1 + 3 h / (8 ell) | 1 + 3 h / (4 ell) |
+| AT2 | 1 + h / (2 ell) | 1 + h / ell |
+
+- **`ell` against the size of the part:** damage beside the crack weakens thin arms. Keep `ell` below about 1/30 of the arm thickness. In beams of uniform material the crack may also leave its plane and break an arm; tougher elements beside the plane act like side grooves.
+
+![Straight cracks in 3-D](fea_engine/examples/phase_field_3d/straight_cracks.png)
+
+| Validation (`examples/phase_field_3d/straight_cracks.py`) | Result |
+|---|---|
+| Plate with edge crack in plane strain, pulled and sheared, until broken | load equal to the 2-D code to 1e-6; the sheared crack turns the same way |
+| Double cantilever beam, `Gc` corrected beforehand | load 0.97 to 1.01 of beam theory, front ahead in the middle of the width |
+
+Cracks with truly three-dimensional shape are not validated yet.
 
 Limits: small strain, static, no cohesive model (PF-CZM), no friction in closed cracks.
 

@@ -173,7 +173,7 @@ def main():
     ax[0].set(title="Plate with an edge crack, plane strain", xlabel="displacement (um)", ylabel="load (kN)", xlim=(0, None), ylim=(0, None))
     e = np.load(CACHE / "shear_3d_end.npz")
     f = abs(e["x"][:, 2] - 0.1) < 1e-9
-    im = ax[1].tricontourf(e["x"][f, 0], e["x"][f, 1], np.clip(e["d"][f], 0, 1), np.linspace(0, 1, 11), cmap="magma_r")
+    im = ax[1].tricontourf(e["x"][f, 0], e["x"][f, 1], np.clip(e["d"][f], 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r")
     fig.colorbar(im, ax=ax[1], label="damage")
     ax[1].set(title="Sheared plate, middle of the thickness", aspect="equal", xlabel="mm", ylabel="mm")
     v = np.linspace(0.15, 0.25, 50)
