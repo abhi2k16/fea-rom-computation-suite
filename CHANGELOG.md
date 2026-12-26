@@ -6,6 +6,14 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+## fea_engine 1.1.1
+
+### Fixed (fea_engine, delamination in 3-D)
+- **A broken interface kept too much stiffness.** The default `residual` of `CohesiveLaw3D` is now `1e-12` instead of `1e-8`. With a very stiff interface (1e6 N/mm3) the old value made a double cantilever beam 5 to 17% too tough.
+- **`cracked_area()` counted points that still carry load.** It used a damage of 0.99 as limit; in a stiff interface such a point can still carry 86% of its strength. It now counts only broken points (new property `broken`); `cracked_area(0.99)` gives the former value.
+- **Corrected results.** Curved fronts: beam load 0.98 to 1.01 of beam theory (before 1.00 to 1.02), circular delamination 1.5 to 2% below theory (before 3%). Ply crack at an interface of 100 MPa: turns up to a toughness ratio of 0.2, runs through from 0.25 (before 0.25 and 0.3).
+- **Withdrawn:** in the [0/90]s laminate of version 1.1.0 no delamination starts at 0.725% strain. The interface only softens there; up to 0.80% no point is broken. A slice with a complete ply crack shows the delamination breaking free at 0.70% and growing at 1.04 times the load of a long one (added to `examples/phase_field_3d/ply_crack_delamination.py`).
+
 ## fea_engine 1.1.0
 
 Main additions: fracture, delamination, homogenization and time-dependent materials. No public name was removed.

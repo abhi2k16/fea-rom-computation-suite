@@ -4,7 +4,7 @@
 
 **From-scratch finite element analysis and reduced-order modeling in Python**
 
-![fea_engine](https://img.shields.io/badge/fea__engine-1.1.0-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-1.1.1-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-0.3.0-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![NumPy](https://img.shields.io/badge/NumPy-1.22+-013243?style=for-the-badge)

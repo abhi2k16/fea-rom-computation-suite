@@ -4,7 +4,7 @@
 
 **Getting started, concepts, worked examples, multi-core and GPU usage, performance**
 
-![fea_engine](https://img.shields.io/badge/fea__engine-1.1.0-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-1.1.1-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-0.3.0-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![NumPy](https://img.shields.io/badge/NumPy-1.22+-013243?style=for-the-badge)
@@ -1823,7 +1823,7 @@ held = np.r_[3 * end, 3 * end + 1, 3 * end + 2, 3 * middle + 1, 3 * low + 2, 3 *
 for v in np.linspace(0.1, 2.0, 20):                                           # opening
     beam.step(held, np.r_[np.zeros(3 * len(end) + len(middle)), np.full(len(low), -v / 2), np.full(len(high), v / 2)])
 print(round(2 * beam.reaction[3 * high + 2].sum(), 1), round(beam.cracked_area(), 1), beam.jumped)
-# 26.9 132.2 0      load for the full width (N), cracked area of the half (mm2), sudden jumps
+# 26.8 129.8 0      load for the full width (N), cracked area of the half (mm2), sudden jumps
 ```
 
 - **Laminates:** give `C` with one 6x6 stiffness per ply direction and `phase`, the number of the stiffness of every element, instead of `E, nu`.
@@ -1831,16 +1831,17 @@ print(round(2 * beam.reaction[3 * high + 2].sum(), 1), round(beam.cracked_area()
 - **`viscosity`** helps convergence, but must stay far below `t_n**2 / (2 K G_Ic)`. In the validation 0.02 made the beam 10% too strong, 0.001 changed nothing.
 - **Sudden jumps:** if a whole front breaks at once, no small step can follow it. The jump is passed with temporary viscosity and counted in `jumped`; `jumps=False` in `step` raises an error instead.
 - **Partly cut planes:** `split_interface(..., region=...)` cuts only the faces you choose.
-- **Results:** `U`, `reaction`, `damage`, `traction`, `separation` (opening and two slidings), `dissipated()`, `cracked_area()`.
+- **Results:** `U`, `reaction`, `damage`, `traction`, `separation` (opening and two slidings), `dissipated()`, `broken` (points that carry no load any more), `cracked_area()` (their area). Do not read the crack length from `damage > 0.99`: in a stiff interface such a point can still carry most of its strength.
+- **`residual`**: stiffness kept by a broken interface, default `1e-12`. Up to version 1.1.0 it was `1e-8`, which pulled noticeably on open cracks in very stiff interfaces.
 
 ![Curved crack fronts](fea_engine/examples/delamination_3d/curved_fronts.png)
 
 | Validation | Result |
 |---|---|
-| Double cantilever beam, 20 mm wide | load within 2% of beam theory; the front runs 1.5 mm ahead in the middle; straight without Poisson effect |
-| Circular delamination in a plate, central load | grows at constant load, 3% below thin-plate theory |
+| Double cantilever beam, 20 mm wide | load within 2% of beam theory (0.98 for a wide, 1.01 for a narrow beam); the front runs 1.1 to 1.5 mm ahead in the middle; straight without Poisson effect |
+| Circular delamination in a plate, central load | grows at constant load, 1.5 to 2% below thin-plate theory |
 
-Both change by less than 0.1% with finer elements. Script: `examples/delamination_3d/curved_fronts.py`.
+The loads change by at most 0.4% with finer elements. Script: `examples/delamination_3d/curved_fronts.py`.
 
 Limits: small strain and small rotations, linear elastic plies, no friction on the cracked faces, the crack stays in the given plane.
 
@@ -1950,8 +1951,8 @@ for v in np.arange(3e-3, 6.1e-3, 5e-4):
     print(round(v, 4), round(crack, 2), round(strip.cracked_area() / 0.04, 2))
 # end moved by, tip of the ply crack, length of the delamination (mm)
 # 0.004 0.28 0.0
-# 0.0045 0.48 0.02
-# 0.006 0.56 0.42         stopped below the interface, delamination grows
+# 0.0045 0.48 0.0
+# 0.006 0.56 0.34         stopped below the interface, delamination grows
 ```
 
 - **Interface strength below ply strength:** in an AT1 model the ply softens in shear at `sqrt(3 G Gc / (8 ell))`. If the interface is stronger, the ply softens beside it and no delamination starts.
@@ -1964,13 +1965,14 @@ for v in np.arange(3e-3, 6.1e-3, 5e-4):
 
 | Validation (`examples/phase_field_3d/ply_crack_delamination.py`) | Result |
 |---|---|
-| Crack arrives at an interface of 100 MPa | turns along it up to a toughness ratio of 0.25, runs through from 0.3; He & Hutchinson: about 1/4 |
+| Crack arrives at an interface of 100 MPa | turns along it up to a toughness ratio of 0.2, runs through from 0.25; He & Hutchinson: about 1/4 |
 | Same, stronger interface | 200 MPa: turns only at 0.15; 300 MPa: always runs through |
 | [0/90]s laminate, ply crack tunnels across the width | at 0.55 to 0.575% strain, thin-crack theory 0.627% |
-| Same, delamination | starts at 0.725% strain, 14% above the load at which a long one grows by itself |
+| Same, interface | softens along the ply crack, but no point is broken up to 0.80% strain |
+| Slice of the laminate with a complete ply crack | delamination breaks free at 0.70% strain and then grows at 1.04 times the load for a long one; same with 0.04 and 0.02 mm elements |
 | Energy balance of the laminate | within 0.3% of the work. The only loss is at the sudden tunnelling step, 11% of the crack energy there |
 
-Limits: the run ends at 0.80% strain; at 0.825% the delamination jumps along the whole length and the step did not finish in reasonable time. Material data of the laminate are typical values, and it was not compared with a test. The run takes about an hour.
+Limits: the 3-D run ends at 0.80% strain; at 0.825% the interface gives way along the whole length and the step did not finish in reasonable time. Material data of the laminate are typical values, and it was not compared with a test. The run takes about an hour.
 
 <a id="s-17b"></a>
 

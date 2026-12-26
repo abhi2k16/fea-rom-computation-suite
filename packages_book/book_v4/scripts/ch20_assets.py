@@ -492,13 +492,16 @@ def part_laminate():
         refs = json.loads((CACHE / "ch20_refs.json").read_text())
     except FileNotFoundError:
         refs = [float(v) for v in pd.references()]; (CACHE / "ch20_refs.json").write_text(json.dumps(refs))
-    ax[1].plot(100 * np.r_[0, o[:, 0]], 1e3 * np.r_[0, o[:, 1]], "o-", ms=3, color=BLUE); ax[1].axvline(100 * refs[0], color=RED, ls="--", lw=1.2); ax[1].set(title="[0/90]s laminate", xlabel="strain (%)", ylabel="load (N/mm)", xlim=(0, 0.85), ylim=(0, 330))
+    ax[1].plot(100 * np.r_[0, o[:, 0]], 1e3 * np.r_[0, o[:, 1]], "o-", ms=3, color=BLUE); c = pd.slab(0.02); ax[1].plot(100 * c[:, 0], 1e3 * c[:, 1], "s-", ms=3, color=GOLD); ax[1].axvline(100 * refs[0], color=RED, ls="--", lw=1.2); ax[1].set(title="[0/90]s laminate", xlabel="strain (%)", ylabel="load (N/mm)", xlim=(0, 0.85), ylim=(0, 330))
     k = abs(x[:, 2] - pd.WIDTH / 2) < 1e-6; d = q["d"][-1]
     ax[2].scatter(x[k, 0], x[k, 1], c=np.clip(d[k], 0, 1), s=16, cmap="magma_r", vmin=0, vmax=1, marker="s"); ax[2].axhline(pd.H90, color="#19a7b5", lw=1.2)
     ax[2].set(title="Section at 0.80%", xlabel="length (mm)", ylabel="thickness (mm)", xlim=(-0.03, 0.6)); ax[2].grid(False)
     save(fig, "ch20_laminate.pdf")
-    tip = o[o[:, 2] > 0.31]; de = o[o[:, 3] > 0][0]; keep = o[:, 5] / o[:, 4]; i = int(np.argmin(keep))
-    num("cpfTunLo", "%.2f" % (100 * tip[0, 0])); num("cpfTunHi", "%.3f" % (100 * o[o[:, 2] > pd.WIDTH - 1e-6][0, 0])); num("cpfTunRef", "%.2f" % (100 * refs[0])); num("cpfDelAt", "%.3f" % (100 * de[0])); num("cpfDelOver", "%.0f" % (100 * (de[1] / refs[1] - 1)))
+    tip = o[o[:, 2] > 0.31]; keep = o[:, 5] / o[:, 4]; i = int(np.argmin(keep))
+    num("cpfTunLo", "%.2f" % (100 * tip[0, 0])); num("cpfTunHi", "%.3f" % (100 * o[o[:, 2] > pd.WIDTH - 1e-6][0, 0])); num("cpfTunRef", "%.2f" % (100 * refs[0]))
+    r0 = pd.STRENGTH ** 2 / (2 * 3e3 * pd.GI); worst = q["interface"][-1].max()                         # onset / final separation; traction left at the most damaged point
+    num("cpfLamLeft", "%.0f" % (100 * (1 - r0 / (1 - worst * (1 - r0))) / (1 - r0)))
+    b = int(np.argmax(c[:, 2] > 0)); num("cpfSlabFrom", "%.3f" % (100 * c[b - 1, 0])); num("cpfSlabAt", "%.2f" % (100 * c[b, 0])); num("cpfSlabOver", "%.2f" % (c[b, 1] / refs[1]))
     num("cpfLamEnergy", "%.1f" % (100 * (1 - keep.min()))); num("cpfLamJump", "%.0f" % (100 * (o[i, 4] - o[i, 5]) / o[i, 6]))
 
 
