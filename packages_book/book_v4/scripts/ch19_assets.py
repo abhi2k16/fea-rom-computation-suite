@@ -102,7 +102,7 @@ class Beam:
             zone = np.unique(self.xi[(D > 0) & (D < self.broken) & (self.xi > tip - 1e-9)].round(6))
             stored = 0.5 * f.U @ (f.K @ f.U) + 0.5 * ((T * d).sum(axis=1) @ f.weight)
             out.append((v, r @ self.s, tip, W, stored, f.dissipated() if self.test == "mixed" else self.lost(), len(zone), np.ptp(zone) if len(zone) else 0.0, f.jumped))
-            shares.append(np.c_[(d[:, 1:] ** 2).sum(axis=1), d[:, 0]][np.argmin(abs(self.xi - self.a0 - 3.0))])
+            shares.append(np.c_[(d[:, 1:] ** 2).sum(axis=1), d[:, 0], D][np.argmin(abs(self.xi - self.a0 - 3.0))])
             if tip > self.a0 + stop:
                 break
         done = (D >= self.broken) & (self.xi > self.a0 + 0.6)
@@ -123,7 +123,7 @@ CASES = {}
 for _t, _s in ((15, 1.0), (15, 0.5), (15, 0.25), (30, 1.0), (30, 0.5), (30, 0.25), (60, 1.0), (60, 0.5), (60, 0.25), (60, 0.125)):
     CASES["mesh_%g_%g" % (_t, _s)] = dict(size=_s, t=float(_t))
 CASES.update({"visc_%g" % v: dict(size=0.5, viscosity=v) for v in (1e-4, 1e-3, 1e-2)})
-CASES.update(residual=dict(size=0.5, residual=1e-8), mixed=dict(test="mixed"), shear=dict(test="shear"),
+CASES.update(residual=dict(size=0.5, residual=1e-8), mixed=dict(test="mixed"), history=dict(test="mixed"), shear=dict(test="shear"),
              soft_1e4=dict(K=1e4), soft_1e5=dict(K=1e5),
              same=dict(test="mixed", size=0.5, g2=GI, eta=1.0), unstable=dict(test="shear", a0=20.0, grow=25.0, size=0.5))
 
@@ -132,8 +132,8 @@ def case(name):
     f = CACHE / (name + ".json")
     if not f.exists():
         kw = CASES[name]
-        steps = STEPS[kw.get("test", "dcb")] if name != "unstable" else np.r_[np.linspace(0.5, 4, 8), np.arange(4.1, 4.56, 0.1), np.arange(4.55, 4.705, 0.01), np.arange(4.8, 5.01, 0.1), np.arange(5.5, 8.1, 0.5)]
-        f.write_text(json.dumps(Beam(**kw).run(steps, stop=24.0 if name == "unstable" else 10.0)))
+        steps = STEPS[kw.get("test", "dcb")] if name not in ("unstable", "history") else np.r_[np.linspace(0.25, 2, 8), np.arange(2.02, 4, 0.02)] if name == "history" else np.r_[np.linspace(0.5, 4, 8), np.arange(4.1, 4.56, 0.1), np.arange(4.55, 4.705, 0.01), np.arange(4.8, 5.01, 0.1), np.arange(5.5, 8.1, 0.5)]
+        f.write_text(json.dumps(Beam(**kw).run(steps, stop=dict(unstable=24.0, history=4.0).get(name, 10.0))))
     q = json.loads(f.read_text())
     return {k: np.array(v) for k, v in q.items()}
 
@@ -266,7 +266,7 @@ def part_sharp():
         x.legend(fontsize=8)
     save(fig, "ch19_sharp.pdf")
     num("cczSharpCoarse", "%.0f" % q[0, 1]); num("cczSharpFine", "%.0f" % q[-1, 1]); num("cczSharpHCoarse", "%.1f" % q[0, 0]); num("cczSharpHFine", "%.2f" % q[-1, 0])
-    num("cczSharpLast", "%.2f" % (q[-1, 1] / q[-2, 1])); num("cczJErrCoarse", "%.0f" % (100 * abs(q[0, 2] / ref - 1))); num("cczJErrFine", "%.1f" % (100 * abs(q[-1, 2] / ref - 1)))
+    num("cczSharpLast", "%.2f" % (q[-1, 1] / q[-2, 1])); num("cczJErrCoarse", "%.0f" % (100 * abs(q[0, 2] / ref - 1))); num("cczJErrFine", "%.2f" % (100 * abs(q[-1, 2] / ref - 1)))
     num("cczBeamErr", "%.0f" % (100 * (ref / (12 * 25 ** 2 / (E * H ** 3)) - 1))); num("cczAeff", "%.1f" % a)
 
 
@@ -290,7 +290,7 @@ def part_law():
     ax[1].set(title="Toughness", xlabel=r"share of sliding $\beta$", ylabel="toughness (N/mm)", ylim=(0, None))
     ax[1].legend(fontsize=8)
     save(fig, "ch19_law.pdf")
-    num("cczLawErr", "%.2f" % (100 * np.abs(err).max()))
+    num("cczLawErr", "%.3f" % (100 * np.abs(err).max()))
     law = CohesiveLaw3D(1e6, 30, 30, GI, GII)
     num("cczDzero", "%.0f" % (1e6 * law.t_n / law.K)); num("cczDf", "%.1f" % (1e3 * 2 * GI / law.t_n))
     d0, df = law.t_n / law.K, 2 * GI / law.t_n
@@ -386,20 +386,23 @@ def part_modes():
     num("cczMixLow", "%.0f" % (100 - 100 * growth("mixed")["G"].mean())); w = case("mixed")["work"]; num("cczMixWork", "%.2f" % (w[1] / sum(w)))
     num("cczSameErr", "%.0f" % (100 * abs(growth("same")["G"].mean() - 1))); num("cczShearErr", "%.1f" % (100 * abs(growth("shear")["G"].mean() - 1))); num("cczDcbErr", "%.1f" % (100 * abs(growth("mesh_30_0.25")["G"].mean() - 1)))
     num("cczShearZone", "%.0f" % growth("shear")["zone"])
-    q = case("mixed"); s = q["share"]; d = np.sqrt(s.sum(axis=1) if False else s[:, 0] + np.maximum(s[:, 1], 0) ** 2); b = s[:, 0] / np.maximum(d, 1e-30) ** 2
-    k = (d > 30 / 1e6) & (d < 2 * GII / 30)
+    s = case("history")["share"]
+    d = np.sqrt(s[:, 0] + np.maximum(s[:, 1], 0) ** 2)
+    b = s[:, 0] / np.maximum(d, 1e-30) ** 2
+    k = (s[:, 2] > 0) & (s[:, 2] < 1 - 1e-9)
     fig, ax = plt.subplots(figsize=(4.8, 3.0), layout="constrained")
     ax.plot(1e3 * d[k], b[k], "o-", color=BLUE, ms=4, label="point 3 mm ahead of the first tip")
     ax.axhline(3 / 7, color=GREY, ls="--", label="beam theory")
     ax.set(xlabel=r"separation of the point ($\mu$m)", ylabel=r"share of sliding $\beta$", ylim=(0, 1.02)); ax.legend(fontsize=8)
     save(fig, "ch19_share.pdf")
     num("cczShareFirst", "%.2f" % b[k][0]); num("cczShareLast", "%.2f" % b[k][-1])
+    num("cczMixGiven", "%.2f" % (growth("mixed")["G"].mean() * (GI + (GII - GI) * (3 / 7) ** ETA))); num("cczMixEnd", "%.2f" % (GI + (GII - GI) * b[k][-1] ** ETA)); num("cczMixGlobal", "%.2f" % (GI + (GII - GI) * (3 / 7) ** ETA)); num("cczMixTheory", "%.2f" % (3 / 7))
 
 
 def part_jump():
     q = growth("unstable"); o, a, g = q["o"], q["a"], q["g"]
     i = int(np.argmax(np.diff(a)))
-    w = o[i + 1, 0]; aa = np.linspace(a[i], a[i + 1], 4000)
+    w = o[i + 2, 0]; aa = np.linspace(a[i], a[i + 1], 4000)
     P = w * 2 * E * H ** 3 / (3 * aa ** 3 + L ** 3)
     free = np.sum((2.25 * (P * aa) ** 2 / (E * H ** 3) - GII)[1:] * np.diff(aa))
     bal = o[:, 3] - o[:, 4] - o[:, 5]
@@ -413,8 +416,8 @@ def part_jump():
     ax[1].plot(o[:, 0], bal, color=GOLD, label="set free")
     ax[1].set(title="Energy", xlabel="displacement (mm)", ylabel="energy (N mm per mm width)"); ax[1].legend(fontsize=8)
     save(fig, "ch19_jump.pdf")
-    num("cczJumpAt", "%.2f" % w); num("cczJumpFrom", "%.0f" % a[i]); num("cczJumpTo", "%.0f" % a[i + 1]); num("cczJumpFree", "%.2f" % (bal[i + 1] - bal[i])); num("cczJumpTheory", "%.2f" % free)
-    num("cczJumpAfter", "%.1f" % (100 * np.abs(g[i + 1:] - 1).max())); num("cczJumpBal", "%.2f" % abs(bal[i])); num("cczJumpCount", q["jumps"])
+    num("cczJumpAt", "%.2f" % w); num("cczJumpFrom", "%.0f" % a[i]); num("cczJumpTo", "%.0f" % a[i + 1]); num("cczJumpFree", "%.2f" % (bal[i + 2] - bal[i + 1])); num("cczJumpTheory", "%.2f" % free)
+    num("cczJumpAfter", "%.1f" % (100 * np.abs(g[i + 1:] - 1).max())); num("cczJumpBal", "%.2f" % abs(bal[i + 1])); num("cczJumpCount", q["jumps"])
 
 
 def part_3d():
