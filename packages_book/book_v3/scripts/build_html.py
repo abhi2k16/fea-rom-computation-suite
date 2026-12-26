@@ -2454,10 +2454,6 @@ def gallery_body(figures: list[FigureRec], prefix: str = "../") -> str:
         by_part.setdefault(f.part or "Book", []).append(f)
     chunks = [
         "<h1>Examples gallery</h1>",
-        "<p>Figures from the book, grouped as in the printed parts. "
-        "Each thumbnail opens the chapter at that figure — the same browsing "
-        "pattern as the <a href='https://easyfea.readthedocs.io/en/stable/examples/mechanics/index.html'>"
-        "EasyFEA mechanics gallery</a>.</p>",
     ]
     for part, figs in by_part.items():
         chunks.append(f'<h2>{htmlmod.escape(part)}</h2>')
@@ -2515,13 +2511,6 @@ def index_body(figures: list[FigureRec]) -> str:
         )
     return f"""
 <h1>Implementing Reduced-Order Modeling In Computational Mechanics</h1>
-<div class="hero">
-<p><strong>HTML edition</strong> of the companion book to
-<code>fea_engine</code> 1.0.1 and <code>rom_engine</code> 0.2.0.
-Theory, algorithms, and from-scratch implementation in Python.</p>
-<p>Browse the <a href="gallery/index.html">examples gallery</a> for figures
-(the same thumbnail layout as EasyFEA), or open a chapter from the sidebar.</p>
-</div>
 <h2>Overview</h2>
 <p>The book explains how the two packages are written and checks that they do
 what is claimed. It is meant to be read with the repository open. Start with
