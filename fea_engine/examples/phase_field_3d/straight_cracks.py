@@ -44,24 +44,36 @@ def drive(name, build, values, until, stop=lambda out: False, runaway=None):
     if done.exists():
         return json.loads(done.read_text())
     m, held, prescribe, record = build()
-    out = []
+    out, spent = [], 0
+
+    def save():
+        np.savez(part.with_name("new_" + part.name), out=json.dumps(out), spent=spent, **{k: getattr(m, k) for k in STATE})
+        part.with_name("new_" + part.name).replace(part)
     if part.exists():
         q = np.load(part)
-        out = json.loads(str(q["out"]))
+        out, spent = json.loads(str(q["out"])), int(q["spent"]) if "spent" in q else 0
         for k in STATE:
             setattr(m, k, q[k])
     for v in values[len(out):]:
-        if time.time() > until:
-            return None
-        info = m.step(held, prescribe(v), max_iter=runaway or 2000)
-        if not info["converged"] and runaway and m.crack_surface(info["d"]) > 1.2 * m.crack_surface():
-            out.append([float(v), 0.0] + [0.0] * (len(out[-1]) - 3) + [info["iterations"]])
-            m.d = info["d"]
-            break
+        while True:
+            if time.time() > until:
+                return None
+            info = m.step(held, prescribe(v), max_iter=20)                          # in pieces, so that long steps can be interrupted too
+            spent += info["iterations"]
+            if info["converged"]:
+                break
+            m.U, m.d = info["U"], info["d"]                                       # not accepted yet: d_prev still holds the last state
+            if runaway and spent >= runaway and m.crack_surface() > 1.2 * m.crack_surface(m.d_prev):
+                out.append([float(v), 0.0] + [0.0] * (len(out[-1]) - 3) + [spent])
+                break
+            if spent >= 2000 or "reason" in info and info["iterations"] < 20:
+                raise RuntimeError("%s: no convergence at %g" % (name, v))
+            save()
         if not info["converged"]:
-            raise RuntimeError("%s: no convergence at %g" % (name, v))
-        out.append([float(v)] + record(info) + [info["iterations"]])
-        np.savez(part, out=json.dumps(out), **{k: getattr(m, k) for k in STATE})
+            break
+        out.append([float(v)] + record(info) + [spent])
+        spent = 0
+        save()
         if stop(out):
             break
     done.write_text(json.dumps(out))
