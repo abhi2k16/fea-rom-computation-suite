@@ -419,14 +419,14 @@ def part_theory():
     x.fill([4.2, 5.2, 5.2, 4.2], [-0.05, -0.05, 2.05, 2.05], color="#f3d3a2", ec=dark, lw=0.6); x.text(4.7, 2.2, r"$\mathrm{d}a$", ha="center", fontsize=12)
     for y0, lab in ((1.55, "$M_1$"), (0.45, "$M_2$")):
         x.annotate("", xy=(-0.25, y0 + 0.42), xytext=(-0.25, y0 - 0.42), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(-1.0, y0, lab, ha="right", va="center", fontsize=12)
-    x.annotate("", xy=(8.65, 0.45), xytext=(8.65, 1.55), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(9.35, 1, "$M_1+M_2$", va="center", fontsize=12)
+    x.annotate("", xy=(8.65, 0.45), xytext=(8.65, 1.55), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(9.75, 1, "$M_1+M_2$", va="center", fontsize=12)
     x.text(2.1, -0.55, "two arms, $I$ each", ha="center", fontsize=11); x.text(6.8, -0.55, "one beam, $8I$", ha="center", fontsize=11)
-    x.set(xlim=(-2.0, 12.0), ylim=(-1.0, 2.7), title="The beam near the crack tip"); x.axis("off")
+    x.set(xlim=(-2.0, 12.8), ylim=(-1.0, 2.7), title="The beam near the crack tip"); x.axis("off")
     a = np.linspace(0.05, 1, 300)
     for f, lab, col in ((lambda a: 0.3 ** 4 / a ** 4, "opening", BLUE), (lambda a: (a / (7 * a ** 3 + 1)) ** 2, "mixed", GOLD), (lambda a: (a / (3 * a ** 3 + 1)) ** 2, "sliding", RED)):
         g = f(a) if lab == "opening" else f(a) / f(a).max()
         ax[1].plot(a, g, color=col, label=lab)
-    ax[1].set(title="Held at a fixed displacement", xlabel="crack length $a/L$", ylabel="$G$ (scaled)", ylim=(0, 1.15), xlim=(0, 1)); ax[1].legend()
+    ax[1].set(title="Held at a fixed displacement", xlabel="crack length $a/L$", ylabel="$G$ (scaled)", ylim=(0, 1.75), xlim=(0, 1)); ax[1].legend(loc="upper right")
     save(fig, "ch19_beams.pdf")
 
     t, df = 30.0, 1e3 * 2 * GI / 30.0                                                               # MPa, micrometres
