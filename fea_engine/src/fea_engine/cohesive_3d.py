@@ -5,6 +5,8 @@
 - ``split_interface`` cuts a mesh open along the faces between two groups of elements.
 - ``CohesiveLaw3D``: bilinear law with mixed-mode toughness; same formulas as ``BilinearCohesiveLaw`` in 2-D, for many points at once.
 - ``DelaminationFE3D``: elastic solid (small strain) with such an interface, load steps with prescribed displacements.
+- ``CrackedLaminateFE3D``: the same, and the solid itself can crack (phase field, ``phase_field_3d.py``): ply cracks that meet an
+  interface, are stopped or turned by it, and start a delamination.
 
 The interface is evaluated at the nodes of its faces, the usual choice for stiff interfaces.  Faces that are cracked from the start stay
 in the model with full damage: they carry no tension, but cannot pass through each other.
@@ -19,6 +21,8 @@ References (methods in this module are adopted from)
 - Benzeggagh & Kenane (1996) Compos. Sci. Technol. 56:439 (mixed-mode toughness).
 - Schellekens & de Borst (1993) Int. J. Numer. Meth. Engng 36:43 (integration at the nodes).
 - Taylor, Beresford & Wilson (1976) Int. J. Numer. Meth. Engng 10:1211 (incompatible modes that pass the patch test).
+- Bourdin, Francfort & Marigo (2000) J. Mech. Phys. Solids 48:797 (alternating between displacements and damage).
+- Paggi & Reinoso (2017) Comput. Methods Appl. Mech. Engrg. 321:145 (phase field and cohesive interface together).
 - Gao & Bower (2004) Model. Simul. Mater. Sci. Eng. 12:453 (viscosity against sudden jumps).
 - Paige & Saunders (1975) SIAM J. Numer. Anal. 12:617 (MINRES, for softening).
 """
@@ -36,7 +40,7 @@ from .phase_field_3d import PhaseFieldFE3D, _rule
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
-__all__ = ["CohesiveLaw3D", "DelaminationFE3D", "split_interface"]
+__all__ = ["CohesiveLaw3D", "DelaminationFE3D", "CrackedLaminateFE3D", "split_interface"]
 
 _FACES = {8: [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]],            # seen from outside, counter-clockwise
           4: [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]}
@@ -221,9 +225,13 @@ class DelaminationFE3D:
         D = sp.csr_matrix((S.ravel(), (np.repeat(r, 3, axis=1).ravel(), np.tile(r, (1, 3)).ravel())), shape=(3 * M, 3 * M))
         return self.JT @ D @ self.J
 
-    def _solve(self, C, b, free, tol):
+    def _bulk(self, U):
+        """Internal forces of the solid and its stiffness."""
+        return self.K @ U, self.K
+
+    def _solve(self, C, b, free, tol, K):
         """Newton correction.  The matrix is symmetrized; conjugate gradients, or MINRES if softening makes it indefinite."""
-        A = (self.K + self._interface(C)).tocsr()[free][:, free]
+        A = (K + self._interface(C)).tocsr()[free][:, free]
         n = A.shape[0]
         for attempt in range(2):
             if n <= self.direct_limit:
@@ -234,7 +242,7 @@ class DelaminationFE3D:
                         safe = np.zeros_like(C)
                         safe[:, [0, 1, 2], [0, 1, 2]] = ((1 - V) * self.law.K)[:, None]
                         safe[:, 0, 0] = np.where(self.state[4][:, 0] < 0, self.law.K, safe[:, 0, 0])
-                        P = (self.K + self._interface(safe)).tocsr()[free][:, free]
+                        P = (K + self._interface(safe)).tocsr()[free][:, free]
                     self._lu, self.factorizations = _sparse_direct.factor(P), self.factorizations + 1
                 M, limit = self._lu.solve, 60 if attempt == 0 else 2000
             else:
@@ -260,16 +268,16 @@ class DelaminationFE3D:
         def residual(U):
             T, C, new = self.law.update((self.J @ U).reshape(-1, 3), self.state)
             fi = self.JT @ (T * self.weight[:, None]).ravel()
-            f = self.K @ U + fi
-            return f, C, new, np.abs(self.K).dot(np.abs(U)).max() * 1e-14
-        f, C, new, floor = residual(U)
+            fb, K = self._bulk(U)
+            return fb + fi, C, new, np.abs(K).dot(np.abs(U)).max() * 1e-14, K
+        f, C, new, floor, K = residual(U)
         size = np.linalg.norm(f[free])
         for it in range(max_iter):
             ref = max(np.linalg.norm(f[~free]), np.linalg.norm(self.JT @ (new[3] * self.weight[:, None]).ravel()))
             if size <= max(tol * ref, floor):
                 self.newton += it
                 return U, f, new
-            dx = self._solve(C, -f[free], free, 1e-3)
+            dx = self._solve(C, -f[free], free, 1e-3, K)
             if dx is None:
                 return None
             best = None
@@ -282,7 +290,7 @@ class DelaminationFE3D:
                     best = (s, V, trial)
                 if s < (1 - 0.3 * cut) * size:
                     break
-            size, U, (f, C, new, floor) = best
+            size, U, (f, C, new, floor, K) = best
         return None
 
     def _jump(self, U, free, tol, max_iter, viscosity=0.2, holds=300):
@@ -345,3 +353,89 @@ class DelaminationFE3D:
             self.U, self.reaction, self.state = out
             done = a
         return self.U
+
+
+class CrackedLaminateFE3D(DelaminationFE3D):
+    """Laminate whose plies can crack and whose interface can delaminate.
+
+    ``nodes, elements, minus, plus, law, cracked`` as in :class:`DelaminationFE3D`.  ``E, nu`` or ``C`` and ``phase``, ``Gc`` (one value or
+    one per element), ``ell`` and ``options`` (``model, split, A, k, irreversibility``) as in ``PhaseFieldFE3D``.  A crack ends at the interface:
+    the damage fields on both sides are separate, and the solid opens only if the interface does or if the next ply cracks too.
+
+    ``d``: damage of the solid.  Each step alternates between displacements with interface and damage until both rest."""
+
+    def __init__(self, nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, Gc=None, ell=None, cracked=None,
+                 direct_limit=60000, **options):
+        super().__init__(nodes, elements, minus, plus, law, E, nu, C, phase, cracked, direct_limit, incompatible=False)
+        options.setdefault("irreversibility", "bound")
+        self.solid = PhaseFieldFE3D(nodes, elements, E, nu, C, phase=phase, Gc=Gc, ell=ell, **options)
+        self.solid._need_crack()
+        self.work, self._linear_bulk = 0.0, self.solid.split == "none"
+
+    @property
+    def d(self):
+        return self.solid.d
+
+    def initialize_crack(self, nodes):
+        """Ply crack from the start, as in ``PhaseFieldFE3D``."""
+        self._lu = None
+        return self.solid.initialize_crack(nodes)
+
+    def _bulk(self, U):
+        if self._linear_bulk:
+            return self.K @ U, self.K
+        f, K = self.solid.assemble_u(U, self._d)
+        return f, K.tocsr()
+
+    def _interface_energy(self, state):
+        """Energy lost in the interface and elastic energy stored in it."""
+        return float((state[5] - self.initial) @ self.weight), 0.5 * float((state[3] * state[4]).sum(axis=1) @ self.weight)
+
+    def energies(self):
+        """Dict: external ``work`` so far; ``elastic`` (with the interface), ``cracks`` (energy of the ply cracks, with those from the start),
+        ``delamination`` (energy lost in the interface)."""
+        lost, stored = self._interface_energy(self.state)
+        return {"work": self.work, "elastic": self.solid.elastic_energy(self.U) + stored, "cracks": self.solid.fracture_energy(), "delamination": lost}
+
+    def step(self, pdofs, pvals, tol=1e-6, tol_energy=1e-6, tol_d=1e-4, max_iter=1000, newton=25, jumps=True):
+        """Move the unknowns ``pdofs`` to the total values ``pvals``.  ``tol``: forces; ``tol_energy, tol_d``: changes of energy (relative) and
+        damage between two rounds.  Returns a dict: ``converged, iterations`` and the :meth:`energies`."""
+        pdofs = np.asarray(pdofs, int)
+        free = np.ones(self.n, bool)
+        free[pdofs] = False
+        if self._free is None or not np.array_equal(free, self._free):
+            self._free, self._lu = free, None
+        self.iterations, self.newton, solid = 0, 0, self.solid
+        goal, before, d = np.broadcast_to(np.asarray(pvals, float), pdofs.shape), self.U[pdofs].copy(), solid.d.copy()
+        lower = np.maximum(solid._pre, solid.d_prev) if solid.irrev == "bound" else solid._pre
+        guess, last, done = self.U, None, False
+        for it in range(1, max_iter + 1):
+            self._d, self._fresh = d, False
+            if self._linear_bulk:
+                self.K = solid.assemble_u(self.U, d)[1].tocsr()
+            U = guess.copy()
+            U[pdofs] = goal
+            out = self._newton(U, free, tol, newton)
+            if out is None and jumps:
+                U = self.U.copy()
+                U[pdofs] = goal
+                out = self._newton(U, free, tol, newton)
+                if out is None:
+                    out = self._jump(U, free, tol, newton)
+                    self.jumped += out is not None
+            if out is None:
+                raise RuntimeError("no equilibrium found; use smaller steps or some viscosity of the interface")
+            guess, force, state = out
+            whole, plus = solid._energies(guess)
+            new, _ = solid.solve_damage(np.maximum(solid.H, plus) if solid.irrev == "history" else plus, lower, d)
+            change, d = float(np.abs(new - d).max()), new
+            total = solid._stored(whole, plus, d) + solid.fracture_energy(d) + sum(self._interface_energy(state))
+            done = (it == 1 and change < 1e-13) or (last is not None and abs(total - last) <= tol_energy * max(abs(total), 1e-300) and change <= tol_d)
+            if done:
+                break
+            last = total
+        if done:
+            self.work += 0.5 * float((self.reaction[pdofs] + force[pdofs]) @ (goal - before))
+            self.U, self.reaction, self.state = guess, force, state
+            solid.commit_step({"U": guess, "d": d})
+        return {"converged": bool(done), "iterations": it, **self.energies()}
