@@ -469,7 +469,7 @@ Limits: 2-D, small displacements; the sharp-interface crack stays on the given i
 
 ## 🖼️ Example gallery
 
-All gallery examples of both packages, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `fea_17`, `rom_07`), the fracture examples (`fea_11`, `fea_12`) and the homogenization examples (`fea_13`, `fea_18`). Each script prints its own validation numbers and saves its figure.
+All gallery examples of both packages, including the contact examples (`fea_03`, `fea_09`, `fea_10`, `fea_17`, `rom_07`) and the fracture examples (`fea_11`, `fea_12`). Each script prints its own validation numbers and saves its figure.
 
 <table>
 <tr>
@@ -499,7 +499,6 @@ All gallery examples of both packages, including the contact examples (`fea_03`,
 </tr>
 <tr>
 <td align="center"><a href="fea_engine/examples/gallery/fea_17_hertz_line_contact.py"><img src="fea_engine/examples/gallery/fea_17_hertz_line_contact.png" width="330"></a><br><sub><b>Hertz line contact</b>: exact Signorini vs Johnson cylinder and wedge (<code>fea_17</code>)</sub></td>
-<td align="center"><a href="fea_engine/examples/gallery/fea_18_roh_phase_field.py"><img src="fea_engine/examples/gallery/fea_18_roh_phase_field.png" width="330"></a><br><sub><b>ROH-PFM</b>: matrix phase field on a fibre cell, ply softening (<code>fea_18</code>)</sub></td>
 </tr>
 <tr>
 <td align="center"><a href="rom_engine/examples/gallery/rom_01_pod_basis.py"><img src="rom_engine/examples/gallery/rom_01_pod_basis.png" width="330"></a><br><sub><b>POD basis</b>: singular-value decay and reconstruction error</sub></td>
@@ -513,6 +512,7 @@ All gallery examples of both packages, including the contact examples (`fea_03`,
 </tr>
 <tr>
 <td align="center"><a href="rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py"><img src="rom_engine/examples/gallery/rom_07_contact_rom_dynamics.png" width="330"></a><br><sub><b>Contact ROM</b>: reduced dynamics against full order, error against basis size, greedy against random snapshots (<code>rom_07</code>)</sub></td>
+<td align="center"><a href="rom_engine/examples/gallery/rom_08_roh_phase_field.py"><img src="rom_engine/examples/gallery/rom_08_roh_phase_field.png" width="330"></a><br><sub><b>ROH-PFM</b>: matrix phase field on a fibre cell, ply softening (<code>rom_08</code>)</sub></td>
 </tr>
 </table>
 

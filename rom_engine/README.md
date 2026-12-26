@@ -101,6 +101,7 @@ background.
 | `domain_split.py` | Split element and DOF domains into reduced and full-order regions; interface and forced-full degrees of freedom remain full-order. |
 | `explicit_reduced_dynamics.py` | `ReducedExplicitIntegrator` for central-difference explicit ROM stepping, stable-step selection, exact/projection force modes and operation counts. |
 | `adaptive_rom.py` | `AdaptiveROMController` for adaptive full-to-reduced refresh with fixed, indicator and callable policies. |
+| `roh_phase_field.py` | Fish eigendeformation reduced-order homogenization with a matrix AT1/AT2 phase field (Liu & Yuan 2023). Duck-types a periodic unit cell; does not import `fea_engine`. Gallery `rom_08`. |
 | `history_recovery.py` | Gappy, catch-up and refresh recovery of history variables for elements omitted from the reduced domain. |
 | `nonlinear_rom.py` | Hybrid nonlinear structural ROM: an intrusive linear modal basis plus a non-intrusive, black-box regression of the nonlinear reduced restoring force. `MultiFidelitySurrogate` (RBF fit of `F_nl(q_l)`, 4 kernels each with an analytic Jacobian -- the MFS-NLROM/He et al. 2023 approach) and `PolynomialModalROM` (Nash-form quadratic+cubic fit of `F_nl(q_nl)` + Newton solve -- the ICE/Shi & Mei/STEP family, with `ICEROM`/`ShiMeiROM`/`EnforcedDisplacementROM` convenience constructors), both implementing the shared `ReducedForceModel` protocol. `AppliedLoadStrategy`/`EnforcedDisplacementStrategy` generate training data via a caller-supplied `fom_solver` callable. Phase 2 of `docs/nonlinear_surrogate_rom_roadmap.md`. `enhanced_enforced_displacement_rom()` identifies the polynomial force from reduced tangent probes alone. |
 | `nonlinear_dynamics.py` | Generalized reduced nonlinear time integration: `integrate_newmark_surrogate()` separates the Newmark-beta predictor/corrector METHOD from the MODEL (any `nonlinear_rom.ReducedForceModel`). Four selectable `correction` modes. `"none"` is the cheapest baseline. `"fixed_point"` (ported from this project's own validated `mfs-nlrom-beam` prototype) is the default since 2026-09-24. `"sign_deviation"` reconstructs the MFS-NLROM paper's Eq. 32 idea but is known to diverge on strongly nonlinear problems (its `sign(qddot)` factor reverses the correction for decelerating modes), so it is kept only for reproducing that paper. `"newton"` (`domain="q_nl"` only) runs full Newton-Raphson each step. Phase 4 of `docs/nonlinear_surrogate_rom_roadmap.md`. |
@@ -475,7 +476,7 @@ All of these passed on the author's machine. In the full-suite runs there, `fea_
 
 ## 🖼️ Example gallery
 
-The `rom_engine` gallery, including the contact example (`rom_07`). Each script prints its own validation numbers and saves its figure; see `examples/gallery/rom_README.md` for the cross-check of every example.
+The `rom_engine` gallery, including the contact example (`rom_07`) and the homogenization example (`rom_08`). Each script prints its own validation numbers and saves its figure; see `examples/gallery/rom_README.md` for the cross-check of every example.
 
 <table>
 <tr>
@@ -490,6 +491,7 @@ The `rom_engine` gallery, including the contact example (`rom_07`). Each script 
 </tr>
 <tr>
 <td align="center"><a href="examples/gallery/rom_07_contact_rom_dynamics.py"><img src="examples/gallery/rom_07_contact_rom_dynamics.png" width="330"></a><br><sub><b>Contact ROM</b>: reduced dynamics against full order, error against basis size, greedy against random snapshots (<code>rom_07</code>)</sub></td>
+<td align="center"><a href="examples/gallery/rom_08_roh_phase_field.py"><img src="examples/gallery/rom_08_roh_phase_field.png" width="330"></a><br><sub><b>ROH-PFM</b>: matrix phase field on a fibre cell, ply softening (<code>rom_08</code>)</sub></td>
 </tr>
 </table>
 
