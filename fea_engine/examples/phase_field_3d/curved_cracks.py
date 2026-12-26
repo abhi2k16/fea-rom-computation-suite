@@ -3,7 +3,7 @@
 """
 curved_cracks.py -- phase-field cracks that only exist in 3-D.
 
-  python curved_cracks.py [seconds]      writes curved_cracks.png   (~3 h on 4 cores; can be stopped and started again)
+  python curved_cracks.py [seconds]      writes curved_cracks.png   (~5 h on 4 cores; can be stopped and started again)
 
 1. Penny-shaped crack of radius a in a large block, pulled across its plane.  Sneddon: K_I = 2 s sqrt(a / pi), so it grows at
    s_c = sqrt(pi E Gc / (4 (1 - nu^2) a)).  One eighth of the block; the input Gc is corrected for the element size beforehand (see
@@ -11,9 +11,8 @@ curved_cracks.py -- phase-field cracks that only exist in 3-D.
    8 (1 - nu^2) s^2 a^3 / (3 E) at the stress s.
 2. Notch under tension and out-of-plane shear.  A crack turns until it is pulled straight open.  Here the stretch of the surroundings gives
    that plane exactly: beta = 30 and 20 degrees from the plane of the notch, which is also a plane of the mesh.
-   Result: the crack twists smoothly to 25 degrees for 30, but only to 9 for 20.  Flat planes of the mesh hold it back.  Angle at the far
-   side minus angle at the notch, beta = 20, ell = 0.15 (cube 1.2 wide), elements h = ell/1.5, ell/2, ell/3, ell/4:  1.2, 0.9, 5.8, 7.6
-   degrees; for ell = 0.1, h = ell/2: 7.5.  So it is not converged at these sizes; `twist(beta, ell, h)` repeats this study.
+   The inner nodes are shifted at random: flat planes of a regular mesh hold back a crack that wants to turn.  For beta = 20, ell = 0.15
+   (cube 1.2 wide) the crack turned by 0.9 / 5.8 / 7.6 degrees with 2 / 3 / 4 regular elements per ell, by 7 / 10 with 2 / 3 shifted ones.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
@@ -81,7 +80,7 @@ def sneddon(a):
     return np.sqrt(np.pi * E * GC / (4 * (1 - NU ** 2) * a))
 
 
-def twist(beta, ell=0.1, h=0.05, L=1.2, split="none", shift=0.0, seed=0):
+def twist(beta, ell=0.1, h=0.05, L=1.2, split="none", shift=0.3, seed=0):
     """Cube with a flat notch in the mesh plane y = 0, 0.3 deep in x.  Its four faces across y and z follow a uniform stretch in the direction
     n = (0, cos beta, sin beta): tension and out-of-plane shear at the notch.  Without the notch the material would crack across n,
     so the crack has to turn by beta about the x axis.  ``shift``: inner nodes are moved at random by up to this share of ``h`` in every
@@ -121,8 +120,9 @@ def slopes(x, d, h=0.05):
 STRAIN = np.r_[1.0, 3.0, 3.5, np.arange(3.6, 5.6, 0.04)]
 broken = lambda o: o[-1][1] < 0.9 * max(q[1] for q in o)
 JOBS = {"penny_%g" % ell: (penny(ell), np.r_[1.0, STRAIN[STRAIN >= start]], broken) for ell, start in ((0.15, 3.4), (0.1, 3.8), (0.07, 4.0))}
-for angle in (30, 20):
-    JOBS["twist_%d" % angle] = (twist(float(angle)), np.r_[0.5, np.arange(0.8, 3.0, 0.1)], lambda o: False)
+LOAD = np.r_[0.5, 0.8, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 2.0, 2.4]
+TWIST = {0.15: 0.05, 0.1: 0.05, 0.07: 1.2 / 34}                                    # ell: element size
+JOBS.update({"twist_%d_%g" % (angle, ell): (twist(float(angle), ell, h), LOAD, lambda o: False) for angle in (30, 20) for ell, h in TWIST.items()})
 
 
 def compute(args):
@@ -161,20 +161,21 @@ def main():
     ax[0].set(title="Penny-shaped crack", xlabel="ell / radius of the crack", ylabel="critical stress / theory", xlim=(0, 0.17), ylim=(0.8, 1.05))
     ax[0].legend(fontsize=9)
     for angle, col in ((30, "#d1495b"), (20, "#2a788e")):
-        e = np.load(CACHE / ("twist_%d_end.npz" % angle))
-        q = slopes(e["x"], e["d"])
-        print("twisted crack, %d degrees: %s" % (angle, ", ".join("x = %.1f: %.1f" % tuple(v) for v in q[::4])))
-        ax[1].axhline(angle, color=col, lw=3, alpha=0.35, label="expected plane, %d degrees" % angle)
-        ax[1].plot(q[:, 0], q[:, 1], "o-", ms=4, color=col, label="crack")
+        ax[1].axhline(angle, color=col, lw=4, alpha=0.3, label="expected plane, %d degrees" % angle)
+        for (ell, h), ls in zip(TWIST.items(), (":", "--", "-")):
+            e = np.load(CACHE / ("twist_%d_%g_end.npz" % (angle, ell)))
+            q = slopes(e["x"], e["d"], h)
+            print("twisted crack, expected %d degrees, ell = %.2f: %.1f at the notch, %.1f at the far side" % (angle, ell, q[:3, 1].mean(), q[-3:, 1].mean()))
+            ax[1].plot(q[:, 0], q[:, 1], ls, color=col, label="ell = %.2f" % ell)
     ax[1].axvline(0.3, color="0.5", lw=1, ls=":")
     ax[1].text(0.29, 31.5, "end of the notch", ha="right", color="0.4", fontsize=9)
-    ax[1].set(title="Crack under tension and out-of-plane shear: it twists", xlabel="distance in the direction of growth", ylabel="angle of the crack (degrees)", ylim=(0, 34))
-    ax[1].legend(fontsize=9, loc="lower right")
-    e = np.load(CACHE / "twist_30_end.npz")
+    ax[1].set(title="Crack under tension and out-of-plane shear: it twists", xlabel="distance in the direction of growth", ylabel="angle of the crack (degrees)", ylim=(-6, 34))
+    ax[1].legend(fontsize=9, loc="lower right", ncols=2)
+    e = np.load(CACHE / "twist_30_0.07_end.npz")
     x, d = e["x"], e["d"]
     for j, v in enumerate((0.2, 0.4, 0.6, 0.9, 1.2)):
         b = fig.add_subplot(grid[1, j])
-        q = abs(x[:, 0] - v) < 1e-5
+        q = abs(np.round(x[:, 0] * 34 / 1.2) - round(v * 34 / 1.2)) < 0.5
         im = b.tricontourf(x[q, 2], x[q, 1], np.clip(d[q], 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r")
         z = np.array([-0.6, 0.6])
         b.plot(z, -np.tan(np.radians(30)) * z, "--", color="#19a7b5")

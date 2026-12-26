@@ -42,7 +42,7 @@ from .phase_field import solve_bounded_spd
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
-__all__ = ["PhaseFieldFE3D"]
+__all__ = ["PhaseFieldFE3D", "shifted_nodes"]
 
 _CHUNK = 4096                                                                   # elements treated at once
 
@@ -54,6 +54,30 @@ def _rule(npe):
     s = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], float)
     f = 1 + s[:, None, :] * s[None] / np.sqrt(3)                                   # (q, n, 3), points at s / sqrt(3)
     return f.prod(axis=2) / 8, np.stack([s[:, k] * f[..., (k + 1) % 3] * f[..., (k + 2) % 3] / 8 for k in range(3)], axis=1), np.ones(8)
+
+
+def shifted_nodes(nodes, elements, share=0.3, keep=None, seed=0):
+    """Copy of ``nodes`` with the inner ones moved at random, by up to ``share`` of their shortest edge in every direction.
+
+    Flat planes of a regular mesh hold back a crack that wants to turn by a small angle; this removes them.  Nodes on the surface stay, and
+    those in ``keep`` (numbers or mask), for example at a notch."""
+    x, el = np.array(nodes, float), np.asarray(elements, int)
+    if el.shape[1] not in (4, 8) or not 0 <= share < 0.5:
+        raise ValueError("needs bricks or tetrahedra and a share between 0 and 0.5")
+    faces = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]] if el.shape[1] == 8 else [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]
+    f = el[:, faces].reshape(-1, len(faces[0]))
+    _, first, count = np.unique(np.sort(f, axis=1), axis=0, return_index=True, return_counts=True)
+    move = np.ones(len(x), bool)
+    move[f[first[count == 1]].ravel()] = False                                      # faces of one element only: the surface
+    if keep is not None:
+        move[np.asarray(keep)] = False
+    edge = np.full(len(x), np.inf)
+    for a, b in zip(f.T, np.roll(f, -1, axis=1).T):
+        length = np.linalg.norm(x[a] - x[b], axis=1)
+        np.minimum.at(edge, a, length)
+        np.minimum.at(edge, b, length)
+    x[move] += share * edge[move, None] * np.random.default_rng(seed).uniform(-1, 1, (int(move.sum()), 3))
+    return x
 
 
 class _Projected:

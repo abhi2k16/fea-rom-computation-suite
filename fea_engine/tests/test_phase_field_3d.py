@@ -12,7 +12,7 @@ from fea_engine.homogenization import orthotropic_solid
 from fea_engine.material import D_solid3d
 from fea_engine.mesh import box_mesh, rectangle_mesh
 from fea_engine.phase_field import PhaseFieldFE, analytic_homogeneous_response, run_displacement_control
-from fea_engine.phase_field_3d import PhaseFieldFE3D
+from fea_engine.phase_field_3d import PhaseFieldFE3D, shifted_nodes
 from fea_engine.phase_field_anisotropic import fibre_tensor, orthotropic_stiffness
 
 E, NU = 210e3, 0.3
@@ -288,3 +288,18 @@ def test_wrong_splits_are_refused():
     for kw in (dict(E=E, nu=NU, split="spectral"), dict(C=PLY, split="amor"), dict(E=E, nu=NU, A=np.eye(2)), dict(E=E, nu=NU, A=-np.eye(3))):
         with pytest.raises(ValueError):
             PhaseFieldFE3D(x, el, **kw)
+
+
+@pytest.mark.parametrize("kind", ["hex", "tet"])
+def test_shifted_nodes_keep_the_body_and_the_elements_valid(kind):
+    x, el = solid(kind, (6, 5, 5), 0.0)
+    notch = (abs(x[:, 1] - 0.4) < 1e-9) & (x[:, 0] < 0.7)
+    y = shifted_nodes(x, el, 0.3 if kind == "hex" else 0.15, keep=notch)
+    side = ((x < 1e-9) | (x > np.array([2, 1, 1]) - 1e-9)).any(axis=1)
+    assert (y[side | notch] == x[side | notch]).all() and (abs(y - x).max(axis=1)[~(side | notch)] > 1e-4).all()
+    m = PhaseFieldFE3D(y, el, E, NU)                                                  # refuses elements that are turned inside out
+    assert m.detw.sum() == pytest.approx(2.0)
+    assert abs(m.assemble_u((y @ np.random.default_rng(0).normal(size=(3, 3)).T).ravel())[0].reshape(-1, 3)[~side]).max() < 1e-6 * E
+    assert (shifted_nodes(x, el, seed=1) != shifted_nodes(x, el, seed=2)).any()
+    with pytest.raises(ValueError):
+        shifted_nodes(x, el, 0.6)

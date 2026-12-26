@@ -1449,6 +1449,7 @@ Delamination between bricks or tetrahedra. How to use it: [User Guide](USER_GUID
 Phase-field fracture in 3-D. How to use it: [User Guide](USER_GUIDE.md#s-17k). Also in `fea_engine`.
 
 - **`PhaseFieldFE3D(nodes, elements, E=None, nu=None, C=None, k=1e-6, phase=None, Gc=None, ell=None, model="AT2", irreversibility="history", split="none", A=None)`**: `initialize_crack(nodes)`, `step(pdofs, pvals, tol_energy=1e-6, tol_d=1e-4, tol_res=1e-6, max_iter=None, commit=True)`, `commit_step(info)`, `crack_surface()`, `U`, `d`; elastic part alone: `solve_u(pdofs, pvals, force=None, d=None)`, `strain(U)`, `elastic_energy(U, d)`.
+- **`shifted_nodes(nodes, elements, share=0.3, keep=None, seed=0)`**: inner nodes moved at random, so that a crack can turn freely.
 
 <a id="mod-polymer-laws-torch-py"></a>
 
