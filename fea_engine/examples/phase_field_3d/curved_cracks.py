@@ -75,15 +75,43 @@ def sneddon(a):
     return np.sqrt(np.pi * E * GC / (4 * (1 - NU ** 2) * a))
 
 
+def twist(beta, ell=0.1, h=0.05, L=1.2, split="none"):
+    """Cube with a flat notch in the mesh plane y = 0, 0.3 deep in x.  Its four faces across y and z follow a uniform stretch in the direction
+    n = (0, cos beta, sin beta): tension and out-of-plane shear at the notch.  Without the notch the material would crack across n,
+    so the crack has to turn by beta about the x axis."""
+    def build():
+        k = int(round(L / h))
+        m = block(np.linspace(0, L, k + 1), np.linspace(-L / 2, L / 2, k + 1), np.linspace(-L / 2, L / 2, k + 1))
+        x, n = m.nodes, np.array([0.0, np.cos(np.radians(beta)), np.sin(np.radians(beta))])
+        p = PhaseFieldFE3D(x, m.elements, E, NU, Gc=GC, ell=ell, model="AT1", irreversibility="bound", split=split)
+        p.initialize_crack((abs(x[:, 1]) < 1e-9) & (x[:, 0] < 0.3 + 1e-9) & (abs(x[:, 2]) < L / 2 - 0.1))
+        face = np.flatnonzero((abs(x[:, 1:]) > L / 2 - 1e-9).any(axis=1))
+        held = (3 * face[:, None] + np.arange(3)).ravel()
+        shape = ((x[face] @ n)[:, None] * n).ravel()
+        return p, held, lambda v: v * shape, lambda i: [float(i["reaction"][held] @ shape) / L ** 3, i["fracture"], i["elastic"]]
+    return build
+
+
+def slopes(x, d, limit=0.9):
+    """Angle (degrees) of the crack about the x axis in every plane x = const, from the damaged points near the middle."""
+    out = []
+    for v in np.unique(x[:, 0].round(6)):
+        q = (abs(x[:, 0] - v) < 1e-5) & (d > limit) & (abs(x[:, 2]) < 0.4) & (abs(x[:, 1]) < 0.5)
+        y, z = x[q, 1], x[q, 2]
+        out.append((v, np.degrees(np.arctan2(*np.linalg.svd(np.c_[y - y.mean(), z - z.mean()], full_matrices=False)[2][0])) if q.sum() > 8 else np.nan, int(q.sum())))
+    return np.array(out)
+
+
 STRAIN = np.r_[1.0, 3.0, 3.5, np.arange(3.6, 5.6, 0.04)]
 broken = lambda o: o[-1][1] < 0.9 * max(q[1] for q in o)
 JOBS = {"penny_%g" % ell: (penny(ell), np.r_[1.0, STRAIN[STRAIN >= start]], broken) for ell, start in ((0.15, 3.4), (0.1, 3.8), (0.07, 4.0))}
+JOBS["twist"] = (twist(30.0), np.r_[0.5, np.arange(0.8, 3.0, 0.1)], lambda o: False)
 
 
 def compute(args):
     name, until = args
     build, values, stop = JOBS[name]
-    return drive(name, build, values, until, stop)
+    return drive(name, build, values, until, stop, runaway=110 if name[0] == "p" else None)
 
 
 def main():

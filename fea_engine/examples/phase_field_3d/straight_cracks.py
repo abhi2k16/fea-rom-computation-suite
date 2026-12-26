@@ -36,8 +36,9 @@ CACHE = Path(__file__).parent / "cache"
 STATE = ("U", "d", "d_prev", "H")
 
 
-def drive(name, build, values, until, stop=lambda out: False):
-    """Load steps with a checkpoint after each.  ``build()`` returns ``(model, held, prescribe(v), record(info))``."""
+def drive(name, build, values, until, stop=lambda out: False, runaway=None):
+    """Load steps with a checkpoint after each.  ``runaway``: iterations after which a crack that has grown by 20% within the step counts as
+    unstable; the run ends there, with zero load in the last row.  ``build()`` returns ``(model, held, prescribe(v), record(info))``."""
     CACHE.mkdir(exist_ok=True)
     done, part = CACHE / (name + ".json"), CACHE / (name + ".npz")
     if done.exists():
@@ -52,7 +53,11 @@ def drive(name, build, values, until, stop=lambda out: False):
     for v in values[len(out):]:
         if time.time() > until:
             return None
-        info = m.step(held, prescribe(v), max_iter=2000)
+        info = m.step(held, prescribe(v), max_iter=runaway or 2000)
+        if not info["converged"] and runaway and m.crack_surface(info["d"]) > 1.2 * m.crack_surface():
+            out.append([float(v), 0.0] + [0.0] * (len(out[-1]) - 3) + [info["iterations"]])
+            m.d = info["d"]
+            break
         if not info["converged"]:
             raise RuntimeError("%s: no convergence at %g" % (name, v))
         out.append([float(v)] + record(info) + [info["iterations"]])
