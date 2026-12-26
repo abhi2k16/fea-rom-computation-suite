@@ -39,6 +39,7 @@ package's reduced-order-modeling tools instead (see that folder's own
 | 15 | `fea_15_viscoplasticity.py` | Cyclic loading of a metal at two speeds, thick cylinder redistributing its stress by creep, carbon/epoxy ply at three speeds (`ViscoplasticStructure`, `ViscoplasticCell`). Data made up for illustration. About 30 seconds | Cylinder within 0.002% of the exact steady creep stress; cyclic amplitude within 0.3% of the known formula |
 | 16 | `fea_16_pyvista_model.py` | Structural PyVista plots (needs `pip install fea_engine[viz]`): Beam2D deformed shape, plane-stress model with supports and loads, von Mises along mid-height, iso-surfaces of x on a box | Beam tip equals Euler-Bernoulli `P L^3/(3EI)`; box probe of x recovers x; iso-surface x = 1 has area 1 |
 | 17 | `fea_17_hertz_line_contact.py` | Plane-strain exact Signorini indent vs Johnson: rigid cylinder (Hertz) and wedge | Half-width 5.2% and peak pressure 1.5% vs Hertz at the load read from the reactions; inner-patch mean 1.0%. Wedge a within ~20% on the same modest mesh |
+| 18 | `fea_18_crack_3d.py` | A quarter-circular corner crack grows through a square bar in tension (`PhaseFieldFE3D`, 5,324 bricks). Also writes a `.vtu` file for ParaView. About 1 minute | Illustration; the model itself is validated in `examples/phase_field_3d` |
 
 ## Nested gallery: mesh optimization
 

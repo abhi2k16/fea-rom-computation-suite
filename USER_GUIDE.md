@@ -1871,13 +1871,24 @@ for v in np.linspace(5e-4, 4e-3, 8):
 # 0.004 7 0.01 0.145          broken
 ```
 
-- **Energy split:** `split="he"` is the general choice, also for plies; `"amor"` is for isotropic material; `"none"` is 2 to 3 times faster, but material then cracks under compression too. Always use a split if parts are pressed or sheared.
+- **Energy split:** `split="he"` is the general choice, also for plies; `"amor"` is for isotropic material; `"none"` is about 3 times faster, but material then cracks under compression too. Always use a split if parts are pressed or sheared.
 - **Plies:** `C` (6x6) instead of `E, nu`, and `A=fibre_tensor([1, 0, 0], ratio)` if a crack across the fibres costs `ratio` times as much. Several plies: one `C` and `A` each and `phase`, the number for every element.
 - **Models:** `"AT2"` (default) softens from the first load on, `"AT1"` is elastic up to a threshold.
 - **Elements:** at least two per `ell` where the crack runs; keep neighbouring elements of similar size.
 - **Whole analyses:** `phase_field_run_displacement_control(model, fixed_dofs, load_dofs, pattern, amplitudes)` works as in 2-D.
 - **Symmetric models:** a running crack may turn up or down equally well, and rounding decides. Model half of the part if you need a unique result.
-- **Cost, one core:** 16,000 elements with `split="none"` 3 minutes until broken; 65,000 elements need 0.6 GB. A step takes 4 to 13 iterations before the crack runs and about 100 while it runs.
+- **Watching a running crack:** call `step(..., max_iter=6)` repeatedly and set `model.U, model.d = info["U"], info["d"]` until `info["converged"]`, as in the example `fea_18`. This also lets you save and resume long steps.
+
+![A corner crack grows through a bar](fea_engine/examples/gallery/fea_18_crack_3d.png)
+
+Cost on one core. A load step takes 4 to 13 iterations before the crack runs, 100 to 300 while it runs and sometimes several hundred when it breaks through:
+
+| Bricks | Seconds per iteration, `split="none"` | Same, `split="he"` | Memory |
+|---|---|---|---|
+| 3,456 | 0.25 | 0.8 | 0.2 GB |
+| 16,000 | 1.3 | 4.4 | 0.4 GB |
+| 65,536 | 6 | 18 | 0.6 to 0.8 GB |
+
 
 - **Toughness and mesh:** the broken row of elements costs energy itself, so the crack is tougher than the `Gc` you give. Divide `Gc` by the factor below, with `h` = element height at the crack. Example: `h = ell / 2` and AT1 make a full model 19% and a half model 38% too tough.
 

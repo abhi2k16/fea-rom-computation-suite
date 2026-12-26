@@ -436,6 +436,7 @@ The `fea_engine` gallery, including the contact examples (`fea_03`, `fea_09`, `f
 </tr>
 <tr>
 <td align="center"><a href="examples/gallery/fea_17_hertz_line_contact.py"><img src="examples/gallery/fea_17_hertz_line_contact.png" width="330"></a><br><sub><b>Hertz line contact</b>: exact Signorini vs Johnson cylinder and wedge (<code>fea_17</code>)</sub></td>
+<td align="center"><a href="examples/gallery/fea_18_crack_3d.py"><img src="examples/gallery/fea_18_crack_3d.png" width="330"></a><br><sub><b>Crack in 3-D</b>: a corner crack grows through a square bar (<code>fea_18</code>)</sub></td>
 </tr>
 </table>
 

@@ -499,6 +499,7 @@ All gallery examples of both packages, including the contact examples (`fea_03`,
 </tr>
 <tr>
 <td align="center"><a href="fea_engine/examples/gallery/fea_17_hertz_line_contact.py"><img src="fea_engine/examples/gallery/fea_17_hertz_line_contact.png" width="330"></a><br><sub><b>Hertz line contact</b>: exact Signorini vs Johnson cylinder and wedge (<code>fea_17</code>)</sub></td>
+<td align="center"><a href="fea_engine/examples/gallery/fea_18_crack_3d.py"><img src="fea_engine/examples/gallery/fea_18_crack_3d.png" width="330"></a><br><sub><b>Crack in 3-D</b>: a corner crack grows through a square bar (<code>fea_18</code>)</sub></td>
 </tr>
 <tr>
 <td align="center"><a href="rom_engine/examples/gallery/rom_01_pod_basis.py"><img src="rom_engine/examples/gallery/rom_01_pod_basis.png" width="330"></a><br><sub><b>POD basis</b>: singular-value decay and reconstruction error</sub></td>

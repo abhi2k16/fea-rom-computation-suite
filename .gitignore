@@ -70,3 +70,4 @@ packages_book/**/*.md
 # progress files of long example runs
 *.part
 *.new
+fea_engine/examples/gallery/fea_18_crack_3d.vtu
