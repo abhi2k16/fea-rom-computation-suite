@@ -126,9 +126,9 @@ def references():
 
 def run(until):
     """Load steps with a checkpoint after each."""
-    done, part = CACHE / "laminate.pkl", CACHE / "laminate_part.pkl"
+    done, part = CACHE / "laminate.npz", CACHE / "laminate.part"
     if done.exists():
-        return pickle.loads(done.read_bytes())
+        return np.load(done)
     if part.exists():
         p, x, held, moved, out, shots = pickle.loads(part.read_bytes())
     else:
@@ -161,9 +161,9 @@ def run(until):
               % (100 * e, out[-1][1], front, out[-1][3], balance / i["work"], p.rounds, p.jumped), flush=True)
         p.rounds = 0
         save()
-    done.write_bytes(pickle.dumps((x, p.minus, np.array(out), shots)))
+    np.savez_compressed(done, x=x, minus=p.minus, steps=np.array(out), d=np.array([a for a, _ in shots]), interface=np.array([b for _, b in shots]))
     part.unlink(missing_ok=True)
-    return pickle.loads(done.read_bytes())
+    return np.load(done)
 
 
 def main():
@@ -178,7 +178,10 @@ def main():
     r = run(until)
     if r is None:
         return
-    x, minus, o, shots = r
+    x, minus, o, shots = r["x"], r["minus"], r["steps"], list(zip(r["d"], r["interface"]))
+    first = o[o[:, 3] > 0][0]
+    print("laminate: crack through the width at %.3f%%, delamination from %.3f%% (%.4f kN/mm), %.3f mm2 at %.2f%%, energy kept %.4f to %.4f"
+          % (100 * o[o[:, 2] > WIDTH - 1e-6][0, 0], 100 * first[0], first[1], o[-1, 3], 100 * o[-1, 0], (o[:, 5] / o[:, 4]).min(), (o[:, 5] / o[:, 4]).max()))
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -212,8 +215,12 @@ def main():
             a.axhline(H90, color="#19a7b5", lw=1)
             a.set(title="Section at mid width, %.2f%%: stopped by the 0 degree ply" % (100 * o[i, 0]), xlabel="length (mm)", ylabel="thickness (mm)", xlim=(-0.03, 0.8))
         else:
-            im = a.tricontourf(y[:, 0], y[:, 2], np.clip(D.ravel(), 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r")
-            a.set(title="Interface at %.2f%%: delamination along the ply crack" % (100 * o[i, 0]), xlabel="length (mm)", ylabel="width (mm)", xlim=(0, 0.8))
+            gx, gy = np.unique(y[:, 0].round(6)), np.unique(y[:, 2].round(6))
+            field = np.zeros((len(gy), len(gx)))
+            field[np.searchsorted(gy, y[:, 2].round(6)), np.searchsorted(gx, y[:, 0].round(6))] = D.ravel()
+            im = a.pcolormesh(gx, gy, field, cmap="magma_r", vmin=0, vmax=1, shading="nearest")
+            a.contour(gx, gy, field, [0.99], colors="#19a7b5", linewidths=1.5)
+            a.set(title="Interface at %.2f%%: open inside the blue line" % (100 * o[i, 0]), xlabel="length (mm)", ylabel="width (mm)", xlim=(0, 0.8))
     fig.colorbar(im, ax=ax[1], label="damage")
     fig.savefig(Path(__file__).with_suffix(".png"), dpi=100)
 

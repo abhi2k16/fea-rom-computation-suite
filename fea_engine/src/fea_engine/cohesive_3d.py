@@ -271,13 +271,12 @@ class DelaminationFE3D:
             fb, K = self._bulk(U)
             return fb + fi, C, new, np.abs(K).dot(np.abs(U)).max() * 1e-14, K
         f, C, new, floor, K = residual(U)
-        size, sizes = np.linalg.norm(f[free]), []
+        size = np.linalg.norm(f[free])
         for it in range(max_iter):
             ref = max(np.linalg.norm(f[~free]), np.linalg.norm(self.JT @ (new[3] * self.weight[:, None]).ravel()))
             if size <= max(tol * ref, floor):
                 self.newton += it
                 return U, f, new
-            sizes.append(size)
             dx = self._solve(C, -f[free], free, 1e-3, K)
             if dx is None:
                 return None
