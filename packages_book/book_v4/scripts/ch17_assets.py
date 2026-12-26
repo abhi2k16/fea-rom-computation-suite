@@ -65,8 +65,8 @@ def run_window(n):
 
 
 def run_random(q):
-    n, seed = q
-    c, e = ply(packing="random", n_fibres=n, seed=seed, h=0.2)
+    n, seed, gap = (*q, 0.12)[:3]
+    c, e = ply(packing="random", n_fibres=n, seed=seed, h=0.15 if len(q) > 2 else 0.2, min_gap=gap)
     s = c.fields(stress=[1, 0, 0, 0, 0, 0])["stress"][c.phase == 0]
     a = c.w.sum(axis=1)[c.phase == 0]; o = np.argsort(s[:, 0]); top = np.interp(0.99, np.cumsum(a[o]) / a.sum(), s[o, 0])
     return [e["E2"], e["E3"], e["G12"], e["G13"], e["G23"], e["E1"], e["coupling"], top]
@@ -165,6 +165,7 @@ def part_model():
     num("choCoupling", sci(max(e["coupling"], 1e-17)) if e["coupling"] > 1e-16 else "zero to rounding")
     num("choIso", "%.2f" % (100 * abs(e["G23"] / (e["E2"] / (2 * (1 + e["nu23"]))) - 1)))
     r = cell.fields(stress=[1, 0, 0, 0, 0, 0]); q = r["macro_strain"]
+    r["u"] -= r["u"][np.argmin(np.abs(cell.nodes).sum(axis=1))]                                 # drawn with the lower left corner held
     s, eps = r["stress"], r["strain"]
     mean_s, mean_e = vol @ s / cell.volume, vol @ eps / cell.volume
     num("choAvStress", sci(np.abs(mean_s - [1, 0, 0, 0, 0, 0]).max())); num("choAvStrain", sci(np.abs(mean_e - q).max() / np.abs(q).max()))
@@ -329,6 +330,8 @@ def part_random():
     rows.append(["hexagonal", "1", "%.2f" % hexa["E2"], "%.2f" % hexa["G12"], "%.2f" % hexa["G23"], "%.2f" % hexa["E1"], "%.2f" % h])
     table("ch17_random.tex", "@{}lrccccc@{}", r"Fibres & cells & $E_2,E_3$ & $G_{12},G_{13}$ & $G_{23}$ & $E_1$ & stress peak", rows)
     q = r[n == 60]; num("choRanEUp", "%.0f" % (100 * (q[:, :2].mean() / hexa["E2"] - 1))); num("choRanGUp", "%.0f" % (100 * (q[:, 2:4].mean() / hexa["G12"] - 1))); num("choRanCoup", sci(r[:, 6].max())); num("choRanPeak", "%.2f" % q[:, 7].mean()); num("choHexPeak", "%.2f" % h)
+    g = stored("gap", run_random, [(30, s, v) for v in (0.12, 0.05) for s in range(10)]).reshape(2, 10, -1).mean(axis=1)   # smallest gap 0.12 and 0.05 radii
+    num("choGapE", "%.1f" % (100 * (g[1, :2].mean() / g[0, :2].mean() - 1))); num("choGapG", "%.1f" % (100 * (g[1, 2:4].mean() / g[0, 2:4].mean() - 1))); num("choGapPeak", "%.1f" % (100 * (g[1, 7] / g[0, 7] - 1)))
     num("choRanCells", "%d" % len(RANDOM))
 
 
