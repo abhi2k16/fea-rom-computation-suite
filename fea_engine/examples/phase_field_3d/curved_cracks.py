@@ -3,16 +3,19 @@
 """
 curved_cracks.py -- phase-field cracks that only exist in 3-D.
 
-  python curved_cracks.py [seconds]      writes curved_cracks.png   (can be stopped and started again)
+  python curved_cracks.py [seconds]      writes curved_cracks.png   (~3 h on 4 cores; can be stopped and started again)
 
 1. Penny-shaped crack of radius a in a large block, pulled across its plane.  Sneddon: K_I = 2 s sqrt(a / pi), so it grows at
    s_c = sqrt(pi E Gc / (4 (1 - nu^2) a)).  One eighth of the block; the input Gc is corrected for the element size beforehand (see
    straight_cracks.py).  On a mesh of bricks the circle has steps, so its radius is measured: the crack adds the elastic energy
    8 (1 - nu^2) s^2 a^3 / (3 E) at the stress s.
+2. Notch under tension and out-of-plane shear.  A crack turns until it is pulled straight open.  Here the stretch of the surroundings gives
+   that plane exactly: beta = 30 and 20 degrees from the plane of the notch, which is also a plane of the mesh.
 
 References (methods in this module are adopted from)
 ----------------------------------------------------
 - Sneddon (1946) Proc. R. Soc. A 187:229 (penny-shaped crack).
+- Pons & Karma (2010) Nature 464:85 (phase field for cracks under tension and out-of-plane shear).
 - Tanne, Li, Bourdin, Marigo & Maurini (2018) J. Mech. Phys. Solids 110:80 (when a phase field gives toughness, when strength).
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -125,6 +128,51 @@ def main():
     with ProcessPoolExecutor(4) as pool:
         res = dict(zip(JOBS, pool.map(compute, [(n, until) for n in JOBS])))
     print({n: "running" if r is None else "%d steps" % len(r) for n, r in res.items()})
+    if any(r is None for r in res.values()):
+        return
+    res = {n: np.array([q[:4] for q in r]) for n, r in res.items()}
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig = plt.figure(figsize=(16, 8.6), layout="constrained")
+    grid = fig.add_gridspec(2, 5, height_ratios=(1.15, 1))
+    ax = [fig.add_subplot(grid[0, :2]), fig.add_subplot(grid[0, 2:])]
+    ells, ratio = [], []
+    for name in [n for n in JOBS if n[0] == "p"]:
+        ell, o = float(name[6:]), res[name]
+        a, i = radius(ell), int(np.argmax(o[:, 1]))
+        next_ = o[i, 1] * o[i + 1, 0] / o[i, 0]                                       # stress at which it was found to be unstable
+        ells.append(ell); ratio.append((o[i, 1] / sneddon(a), next_ / sneddon(a)))
+        print("penny, ell = %.2f a: radius %.3f, grows between %.3f and %.3f, Sneddon %.3f, ratio %.3f to %.3f" % (ell, a, o[i, 1], next_, sneddon(a), *ratio[-1]))
+    mid = np.mean(ratio, axis=1)
+    fit = np.polyfit(ells, mid, 1)
+    print("straight line through the three: %.3f at ell = 0" % fit[1])
+    ax[0].errorbar(ells, mid, yerr=np.ptp(ratio, axis=1) / 2, fmt="o", color="#2a788e", capsize=4, label="3-D phase field (bar: load step)")
+    ax[0].plot([0, 0.16], np.polyval(fit, [0, 0.16]), "--", color="#2a788e", lw=1)
+    ax[0].axhline(1.0, color="0.6", lw=3, label="Sneddon")
+    ax[0].set(title="Penny-shaped crack", xlabel="ell / radius of the crack", ylabel="critical stress / theory", xlim=(0, 0.17), ylim=(0.8, 1.05))
+    ax[0].legend(fontsize=9)
+    for angle, col in ((30, "#d1495b"), (20, "#2a788e")):
+        e = np.load(CACHE / ("twist_%d_end.npz" % angle))
+        q = slopes(e["x"], e["d"])
+        print("twisted crack, %d degrees: %s" % (angle, ", ".join("x = %.1f: %.1f" % tuple(v) for v in q[::4])))
+        ax[1].axhline(angle, color=col, lw=3, alpha=0.35, label="expected plane, %d degrees" % angle)
+        ax[1].plot(q[:, 0], q[:, 1], "o-", ms=4, color=col, label="crack")
+    ax[1].axvline(0.3, color="0.5", lw=1, ls=":")
+    ax[1].text(0.29, 31.5, "end of the notch", ha="right", color="0.4", fontsize=9)
+    ax[1].set(title="Crack under tension and out-of-plane shear: it twists", xlabel="distance in the direction of growth", ylabel="angle of the crack (degrees)", ylim=(0, 34))
+    ax[1].legend(fontsize=9, loc="lower right")
+    e = np.load(CACHE / "twist_30_end.npz")
+    x, d = e["x"], e["d"]
+    for j, v in enumerate((0.2, 0.4, 0.6, 0.9, 1.2)):
+        b = fig.add_subplot(grid[1, j])
+        q = abs(x[:, 0] - v) < 1e-5
+        im = b.tricontourf(x[q, 2], x[q, 1], np.clip(d[q], 0, 0.9999), np.linspace(0, 1, 11), cmap="magma_r")
+        z = np.array([-0.6, 0.6])
+        b.plot(z, -np.tan(np.radians(30)) * z, "--", color="#19a7b5")
+        b.set(title="cut at x = %.1f" % v, aspect="equal", ylim=(-0.6, 0.6), xlabel="z", ylabel="y" if j == 0 else "")
+    fig.colorbar(im, ax=fig.axes[-5:], label="damage", shrink=0.8)
+    fig.savefig(Path(__file__).with_suffix(".png"), dpi=100)
 
 
 if __name__ == "__main__":
