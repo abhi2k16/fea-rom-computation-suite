@@ -338,8 +338,11 @@ def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0, crop: bool = False) -> b
         return False
 
 
+CHAPTER_NUMS: dict[str, str] = {}
+
 TIKZ_PREAMBLE = r"""
 \documentclass{article}
+\usepackage[margin=8mm,paperwidth=32cm,paperheight=24cm]{geometry}
 \pagestyle{empty}
 \usepackage{amsmath,amssymb,bm}
 \usepackage{xcolor}
@@ -368,7 +371,53 @@ TIKZ_PREAMBLE = r"""
   cmLab/.style={font=\sffamily\scriptsize,fill=white,inner sep=1pt}
 }
 \begin{document}
+\noindent
 """
+
+
+def load_chapter_numbers() -> dict[str, str]:
+    """Map ``ch:...`` labels to the book's chapter/appendix numbers."""
+    out: dict[str, str] = {}
+    ch_no = 0
+    app_no = 0
+    lab_re = re.compile(r"\\label\{(ch:[^}]+)\}")
+    for page in PAGES:
+        if page.numbered:
+            ch_no += 1
+            disp = str(ch_no)
+        elif (page.part or "").startswith("Appendix"):
+            app_no += 1
+            disp = chr(ord("A") + app_no - 1)
+        else:
+            continue
+        if not page.source:
+            continue
+        path = BOOK / page.source
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")[:4000]
+        m = lab_re.search(text)
+        if m:
+            out[m.group(1)] = disp
+    return out
+
+
+def rewrite_tikz_refs(body: str) -> str:
+    """Replace ``\\ref{ch:...}`` so standalone TikZ does not print Chapter ??."""
+
+    def cref(m: re.Match) -> str:
+        num = CHAPTER_NUMS.get(m.group(1))
+        if not num:
+            return m.group(0)
+        word = "Appendix" if num.isalpha() else "Chapter"
+        return f"{word}~{num}"
+
+    def ref(m: re.Match) -> str:
+        return CHAPTER_NUMS.get(m.group(1), "??")
+
+    body = re.sub(r"\\Cref\{(ch:[^}]+)\}", cref, body)
+    body = re.sub(r"\\(?:cref|ref)\{(ch:[^}]+)\}", ref, body)
+    return body
 
 
 def compile_tikz_source(name: str, body: str, *, src_mtime: float | None = None) -> Path | None:
@@ -376,15 +425,16 @@ def compile_tikz_source(name: str, body: str, *, src_mtime: float | None = None)
     png = IMAGES / f"tikz_{name}.png"
     pdf = CACHE / "tikz" / f"{name}.pdf"
     stamp = CACHE / "tikz" / f"{name}.sha"
-    digest = hashlib.sha1(body.encode("utf-8", errors="replace")).hexdigest()[:16]
+    if MACROS:
+        body = expand_zero_arg_macros(body, MACROS)
+    body = rewrite_tikz_refs(body)
+    tex = TIKZ_PREAMBLE + body + "\n\\end{document}\n"
+    digest = hashlib.sha1(tex.encode("utf-8", errors="replace")).hexdigest()[:16]
     if png.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == digest:
         if src_mtime is None or png.stat().st_mtime >= src_mtime:
             return png
     pdf.parent.mkdir(parents=True, exist_ok=True)
     job = CACHE / "tikz" / name
-    if MACROS:
-        body = expand_zero_arg_macros(body, MACROS)
-    tex = TIKZ_PREAMBLE + body + "\n\\end{document}\n"
     tex_path = job.with_suffix(".tex")
     tex_path.write_text(tex, encoding="utf-8")
     try:
@@ -2017,10 +2067,11 @@ def extract_reading_sources() -> dict[str, str]:
 
 
 def build() -> None:
-    global MACROS
+    global MACROS, CHAPTER_NUMS
     print("Loading macros…")
     macros = load_simple_macros()
     MACROS = macros
+    CHAPTER_NUMS = load_chapter_numbers()
     print(f"  {len(macros)} zero-argument macros")
 
     HTML.mkdir(parents=True, exist_ok=True)
