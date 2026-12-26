@@ -112,7 +112,7 @@ class ReducedOrderHomogenization:
     def __init__(self, cell, partition=None, bc="periodic"):
         missing = [k for k in _CELL_ATTRS if not hasattr(cell, k)]
         if missing:
-            raise TypeError("cell needs the periodic unit-cell operators %s (got none of %s)" % (_CELL_ATTRS, missing))
+            raise TypeError("cell needs the periodic unit-cell operators %s (missing %s)" % (_CELL_ATTRS, missing))
         if bc != "periodic":
             raise ValueError("ROH is implemented for periodic cells")
         if not hasattr(cell, "W"):
