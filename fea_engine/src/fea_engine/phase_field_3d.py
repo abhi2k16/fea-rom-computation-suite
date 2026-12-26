@@ -255,14 +255,20 @@ class PhaseFieldFE3D:
             return f
         return f, sp.bsr_matrix((data.T.reshape(-1, 3, 3).copy(), self._col, self._row), shape=(3 * self.nn,) * 2)
 
-    def elastic_energy(self, U, d=None):
-        d = self.d if d is None else np.asarray(d, float)
-        total = 0.0
+    def _energies(self, U):
+        """Whole and tensile energy density at the Gauss points, each ``(E, q)``."""
+        whole, plus = np.empty((self.ne, self.ng)), np.empty((self.ne, self.ng))
         for c in self._chunks():
             e = self._strain(U, c)
-            whole, plus = 0.5 * (e * (self._Cc(c) @ e[..., None])[..., 0]).sum(axis=-1), self._split(e, c, False)[0]
-            total += float(((whole + (self._degradation(d, c) - 1) * plus) * self.detw[c]).sum())
-        return total
+            whole[c], plus[c] = 0.5 * (e * (self._Cc(c) @ e[..., None])[..., 0]).sum(axis=-1), self._split(e, c, False)[0]
+        return whole, plus
+
+    def _stored(self, whole, plus, d):
+        g = (1 - d[self.elems] @ self.Nq.T) ** 2 + self.k
+        return float(((whole + (g - 1) * plus) * self.detw).sum())
+
+    def elastic_energy(self, U, d=None):
+        return self._stored(*self._energies(U), self.d if d is None else np.asarray(d, float))
 
     def _linear(self, K, b, free, x0=None, tol=1e-8, maxiter=None):
         """Solve ``K x = b`` for the unknowns ``free`` (mask); the others stay 0.  Returns ``(x, iterations)``."""
@@ -345,10 +351,7 @@ class PhaseFieldFE3D:
 
     def psi_plus(self, U):
         """Energy density that drives the damage, at the Gauss points ``(E, q)``.  With ``split="none"`` the whole elastic energy."""
-        out = np.empty((self.ne, self.ng))
-        for c in self._chunks():
-            out[c] = self._split(self._strain(U, c), c, False)[0]
-        return out
+        return self._energies(U)[1]
 
     def _density(self, d):
         """Crack area per volume at the Gauss points."""
@@ -421,10 +424,10 @@ class PhaseFieldFE3D:
                 info["reason"] = str(why)
                 break
             U, cg = self.U, cg + self.iterations
-            psi = self.psi_plus(U)
+            whole, psi = self._energies(U)
             new, _ = self.solve_damage(np.maximum(self.H, psi) if self.irrev == "history" else psi, lb, d)
             change, d = float(np.abs(new - d).max()), new
-            elastic, fracture = self.elastic_energy(U, d), self.fracture_energy(d)
+            elastic, fracture = self._stored(whole, psi, d), self.fracture_energy(d)
             total = elastic + fracture
             if (it == 1 and change < 1e-13) or (last is not None and abs(total - last) <= tol_energy * max(abs(total), 1e-300) and change <= tol_d):
                 info = {"converged": True, "elastic": elastic, "fracture": fracture, "energy": total,
