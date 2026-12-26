@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -147,7 +148,7 @@ def load_simple_macros() -> dict[str, str]:
             body_end = _matching_brace(text, body_start)
             body = text[body_start + 1 : body_end]
             pos = body_end + 1
-            if name in _PSEUDO_CMDS:
+            if name in _PSEUDO_CMDS or name in ("chapterrefs", "bibsection"):
                 continue
             if any(tok in body for tok in _TEX_LAYOUT_MARKERS):
                 continue
@@ -612,6 +613,283 @@ def cmd_name_at(s: str, i: int) -> tuple[str, int] | None:
 
 
 # ---------------------------------------------------------------------------
+# Chapter bibliographies (natbib: numbers, sort&compress, unsrtnat, per chapter)
+# ---------------------------------------------------------------------------
+
+CITE_CMDS = ("cite", "citep", "citet", "citealp", "citealt")
+_CITE_RE = re.compile(
+    r"\\(" + "|".join(CITE_CMDS) + r")\*?"
+    r"(?:\[[^\]]*\]){0,2}\{([^}]+)\}"
+)
+_INPUT_RE = re.compile(r"\\(?:input|include)\{([^}]+)\}")
+
+
+@dataclass
+class BibEntry:
+    key: str
+    short: str
+    body_html: str
+    number: int = 0
+
+
+def _skip_input(rel: str) -> bool:
+    rel = rel.strip().replace("\\", "/")
+    return (
+        rel.endswith(".bib")
+        or "/numbers" in rel
+        or rel.startswith("tables/numbers")
+    )
+
+
+def expanded_chapter_tex(rel: str, seen: set[str] | None = None) -> str:
+    """Chapter source with the same \\input files the HTML converter includes."""
+    seen = seen if seen is not None else set()
+    path = BOOK / rel
+    if not path.suffix:
+        path = BOOK / (rel + ".tex")
+    key = str(path.resolve()) if path.exists() else rel
+    if key in seen or not path.exists():
+        return ""
+    seen.add(key)
+    tex = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+
+    def repl(m: re.Match) -> str:
+        child = m.group(1).strip()
+        if _skip_input(child):
+            return ""
+        return expanded_chapter_tex(child, seen)
+
+    return _INPUT_RE.sub(repl, tex)
+
+
+def citation_keys_in_order(tex: str) -> list[str]:
+    keys: list[str] = []
+    seen: set[str] = set()
+    for m in _CITE_RE.finditer(tex):
+        for raw in m.group(2).split(","):
+            key = raw.strip()
+            if key and key not in seen:
+                seen.add(key)
+                keys.append(key)
+    return keys
+
+
+def _bib_group(s: str, i: int) -> tuple[str, int]:
+    if i < len(s) and s[i] == "{":
+        depth = 0
+        j = i
+        while j < len(s):
+            if s[j] == "\\" and j + 1 < len(s):
+                j += 2
+                continue
+            if s[j] == "{":
+                depth += 1
+            elif s[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    return s[i + 1 : j], j + 1
+            j += 1
+    return "", i
+
+
+_ACCENT = {
+    "'": "\u0301",
+    "`": "\u0300",
+    '"': "\u0308",
+    "^": "\u0302",
+    "~": "\u0303",
+    "=": "\u0304",
+    ".": "\u0307",
+    "u": "\u0306",
+    "v": "\u030c",
+    "H": "\u030b",
+    "c": "\u0327",
+    "k": "\u0328",
+}
+_SPECIAL = {
+    "o": "ø", "O": "Ø", "l": "ł", "L": "Ł", "aa": "å", "AA": "Å",
+    "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ", "ss": "ß", "i": "ı",
+}
+
+
+def bib_latex_to_html(tex: str) -> str:
+    """Turn one unsrtnat bibliography entry into HTML."""
+    tex = tex.replace("\\newblock", " ")
+    tex = re.sub(r"\\penalty0\s*", "", tex)
+    tex = tex.replace("\\ ", " ").replace("~", "\u00a0")
+    out: list[str] = []
+    i, n = 0, len(tex)
+    while i < n:
+        ch = tex[i]
+        if ch == "\\":
+            if i + 1 < n and tex[i + 1] in _ACCENT:
+                mark = _ACCENT[tex[i + 1]]
+                j = i + 2
+                if j < n and tex[j] == "{":
+                    inner, j = _bib_group(tex, j)
+                    letter = bib_latex_to_html(inner)
+                elif j < n:
+                    letter = htmlmod.escape(tex[j])
+                    j += 1
+                else:
+                    letter = ""
+                out.append(letter + mark)
+                i = j
+                continue
+            m = re.match(r"\\([A-Za-z]+)\*?", tex[i:])
+            if not m:
+                if i + 1 < n:
+                    nxt = tex[i + 1]
+                    out.append({"&": "&amp;", "%": "%", "_": "_", "#": "#", "$": "$"}.get(nxt, htmlmod.escape(nxt)))
+                    i += 2
+                    continue
+                i += 1
+                continue
+            name = m.group(1)
+            j = i + len(m.group(0))
+            j = skip_space(tex, j)
+            if name in ("emph", "textit", "textsl"):
+                inner, j = _bib_group(tex, j)
+                out.append(f"<em>{bib_latex_to_html(inner)}</em>")
+            elif name in ("textbf",):
+                inner, j = _bib_group(tex, j)
+                out.append(f"<strong>{bib_latex_to_html(inner)}</strong>")
+            elif name in ("texttt", "path"):
+                inner, j = _bib_group(tex, j)
+                out.append(f"<code>{htmlmod.escape(inner)}</code>")
+            elif name == "url":
+                inner, j = _bib_group(tex, j)
+                href = htmlmod.escape(inner, quote=True)
+                out.append(f'<a href="{href}"><code>{htmlmod.escape(inner)}</code></a>')
+            elif name == "doi":
+                inner, j = _bib_group(tex, j)
+                href = htmlmod.escape("https://doi.org/" + inner, quote=True)
+                out.append(f'doi: <a href="{href}">{htmlmod.escape(inner)}</a>')
+            elif name == "natexlab":
+                inner, j = _bib_group(tex, j)
+                out.append(htmlmod.escape(inner))
+            elif name in _SPECIAL:
+                out.append(_SPECIAL[name])
+            elif name in ("newblock",):
+                out.append(" ")
+            else:
+                if j < n and tex[j] == "{":
+                    inner, j = _bib_group(tex, j)
+                    out.append(bib_latex_to_html(inner))
+            i = j
+            continue
+        if ch == "{":
+            inner, j = _bib_group(tex, i)
+            out.append(bib_latex_to_html(inner))
+            i = j
+            continue
+        if ch == "}":
+            i += 1
+            continue
+        if tex.startswith("---", i):
+            out.append("—")
+            i += 3
+            continue
+        if tex.startswith("--", i):
+            out.append("–")
+            i += 2
+            continue
+        if ch == "&":
+            out.append("&amp;")
+        elif ch == "<":
+            out.append("&lt;")
+        elif ch == ">":
+            out.append("&gt;")
+        elif ch in "\n\r\t":
+            out.append(" ")
+        else:
+            out.append(ch)
+        i += 1
+    text = re.sub(r" {2,}", " ", "".join(out)).strip()
+    return unicodedata.normalize("NFC", text)
+
+
+def _short_author(label: str) -> str:
+    m = re.match(r"(.*?)\(\d{4}", label)
+    raw = m.group(1) if m else label
+    return bib_latex_to_html(raw).replace("\u00a0", " ")
+
+
+def run_unsrtnat(slug: str, keys: list[str]) -> list[BibEntry]:
+    if not keys:
+        return []
+    bibtex = shutil.which("bibtex")
+    if not bibtex:
+        raise RuntimeError("bibtex is required to format chapter references")
+    work = CACHE / "bib" / slug
+    work.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(BOOK / "refs.bib", work / "refs.bib")
+    aux = ["\\relax", "\\bibstyle{unsrtnat}"]
+    aux.extend(f"\\citation{{{k}}}" for k in keys)
+    aux.append("\\bibdata{refs}")
+    (work / f"{slug}.aux").write_text("\n".join(aux) + "\n", encoding="utf-8")
+    proc = subprocess.run(
+        [bibtex, slug],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    bbl_path = work / f"{slug}.bbl"
+    if proc.returncode != 0 or not bbl_path.exists():
+        raise RuntimeError(f"bibtex failed for {slug}:\n{proc.stdout}\n{proc.stderr}")
+    bbl = bbl_path.read_text(encoding="utf-8", errors="replace")
+    if "Warning--" in (work / f"{slug}.blg").read_text(encoding="utf-8", errors="replace"):
+        blg = (work / f"{slug}.blg").read_text(encoding="utf-8", errors="replace")
+        if "didn't find" in blg or "Warning--" in blg:
+            print(blg)
+    entries: list[BibEntry] = []
+    parts = re.split(r"\\bibitem", bbl)[1:]
+    for n, part in enumerate(parts, start=1):
+        m = re.match(r"(?:\[(.*?)\])?\{([^}]+)\}\s*(.*)", part, re.S)
+        if not m:
+            continue
+        label, key, body = m.group(1) or "", m.group(2), m.group(3)
+        body = re.split(r"\\end\{thebibliography\}", body, maxsplit=1)[0]
+        entries.append(
+            BibEntry(
+                key=key.strip(),
+                short=_short_author(label) if label else key,
+                body_html=bib_latex_to_html(body),
+                number=n,
+            )
+        )
+    missing = [k for k in keys if k not in {e.key for e in entries}]
+    if missing:
+        raise RuntimeError(f"{slug}: bibliography missing {', '.join(missing)}")
+    # unsrtnat follows citation order; keep that order and the [1] numbering
+    by_key = {e.key: e for e in entries}
+    ordered = []
+    for n, key in enumerate(keys, start=1):
+        entry = by_key[key]
+        entry.number = n
+        ordered.append(entry)
+    return ordered
+
+
+def references_html(entries: list[BibEntry]) -> str:
+    if not entries:
+        return ""
+    items = []
+    for e in entries:
+        items.append(
+            f'<li id="ref-{e.number}"><span class="bibnum">[{e.number}]</span> {e.body_html}</li>'
+        )
+    return (
+        '<h2 id="references">References</h2>\n'
+        '<ol class="references">\n'
+        + "\n".join(items)
+        + "\n</ol>\n"
+    )
+
+
+# ---------------------------------------------------------------------------
 # Converter
 # ---------------------------------------------------------------------------
 
@@ -626,7 +904,7 @@ SKIP_CMDS = {
     "frontmatter", "mainmatter", "backmatter", "appendix", "twocolumn",
     "onecolumn", "and", "quad", "qquad", "allowbreak", "nobreak",
     "addcontentsline", "markboth", "markright", "thispagestyle",
-    "pagestyle", "chapterrefs", "bibliographystyle", "bibliography",
+    "pagestyle", "bibliographystyle", "bibliography",
     "hypersetup", "captionsetup", "setlist", "lstset", "tcbset",
     "begingroup", "endgroup", "linewidth", "textwidth", "textheight",
     "columnwidth",
@@ -677,6 +955,78 @@ class Converter:
         self.label_meta: dict[str, dict] = {}
         self.title = page.title
         self.search_chunks: list[str] = []
+        self.bib: list[BibEntry] = []
+        self.cite_num: dict[str, int] = {}
+        self.cite_short: dict[str, str] = {}
+
+    def prepare_bibliography(self) -> None:
+        if not self.page.source:
+            return
+        keys = citation_keys_in_order(expanded_chapter_tex(self.page.source))
+        self.bib = run_unsrtnat(self.page.slug, keys)
+        self.cite_num = {e.key: e.number for e in self.bib}
+        self.cite_short = {e.key: e.short for e in self.bib}
+
+    def cite_link(self, key: str) -> str:
+        num = self.cite_num.get(key)
+        if num is None:
+            return f'<span class="cite">[{htmlmod.escape(key)}]</span>'
+        return f'<a class="cite" href="#ref-{num}">{num}</a>'
+
+    def compressed_cite(self, keys: list[str]) -> str:
+        numbered = []
+        for key in keys:
+            num = self.cite_num.get(key)
+            if num is None:
+                numbered.append((10**9, key, None))
+            else:
+                numbered.append((num, key, num))
+        numbered.sort(key=lambda t: t[0])
+        chunks: list[str] = []
+        i = 0
+        while i < len(numbered):
+            j = i
+            while (
+                j + 1 < len(numbered)
+                and numbered[j][2] is not None
+                and numbered[j + 1][2] == numbered[j][2] + 1
+            ):
+                j += 1
+            if j - i >= 2:
+                a, b = numbered[i], numbered[j]
+                chunks.append(f"{self.cite_link(a[1])}–{self.cite_link(b[1])}")
+            else:
+                for item in numbered[i : j + 1]:
+                    chunks.append(self.cite_link(item[1]) if item[2] is not None else htmlmod.escape(item[1]))
+            i = j + 1
+        return ", ".join(chunks)
+
+    def render_cite(self, name: str, keys: list[str], prenote: str | None, postnote: str | None) -> str:
+        pre = self.inline(prenote) + " " if prenote else ""
+        post = ", " + self.inline(postnote) if postnote else ""
+        if name in ("citet", "citealt"):
+            bits = []
+            for key in keys:
+                author = htmlmod.escape(self.cite_short.get(key, key))
+                num = self.cite_link(key)
+                if name == "citet":
+                    bits.append(f"{author}&nbsp;[{num}]")
+                else:
+                    bits.append(f"{author}&nbsp;{num}")
+            body = ", ".join(bits)
+            if prenote or postnote:
+                # notes attach to the citation list, as in natbib
+                inner = self.compressed_cite(keys)
+                if name == "citet":
+                    authors = ", ".join(htmlmod.escape(self.cite_short.get(k, k)) for k in keys)
+                    body = f"{authors}&nbsp;[{pre}{inner}{post}]"
+                else:
+                    body = f"{pre}{body}{post}"
+            return body
+        inner = pre + self.compressed_cite(keys) + post
+        if name == "citealp":
+            return inner
+        return f"[{inner}]"
 
     def convert_file(self, rel: str) -> str:
         path = BOOK / rel
@@ -850,6 +1200,14 @@ class Converter:
                     self.record_label(grp, hid)
                     para.append(f'<span id="{hid}"></span>')
                     i = j2
+                    continue
+                if name == "chapterrefs":
+                    flush()
+                    html = references_html(self.bib)
+                    if html:
+                        self.headings.append(("references", "References", 2))
+                        out.append(html)
+                    i = j
                     continue
                 if name in SKIP_CMDS:
                     # eat optional/braced args for some
@@ -1671,11 +2029,19 @@ class Converter:
         if name in ("Cref", "cref", "ref", "eqref", "autoref"):
             g, j = parse_group(s, j)
             return self.xref(name, g), j
-        if name == "cite" or name == "citep" or name == "citet":
-            opt, j = parse_optional(s, j)
+        if name in CITE_CMDS:
+            prenote, j = parse_optional(s, j)
+            postnote = None
+            if prenote is not None:
+                postnote, j = parse_optional(s, j)
+                if postnote is None:
+                    # natbib: a single optional argument is the post-note
+                    postnote, prenote = prenote, None
             g, j = parse_group(s, j)
-            keys = [k.strip() for k in g.split(",")]
-            return "[" + ", ".join(f"<em>{htmlmod.escape(k)}</em>" for k in keys) + "]", j
+            keys = [k.strip() for k in g.split(",") if k.strip()]
+            return self.render_cite(name, keys, prenote, postnote), j
+        if name == "chapterrefs":
+            return references_html(self.bib), j
         if name == "href":
             url, j = parse_group(s, j)
             txt, j = parse_group(s, j)
@@ -2114,6 +2480,7 @@ def build() -> None:
             ch_disp = chr(ord("A") + appendix_counter - 1)
         print(f"Converting {page.slug}…")
         conv = Converter(macros, page, ch_no, ch_disp)
+        conv.prepare_bibliography()
         if page.source:
             body = conv.convert_file(page.source)
         else:

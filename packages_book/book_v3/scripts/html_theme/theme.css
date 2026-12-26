@@ -368,6 +368,23 @@ table.docutils tr:nth-child(even) td.section { background: #2a3548; }
   font-size: 1.1em;
 }
 
+a.cite { color: var(--hblue); }
+ol.references {
+  list-style: none;
+  padding: 0;
+  margin: 0.6em 0 1.2em;
+}
+ol.references li {
+  margin: 0.45em 0;
+  padding-left: 2.4em;
+  text-indent: -2.4em;
+}
+ol.references .bibnum {
+  color: var(--hsec);
+  font-weight: 700;
+  margin-right: 0.35em;
+}
+
 mjx-container { color: inherit; }
 
 @media (max-width: 768px) {
