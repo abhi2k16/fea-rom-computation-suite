@@ -2018,7 +2018,10 @@ def gallery_body(figures: list[FigureRec], prefix: str = "../") -> str:
     return "\n".join(chunks)
 
 
-def index_body() -> str:
+def index_body(figures: list[FigureRec]) -> str:
+    cover: dict[str, FigureRec] = {}
+    for fig in figures:
+        cover.setdefault(fig.page, fig)
     cards = []
     for part in [
         "I. Architectural foundations",
@@ -2029,12 +2032,25 @@ def index_body() -> str:
         "Appendix",
     ]:
         pages = [p for p in PAGES if p.part == part]
-        thumbs = "".join(
-            f'<a class="sphx-glr-thumbcontainer" href="{p.slug}.html">'
-            f'<div class="caption">{htmlmod.escape(p.title)}</div></a>'
-            for p in pages
+        thumbs = []
+        for p in pages:
+            title = htmlmod.escape(p.title)
+            fig = cover.get(p.slug)
+            if fig:
+                thumbs.append(
+                    f'<a class="sphx-glr-thumbcontainer" href="{p.slug}.html">'
+                    f'<img src="{htmlmod.escape(fig.img)}" alt="{title}">'
+                    f'<div class="caption">{title}</div></a>'
+                )
+            else:
+                thumbs.append(
+                    f'<a class="sphx-glr-thumbcontainer thumb-text" href="{p.slug}.html">'
+                    f'<div class="caption">{title}</div></a>'
+                )
+        cards.append(
+            f"<h2>{htmlmod.escape(part)}</h2>"
+            f"<div class='sphx-glr-thumbnails'>{''.join(thumbs)}</div>"
         )
-        cards.append(f"<h2>{htmlmod.escape(part)}</h2><div class='sphx-glr-thumbnails'>{thumbs}</div>")
     return f"""
 <h1>Implementing Reduced-Order Modeling In Computational Mechanics</h1>
 <div class="hero">
@@ -2163,7 +2179,7 @@ def build() -> None:
     (HTML / "gallery" / "index.html").write_text(gal, encoding="utf-8")
 
     (HTML / "index.html").write_text(
-        wrap_page("index", "Overview", index_body(), wide=True),
+        wrap_page("index", "Overview", index_body(all_figures), wide=True),
         encoding="utf-8",
     )
 
