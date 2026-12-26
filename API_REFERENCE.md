@@ -1441,7 +1441,7 @@ Delamination between bricks or tetrahedra. How to use it: [User Guide](USER_GUID
 - **`split_interface(nodes, elements, above, region=None)`** returns `(nodes, elements, minus, plus)`.
 - **`CohesiveLaw3D(K, t_n, t_s, G_Ic, G_IIc, eta=2.0, viscosity=0.0, residual=1e-8)`**: `update(delta, state)`, `virgin(n)`.
 - **`DelaminationFE3D(nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, cracked=None, direct_limit=60000, incompatible=True)`**: `step(pdofs, pvals, tol=1e-6, max_iter=25, cutbacks=6, jumps=True)`, `U`, `reaction`, `damage`, `traction`, `separation`, `dissipated()`, `cracked_area(limit=0.99)`, `jumped`.
-- **`CrackedLaminateFE3D(nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, Gc=None, ell=None, cracked=None, direct_limit=..., **options)`**: plies that crack (phase field; `options` as in `PhaseFieldFE3D`) and an interface that opens. `initialize_crack(nodes)`, `step(pdofs, pvals, ...)` returning `{converged, iterations, work, elastic, cracks, delamination}`, `energies()`, `d`, and everything of `DelaminationFE3D`.
+- **`CrackedLaminateFE3D(nodes, elements, minus, plus, law, E=None, nu=None, C=None, phase=None, Gc=None, ell=None, cracked=None, direct_limit=60000, **options)`**: plies that crack (phase field; `options` as in `PhaseFieldFE3D`) and an interface that opens. `initialize_crack(nodes)`, `step(pdofs, pvals, ...)` returning `{converged, iterations, work, elastic, cracks, delamination}`, `energies()`, `d`, and everything of `DelaminationFE3D`.
 
 <a id="mod-phase-field-3d-py"></a>
 
