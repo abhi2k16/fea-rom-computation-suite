@@ -200,3 +200,18 @@ def test_greedy_train_adds_references():
     assert len(scm.reference_omegas) >= 2, "expected at least a couple of references to be added"
     assert len(scm.reference_omegas) <= 6, "must respect max_references"
     print("PASS -- greedy_train() adds references and respects max_references")
+
+
+def test_lower_bound_holds_when_the_imaginary_part_matters():
+    """Damping that shares no modes with M and K: A^H A has a large imaginary part.  A bound built from its real part only
+    (versions before 0.3.0) was 6 times too high here."""
+    M = np.array([[0.15, -0.55], [-0.55, 2.10]])
+    C = np.array([[23.74, 13.69], [13.69, 7.91]])
+    K = np.array([[1.64, -0.44], [-0.44, 0.48]])
+    bound = LPSingularValueLowerBound([M, C, K], lambda w: np.array([-w * w, 1j * w, 1.0]))
+    refs = np.linspace(0.2, 4.0, 12)
+    for w in refs:
+        bound.add_reference(w)
+    ratio = [bound.lower_bound(w) / np.linalg.svd(-w * w * M + 1j * w * C + K, compute_uv=False)[-1] for w in 0.5 * (refs[1:] + refs[:-1])]
+    assert max(ratio) <= 1.0 + 1e-9
+    assert max(ratio) > 0.9                                     # and it is not trivially small

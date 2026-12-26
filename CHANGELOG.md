@@ -6,6 +6,13 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+## fea_engine 1.1.0 and rom_engine 0.3.0
+
+Main additions: fracture, delamination, homogenization and time-dependent materials in `fea_engine`; empirical cubature and tools to design and check reduced models in `rom_engine`. No public name was removed.
+
+### Fixed (rom_engine, certified error bound)
+- **The lower bound of `LPSingularValueLowerBound` (`scm_lp.py`) could be too high, so the error bound built on it was not certain.** With damping, the old version left out the imaginary part of the squared operator. On random systems with two unknowns the old bound was up to 6 times the true smallest singular value. Results from earlier versions with damping should be recomputed. New regression test in `tests/test_scm_lp.py`.
+
 ### Added (rom_engine)
 - **Reduced-order homogenization with a matrix phase field** (`roh_phase_field.py`): Fish eigendeformation ROH (offline concentration ``A`` and interaction ``D`` on partitions of a periodic unit cell) with AT1/AT2 damage in the matrix only (Liu & Yuan 2023). The library does not import `fea_engine`; it duck-types `UnitCell`. Fibres stay elastic. Damage is uniform in each partition; `split_matrix_partitions` is the reduced spatial resolution. Homogeneous cell matches the closed-form AT1/AT2 bar; elastic `C_eff` matches `UnitCell`; hydrostatic compression with the Amor split does not damage. Gallery `rom_08_roh_phase_field.py`. Not a nested FE² mesh-in-mesh, and not a resolved crack path inside the matrix.
 
@@ -141,6 +148,10 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ### Fixed (fea_engine, hole_in_rectangle_mesh)
 - `hole_in_rectangle_mesh` and `hole_in_rectangle_mesh_graded` left stray boundary nodes on the shared rays (non-conforming mesh) when the hole centre gave the four quadrants unequal extents. All four quadrants now use one near-hole block of size `min(a_+, a_-, b_+, b_-)` and extend from it to their own edges, so shared rays carry identical nodes. Node and element counts for such positions change; the symmetric case is unchanged. Regression test in `fea_engine/tests/test_mesh_grading_generalized.py`.
+
+## Already in the tag release-fea1.0.1-rom0.2.0
+
+These entries were listed as unreleased when `fea_engine` 1.0.1 and `rom_engine` 0.2.0 were tagged on 2026-10-18, but the tagged code contains them.
 
 ### Added (rom_engine, cached contact-condition indicator)
 - `ContactConditionIndicator(K, B, f, weights=(1, 0, 0), max_dense_bytes=1e9)`: the indicator of `contact_condition_indicator` (kept unchanged as the reference) with the force estimate `(B^T)^+ (K u - f)` prepared once and only when `a2` or `a3` is nonzero, by the cheapest exact route: `identity` and `selection` need no solve, `normal_equations` is one sparse LU of `B B^T` for a sparse full-row-rank `B` (checked on random vectors), `dense_pinv` caches the dense pseudo-inverse otherwise (refused above `max_dense_bytes`). Accepts trajectories `(n, T)` (sum over the columns, per-step `f` and `c` allowed); `for_parameter(c_of_p)` gives the `indicator(p, u)` for `greedy_contact_sampling`. Tests: `rom_engine/tests/test_contact_indicator.py` (37); timing: `rom_engine/tests/contact_indicator_timing.py`.

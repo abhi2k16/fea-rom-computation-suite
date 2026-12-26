@@ -485,4 +485,4 @@ __all__ = [
     "pod_by_information_rate", "rid_elements", "rid_dofs", "contact_rows_in_rid", "HybridHRContact", "HybridHRResult", "restricted_fom_solve", "snapshot_interpolator", "h1_norm", "dual_h1_norm", "interpolation_indicator", "deim_rid_indices",
 ]
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
