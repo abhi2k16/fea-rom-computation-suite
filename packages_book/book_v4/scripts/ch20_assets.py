@@ -178,7 +178,7 @@ def run_surf(model, cells):
 
 
 # ---------------------------------------------------------------- strength or toughness: a crack of half length a (units as above)
-def run_size(a, h=1 / 3):
+def run_size(a, h=1 / 3, tol=1e-12, tol_d=1e-6):
     nu, S = 0.3, max(30.0, 5 * a)
     gx = graded((0, 0, max(a + 5, 8), S), h) if a else graded((0, 0, 1, S), h)
     k = int(np.argmin(abs(gx - a)))
@@ -191,10 +191,13 @@ def run_size(a, h=1 / 3):
     low, top, left = np.flatnonzero((x[:, 1] < 1e-9) & (x[:, 0] > a + 1e-9 if a else True)), np.flatnonzero(x[:, 1] > S - 1e-9), np.flatnonzero(x[:, 0] < 1e-9)
     held = np.r_[2 * low + 1, 2 * left, 2 * top + 1]
     unit = np.r_[np.zeros(len(low) + len(left)), np.full(len(top), S * (1 - nu ** 2))]     # displacement for a mean stress of about 1
+    if a:
+        m.d[(x[:, 1] < 1e-9) & (x[:, 0] < a + 1e-9)] = 1.0
+        m.step(held, 0 * unit, solver="staggered"); m.d_prev = m.d.copy()
     guess = min(np.sqrt(3 / 8 / (1 - nu ** 2)), np.sqrt(1 / (1 - nu ** 2) / np.pi / max(a, 1e-9)))
     out = []
     for f in np.arange(0.5, 1.4, 0.02):
-        s = m.step(held, f * guess * unit, solver="staggered", tol_energy=1e-7, max_iter=60)
+        s = m.step(held, f * guess * unit, solver="staggered", tol_energy=tol, tol_d=tol_d, max_iter=400)
         if not s["converged"]:                                                             # the crack runs
             break
         out.append([f * guess, s["reaction"][2 * top + 1].sum() / S, x[(m.d > 0.95) & (x[:, 1] < 1e-9), 0].max(initial=a)])
@@ -230,6 +233,7 @@ CASES = dict(model=(run_model,), split_none=(run_split, "none"), split_amor=(run
              mesh_a=(run_mesh, 0.02, 0.06), mesh_b=(run_mesh, 0.01, 0.06), refined=(run_refined,))
 CASES.update({"surf_%s_%d" % (q, n): (run_surf, q, n) for q in ("AT1", "AT2") for n in (2, 3, 4)})
 CASES.update({"size_%g" % a: (run_size, a) for a in (0, 0.5, 1, 2, 4, 8, 16)})
+CASES.update({"early_%g" % a: (run_size, a, 1 / 3, 1e-7, 1e-4) for a in (2, 4, 8, 16)})
 CASES.update({"fibre_%d_%g" % q: (run_fibre,) + q for q in ((0, 1.0), (30, 2.0), (45, 2.0), (60, 2.0))})
 
 
