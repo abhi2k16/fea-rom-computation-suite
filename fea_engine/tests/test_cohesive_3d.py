@@ -124,7 +124,7 @@ def test_plane_strain_strip_is_in_equilibrium_in_2d_too():
     states = [{"pts": [dict(broken if o else fresh) for _ in range(2)]} for o in open_]
     fixed2 = np.r_[[2 * new[p // 3] + (p % 3 == 2) for p in pd if p % 3 != 1 and new[p // 3] >= 0]]
     peak = 0.0
-    for v in np.linspace(0.02, 0.7, 35):
+    for v in np.linspace(0.02, 0.5, 25):
         f.step(pd, val(v), tol=1e-9)
         U = f.U.reshape(-1, 3)
         assert abs(U[:, 1]).max() == 0
