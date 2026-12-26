@@ -679,7 +679,7 @@ cd fea_engine  && pytest tests/ -q
 cd rom_engine  && pytest tests/ -q
 ```
 
-Last full run (2026-12-23, Linux, 4 processes, without PyTorch): `fea_engine` 1,657 passed, 114 skipped, 2 expected failures; `rom_engine` 709 passed, 62 skipped.
+Last full run (2026-12-26, Linux, 4 processes, without PyTorch): `fea_engine` 1,901 passed, 123 skipped, 2 expected failures; `rom_engine` 721 passed, 62 skipped.
 No test failed. `fea_engine` took about 17 minutes, `rom_engine` just over one (`pytest -n 4` needs `pytest-xdist`).
 
 Tests that need PyTorch or another optional package skip themselves when it is not installed. The test

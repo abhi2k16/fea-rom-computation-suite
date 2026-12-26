@@ -56,7 +56,7 @@ cd fea_engine
 pip install -e .                 # NumPy and SciPy are the only required dependencies (Python 3.9+)
 pip install -e ".[plot]"         # optional: matplotlib plots
 pip install -e ".[viz]"          # optional: PyVista plots and animations (pyvista, imageio)
-python -m pytest tests -q        # optional: 1,773 tests, about 17 minutes on 4 processes with pytest-xdist (-n 4)
+python -m pytest tests -q        # optional: 2,026 tests, about 19 minutes on 4 processes with pytest-xdist (-n 4)
 ```
 
 PyTorch is optional (GPU, automatic differentiation, the torch kernels); the NumPy path is the default everywhere. A first run, a plane-stress cantilever loaded at its tip:
