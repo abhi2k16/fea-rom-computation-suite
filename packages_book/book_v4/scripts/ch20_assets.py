@@ -297,6 +297,62 @@ def part_places():
     save(fig, "ch20_places.pdf")
 
 
+def part_theory():
+    """Figures of the theory sections: energy against crack length, smeared crack, energy landscape of one element, onset of damage."""
+    Eb, h, G = 135e3, 1.5, 0.28                                                                    # the beam of the chapter on cohesive interfaces
+    fig, ax = plt.subplots(1, 2, figsize=(8.8, 3.9), layout="constrained")
+    a = np.linspace(20, 45, 400)
+    for v, col in ((1.0, GREY), (1.5, BLUE), (2.0, RED)):
+        W = v ** 2 * Eb * h ** 3 / (16 * a ** 3) + G * a
+        best = (3 * Eb * h ** 3 * v ** 2 / (16 * G)) ** 0.25; rest = max(best, 25.0)
+        ax[0].plot(a, W, color=col, label="opening %.1f mm" % v); ax[0].plot(rest, v ** 2 * Eb * h ** 3 / (16 * rest ** 3) + G * rest, "o", color=col)
+        num("cpfBeam" + {1.0: "One", 1.5: "Two", 2.0: "Three"}[v], "%.1f" % best)
+    ax[0].axvspan(20, 25, color="0.92"); ax[0].text(20.4, 14.45, "already\ncracked", fontsize=10.5, va="top")
+    ax[0].set(title="Energy of a beam with a crack", xlabel="crack length $a$ (mm)", ylabel="stored + $G_c a$ (N)", xlim=(20, 45), ylim=(8, 15)); ax[0].legend(loc="upper right")
+    z = np.linspace(-1, 1, 1001)
+    for l, col in ((0.3, GREY), (0.1, BLUE), (0.03, RED)):
+        ax[1].plot(z, np.exp(-abs(z) / l), color=col, label=r"$\ell=%g$" % l)
+    ax[1].set(title="One crack, three widths", xlabel="distance from the crack", ylabel="$d=e^{-|x|/\\ell}$"); ax[1].legend()
+    save(fig, "ch20_griffith.pdf")
+
+    k = 0.1
+    fig, ax = plt.subplots(1, 2, figsize=(9.2, 4.0), layout="constrained")
+    u, d = np.meshgrid(np.linspace(0, 4.4, 300), np.linspace(0, 1, 200))
+    for x, v in zip(ax, (3.6, 3.9)):
+        W = 0.5 * k * (v - u) ** 2 + 0.5 * (1 - d) ** 2 * u ** 2 + 0.5 * d ** 2
+        x.contourf(u, d, W, np.linspace(0.4, 2.0, 25), cmap="Blues_r", extend="both"); x.contour(u, d, W, np.r_[np.linspace(0.42, 0.7, 15)], colors="0.4", linewidths=0.5)
+        un, dn, path = 0.0, 0.0, []
+        for n in range(500):
+            un2 = k * v / (k + (1 - dn) ** 2); path.append((un2, dn)); dn2 = un2 ** 2 / (1 + un2 ** 2); path.append((un2, dn2))
+            stop = abs(un2 - un) + abs(dn2 - dn) < 1e-6; un, dn = un2, dn2
+            if stop:
+                break
+        q = np.array(path); x.plot(q[:, 0], q[:, 1], "-", color=RED, lw=1.3); x.plot(q[-1, 0], q[-1, 1], "o", color=RED, label="end of the alternation")
+        g = np.linspace(0, v, 200001); f = k * (v - g) - g / (1 + g * g) ** 2; root = g[:-1][f[:-1] * f[1:] < 0]
+        en = lambda y: 0.5 * k * (v - y) ** 2 + 0.5 * y * y / (1 + y * y)
+        if len(root) == 3:
+            x.plot(root[2], root[2] ** 2 / (1 + root[2] ** 2), "s", color=GOLD, label="lower minimum"); num("cpfLandIntact", "%.2f" % en(root[0])); num("cpfLandBroken", "%.2f" % en(root[2]))
+        num("cpfLand" + ("Before" if v == 3.6 else "After"), n + 1); num("cpfLandD" + ("Before" if v == 3.6 else "After"), "%.2f" % dn)
+        x.set(title="$v=%.1f$" % v, xlabel="displacement $u$", ylabel="damage $d$", ylim=(0, 1), xlim=(0, 4.4)); x.grid(False); x.legend(loc="lower right")
+    save(fig, "ch20_landscape.pdf")
+
+    fig, ax = plt.subplots(figsize=(5.0, 4.4), layout="constrained")
+    t = np.linspace(0, 2 * np.pi, 7201); sig = np.c_[np.cos(t), np.sin(t), 0 * t]
+    x4 = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])
+    top = np.sqrt(3 / 8 / (1 - NU ** 2))                                                          # uniaxial strength for E = Gc = ell = 1
+    for split, col, lab in (("none", GREY, "no split"), ("amor", GOLD, "volume and shape"), ("spectral", RED, "tension and compression"), ("he", BLUE, "He and Shao")):
+        m = PhaseFieldFE(x4, np.array([[0, 1, 2, 3]]), 1.0, NU, 1.0, 1.0, model="AT1", split=split, irreversibility="bound")
+        psi = m.split_state(np.linalg.solve(m.C, sig.T).T)[0]
+        with np.errstate(divide="ignore"):
+            size = np.sqrt(3 / 16 / psi) / top
+        size[size > 60] = np.nan
+        ax.plot(size * np.cos(t), size * np.sin(t), color=col, label=lab, lw=1.8)
+        i = int(np.argmin(abs(t - np.pi))); num("cpfComp" + {"none": "None", "amor": "Amor", "spectral": "Spectral", "he": "He"}[split], "%.1f" % size[i] if np.isfinite(size[i]) else "no")
+    ax.axhline(0, color="k", lw=0.6); ax.axvline(0, color="k", lw=0.6)
+    ax.set(aspect="equal", xlim=(-4.2, 1.6), ylim=(-4.2, 1.6), xlabel=r"principal stress $\sigma_1/\sigma_c$", ylabel=r"principal stress $\sigma_2/\sigma_c$"); ax.legend(loc="lower left")
+    save(fig, "ch20_onset.pdf")
+
+
 def path_length(p):
     """Length of the broken band of nodes from its uppermost to its lowest point."""
     return float(np.hypot(*(p[np.argmin(p[:, 1])] - p[np.argmax(p[:, 1])])))
@@ -523,7 +579,7 @@ def main():
     with ProcessPoolExecutor(4) as pool:
         list(pool.map(case, CASES))
     only = sys.argv[1:]
-    for part in (part_places, part_model, part_profile, part_strength, part_split, part_solver, part_fibre, part_3d, part_laminate, listings):
+    for part in (part_places, part_theory, part_model, part_profile, part_strength, part_split, part_solver, part_fibre, part_3d, part_laminate, listings):
         if not only or part.__name__ in only:
             r = part(); print(part.__name__, flush=True)
     if not only:
