@@ -24,6 +24,11 @@ natural frequency `f_i = Re(omega_i) / 2*pi` and a loss-factor-like modal dampin
 `eta_i = Im(omega_i) / Re(omega_i)`. The ROM eigenvectors `Phi~` can then be used to reconstruct full mode shapes
 from multi-DOF response data sampled at the same `omega_beta` points.
 
+Two forms. `LoewnerROM.fit` uses the variable omega^2, as in the reference below. It is exact for undamped structures and for damping that
+does not depend on the frequency (loss factors), but not for viscous damping, whose response is not a function of omega^2.
+`LoewnerROM.fit_damped` uses the variable s = i omega and adds the complex conjugate of every sample, as every real structure has
+x(-i omega) = conj x(i omega).  It is exact for viscous damping and can use many noisy samples by truncating singular values.
+
 Reference
 ---------
 Liu, J. & Li, S. (2026). "A Reduced-Order Model for Modal Parameter
@@ -145,6 +150,51 @@ class LoewnerROM:
         eta = omega_tilde.imag / omega_tilde.real   # Eq. (27)
         return cls(f, eta, Phi_tilde, omega_alpha, omega_beta)
 
+    @classmethod
+    def fit_damped(cls, omega_alpha, omega_beta, x_alpha, x_beta, order=None, tol=1e-12):
+        """Natural frequencies and damping ratios from response samples of a structure with viscous damping.
+
+        Loewner pencil in s = i omega with data closed under complex conjugation (Mayo and Antoulas 2007): with left points mu and right
+        points la,  L_ab = (x_a - x_b)/(mu_a - la_b),  Ls_ab = (mu_a x_a - la_b x_b)/(mu_a - la_b);  the poles s solve Ls v = s L v.
+
+        Parameters
+        ----------
+        omega_alpha, omega_beta, x_alpha, x_beta :
+            Samples as in `fit`; the two sets may have different lengths.  Alternating the samples between the sets is a good choice.
+        order : int, optional
+            Number of states to keep (two per mode, plus some for the modes outside the band).  Default: all singular values above
+            ``tol`` times the largest.  With noise give many samples and choose ``order`` by looking at `singular_values`.
+
+        Returns
+        -------
+        LoewnerROM with f (Hz, |s|/(2 pi)), eta (viscous damping ratio, -Re s/|s|), both sorted by frequency, `poles` (rad/s) and
+        `singular_values`.  Mode shapes are not available in this form (`Phi_tilde` is None).  Real poles are left out.
+        """
+        wa, wb = np.asarray(omega_alpha, float).ravel(), np.asarray(omega_beta, float).ravel()
+        xa, xb = np.asarray(x_alpha, complex).ravel(), np.asarray(x_beta, complex).ravel()
+        if len(wa) != len(xa) or len(wb) != len(xb) or min(len(wa), len(wb)) < 1:
+            raise ValueError("every frequency needs one response sample, and both sets must not be empty")
+        scale, size = max(wa.max(), wb.max()), max(np.abs(xa).max(), np.abs(xb).max())
+        mu, la = np.r_[1j * wa, -1j * wa] / scale, np.r_[1j * wb, -1j * wb] / scale
+        v, w = np.r_[xa, xa.conj()] / size, np.r_[xb, xb.conj()] / size
+        D = mu[:, None] - la[None, :]
+        if np.any(np.abs(D) < 1e-14):
+            raise ValueError("omega_alpha and omega_beta must be DISJOINT frequency sets")
+        L = (v[:, None] - w[None, :]) / D
+        Ls = (mu[:, None] * v[:, None] - la[None, :] * w[None, :]) / D
+        Y, sv, _ = np.linalg.svd(np.hstack([L, Ls]), full_matrices=False)
+        Xh = np.linalg.svd(np.vstack([L, Ls]), full_matrices=False)[2]
+        r = int(np.sum(sv > tol * sv[0])) if order is None else int(order)
+        r = min(r, L.shape[0], L.shape[1])
+        Y, X = Y[:, :r], Xh[:r].conj().T
+        s = eig(Y.conj().T @ Ls @ X, Y.conj().T @ L @ X, right=False)
+        s = s[np.isfinite(s)] * scale
+        s = s[s.imag > 1e-9 * scale]
+        s = s[np.argsort(np.abs(s))]
+        rom = cls(np.abs(s) / (2 * np.pi), -s.real / np.abs(s), None, wa, wb)
+        rom.poles, rom.singular_values, rom.order = s, sv, r
+        return rom
+
     def reconstruct_mode_shapes(self, X_beta_multi, omega_beta=None):
         """Eq. (28): Phi = X_beta_multi @ Phi_tilde -- reconstruct
         multi-DOF mode shapes from response data sampled at MULTIPLE
@@ -175,6 +225,8 @@ class LoewnerROM:
             to) the j-th identified mode's shape at the n_meas_dof
             measurement DOFs.
         """
+        if self.Phi_tilde is None:
+            raise ValueError("mode shapes need a model from LoewnerROM.fit, not fit_damped")
         X_beta_multi = np.asarray(X_beta_multi, dtype=complex)
         n = self.Phi_tilde.shape[0]
         if X_beta_multi.ndim != 2 or X_beta_multi.shape[1] != n:

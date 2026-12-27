@@ -37,7 +37,7 @@ from scipy.optimize import least_squares
 
 from .complementarity import solve_lcp
 
-__all__ = ["static_coupling", "lstsq_coupling", "craig_bampton_transformation", "fit_spd_operators",
+__all__ = ["static_coupling", "lstsq_coupling", "craig_bampton_transformation", "fit_spd_operators", "fit_with_known_modes",
            "OperatorInferenceModel", "infer_contact_operators"]
 
 
@@ -118,6 +118,37 @@ def fit_spd_operators(X, A, F, tol=1e-12, max_nfev=200, floor=1e-8):
     return M, K, dict(unconstrained=(M0, K0), spd_unconstrained=spd0, residual=res)
 
 
+def fit_with_known_modes(X, A, F, n_boundary, omega2):
+    """Least squares for M A + K X = F (columns are time samples) when the modal blocks are known.
+
+    With x = [u_b; q], static coupling shapes and mass-normalised fixed-boundary modes of frequencies omega2 (rad^2/s^2), the Craig-Bampton
+    matrices have K_qq = diag(omega2), K_bq = 0 and M_qq = I.  Only K_bb, M_bb (symmetric) and M_bq are fitted, which needs much less
+    from noisy accelerations than all entries.  Returns (M, K, info)."""
+    X, A, F = (np.asarray(v, float) for v in (X, A, F))
+    n, nb, omega2 = X.shape[0], int(n_boundary), np.asarray(omega2, float)
+    if len(omega2) != n - nb:
+        raise ValueError("one value of omega2 per modal coordinate")
+    rhs = F.copy()
+    rhs[nb:] -= A[nb:] + omega2[:, None] * X[nb:]
+    pairs = [(0, i, j) for i in range(nb) for j in range(i, nb)] + [(1, i, j) for i in range(nb) for j in range(i, n)]
+    D = np.zeros((n * X.shape[1], len(pairs)))
+    for c, (mass, i, j) in enumerate(pairs):
+        Y, col = (A if mass else X), np.zeros_like(X)
+        col[i] += Y[j]
+        if i != j:
+            col[j] += Y[i]
+        D[:, c] = col.ravel()
+    p = np.linalg.lstsq(D, rhs.ravel(), rcond=None)[0]
+    M, K = np.eye(n), np.zeros((n, n))
+    M[:nb, :nb] = 0.0
+    K[np.arange(nb, n), np.arange(nb, n)] = omega2
+    for v, (mass, i, j) in zip(p, pairs):
+        S = M if mass else K
+        S[i, j] = S[j, i] = v
+    spd = bool(np.linalg.eigvalsh(M).min() > 0 and np.linalg.eigvalsh(K).min() > 0)
+    return M, K, dict(spd=spd, residual=float(np.linalg.norm(M @ A + K @ X - F) / max(np.linalg.norm(F), 1e-300)))
+
+
 class OperatorInferenceModel:
     """Reduced operators M, K in the coordinates x = [u_b; q] and the transformation T to the full state."""
 
@@ -164,11 +195,13 @@ class OperatorInferenceModel:
         return X, X @ self.T.T, Lam
 
 
-def infer_contact_operators(U, A, F, boundary, Phi, Psi, **kw):
+def infer_contact_operators(U, A, F, boundary, Phi, Psi, omega2=None, **kw):
     """Fit the Craig-Bampton-structured model from full-order data.
 
     U, A, F : (n_full, nt) states, accelerations and applied forces. boundary : boundary DOF indices.
     Phi : (n_interior, r) fixed-boundary interior modes (orthonormal columns), Psi : (n_interior, n_b) coupling.
+    omega2 : squared fixed-boundary frequencies, if known; Phi must then be mass-normalised and Psi the static coupling. Only the blocks
+    that belong to the boundary are fitted (`fit_with_known_modes`).
     The data are projected onto x = [u_b; q] with q = Phi^+ (u_I - Psi u_b); forces are mapped by T^T."""
     U, A, F = (np.asarray(v, float) for v in (U, A, F))
     n_full = U.shape[0]
@@ -181,6 +214,9 @@ def infer_contact_operators(U, A, F, boundary, Phi, Psi, **kw):
         q = np.linalg.pinv(Phi) @ (Y[interior] - Psi @ yb)
         return np.vstack([yb, q])
     X, Ax, Fr = to_x(U), to_x(A), T.T @ F
-    M, K, info = fit_spd_operators(X, Ax, Fr, **kw)
+    if omega2 is None:
+        M, K, info = fit_spd_operators(X, Ax, Fr, **kw)
+    else:
+        M, K, info = fit_with_known_modes(X, Ax, Fr, len(boundary), omega2)
     info["projection_residual"] = float(np.linalg.norm(U - T @ X) / max(np.linalg.norm(U), 1e-300))
     return OperatorInferenceModel(M, K, T, boundary, info)

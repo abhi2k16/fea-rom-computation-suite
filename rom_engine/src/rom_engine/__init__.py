@@ -320,7 +320,7 @@ from .ensemble_uq import EnsembleUQ, neural_surrogate_ensemble
 from .differentiable_correction import (
     reduced_residual, ScalarModalCorrection, calibrate_reduced_correction_explicit,
 )
-from .membrane_expansion import MembraneBasis
+from .membrane_expansion import MembraneBasis, full_displacement, static_remainder
 from .neural_operator import reduced_eom_residual_trajectory
 from .reduced_basis_operator import RegularizedProjectionEncoder
 from .parameterized_latent_ode import rk4_step, integrate_rk4, CurriculumSchedule
@@ -409,7 +409,7 @@ from .interface_reduction import (DualCraigBamptonModel, dual_craig_bampton, cou
                                   natural_frequency_errors, mac_matrix, mac_diagonal, InterfaceReducedBasis)
 from .component_pod import (legendre_interface_parametrisation, component_snapshots, ComponentBasis, ReducedAssembly,
                             ReducedAssemblyResult)
-from .operator_inference import (static_coupling, lstsq_coupling, craig_bampton_transformation, fit_spd_operators,
+from .operator_inference import (static_coupling, lstsq_coupling, craig_bampton_transformation, fit_spd_operators, fit_with_known_modes,
                                  OperatorInferenceModel, infer_contact_operators)
 from .hyper_reduced_hbm import (JointElementSet, harmonic_training_matrix, fit_harmonic_ecsw, HyperReducedJointForce,
                                 residual_error_indicator)
@@ -451,7 +451,7 @@ __all__ = [
     "parameter_coverage_report", "pca_dimensionality", "GPSurrogate", "sobol_indices",
     "EnsembleUQ", "neural_surrogate_ensemble",
     "reduced_residual", "ScalarModalCorrection", "calibrate_reduced_correction_explicit",
-    "MembraneBasis",
+    "MembraneBasis", "full_displacement", "static_remainder", "fit_with_known_modes",
     "reduced_eom_residual_trajectory",
     "RegularizedProjectionEncoder",
     "rk4_step", "integrate_rk4", "CurriculumSchedule",

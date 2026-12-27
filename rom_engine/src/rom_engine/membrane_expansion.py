@@ -141,3 +141,25 @@ class MembraneBasis:
         Q_hist = np.column_stack([p_hist[:, i] * p_hist[:, j]   # (n_steps, n_quad_terms)
                                    for (i, j) in self.quad_idx])
         return Q_hist @ self.Tm                                 # (n_steps, n_free)
+
+
+def static_remainder(u_static, V, Lambda, f_hat):
+    """What the modes that were left out contribute to the static answer: u_static - V (f_hat / Lambda).
+
+    u_static : (n_free,) or (n_free, k) LINEAR static displacement for the load (one solution of the full model with a load small enough
+    to stay linear, scaled up, is sufficient).  f_hat = V^T f are the modal loads.  The remainder is proportional to the load."""
+    f_hat, Lambda = np.asarray(f_hat, float), np.asarray(Lambda, float)
+    return np.asarray(u_static, float) - np.asarray(V, float) @ (f_hat.T / Lambda).T
+
+
+def full_displacement(V, q, membrane=None, remainder=None, load=1.0):
+    """Displacement of all unknowns from modal amplitudes: V q + stretching (a fitted `MembraneBasis`) + load * remainder
+    (`static_remainder` for a unit load).  q : (n_modes,) or (n_steps, n_modes); load : scalar or (n_steps,)."""
+    q = np.asarray(q, float)
+    Q = np.atleast_2d(q)
+    u = Q @ np.asarray(V, float).T
+    if membrane is not None:
+        u = u + membrane.expand(Q)
+    if remainder is not None:
+        u = u + np.outer(np.broadcast_to(np.asarray(load, float), (len(Q),)), remainder)
+    return u[0] if q.ndim == 1 else u
