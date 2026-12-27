@@ -305,6 +305,10 @@ def fig_two():
     save(fig, "ch13b_two.pdf")
 
 
+def fig_signorini():
+    fig, a = plt.subplots(figsize=(5.0, 3.1), layout="constrained"); a.fill_between([-1.1, 0], -0.8, 1.6, color=pal.PINK, alpha=0.35, lw=0); a.fill_between([0, 2.2], -0.8, 0, color=pal.PINK, alpha=0.35, lw=0); a.plot([0, 0, 2.2], [1.6, 0, 0], color=pal.UPPER, lw=7, solid_capstyle="butt"); arr(a, (-1.1, 0), (2.35, 0), pal.INK, 1.2, size=10); arr(a, (0, -0.8), (0, 1.75), pal.INK, 1.2, size=10); a.text(0.1, 1.15, "touching, pushing"); a.text(0.75, 0.15, "apart, no force"); a.text(-0.55, 0.65, "penetration", ha="center", rotation=90, va="center"); a.text(1.1, -0.45, "pulling", ha="center"); a.text(2.4, -0.05, "gap $g$", va="center"); a.text(0, 1.85, "contact force $\\lambda$", ha="center"); a.set(xlim=(-1.2, 2.9), ylim=(-0.85, 2.05)); a.axis("off"); save(fig, "ch13b_signorini.pdf")
+
+
 def fig_zones():
     """Linear body condensed on the interface to the zone near the contact."""
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.0), layout="constrained")
@@ -328,7 +332,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_places, fig_two, fig_zones, exp_two, exp_vectors, exp_width, exp_cost, exp_tl, exp_time, exp_greedy, listing):
+    for part in (fig_places, fig_two, fig_signorini, fig_zones, exp_two, exp_vectors, exp_width, exp_cost, exp_tl, exp_time, exp_greedy, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:

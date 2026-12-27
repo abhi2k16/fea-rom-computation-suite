@@ -1,0 +1,4 @@
+12 trained vectors, roller at 57 mm: error 2e-02, penetration 0.077 mm
+12 trained vectors, roller at 90 mm: error 1e+00, penetration 2.000 mm
+all contact nodes, roller at 57 mm: error 6e-15, penetration 0.000 mm
+all contact nodes, roller at 90 mm: error 3e-15, penetration 0.000 mm
