@@ -55,7 +55,7 @@ def sci(x, d=0):
 
 
 def pct(x):
-    x = 100 * x; return ("%.1f" if x < 0.95 else "%.0f") % x
+    x = 100 * x; x = round(x, -1) if x > 100.5 else x; return ("%.1f" if x < 0.95 else "%.0f") % x
 
 
 def count(n):
@@ -238,7 +238,7 @@ def exp_tl():
     with open(TAB / "ch13b_tl.tex", "w") as fh:
         line = lambda n, k, q, m=None: f"{n} & {k} & {pct(q['eu'])} & {pct(q['el'])} & {pct(q['F'])} & {'1' if m is None else '%.2g' % m['low']} & {q['t']:.2f} \\\\\n"
         fh.write("\\begin{tabular}{@{}lrrrrrr@{}}\n\\toprule\nforce of the reduced model from & elements & \\shortstack[r]{displace-\\\\ment (\\%)} & \\shortstack[r]{contact\\\\forces (\\%)} & \\shortstack[r]{total\\\\force (\\%)} & \\shortstack[r]{smallest\\\\stiffness} & \\shortstack[r]{time\\\\(s)} \\\\\n\\midrule\n\\multicolumn{7}{@{}l}{\\emph{trained and tested at positions along the whole pad}}\\\\\n" + line("all elements", count(3600), d["proj"]) + line("weights, $\\varepsilon=10^{-2}$", a["n"], a["all"], a) + line("weights, $\\varepsilon=10^{-3}$", a3["n"], a3["all"], a3) + line("surface pinned, $\\varepsilon=10^{-2}$", p["n"], p["all"], p) + "\\midrule\n\\multicolumn{7}{@{}l}{\\emph{weights trained with the roller on the left half, tested on the right}}\\\\\n" + line("all elements", count(3600), d["projR"]) + line("weights, $\\varepsilon=10^{-2}$", l["n"], l["right"], l) + line("weights, $\\varepsilon=10^{-3}$", l3["n"], l3["right"], l3) + line("surface pinned, $\\varepsilon=10^{-2}$", lp["n"], lp["right"], lp) + "\\bottomrule\n\\end{tabular}\n")
-    num("croTlLow", f"{l['low']:.2g}"); num("croTlLowPin", f"{lp['low']:.2g}"); num("croTlRightTight", pct(l3["right"]["eu"])); num("croTlLowGood", f"{a['low']:.2f}")
+    num("croTlLow", f"{l['low']:.2g}"); num("croTlLowPin", f"{lp['low']:.2g}"); num("croTlRightTight", pct(l3["right"]["eu"])); num("croTlLowGood", f"{a['low']:.2g}")
     num("croTlRightProj", pct(d["projR"]["eu"])); num("croTlRight", pct(l["right"]["eu"])); num("croTlRightPin", pct(lp["right"]["eu"])); num("croTlRightSame", pct(a["right"]["eu"])); num("croTlRightF", pct(l["right"]["F"])); num("croTlRightPinF", pct(lp["right"]["F"]))
 
 
