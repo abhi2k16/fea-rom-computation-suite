@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-materials_meshes.py -- geometry and meshes of the problems in Chapters 3, 4, 5, 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
+materials_meshes.py -- geometry and meshes of the problems in Chapters 3, 4, 5, 8 to 11 (ch17 to ch20) and 19 (ch21), 17 (ch13), drawn with fea_engine.visualization.
 
 The meshes are those of the computations.  Writes figures/ch17_meshes.pdf ... ch21_meshes.pdf and tables/numbers_ch17_meshes.tex ... .
 Run from the repository root (PyVista needs a display; without one use xvfb-run); arguments select chapters:
-    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch03 ch04 ch05 ch17 ch18 ch19 ch20 ch21]
+    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch03 ch04 ch05 ch17 ch18 ch19 ch20 ch21 ch13]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys
@@ -266,8 +266,21 @@ def ch21():
     save(fig, "ch21_meshes.pdf")
 
 
+# ---------------------------------------------------------------- Chapter 17
+def ch13():
+    """Cantilever plate of Chapter 17: load, selected elements, bent state."""
+    import ch13_assets as c13
+    p = c13.plate(); G, b = p.matrix(p.Q); e = p.ecsw(G, b, 1e-6); w = e.weights; X, E = p.mesh.nodes, p.mesh.elements; sel = np.flatnonzero(w > 0); fig, ax = plt.subplots(3, 1, figsize=(9.8, 6.6), layout="constrained", height_ratios=[1, 1, 2.3])
+    pic = Picture((2400, 330)); pic.pl.add_mesh(pv.Box((0, 1, 0, 0.05, 0, 0.01)), color=UPPER); pic.pl.add_mesh(pv.Box((-0.025, 0, -0.03, 0.08, 0, 0.012)), color=STEEL); arrow(pic, (0.997, 0.145, 0.02), (0, 1, 0), 0.085); flat_view(pic, (0.5, 0.05), 0.11); show(ax[0], pic, "Plate, 1 m long, 50 mm high, 10 mm thick, pushed at its end", True, (20, 20, 10, 10))
+    kind = np.where(w > 0, 1, 0); pic = Picture((2400, 330)); coloured(pic, Mesh(X, E, 2), kind, (LOWER, RED)); pic.pl.add_mesh(pv.Box((-0.025, 0, -0.03, 0.08, 0, 0.012)), color=STEEL); flat_view(pic, (0.5, 0.025), 0.085); show(ax[1], pic, "%s elements, %d selected (red)" % (count(len(E)).replace("\\,", ","), len(sel)), True, (20, 20, 10, 10))
+    pic = Picture((2400, 1500))
+    for i, c in ((3, UPPER), (7, PLATE), (11, LOWER)):
+        U = p.V @ p.newton(e.reduced_force, e.reduced_tangent, p.levels)[i]; x = X + U.reshape(-1, 2); coloured(pic, Mesh(x, E, 2), np.zeros(len(E)), (c, c), edges=False); pic.pl.add_mesh(pv.PolyData(np.c_[x, np.full(len(x), 0.002)], np.c_[np.full(len(sel), 4), E[sel]].ravel()), color=RED)
+    pic.pl.add_mesh(pv.Box((-0.025, 0, -0.03, 0.08, 0, 0.012)), color=STEEL); flat_view(pic, (0.5, 0.27), 0.34); show(ax[2], pic, "Hyper-reduced solution at a third, two thirds and all of the load", True, (20, 20, 10, 10)); save(fig, "ch13_meshes.pdf")
+
+
 def main():
-    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21"]
+    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 
