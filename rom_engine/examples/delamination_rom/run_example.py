@@ -176,30 +176,96 @@ def error(rows, ref):
     return e.max(), np.median(e), e[-1]
 
 
+def groups(v=2.6):
+    """The groups of node pairs of the beam at the opening ``v``: position, 0 = dropped, 1 = window, 2 = spring."""
+    def run():
+        f, fixed, moved, shape, _ = beam(); c = CondensedDelamination(f, fixed, moved, shape)
+        for q in OPEN[OPEN <= v + 1e-9]:
+            c.step(q)
+        gone, window, _ = c._choose()
+        return dict(xy=c.xy[:, :2].tolist(), kind=np.where(gone, 0, np.where(window, 1, 2)).tolist())
+    return stored("groups", run)
+
+
+def compute():
+    for ahead in (2.0, 4.0, None):
+        condensed("beam", ahead)
+    for kw in (dict(size=0.75, layers=2), dict(size=0.5, layers=4), dict(size=0.375, layers=2), dict(size=0.375, layers=4), dict(size=0.3, layers=2)):
+        condensed("beam", 2.0, **kw)
+    condensed("plate", 2.0); study(); groups()
+    full("beam", True, size=0.5, layers=2); full("beam", False, size=0.5, layers=2, G=0.4)
+    for t in ("all", "half"):
+        for m in (5, 10, 20, 40):
+            pod(m, t)
+    for m in (10, 20, 40):
+        pod(m, "all", 0.4)
+    for e in (1, 2, 4):
+        adaptive(e)
+    full("plate"); full("beam", size=0.75, layers=2); full("beam", size=0.5, layers=4); full("beam", size=0.375, layers=2)
+
+
+def report():
+    """Tables: what was compared, time, error."""
+    pairs = [("beam, 0.75 mm", condensed("beam", 2.0, size=0.75, layers=2), full("beam", size=0.75, layers=2)), ("beam, 0.5 mm", condensed("beam", 2.0), full("beam", size=0.5, layers=2)),
+             ("beam, 0.5 mm, 4 layers", condensed("beam", 2.0, size=0.5, layers=4), full("beam", size=0.5, layers=4)), ("beam, 0.375 mm", condensed("beam", 2.0, size=0.375, layers=2), full("beam", size=0.375, layers=2)),
+             ("plate, 1 mm", condensed("plate", 2.0), full("plate"))]
+    print("condensed arms: unknowns, of the interface, largest window; seconds full, prepare, run; speed-up; load error (%) largest / median / end; jumps full, condensed")
+    for n, c, f in pairs:
+        T = f["rows"][:, 3].sum(); e = error(c["rows"], f["rows"])
+        print("  %-24s %6d %5d %4d   %4.0f %5.1f %5.1f  x%-3.0f  %.1e / %.1e / %.1e   %d %d   same broken points: %s" % (n, c["unknowns"], c["interface"], c["largest"], T, c["offline"], c["online"], T / (c["offline"] + c["online"]),
+              *e, f["rows"][-1, 4], c["rows"][-1][4], bool((np.array(c["broken"]) == f["broken"]).all())))
+    ref, other = full("beam", True, size=0.5, layers=2)["rows"], full("beam", size=0.5, layers=2, G=0.4)["rows"]
+    print("POD of the beam, 0.5 mm: load error (%) largest / median / end")
+    for label, trained, G, q in (("same run, all steps", "all", 0.28, ref), ("first half of the growth", "half", 0.28, ref), ("other toughness, 0.40", "all", 0.4, other)):
+        for m in (5, 10, 20, 40) if G < 0.3 else (10, 20, 40):
+            p = pod(m, trained, G); print("  %-26s %2d modes  %5.1f / %.2g / %.2g   %4.1f s" % ((label, p["modes"]) + error(p["rows"], q) + (p["offline"] + p["online"],)))
+    for e in (1, 2, 4):
+        a = adaptive(e); print("  trained while running, one full step after %d reduced: %d of 45 full, error %.1f / %.2g / %.2g, %.0f s" % ((e, sum(r[3] for r in a["rows"])) + error(a["rows"], ref) + (a["full"] + a["reduced"] + a["build"],)))
+    s = study(); print("study: 24 interfaces, arms reduced once in %.1f s, all runs %.0f s" % (s["offline"], sum(r[4] for r in s["rows"])))
+
+
+def draw():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    BLUE, RED, GOLD, GREY = "#2a788e", "#d1495b", "#e8a33d", "0.45"
+    fig, ax = plt.subplots(2, 3, figsize=(14.5, 8.4), layout="constrained"); a = ax[0, 0]
+    ref = full("beam", True, size=0.5, layers=2)["rows"]; c = np.array(condensed("beam", 2.0)["rows"])
+    a.plot(ref[:, 0], ref[:, 1], "o", ms=5, mfc="none", color="k", label="full model")
+    for r, lab, col, ls in ((c, "arms condensed", BLUE, "-"), (np.array(pod(20, "all")["rows"]), "20 POD modes, trained on all steps", GOLD, "--"), (np.array(pod(20, "half")["rows"]), "20 POD modes, trained on half the growth", RED, "--")):
+        a.plot(r[:, 0], r[:, 1], ls, color=col, label=lab)
+    a.set(title="Beam, 20 mm wide", xlabel="opening (mm)", ylabel="load (N)", ylim=(0, None)); a.legend(fontsize=9, loc="lower right")
+    a, g = ax[0, 1], groups(); x, k = np.array(g["xy"]), np.array(g["kind"])
+    for i, (lab, col) in enumerate((("broken: dropped", "0.8"), ("window: Newton's method", RED), ("intact: springs, eliminated", BLUE))):
+        a.plot(*x[k == i].T, "s", ms=3.5, color=col, label="%s (%d)" % (lab, (k == i).sum()))
+    a.set(title="Node pairs of the interface, opening 2.6 mm", xlabel="along the beam (mm)", ylabel="across, from the middle (mm)", ylim=(-0.5, 14)); a.legend(fontsize=9, loc="upper left")
+    a = ax[0, 2]; names = (("beam\n0.75 mm", "beam", dict(size=0.75, layers=2)), ("beam\n0.5 mm", "beam", dict(size=0.5, layers=2)), ("beam\n4 layers", "beam", dict(size=0.5, layers=4)), ("beam\n0.375 mm", "beam", dict(size=0.375, layers=2)), ("plate\n1 mm", "plate", {}))
+    for i, (_, p, kw) in enumerate(names):
+        q = condensed(p, 2.0, **({} if kw == dict(size=0.5, layers=2) else kw)); T = full(p, **kw)["rows"][:, 3].sum(); s = q["offline"] + q["online"]
+        a.bar(i - 0.2, T, 0.38, color="0.7", label="full" if i == 0 else None); a.bar(i + 0.2, s, 0.38, color=BLUE, label="condensed, preparation included" if i == 0 else None); a.text(i + 0.2, s * 1.1, "x%.0f" % (T / s), ha="center", fontsize=10)
+    a.set_xticks(range(5), [n[0] for n in names]); a.set(yscale="log", ylabel="seconds, one thread", title="Time", ylim=(1, 3000)); a.legend(fontsize=9)
+    a = ax[1, 0]; f, q = full("plate")["rows"], np.array(condensed("plate", 2.0)["rows"]); a.plot(f[:, 0], f[:, 1], "o", ms=5, mfc="none", color="k", label="full model"); a.plot(q[:, 0], q[:, 1], color=BLUE, label="arms condensed"); a.set(title="Plate with a circular delamination", xlabel="deflection (mm)", ylabel="load (N)"); a.legend(fontsize=9)
+    a = ax[1, 1]; other = full("beam", size=0.5, layers=2, G=0.4)["rows"]
+    for lab, tr, G, rf, ms, col in (("the training run itself", "all", 0.28, ref, (5, 10, 20, 40), GOLD), ("other toughness", "all", 0.4, other, (10, 20, 40), BLUE), ("trained on half the growth", "half", 0.28, ref, (5, 10, 20, 40), RED)):
+        a.semilogy(ms, [error(pod(m, tr, G)["rows"], rf)[0] for m in ms], "o-", color=col, label=lab)
+    a.set(title="POD of the beam", xlabel="modes", ylabel="largest error of the load (%)"); a.legend(fontsize=9)
+    a = ax[1, 2]; r = np.array(study()["rows"])
+    for s, col in zip(np.unique(r[:, 1]), (GREY, GOLD, BLUE, RED)):
+        z = r[r[:, 1] == s]; a.plot(z[:, 0], z[:, 2], "o-", color=col, label="strength %.0f MPa" % s)
+    a.set(title="24 interfaces, arms reduced once", xlabel="toughness (N/mm)", ylabel="largest load (N)"); a.legend(fontsize=9)
+    fig.savefig(HERE / "delamination_rom.png", dpi=110)
+
+
 def main():
     CACHE.mkdir(exist_ok=True)
     if len(sys.argv) > 1:
         UNTIL[0] = time.time() + float(sys.argv[1])
     try:
-        res = {}
-        for ahead in (2.0, 4.0, None):
-            res["beam", ahead] = condensed("beam", ahead)
-        for kw in (dict(size=0.75, layers=2), dict(size=0.5, layers=4), dict(size=0.375, layers=2), dict(size=0.375, layers=4), dict(size=0.3, layers=2)):
-            res["beam", tuple(kw.values())] = condensed("beam", 2.0, **kw)
-        res["plate", 2.0] = condensed("plate", 2.0)
-        study()
-        full("beam", True, size=0.5, layers=2); full("beam", False, size=0.5, layers=2, G=0.4)
-        for t in ("all", "half"):
-            for m in (5, 10, 20, 40):
-                pod(m, t)
-        for m in (10, 20, 40):
-            pod(m, "all", 0.4)
-        for e in (1, 2, 4):
-            adaptive(e)
-        full("plate"); full("beam", size=0.75, layers=2); full("beam", size=0.5, layers=4); full("beam", size=0.375, layers=2)
+        compute()
     except Pause:
-        print("time is up; call again to continue"); return False
-    return True
+        print("time is up; call again to continue")
+        return
+    report(); draw()
 
 
 if __name__ == "__main__":
