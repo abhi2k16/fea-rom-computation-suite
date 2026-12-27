@@ -157,19 +157,20 @@ def run_beam():
     from rom_engine import build_pod_basis_from_frf_snapshots as build
     g, _ = greedy_train_frequency_basis(pool, M, K, F, rayleigh=ray, n_seed=3, tol=1e-12, max_modes=5); u = lambda k: np.linspace(0.1, 20, k) * w1
     out["solves"] = dict(greedy5=rel(g.V), even5=rel(build(u(5), M, K, F, C=C, n_modes=5).V), **{"split%d" % k: rel(build(u(k), M, K, F, C=C, real=True).V) for k in (2, 3, 4, 5)}, **{"complex%d" % k: rel(build(u(k), M, K, F, C=C, n_modes=k).V) for k in (2, 3, 4)})
-    m = 6; est = EnergyErrorBound(parts, theta, g.V, F, K, modes=P[:, :m], omega_next=w[m]); plain = EnergyErrorBound(parts, theta, g.V, F, K); en = lambda x: np.sqrt((x.conj() @ (K @ x)).real)
-    e = np.array([en(x - est.V @ est.solve(q)) for q, x in zip(om, full)]); d = np.array([est.bound(q) for q in om]); e0 = np.array([en(x - plain.V @ plain.solve(q)) for q, x in zip(om, full)]); r0 = np.array([plain.residual(q) for q in om]); size = np.array([en(x) for x in full]); ok = e > 1e-9 * size; ok0 = e0 > 1e-9 * size
-    out["new"] = dict(finite=int(np.isfinite(d).sum()), med=float(np.median((d / e)[ok])), hi=float((d / e)[ok].max()), lo=float((d / e)[ok].min()), used=int(ok.sum()), rmed=float(np.median((r0 / e0)[ok0])), rlo=float((r0 / e0)[ok0].min()), rhi=float((r0 / e0)[ok0].max()), cols=est.V.shape[1])
-    rom = FrequencyROM.from_MCK(M, K, g.V, rayleigh=ray); grid = om[:200]; err2 = np.array([np.linalg.norm(rom.frequency_response([q], F)[0] - x) for q, x in zip(grid, full)]); cand = np.linspace(0.1, 20, 300) * w1; pick = np.r_[0:200:1]
+    # one model, three bounds: 3 modes and one full solve
+    V = np.c_[P[:, :3], real_columns(np.linalg.solve(K - (10 * w1) ** 2 * M + 10j * w1 * C, F + 0j)[:, None])]; est = EnergyErrorBound(parts, theta, V, F, K, modes=P[:, :3], omega_next=w[3]); en = lambda x: np.sqrt((x.conj() @ (K @ x)).real); size = np.array([en(x) for x in full]); size2 = np.linalg.norm(full, axis=1); Y = np.array([est.V @ est.solve(q) for q in om])
+    e = np.array([en(d) for d in full - Y]); e2 = np.linalg.norm(full - Y, axis=1); d = np.array([est.bound(q) for q in om]); r = np.array([est.residual(q) for q in om]); ok = e > 1e-9 * size; q3 = lambda v: [float(np.min(v)), float(np.median(v)), float(np.max(v))]
+    out["new"] = dict(cols=est.V.shape[1], finite=int(np.isfinite(d).sum()), used=int(ok.sum()), ratio=q3((d / e)[ok]), res=q3((r / e)[ok]), worst=float((e / size).max()), next=w[3] / w1)
+    rom = FrequencyROM.from_MCK(M, K, est.V, rayleigh=ray); grid = om[:200]; cand = np.linspace(0.1, 20, 300) * w1
     for tag, cls, fn in (("lip", SingularValueLowerBound, certified_error_bound), ("lp", LPSingularValueLowerBound, lp_bound)):
-        b = cls.from_affine(rom.affine); b.greedy_train(cand, tol=0.05, max_references=15); v = np.array([fn(rom, b, q, F) for q in grid[pick]]); h = np.isfinite(v); out[tag] = dict(finite=int(h.sum()), med=float(np.median(v[h] / err2[pick][h])))
-    e2 = err2; exact = np.array([rom.residual_norm(q, F) / np.linalg.svd(K - q * q * M + 1j * q * C, compute_uv=False)[-1] for q in grid]); out["exact"] = float(np.median(exact / e2)); out["curve"] = dict(x=(grid / w1).tolist(), err=(e[:200] / size[:200]).tolist(), new=(d[:200] / size[:200]).tolist(), err2=(e2 / np.linalg.norm(full[:200], axis=1)).tolist(), exact=(exact / np.linalg.norm(full[:200], axis=1)).tolist())
+        b = cls.from_affine(rom.affine); b.greedy_train(cand, tol=0.05, max_references=15); v = np.array([fn(rom, b, q, F) for q in grid]); h = np.isfinite(v); out[tag] = dict(finite=int(h.sum()), med=float(np.median((v / e2[:200])[h])), x=(grid[h] / w1).tolist(), y=(v / size2[:200])[h].tolist())
+    ex = np.array([rom.residual_norm(q, F) / np.linalg.svd(K - q * q * M + 1j * q * C, compute_uv=False)[-1] for q in grid]); out["exact"] = q3(ex / e2[:200]); out["curve"] = dict(x=(grid / w1).tolist(), err=(e / size)[:200].tolist(), new=(d / size)[:200].tolist(), err2=(e2 / size2)[:200].tolist(), exact=(ex / size2[:200]).tolist())
     # variance of the tip for a flat spectrum: grid against Lyapunov equation of the lowest modes; output error
     gm = P.T @ F; H = lambda f: np.array([np.sum(gm * gm / 1000 / (lam - q * q + 1j * q * (al + be * lam))) for q in 2 * np.pi * f]); lo, hi = 0.1 * w1 / 2 / np.pi, 20 * w1 / 2 / np.pi
     out["grid"] = {str(N): float(np.sqrt(np.trapezoid(abs(H(f)) ** 2, f))) for N in (1500, 3000, 6000, 200000) for f in [np.linspace(lo, hi, N)]}
     for k in (1, 3):
         A = np.block([[np.zeros((k, k)), np.eye(k)], [-np.diag(lam[:k]) / w1 ** 2, -np.diag(al + be * lam[:k]) / w1]]); B = np.r_[np.zeros(k), gm[:k] / w1 ** 1.5][:, None]; Q = la.solve_continuous_lyapunov(A, -B @ B.T); c = np.r_[gm[:k] / 1000, np.zeros(k)]; out["lyap_%d" % k] = float(np.sqrt(c @ Q @ c / 2))
-    q = np.array([rom.frequency_response([o], F)[0] for o in grid]); out["tip"] = float(np.median(np.abs((q - full[:200]) @ F) / np.abs(full[:200] @ F))); out["state"] = float(np.median(e2 / np.linalg.norm(full[:200], axis=1)))
+    out["tip"], out["state"] = float(np.median(np.abs((Y - full) @ F) / np.abs(full @ F))), float(np.median(e / size))
     return out
 
 

@@ -9,16 +9,18 @@ The error e = x - x_r is measured by ||e||^2 = e^H K e with a symmetric positive
 r = F - A x_r by the dual norm ||r||^2 = r^H K^-1 r.  In the Euclidean norm the stiffest deformation of the mesh dominates; in
 the energy norm the residual is nearly equal to the error wherever the stiffness dominates over inertia.
 
-The bound.  Let the columns of V be K-orthonormal and let them contain all modes of (K, M) with a frequency below ``omega_next``.
-Split e = V a + h with h K-orthogonal to V.  Then h is also M-orthogonal to those modes, so h^H M h <= ||h||^2 / omega_next^2, and
+The bound.  Let V be K-orthonormal and contain all modes of (K, M) with a frequency below ``omega_next``.  Take a subspace L of V
+that also contains these modes, and split the error e = L a + h with h K-orthogonal to L.  Then h is also M-orthogonal to the modes,
+so h^H M h <= ||h||^2 / omega_next^2, and
 
     Re h^H A(w) h >= alpha ||h||^2,     alpha = 1 - w^2 / omega_next^2.
 
-With Z(w) the part of A V outside V (in K-orthonormal coordinates) and A_r = V^T A V, Galerkin orthogonality gives
-a = -A_r^-1 Z^T h and
+With Z(w) the part of A L outside L (in K-orthonormal coordinates) and A_L = L^T A L, Galerkin orthogonality gives
+a = -A_L^-1 Z^T h and
 
-    ||h|| <= ||r|| / (alpha - kappa),   kappa = ||Z A_r^-1 Z^T||,     ||e|| <= ||h|| sqrt(1 + ||A_r^-1 Z^T||^2).
+    ||h|| <= ||r|| / (alpha - kappa),   kappa = ||Z A_L^-1 Z^T||,     ||e|| <= ||h|| sqrt(1 + ||A_L^-1 Z^T||^2).
 
+Every choice of L gives a bound; ``bound`` takes the smallest over a few sizes, the modes followed by the first columns of the basis.
 Conditions: A(w) is complex symmetric; Re A(w) - (K - w^2 M) has no negative eigenvalue (true for A = K + i w C - w^2 M with real C, and
 for a frequency-dependent stiffness that is nowhere softer than in K); alpha > kappa.  Otherwise the bound is infinite.
 All matrices of size n are used once, offline; one query costs a few products of small matrices.
@@ -89,6 +91,7 @@ class EnergyErrorBound:
                     solve = staticmethod(lambda B, _c=la.cho_factor(K): la.cho_solve(_c, B))
         self.factor, self.theta_func, self.omega_next = factor, theta_func, omega_next
         self.V = energy_orthonormal(V if modes is None else np.column_stack([modes, V]), K)
+        self.n_kept = 0 if modes is None else energy_orthonormal(np.asarray(modes), K).shape[1]
         r = self.V.shape[1]
         AV = [A @ self.V for A in components]
         self.reduced = [self.V.T @ B for B in AV]
@@ -130,8 +133,13 @@ class EnergyErrorBound:
             raise ValueError("a bound needs modes and omega_next")
         A, Z, q = self._parts(omega)
         alpha = 1.0 - (omega / self.omega_next) ** 2
-        W = np.linalg.solve(A, Z.T)
-        kappa = np.linalg.norm(Z @ W, 2)
-        if alpha <= kappa:
+        if alpha <= 0:
             return float("inf")
-        return float(np.linalg.norm(self.load_out - Z @ q) / (alpha - kappa) * np.sqrt(1.0 + np.linalg.norm(W, 2) ** 2))
+        m, r, best = self.n_kept, len(A), np.inf
+        for l in np.unique(np.linspace(m, r, min(r - m, 7) + 1).astype(int)):
+            Zl = np.vstack([A[l:, :l], Z[:, :l]])
+            W = np.linalg.solve(A[:l, :l], Zl.T)
+            kappa = np.linalg.norm(Zl @ W, 2)
+            if kappa < alpha:
+                best = min(best, np.sqrt(1.0 + np.linalg.norm(W, 2) ** 2) / (alpha - kappa))
+        return float(best * np.linalg.norm(self.load_out - Z @ q)) if np.isfinite(best) else float("inf")
