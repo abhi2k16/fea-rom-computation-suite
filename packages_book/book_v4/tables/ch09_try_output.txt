@@ -1,0 +1,3 @@
+2400 unknowns, first frequency 120 Hz
+balanced truncation, 8 states: error 2e-04, bound 8e-03, stable: True
+undamped Krylov, 16 states: error 5e-08, stable: True
