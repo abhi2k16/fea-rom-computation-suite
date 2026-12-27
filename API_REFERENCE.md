@@ -2796,7 +2796,8 @@ Non-intrusive identification of modal parameters from frequency-response data (L
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
 
 - 🧱 **`class LoewnerROM(f, eta, Phi_tilde, omega_alpha, omega_beta)`** ★ — A non-intrusive modal model identified from complex frequency- response samples via the Loewner pencil (see module docstring).
-  - `LoewnerROM.fit(omega_alpha, omega_beta, x_alpha, x_beta)` — Build a LoewnerROM from single-DOF complex response samples (Eqs. 21-27).
+  - `LoewnerROM.fit(omega_alpha, omega_beta, x_alpha, x_beta)` — Build a LoewnerROM from single-DOF complex response samples (Eqs. 21-27), in omega^2: for undamped structures and loss factors.
+  - `LoewnerROM.fit_damped(omega_alpha, omega_beta, x_alpha, x_beta, order=None, tol=1e-12)` — The same in i omega with conjugate samples: exact for viscous damping; `order` truncates noise. Adds `poles` and `singular_values`.
   - `.reconstruct_mode_shapes(X_beta_multi, omega_beta=None)` — Eq. (28): Phi = X_beta_multi @ Phi_tilde -- reconstruct multi-DOF mode shapes from response data sampled at MULTIPLE DOFs, but at the SAME omega_beta ...
 
 </details>
@@ -2828,6 +2829,7 @@ Membrane-basis estimation and expansion step for nonlinear structural ROMs of th
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
 
+- 🔧 **`full_displacement(V, q, membrane=None, remainder=None, load=1.0)`**, **`static_remainder(u_static, V, Lambda, f_hat)`** ★ — Complete displacement of a fitted modal model: modes, stretching, static part of the modes left out.
 - 🧱 **`class MembraneBasis()`** ★ — Eq. 13-16: estimates a membrane basis `T_m` from the SAME static training data already generated for a bending-only ICE-ROM fit (`AppliedLoadStrategy.generate(..., return_snapshots=True)`), then expands a modal bending-amplitude ...
   - `.fit(V, q_nl, W)` — Eq. 15: `T_m ~= [W - Phi_b @ P] @ Q^+`, generalized to any `n_modes` via `_monomial_indices(n_modes, 2)` for Eq. 16's own quadratic-combination ...
   - `.expand(p_hist)` — Eq. 16 + Eq. 11's expansion term: given a time (or sample) history of modal bending amplitudes, returns the physical membrane displacement history ...
@@ -2991,7 +2993,7 @@ Learn reduced mass and stiffness matrices from data (states, accelerations, forc
   - `.expand(x)` — Full displacements from the reduced coordinates.
   - `.reduced_state(U)` — Project full states (n_full, nt) onto the reduced coordinates by least squares.
   - `.simulate_contact(force, B, c, h, n_steps, u0=None, v0=None, method='active_set')` — Contact dynamics in reduced coordinates. force(t) -> full load vector; B (m, n_full) gap map (or (m, n_boundary) acting on the boundary coordinates when its width equals n_boundary); c offsets (B u >= c).
-- 🔧 **`infer_contact_operators(U, A, F, boundary, Phi, Psi, **kw)`** ★ — Fit the Craig-Bampton-structured model from full-order data.
+- 🔧 **`infer_contact_operators(U, A, F, boundary, Phi, Psi, omega2=None, **kw)`** ★ — Fit the Craig-Bampton-structured model from full-order data. With `omega2` (squared fixed-boundary frequencies) only the boundary blocks are fitted (`fit_with_known_modes`).
 
 </details>
 

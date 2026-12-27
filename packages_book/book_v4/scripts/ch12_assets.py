@@ -276,7 +276,7 @@ def exp_panel():
     d = u["5e-05"]; mx = lambda k: max(map(abs, d[k])); num("cbbPfull", "%.2f" % mx("full")); num("cbbPice", "%.2f" % mx("ice")); num("cbbPlin", "%.1f" % mx("lin")); num("cbbPerr", pc(d["err"])); num("cbbPtf", "%.0f" % d["tf"]); num("cbbPti", "%.2f" % d["ti"]); q = u["split"]; num("cbbRep", pc(q["modes"]["representability"])); num("cbbDyn", pc(q["modes"]["dynamics"])); num("cbbTot", pc(q["modes"]["total"])); num("cbbRichT", pc(q["rich"]["total"])); num("cbbRichN", q["rich"]["size"])
     for t, k in (("", "4000"), ("L", "1000")):
         q = r[k]; [num("cbbR%s%s" % (t, n), "%.2f" % np.mean(q[m]["rms"])) for n, m in (("full", "full"), ("ice", "ice"), ("lin", "lin"))]; num("cbbR%sLo" % t, "%.2f" % min(q["full"]["rms"])); num("cbbR%sHi" % t, "%.2f" % max(q["full"]["rms"])); num("cbbR%serr" % t, pc(abs(np.mean(q["ice"]["rms"]) / np.mean(q["full"]["rms"]) - 1))); [num("cbbR%speak%s" % (t, n), "%.1f" % np.mean(q[m]["peak"])) for n, m in (("Full", "full"), ("Ice", "ice"), ("Lin", "lin"))]
-    q = r["4000"]; num("cbbTfull", "%.0f" % (q["t_full"] / 60)); num("cbbTice", "%.1f" % q["t_ice"]); num("cbbPathA", pc(q["path"][0])); num("cbbPathB", pc(q["path"][2])); num("cbbDb", "%.0f" % (20 * np.log10(4000 / 2e-5))); v = stored("steps", run_steps); print(v); num("cbbStepA", pc(v["200"])); num("cbbStepB", pc(v["1600"])); f_ = np.array(q["psd"][0]); num("cbbHill", "%.0f" % round(float(f_[np.argmax(q["psd"][1])]), -1)); num("cbbNinety", "%.0f" % (96 * q["t_full"] / 3600)); num("cbbDbL", "%.0f" % (20 * np.log10(1000 / 2e-5)))
+    q = r["4000"]; num("cbbTfull", "%.0f" % (q["t_full"] / 60)); num("cbbTice", "%.1f" % q["t_ice"]); num("cbbPathA", pc(q["path"][0])); num("cbbPathB", pc(q["path"][2])); num("cbbDb", "%.0f" % (20 * np.log10(4000 / 2e-5))); v = stored("halfstep", run_halfstep); print("half", v); num("cbbHalf", pc(abs(v[1] / v[0] - 1))); v = stored("steps", run_steps); print(v); num("cbbStepA", pc(v["200"])); num("cbbStepB", pc(v["1600"])); f_ = np.array(q["psd"][0]); num("cbbHill", "%.0f" % round(float(f_[np.argmax(q["psd"][1])]), -1)); num("cbbNinety", "%.0f" % (96 * q["t_full"] / 3600)); num("cbbDbL", "%.0f" % (20 * np.log10(1000 / 2e-5)))
     q = np.array(b["full"]), np.array(b["ice"]); num("cbbBerr", pc(np.abs(q[1][:, 1] / q[0][:, 1] - 1).max())); num("cbbBlo", "%.0f" % q[0][0, 1]); num("cbbBhi", "%.0f" % q[0][-1, 1]); num("cbbBamp", "%.1f" % q[0][-1, 0])
     # figures
     fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; m = Fitted(); P = np.linspace(0, 5e4, 26); w, q = [0.0], None
@@ -314,6 +314,11 @@ def listing():
 def run_steps():
     """The full model under the same random pressure with two time steps, 0.2 s."""
     p = panel(); n = 2000; q = pressure(0, 4000)[:n + 1]; a = p.motion(q, DT) / H; t = np.arange(2 * n + 1) / 2; b = p.motion(np.interp(t, np.arange(n + 1), q), DT / 2)[::2] / H; return {str(k): float(np.linalg.norm(a[:k] - b[:k]) / np.linalg.norm(b[:k])) for k in (200, 400, 800, 1600, 2000)}
+
+
+def run_halfstep():
+    """Rms deflection of the fitted model for the same eight pressure histories with two time steps."""
+    m, p = Fitted(), panel(); P = np.array([pressure(s, 4000) for s in range(8)]).T; n = len(P); fine = np.array([np.interp(np.arange(2 * n - 1) / 2, np.arange(n), P[:, k]) for k in range(8)]).T; return [float((m.motion(q, dt, p.c) @ m.w / H)[k:].std(axis=0).mean()) for q, dt, k in ((P, DT, 1000), (fine, DT / 2, 2000))]
 
 
 def main():
