@@ -301,7 +301,7 @@ from .mode_correction import (
     mode_acceleration_correction, mode_acceleration_response, augmented_basis,
 )
 from .krylov import arnoldi_basis, two_sided_arnoldi_bases, KrylovROM
-from .soar import soar_basis, SOARROM
+from .soar import soar_basis, undamped_krylov_basis, SOARROM
 from .balanced_truncation import (
     controllability_gramian, observability_gramian, hankel_singular_values,
     BalancedTruncationROM, SingularPerturbationROM,
@@ -437,7 +437,7 @@ __all__ = [
     "to_state_space", "StateSpaceSystem",
     "mode_acceleration_correction", "mode_acceleration_response", "augmented_basis",
     "arnoldi_basis", "two_sided_arnoldi_bases", "KrylovROM",
-    "soar_basis", "SOARROM",
+    "soar_basis", "undamped_krylov_basis", "SOARROM",
     "controllability_gramian", "observability_gramian", "hankel_singular_values",
     "BalancedTruncationROM", "SingularPerturbationROM",
     "frequency_weighted_gramians", "frequency_weighted_hankel_singular_values",

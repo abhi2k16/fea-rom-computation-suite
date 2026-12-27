@@ -3255,6 +3255,7 @@ Second-order Arnoldi (SOAR) moment-matching ROM that keeps the second-order (M, 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
 
 - 🔧 **`soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None)`** ★ — Orthonormal (n_dof, k') basis (k' <= k) of the order-k second-order Krylov subspace spanned by r_1=K0^-1 B, r_j = A1 r_{j-1} + A2 r_{j-2} -- see module docstring for the derivation of A1, A2, K0, and for why the raw ...
+- 🔧 **`undamped_krylov_basis(M, K, B, k, s0=0.0, tol=1e-12)`** ★ — Second-order Krylov vectors of the structure without damping (`K^-1 B`, `K^-1 M K^-1 B`, ...), orthonormal; better than `soar_basis` for light or Rayleigh damping. Use it through `SOARROM.from_MCK(..., basis="undamped")`. Sparse or dense matrices.
 - 🧱 **`class SOARROM(M, C, K, B, Cout, V, s0)`** ★ — A SOAR second-order-structure-preserving Krylov moment-matching ROM.
   - `SOARROM.from_MCK(M, K, B, Cout, C=None, s0=0.0, k=10, tol=1e-12)` — Build a SOARROM directly from second-order mass/stiffness (and, optionally, damping) matrices plus an input map B and output map Cout -- mirrors ...
   - `.transfer_function(s)` — H_r(s) = Cout_r (s^2*M_r + s*C_r + K_r)^-1 B_r, the reduced model's own SECOND-ORDER transfer function, at one (possibly complex) frequency s.
