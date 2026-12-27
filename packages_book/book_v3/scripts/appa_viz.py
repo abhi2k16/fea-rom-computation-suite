@@ -29,6 +29,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.collections import PolyCollection
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOOK = os.path.dirname(HERE)
@@ -211,12 +212,10 @@ def plate_compare(tmp):
         xy = np.asarray(mesh.nodes, dtype=float)[:, :2] + scale * vec[:, :2]
         verts = xy[quads]
         face = vals[quads].mean(axis=1)
-        pc = plt.matplotlib.collections.PolyCollection(
-            verts, array=face, cmap=cmap, edgecolors="0.25", linewidths=0.15
-        )
-        if clim is not None:
-            pc.set_clim(*clim)
-        elif lab.startswith("(a)") or lab.startswith("(b)"):
+        pc = PolyCollection(verts, array=face, cmap=cmap, edgecolors="0.25", linewidths=0.15)
+        if lab.startswith("(c)"):
+            pc.set_clim(0.0, float(err.max()) if err.max() > 0 else 1.0)
+        else:
             pc.set_clim(float(fv.min()), float(fv.max()))
         ax.add_collection(pc)
         ax.autoscale_view()
