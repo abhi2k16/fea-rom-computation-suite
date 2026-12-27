@@ -1,0 +1,3 @@
+4318 unknowns, 4 modes
+error of the displacement 1.5e-04
+work of the load: reduced / full = 0.99999966
