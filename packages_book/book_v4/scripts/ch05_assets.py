@@ -273,9 +273,9 @@ def exp_plasticity():
     ep_end = st["eps_p"]
     print(f"plasticity: peak {sig.max()/sy:.3f} sy, min {sig.min()/sy:.3f} sy, vs closed form {err:.1e}, unload slope/E {slope[n1]/E:.3f}, reverse yield at {-sig_rev/sy:.3f} sy, "
           f"eps_p end {ep_end:.4e}", flush=True)
-    lam, P_fe, P_ex = exp_rubber(); cube = exp_cube(E, sy, H, 1.8)
+    lam, P_fe, P_ex = exp_rubber(); cube = exp_cube(E / 1e6, sy / 1e6, H / 1e6, 1.8)        # N, mm: at zero load the tolerance is absolute
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained"); a = ax[0]
-    a.plot(path * 1e3, sig / 1e6, color=BLUE, label="TrussPlastic2D"); a.plot(path[::60] * 1e3, s_ref[::60] / 1e6, "k.", ms=5, label="hand solution"); a.plot(cube[0] * 1e3, cube[1] / 1e6, "o", mfc="none", color=RED, ms=6, label="Hex8PlasticJ2, one brick")
+    a.plot(path * 1e3, sig / 1e6, color=BLUE, label="TrussPlastic2D"); a.plot(path[::60] * 1e3, s_ref[::60] / 1e6, "k.", ms=5, label="hand solution"); a.plot(cube[0] * 1e3, cube[1], "o", mfc="none", color=RED, ms=6, label="Hex8PlasticJ2, one brick")
     a.set(xlabel="strain ($10^{-3}$)", ylabel="stress (MPa)", title="Metal: a load cycle", ylim=(-900, 1500)); a.legend(loc="upper left"); a = ax[1]
     q = np.linspace(lam[0], lam[-1], 200); a.plot(q, q - 1, ":", color=GREY, label="linear law"); a.plot(lam, P_ex, color=BLUE, label="bar, solved directly"); a.plot(lam, P_fe, "o", mfc="none", color=RED, ms=6, label="Tet4NeoHookean")
     a.set(xlabel="stretch, length / first length", ylabel="load / (first area $\\times E$)", title="Neo-Hookean bar, sides free", ylim=(-2.2, 1.4)); a.legend(loc="lower right"); save(fig, "ch05_plasticity.pdf")
@@ -289,7 +289,7 @@ def exp_cube(E, sy, H, top):
     for k in range(3):
         f.fix_dofs(np.flatnonzero(x[:, k] < 1e-9), [k])
     pull = np.flatnonzero(x[:, 0] > 1 - 1e-9); f.add_nodal_force(pull, 0, top * sy); f.init_state(); load = np.r_[np.linspace(0, 1, 13), np.linspace(1, 0, 5)[1:]]
-    _, U = nls.solve_nonlinear_static(f, PlasticMaterialJ2(E=E, nu=0.3, sigma_y=sy, H=H), load_factors=load, tol=1e-7, max_iter=50); e = U[:, 3 * pull[0]]; s = load * top * sy
+    _, U = nls.solve_nonlinear_static(f, PlasticMaterialJ2(E=E, nu=0.3, sigma_y=sy, H=H), load_factors=load, tol=1e-9, max_iter=50); e = U[:, 3 * pull[0]]; s = load * top * sy
     ref = np.where(load[:13] * top <= 1, s[:13] / E, s[:13] / E + (s[:13] - sy) / H); err = max(np.abs(e[:13] - ref).max(), abs(e[-1] - (top - 1) * sy / H)) / ref.max(); num("cnlCubeErr", sci(err)); print("J2 brick against bar", err); return e, s
 
 
