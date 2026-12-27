@@ -213,29 +213,71 @@ def ch19():
 
 
 def ch22():
-    """Four levels of testing, each with the model that is used for it in the book."""
+    """Four steps from the material to the structure: the solved model of each step, and below it the prediction beside the test."""
+    import json
+    import ch22_assets as b
     import ch22_meshes as m
     import ch18_assets as c18
-    from fea_engine.mesh import box_mesh
+    import glassy_polymer_validation as gv, ly556_validation as ly, ply_measured_bond as pb
+    from fea_engine import Material, UnitCell
+    from fea_engine.mesh import extrude_mesh, rectangle_mesh_from_partitions
     from mesh_pictures import arrow
-    pics = []; cube = box_mesh(1, 1, 1, 1, 1, 1); pic = Picture((900, 800)); viz.plot_deformed(cube, cube.nodes * [0.3, -0.11, -0.11], scale=1.0, field=None, title=" ", show=False, plotter=pic.pl); m.tint(pic, pal.RESIN_C); arrow(pic, (1.85, 0.45, 0.5), (1, 0, 0), 0.5); arrow(pic, (-0.55, 0.45, 0.9), (-1, 0, 0), 0.5); pic.view((0.45, 0.4, 1.0)); pics.append(cut(pic))
-    mesh, phase = m.cell_mesh(0); size = np.ptp(mesh.nodes, axis=0); pic = Picture((1000, 800))
-    for k, c in ((0, pal.RESIN_C), (1, pal.FIBRE_C)):
-        pic.pl.add_mesh(viz.to_pyvista(Mesh(mesh.nodes, mesh.elements[phase == k], 2)).extract_surface(algorithm="dataset_surface").triangulate().extrude((0, 0, -1.2 * size[0]), capping=True), color=c)
-    s = size[0]; arrow(pic, (1.5 * s, s / 2, -0.5 * s), (1, 0, 0), 0.45 * s); arrow(pic, (-0.5 * s, s / 2, 0), (-1, 0, 0), 0.45 * s); pic.view((0.62, 0.42, 1.0)); pics.append(cut(pic))
-    pics.append(cut(m.beam("mmb")[0]))
-    x, el, ph, side, rmax = c18.joint_mesh(); P = x[:, [0, 2, 1]] * [1, 1, -1]; pic = Picture((1300, 800))
-    for part, c in ((1, pal.PLATE), (0, pal.STEEL)):
-        g = viz.to_pyvista(Mesh(P, el[ph == part], 3)).extract_surface(algorithm="dataset_surface", nonlinear_subdivision=4)
+    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#bfe3f2", pal.LOWER, pal.RED]); view = dict(cmap=cmap, show_scalar_bar=False, smooth_shading=False)
+
+    def points(mesh, elems, values):
+        """Element values averaged at the nodes."""
+        c, w = np.zeros(len(mesh)), np.zeros(len(mesh)); np.add.at(c, elems, values[:, None]); np.add.at(w, elems, 1.0); return c / np.maximum(w, 1)
+    pics = []
+    # resin: uniform stress in a pulled bar
+    pic = Picture((1100, 800)); pic.pl.add_mesh(pv.Box((-0.15, 3.15, 0, 1, 0, 1)), color="#888888", style="wireframe", line_width=2); pic.pl.add_mesh(pv.Box((-0.5, 3.5, 0.06, 0.94, 0.06, 0.94)), color=pal.LOWER, show_edges=False)
+    arrow(pic, (4.7, 0.5, 0.5), (1, 0, 0), 1.1); arrow(pic, (-1.7, 0.5, 0.5), (-1, 0, 0), 1.1); pic.view((0.45, 0.45, 1.0)); pics.append(cut(pic))
+    # ply: pressed across the fibres, stress in the loading direction
+    mesh, phase = m.cell_mesh(0, 12); cell = UnitCell(mesh, [Material(gv.FITTED["LY556"][0], 0.35), ly.T700], phase); cell.solve(); f = cell.fields(stress=[-1.0, 0, 0, 0, 0, 0]); f = f[-1] if isinstance(f, (tuple, list)) else f["stress"] if isinstance(f, dict) else f
+    sx = -np.asarray(f).reshape(len(mesh.elements), -1, 6)[:, :, 0].mean(axis=1); size = np.ptp(mesh.nodes, axis=0); L = size[0]; g = viz.to_pyvista(mesh); g.point_data["s"] = points(mesh.nodes, mesh.elements, sx); lim = np.percentile(sx, [2, 98]); print("stress in the cell", lim, size)
+    pic = Picture((1000, 850)); solid = g.extract_surface(algorithm="dataset_surface").triangulate().extrude((0, 0, -0.7 * L), capping=True); pic.pl.add_mesh(solid, scalars="s", clim=lim, **view)
+    ring = viz.to_pyvista(Mesh(mesh.nodes, mesh.elements[phase == 1], 2)).extract_surface(algorithm="dataset_surface").extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False); pic.pl.add_mesh(ring.translate((0, 0, 0.002 * L), inplace=False), color=pal.INK, line_width=3)
+    x0 = mesh.nodes[:, 0].min(); y0 = mesh.nodes[:, 1].min() + size[1] / 2; arrow(pic, (x0 + L + 0.03 * L, y0, -0.35 * L), (-1, 0, 0), 0.38 * L); arrow(pic, (x0 - 0.03 * L, y0, -0.1 * L), (1, 0, 0), 0.38 * L); pic.view((0.5, 0.4, 1.0)); pics.append(cut(pic))
+    # bonded plies: the cohesive model at the largest opening
+    cache = b.CACHE / "ch22_beam.npz"
+    if not cache.exists():
+        old = b.DelaminationFE3D; keep = []
+
+        class Keep(old):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k); keep.append(self)
+        b.DelaminationFE3D = Keep; b.cohesive("DCB"); b.DelaminationFE3D = old; q = keep[0]; np.savez(cache, x=q.x if hasattr(q, "x") else q.nodes, el=q.solid.elems, U=q.U.reshape(-1, 3), D=q.state[1])
+    q = np.load(cache); X, E, U = q["x"], q["el"], q["U"]; C = X[E]; dN = np.array([-1, 1, 1, -1, -1, 1, 1, -1]) / 4; sx = b.PEEK["E11"] * (U[E][:, :, 0] @ dN) / np.ptp(C[:, :, 0], axis=1); W = b.PEEK["width"]; Y = (X + U) * [1, W, 1]; Y = np.c_[Y[:, 0], Y[:, 2], -Y[:, 1]]
+    pic = Picture((1500, 800)); up = C[:, :, 2].mean(axis=1) > b.PEEK["arm_thickness"]; print("arm stress", np.abs(sx).max())
+    for part in (up, ~up):
+        g = viz.to_pyvista(Mesh(Y, E[part], 3)).extract_surface(algorithm="dataset_surface", pass_pointid=False) if False else viz.to_pyvista(Mesh(Y, E[part], 3)); g.cell_data["s"] = sx[part]; pic.pl.add_mesh(g, scalars="s", clim=(-600, 600), **view)
+    top, low = Y[X[:, 0] < 1e-9][:, 1].max(), Y[X[:, 0] < 1e-9][:, 1].min(); pic.pl.add_mesh(pv.Box((102, 106, -6, 9, -W - 3, 3)), color=pal.STEEL); arrow(pic, (0.5, top + 14, -W / 2), (0, 1, 0), 13.0); arrow(pic, (0.5, low - 14, -W / 2), (0, -1, 0), 13.0); pic.view((-0.45, 0.45, 1.0)); pics.append(cut(pic))
+    # joint: pressure through the thickness
+    jm = c18.joint_mesh(); _, s = c18.clamp_force(c18.laminate(c18.ply().cell.solve()), jm); x, el, ph = jm[:3]; sz = -s.element_stress()[:, 2]; P = x[:, [0, 2, 1]] * [1, 1, -1]; pic = Picture((1300, 850)); top = np.percentile(sz[ph == 1], 98); used = el[ph == 1]; val = points(P, used, sz[ph == 1])
+    for part in (1, 0):
+        g = viz.to_pyvista(Mesh(P, el[ph == part], 3)); g.point_data["s"] = val; g = g.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=3)
         for turn in (90, 180, 270):
-            for up in (1, -1):
-                r = g.rotate_y(turn, inplace=False); pic.pl.add_mesh(r if up > 0 else r.scale((1, -1, 1), inplace=False), color=c)
+            for sign in (1, -1):
+                r = g.rotate_y(turn, inplace=False); r = r if sign > 0 else r.scale((1, -1, 1), inplace=False)
+                pic.pl.add_mesh(r, **(dict(color=pal.STEEL) if part == 0 else dict(scalars="s", clim=(0, top), **view)))
     pic.view((0.9, 0.75, 1.0)); pics.append(cut(pic))
-    fig, ax = plt.subplots(figsize=(9.8, 5.5)); ax.set(xlim=(0, 12), ylim=(0, 6.735)); ax.axis("off"); w, colours = 2.94, (pal.RESIN_C, pal.PINK, pal.UPPER, pal.PLATE)
-    for i, (im, name, size) in enumerate(zip(pics, ("resin and fibre", "ply", "bonded plies", "joint"), ("bar of resin", "cell of 0.02 mm", "beam of 100 mm", "disc of 50 mm"))):
-        x0, h = 0.05 + 3 * i, 0.95 + 0.85 * i; ax.add_patch(plt.Rectangle((x0, 0.05), w, h, fc=colours[i], ec=pal.INK, lw=1.2)); ax.text(x0 + w / 2, h - 0.28, name, ha="center", va="center", fontsize=13.5, weight="bold"); ax.text(x0 + w / 2, h - 0.7, size, ha="center", va="center", fontsize=12.5)
-        z = min(2.75 / im.shape[1], 2.1 / im.shape[0]); W, Hh = im.shape[1] * z, im.shape[0] * z; ax.imshow(im, extent=(x0 + w / 2 - W / 2, x0 + w / 2 + W / 2, h + 0.15, h + 0.15 + Hh), interpolation="lanczos", zorder=3)
-    ax.set(xlim=(0, 12), ylim=(0, 6.0), aspect="equal"); ax.annotate("", (5.6, 5.75), (0.3, 4.1), arrowprops=dict(arrowstyle="-|>", color=pal.FRAME, lw=2.6)); ax.text(0.35, 5.35, "fewer tests,\nhigher cost", color=pal.FRAME, fontsize=13, va="center"); save(fig, "ch22_ladder.pdf"); print("cell", s)
+    fig = plt.figure(figsize=(9.8, 5.6)); names = ("Resin", "Ply", "Bonded plies", "Joint"); sizes = ("a point", "cell of 0.03 mm", "beam of 102 mm", "disc of 51 mm"); w = 0.183; left = [0.062 + 0.246 * i for i in range(4)]
+    for i, im in enumerate(pics):
+        a = fig.add_axes([left[i] - 0.035, 0.52, w + 0.05, 0.36]); a.imshow(im, interpolation="lanczos"); a.axis("off"); xc = left[i] - 0.035 + (w + 0.05) / 2
+        fig.text(xc, 0.965, names[i], ha="center", fontsize=14.5, weight="bold", color=pal.INK); fig.text(xc, 0.915, sizes[i], ha="center", fontsize=11.5, color="0.35")
+        if i:
+            fig.text(xc - 0.123, 0.975, "\u279c", ha="center", va="center", fontsize=17, color=pal.FRAME, family="DejaVu Sans")
+    ax = [fig.add_axes([left[i], 0.115, w, 0.29]) for i in range(4)]; test, model = dict(color=RED, zorder=4), dict(color=BLUE, lw=2.4, zorder=3)
+    e, sm, y = gv.ly_pull(gv.material("LY556"), 120); ax[0].plot(e, y, **model); ax[0].plot(e, sm, "o", ms=5.5, **test); ax[0].set(title="stress (MPa)", xlabel="strain (%)", ylim=(0, 90), xlim=(0, None))
+    bond = list(pb.BONDS)[1]; mean, dev = pb.LOADS["compression"][5:]; ax[1].axhspan(mean - dev, mean + dev, color=RED, alpha=0.3, lw=0); ax[1].axhline(mean, lw=1.6, **test)
+    for k in pb.SEEDS:
+        o = pb.case(("compression", bond, k))[1]; ax[1].plot(100 * o[:, 0], o[:, 1], **{**model, "lw": 1.8})
+    ax[1].set(title="stress (MPa)", xlabel="strain (%)", ylim=(0, 185), xlim=(0, None))
+    c = np.array(b.stored("coh_dcb", dict)["curve"]); ax[2].plot(*c.T, **model); ax[2].axhline(b.mt.AS4_PEEK_TESTS["DCB"]["Pmax"], lw=1.6, **test); ax[2].set(title="load (N)", xlabel="opening (mm)", ylim=(0, 165), xlim=(0, 7))
+    r = c18.stored("joint", c18.run_joint); t = np.array(r["t"][1:61]) / 1440; ax[3].semilogx(t, 100 * np.array(r["hollow"][1:61]), **model); ax[3].plot([100], [88], "o", ms=7, **test); ax[3].set(title="clamping force left (%)", xlabel="time (days)", ylim=(60, 102), xlim=(0.01, 7300), xticks=[0.01, 1, 100])
+    for a in ax:
+        a.title.set_fontsize(11.5)
+    h = [plt.Line2D([], [], color=BLUE, lw=2.4), plt.Line2D([], [], color=RED, marker="o", lw=1.6)]; fig.legend(h, ["computed", "test"], loc="lower center", bbox_to_anchor=(0.5, -0.045), ncol=2, frameon=False, fontsize=12.5); save(fig, "ch22_ladder.pdf")
+    print("resin end", y[-1] / sm[-1] - 1, "ply", [pb.case(("compression", bond, k))[1][:, 1].max() for k in pb.SEEDS], "beam", c[:, 1].max(), "joint", r["hollow"][65])
 
 
 if __name__ == "__main__":
