@@ -105,54 +105,63 @@ def beam():
     }
 
 
-def fig_formulation(b, tmp):
-    from fea_engine.visualization import set_off_screen
+def _beam_xy(mesh, vec, scale):
+    xy = np.asarray(mesh.nodes, dtype=float)[:, :2].copy()
+    xy[:, 0] += scale * vec[:, 0]
+    xy[:, 1] += scale * vec[:, 1]
+    return xy
 
-    set_off_screen(True)
-    W = (520, 280)
-    p0 = os.path.join(tmp, "naive.png")
-    p1 = os.path.join(tmp, "aware.png")
-    b["plot_deformed"](
-        b["mesh"], b["U"], scale="auto", field=None, window_size=W,
-        screenshot=p0, show=False, off_screen=True, title="without the formulation",
-    )
-    b["plot_deformed"](
-        b["sys"], b["U"], scale="auto", field=None, window_size=W,
-        screenshot=p1, show=False, off_screen=True, title="formulation passed",
-    )
-    show_row(
-        [p0, p1],
-        ["(a) first mesh dimension", "(b) formulation passed"],
-        os.path.join(FIG, "appa_viz_form.pdf"),
-        (7.2, 2.5),
-    )
+
+def fig_formulation(b, tmp):
+    from fea_engine.visualization import displacement_vectors
+
+    naive = displacement_vectors(b["mesh"], b["U"])
+    aware = displacement_vectors(b["mesh"], b["U"], formulation=b["sys"])
+    scale = 8.0
+    fig, axs = plt.subplots(1, 2, figsize=(7.2, 2.6), sharex=True, sharey=True)
+    panels = [
+        (axs[0], naive, "(a) first mesh dimension"),
+        (axs[1], aware, "(b) formulation passed"),
+    ]
+    base = np.asarray(b["mesh"].nodes, dtype=float)[:, :2]
+    for ax, vec, lab in panels:
+        ax.plot(base[:, 0], base[:, 1], color="0.65", lw=1.0, ls="--")
+        xy = _beam_xy(b["mesh"], vec, scale)
+        ax.plot(xy[:, 0], xy[:, 1], color="#2b6cb0", lw=2.0)
+        ax.set_title(lab, fontsize=8, loc="left")
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlabel("x (m)")
+    axs[0].set_ylabel("y (m)")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "appa_viz_form.pdf"), bbox_inches="tight")
+    plt.close(fig)
 
 
 def fig_mode(b, tmp):
-    from fea_engine.visualization import mode_history, plot_deformed, set_off_screen
+    from fea_engine.visualization import displacement_vectors, mode_history
 
-    set_off_screen(True)
     hist = mode_history(b["mode"], n_frames=16, n_cycles=1)
-    # One scale from the largest modal displacement, shared by every frame.
-    peak = float(np.max(np.abs(hist)))
+    vecs = [displacement_vectors(b["mesh"], hist[k], formulation=b["sys"]) for k in range(len(hist))]
+    mag = [np.linalg.norm(v, axis=1) for v in vecs]
+    peak = float(max(m.max() for m in mag))
     span = float(np.ptp(b["mesh"].nodes[:, 0]))
-    scale = 0.10 * span / peak if peak > 0 else 1.0
+    scale = 0.18 * span / peak if peak > 0 else 1.0
     picks = [0, 4, 8, 12]
-    paths = []
-    W = (360, 240)
-    for i, k in enumerate(picks):
-        path = os.path.join(tmp, f"mode{i}.png")
-        plot_deformed(
-            b["sys"], hist[k], scale=scale, field="displacement", window_size=W,
-            screenshot=path, show=False, off_screen=True, title=f"frame {k}",
-        )
-        paths.append(path)
-    show_row(
-        paths,
-        ["(a) frame 0", "(b) frame 4", "(c) frame 8", "(d) frame 12"],
-        os.path.join(FIG, "appa_viz_mode.pdf"),
-        (7.4, 2.3),
-    )
+    fig, axs = plt.subplots(1, 4, figsize=(7.4, 2.2), sharex=True, sharey=True)
+    base = np.asarray(b["mesh"].nodes, dtype=float)[:, :2]
+    last = None
+    for ax, k, lab in zip(axs, picks, ["(a) frame 0", "(b) frame 4", "(c) frame 8", "(d) frame 12"]):
+        ax.plot(base[:, 0], base[:, 1], color="0.75", lw=0.8, ls="--")
+        xy = _beam_xy(b["mesh"], vecs[k], scale)
+        last = ax.scatter(xy[:, 0], xy[:, 1], c=mag[k], s=10, cmap="viridis", vmin=0.0, vmax=peak)
+        ax.plot(xy[:, 0], xy[:, 1], color="0.2", lw=0.6)
+        ax.set_title(lab, fontsize=8, loc="left")
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlabel("x (m)")
+    axs[0].set_ylabel("y (m)")
+    fig.colorbar(last, ax=axs, fraction=0.025, pad=0.02, label="|u|")
+    fig.savefig(os.path.join(FIG, "appa_viz_mode.pdf"), bbox_inches="tight")
+    plt.close(fig)
     return scale, picks
 
 
@@ -160,7 +169,7 @@ def plate_compare(tmp):
     from fea_engine import FESystem, Material, Quad4PlaneStress
     from fea_engine.material import D_plane_stress
     from fea_engine.mesh import rectangle_mesh
-    from fea_engine.visualization import compare_fields, field_error, set_off_screen
+    from fea_engine.visualization import field_error, set_off_screen
     from rom_engine import PodBasis
 
     set_off_screen(True)
@@ -178,34 +187,52 @@ def plate_compare(tmp):
         sys.add_nodal_force([int(node)], 1, -800.0)
         snaps.append(np.asarray(sys.solve_static(), dtype=float))
     S = np.column_stack(snaps)
-    # Query: the same total force spread over the tip edge.
+    # Query load is on the top edge, so it is not a combination of the tip-node snapshots.
+    top = np.where(np.abs(mesh.nodes[:, 1] - H) < 1e-12)[0]
     sys.F[:] = 0.0
-    sys.add_nodal_force(tip, 1, -800.0)
+    sys.add_nodal_force(top, 1, -800.0)
     U = np.asarray(sys.solve_static(), dtype=float)
     free = np.asarray(sys.free_dofs, dtype=int)
-    pod = PodBasis().fit(S[free, :], n_modes=2)
-    q = pod.V.T @ U[free]
-    Urom = np.zeros_like(U)
-    Urom[free] = pod.V @ q
-    shot = os.path.join(tmp, "compare.png")
-    _, metrics = compare_fields(
-        sys, U, Urom, field="displacement", scale="auto",
-        screenshot=shot, show=False, off_screen=True, window_size=(1200, 420),
-    )
-    _, _, _, _, m1 = field_error(sys, U, _project(S, U, free, 1))
-    fig, ax = plt.subplots(figsize=(7.4, 2.6))
-    ax.imshow(crop(shot))
-    ax.axis("off")
+    U1 = _project(S, U, free, 1)
+    U3 = _project(S, U, free, 3)
+    _, fv, rv, err, metrics = field_error(sys, U, U3, field="displacement")
+    _, _, _, _, m1 = field_error(sys, U, U1, field="displacement")
+    from fea_engine.visualization import displacement_vectors
+
+    scale = 0.08 * L / max(float(np.max(np.linalg.norm(displacement_vectors(mesh, U), axis=1))), 1e-30)
+    panels = [
+        (fv, displacement_vectors(mesh, U), "(a) full-order", "viridis", None),
+        (rv, displacement_vectors(mesh, U3), "(b) reduced, 3 modes", "viridis", (float(fv.min()), float(fv.max()))),
+        (err, displacement_vectors(mesh, U), "(c) error", "magma", None),
+    ]
+    fig, axs = plt.subplots(1, 3, figsize=(7.4, 2.5))
+    quads = np.asarray(mesh.elements, dtype=int)
+    for ax, (vals, vec, lab, cmap, clim) in zip(axs, panels):
+        xy = np.asarray(mesh.nodes, dtype=float)[:, :2] + scale * vec[:, :2]
+        verts = xy[quads]
+        face = vals[quads].mean(axis=1)
+        pc = plt.matplotlib.collections.PolyCollection(
+            verts, array=face, cmap=cmap, edgecolors="0.25", linewidths=0.15
+        )
+        if clim is not None:
+            pc.set_clim(*clim)
+        elif lab.startswith("(a)") or lab.startswith("(b)"):
+            pc.set_clim(float(fv.min()), float(fv.max()))
+        ax.add_collection(pc)
+        ax.autoscale_view()
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_title(lab, fontsize=8, loc="left")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        fig.colorbar(pc, ax=ax, fraction=0.046, pad=0.02)
     fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "appa_viz_compare.pdf"), bbox_inches="tight", dpi=200)
+    fig.savefig(os.path.join(FIG, "appa_viz_compare.pdf"), bbox_inches="tight")
     plt.close(fig)
-    tip_uy = float(U.reshape(-1, 2)[tip, 1].mean())
     return {
         "n_snap": S.shape[1],
         "rel2": float(metrics["rel_l2_displacement"]),
         "relmax": float(metrics["rel_max"]),
         "rel1": float(m1["rel_l2_displacement"]),
-        "tip": tip_uy,
         "nodes": len(mesh.nodes),
         "elems": len(mesh.elements),
     }
@@ -243,7 +270,6 @@ def probe(tmp):
     plot_model(
         sys, U=U, field="displacement", scale="auto", show_reactions=False,
         screenshot=shot, show=False, off_screen=True, window_size=(640, 360),
-        title="loads and supports",
     )
     line = sample_over_line(
         mesh, "uz", (0.0, B / 2, H / 2), (L, B / 2, H / 2),
@@ -313,7 +339,7 @@ def main():
         ("cmaVizNodes", str(cmp_["nodes"])),
         ("cmaVizElems", str(cmp_["elems"])),
         ("cmaVizRelOne", f"{100 * cmp_['rel1']:.2f}"),
-        ("cmaVizRelTwo", f"{100 * cmp_['rel2']:.2f}"),
+        ("cmaVizRelThree", f"{100 * cmp_['rel2']:.2f}"),
         ("cmaVizRelMax", f"{100 * cmp_['relmax']:.2f}"),
         ("cmaVizProbeNodes", str(pr["nodes"])),
         ("cmaVizProbeElems", str(pr["elems"])),
