@@ -61,14 +61,14 @@ class Panel:
 
     def motion(self, p, dt, u0=None, damped=True, keep=None):
         """Implicit Newmark (average acceleration) under the uniform pressure history p; displacement of the centre, or of all DOFs with keep="all"."""
-        n, c = self.n, self.c if damped else 0.0; u = np.zeros(n) if u0 is None else u0.copy(); v = np.zeros(n); a = sl.spsolve(self.M.tocsc(), p[0] * self.pressure - self.force(u)) if u0 is not None else np.zeros(n); out = [u[self.mid] if keep is None else u.copy()]; b = 4 / dt ** 2 + 2 * c / dt; self.solves = 0
+        n, c = self.n, self.c if damped else 0.0; u = np.zeros(n) if u0 is None else u0.copy(); v = np.zeros(n); a = sl.spsolve(self.M.tocsc(), p[0] * self.pressure - self.force(u)) if u0 is not None else np.zeros(n); out = [u[self.mid] if keep is None else u.copy()]; b = 4 / dt ** 2 + 2 * c / dt; self.solves = 0; lu = None
         for q in p[1:]:
-            up, vp = u + dt * v + dt * dt / 4 * a, v + dt / 2 * a; x = up.copy(); F = q * self.pressure; lu = None; old = np.inf; size = np.linalg.norm(F) + np.linalg.norm(self.M @ up) * 4 / dt ** 2 * 1e-3 + 1e-9
+            up, vp = u + dt * v + dt * dt / 4 * a, v + dt / 2 * a; x = up.copy(); F = q * self.pressure; old = None; size = np.linalg.norm(F) + np.linalg.norm(self.M @ up) * 4 / dt ** 2 * 1e-3 + 1e-9
             for it in range(60):
                 an = (x - up) * 4 / dt ** 2; r = F - self.force(x) - self.M @ (an + c * (vp + dt / 2 * an)); e = np.linalg.norm(r)
                 if it and e < 1e-8 * size:
                     break
-                if lu is None or e > 0.2 * old:                                # new tangent only if the old one converges slowly
+                if lu is None or (old is not None and e > 0.35 * old):                                # new tangent only if the old one converges slowly
                     lu = factor(self.tangent(x) + b * self.M); self.solves += 1
                 old = e; x = x + lu.solve(r)
             else:
