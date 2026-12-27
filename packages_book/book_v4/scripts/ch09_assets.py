@@ -5,7 +5,7 @@ ch09_assets.py -- numbers, figures and tables of Chapter 13 (balanced truncation
 
 An oscillator by hand; a positioning arm with actuator and sensor (ch09_arm.py): which modes matter, six reductions at equal size, static correction,
 error against frequency, bound, cost, feedback; units in the Lyapunov equations and order of matching on the beam of version 3; moments matched on a
-small system.  Writes figures/ch09_*.pdf, tables/ch09_*_v4.tex, tables/numbers_ch09_v4.tex (prefix cbs).  Mesh: materials_meshes.py (ch09).
+small system.  Writes figures/ch09_*.pdf, tables/ch09_*_v4.tex, tables/numbers_ch09_v4.tex (prefix cbs).  Opening figures: intro_pictures.py.
 Run from the repository root with one thread (about five minutes the first time, then cached):
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src python packages_book/book_v4/scripts/ch09_assets.py [exp_arm ...]
 """
@@ -99,10 +99,10 @@ def exp_arm():
     with open(TAB / "ch09_arm_v4.tex", "w") as fh:
         c = (8, 12, 16, 24, 32); fh.write("\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule\n & \\multicolumn{5}{c}{states} \\\\\n\\cmidrule(l){2-6}\nreduced model from & " + " & ".join(map(str, c)) + " \\\\\n\\midrule\n" + "".join(f"{n} & " + " & ".join(sci(E(k, r)) for r in c) + " \\\\\n" for k, n in names) + "\\bottomrule\n\\end{tabular}\n")
     m80 = A.modal(NMODES); full80 = sweep(m80, w); num("cbsN", count(A.n)); num("cbsEightyModes", NMODES); num("cbsNe", count(len(A.mesh.elements))); num("cbsFone", f"{A.w1 / 2 / np.pi:.0f}"); num("cbsT", f"{s['t']:.1f}"); num("cbsSweep", f"{300 * s['t'] / 60:.0f}" if 300 * s["t"] > 90 else f"{300 * s['t']:.0f}"); num("cbsEighty", sci(np.abs(full80 - H).max() / top)); num("cbsZlo", f"{100 * s['z'][:12].min():.1f}"); num("cbsZhi", f"{100 * s['z'][np.sqrt(A.lam) < 30 * A.w1].max():.1f}"); num("cbsModesIn", int((np.sqrt(A.lam) < 30 * A.w1).sum())); num("cbsLowEight", sci(E("low", 8))); num("cbsBtEight", sci(E("bt", 8))); num("cbsDomEight", sci(E("dom", 8))); num("cbsGain", count(round(E("low", 8) / E("bt", 8), -2))); num("cbsUndEight", sci(E("und", 8))); num("cbsUnd", sci(E("und", 24))); num("cbsKry", sci(E("kry", 24))); num("cbsSoar", sci(E("soar", 24))); num("cbsSoarBig", sci(E("soar", 32))); num("cbsBtTw", sci(E("bt", 24))); num("cbsBtSt", sci(E("btst", 24))); num("cbsDomTw", sci(E("dom", 24))); num("cbsDomSt", sci(E("domst", 24))); num("cbsLowMeanSt", sci(E("domst", 24, 1))); num("cbsLowMean", sci(E("dom", 24, 1))); ra = [d[str(r)]["bound"] / E("bt", r) for r in RS]; num("cbsBndLo", f"{min(ra):.0f}"); num("cbsBndHi", f"{max(ra):.0f}"); num("cbsLowTw", sci(E("low", 24))); num("cbsLowTt", sci(E("low", 32))); print(ra)
-    m = reductions(8); fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.9), layout="constrained", width_ratios=[1.35, 1]); a = ax[0]; a.semilogy(w, np.abs(H), color="k", lw=3, alpha=0.35, label="full"); a.semilogy(w, np.abs(m["low"](w)), "--", color=GOLD, label="four lowest modes"); a.semilogy(w, np.abs(m["bt"](w)), color=BLUE, label="balanced, 8 states"); a.set(xlabel="frequency / first natural frequency", ylabel="tip displacement / force (mm/N)", title="Response at the sensor"); a.set_ylim(top=60 * np.abs(H).max()); a.legend(loc="upper right"); a = ax[1]
+    fig, a = plt.subplots(figsize=(6.6, 4.0), layout="constrained")
     for k, c, l, st in (("low", GOLD, "lowest modes", "s-"), ("bt", BLUE, "balanced", "o-"), ("domst", GREY, "ranked, static part", "^--"), ("soar", "k", "SOAR", "d:"), ("und", RED, "Krylov, undamped", "o-")):
         a.semilogy(RS, [E(k, r) for r in RS], st, ms=5, color=c, label=l)
-    a.set(xlabel="states", title="Largest error / largest response", ylim=(1e-9, 1e4)); a.legend(loc="upper right", fontsize=10.5, ncols=1); save(fig, "ch09_arm.pdf")
+    a.set(xlabel="states", ylabel="largest error / largest response", ylim=(1e-9, 1e4)); a.legend(loc="upper right", fontsize=10.5, ncols=1); save(fig, "ch09_arm.pdf")
 
 
 def exp_rank():
@@ -183,21 +183,6 @@ def exp_oscillator():
 
 
 # ---------------------------------------------------------------- sketches
-def fig_places():
-    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained"); a = ax[0]; a.add_patch(plt.Rectangle((-0.7, -0.6), 1.4, 1.2, fc=pal.LOWER, ec=pal.INK))
-    for s in (-1, 1):
-        a.plot([0.7 * s, 1.2 * s], [0, 0], color=pal.INK, lw=3); [a.add_patch(plt.Rectangle((1.2 * s + (0.95 * i if s > 0 else -0.95 * (i + 1)), -0.45 + 0.09 * i * i), 0.9, 0.9, angle=0, fc=pal.UPPER, ec=pal.INK)) for i in range(3)]
-    arr(a, (0, 0.65), (0, 1.55), pal.LOAD, 2.4); a.plot([3.9], [0.85], "o", ms=11, color=pal.RED, mec=pal.INK); a.set(xlim=(-4.4, 4.4), ylim=(-2, 2), title="(a) spacecraft"); a = ax[1]; a.add_patch(plt.Rectangle((-2.6, -1.7), 5.2, 0.5, fc=pal.STEEL, ec=pal.INK)); a.add_patch(plt.Rectangle((-2.4, -1.2), 0.9, 3.0, fc=pal.UPPER, ec=pal.INK)); a.add_patch(plt.Rectangle((-1.5, 0.9), 2.6, 0.7, fc=pal.PLATE, ec=pal.INK)); a.add_patch(plt.Rectangle((0.4, -0.2), 0.6, 1.1, fc=pal.LEVER, ec=pal.INK)); a.plot([0.7, 0.7], [-0.75, -0.2], color=pal.INK, lw=4); a.add_patch(plt.Rectangle((-0.4, -1.2), 2.2, 0.4, fc=pal.LOWER, ec=pal.INK)); arr(a, (1.3, 1.25), (2.3, 1.25), pal.LOAD, 2.4); a.plot([0.7], [-0.72], "o", ms=11, color=pal.RED, mec=pal.INK, zorder=5); a.set(xlim=(-2.9, 2.9), ylim=(-2, 2.1), title="(b) machine tool"); a = ax[2]; a.add_patch(plt.Polygon([(-2.6, 0.45), (2.4, 0.2), (2.4, -0.2), (-2.6, -0.45)], fc=pal.UPPER, ec=pal.INK)); a.add_patch(plt.Rectangle((-3.0, -0.9), 0.4, 1.8, fc=pal.STEEL, ec=pal.INK)); arr(a, (-1.4, -1.5), (-1.4, -0.42), pal.LOAD, 2.4); a.plot([2.3], [0.0], "o", ms=11, color=pal.RED, mec=pal.INK); a.set(xlim=(-3.2, 2.9), ylim=(-2, 2), title="(c) positioning arm"); [(q.axis("off"), q.set_aspect("equal")) for q in ax]; save(fig, "ch09_places.pdf")
-
-
-def fig_port():
-    """The rest of the machine sees two numbers: force in, displacement out."""
-    P = matplotlib.patches; fig, a = plt.subplots(figsize=(8.6, 2.5), layout="constrained")
-    for y, c, t in ((1.35, pal.UPPER, "full model\n%s states" % "{:,}".format(2 * arm()["A"].n)), (0.0, pal.LOWER, "reduced model\n8 states")):
-        a.add_patch(P.FancyBboxPatch((3.0, y), 2.6, 0.8, boxstyle="round,pad=0.08", fc=c, ec=pal.INK)); a.text(4.3, y + 0.4, t, ha="center", va="center"); arr(a, (1.6, y + 0.4), (2.9, y + 0.4), pal.LOAD); arr(a, (5.7, y + 0.4), (7.0, y + 0.4), pal.RED)
-    a.add_patch(P.FancyBboxPatch((0.1, 0.4), 1.4, 1.35, boxstyle="round,pad=0.08", fc=pal.STEEL, ec=pal.INK)); a.text(0.8, 1.08, "controller,\nrest of the\nmachine", ha="center", va="center"); a.text(2.25, 1.98, "force", ha="center", color=pal.LOAD); a.text(6.35, 1.98, "sensor", ha="center", color=pal.RED); a.text(7.2, 1.08, "the same\nanswer?", va="center"); a.set(xlim=(-0.1, 8.4), ylim=(-0.2, 2.4)); a.axis("off"); save(fig, "ch09_port.pdf")
-
-
 def listing():
     """Run the listing of the chapter and store its output."""
     s = (BOOK / "chapters" / "ch09.tex").read_text(encoding="utf-8"); i = s.index("label={lst:bt-try}"); i = s.index("\n", i) + 1; code = s[i:s.index("\\end{lstlisting}", i)]; r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True); assert r.returncode == 0, r.stderr; (TAB / "ch09_try_output.txt").write_text(r.stdout); print(r.stdout)
@@ -205,7 +190,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_places, fig_port, exp_oscillator, exp_moments, exp_beam, exp_rank, exp_arm, exp_local, exp_cost, exp_control, listing):
+    for part in (exp_oscillator, exp_moments, exp_beam, exp_rank, exp_arm, exp_local, exp_cost, exp_control, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:

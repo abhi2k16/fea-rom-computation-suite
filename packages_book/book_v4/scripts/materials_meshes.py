@@ -311,20 +311,8 @@ def ch08():
     num("cprMeshPeak", "%.1f" % a.max()); save(fig, "ch08_meshes.pdf")
 
 
-def ch09():
-    """Positioning arm of Chapter 13: mesh with actuator and sensor, three bending modes that the port sees and one that it does not."""
-    from ch09_arm import Arm
-    A = Arm(); X = A.mesh.nodes; E8 = A.mesh.elements[:, :8]; i, j = A.nodes; fig = plt.figure(figsize=(9.8, 7.2), layout="constrained"); g = fig.add_gridspec(3, 2, height_ratios=[1.5, 1, 1]); ax = [fig.add_subplot(g[0, :])] + [fig.add_subplot(g[1 + q // 2, q % 2]) for q in range(4)]; size = (2200, 900)
-    def stage(pic, Y, col):
-        coloured(pic, Mesh(Y, E8, 3), np.zeros(len(E8)), (col, col)); pic.pl.add_mesh(pv.Box((-10, 0, -6, 46, -10, 22)), color=STEEL); pic.view((-0.35, -1.0, 0.75), (0, 0, 1), 1.75)
-    pic = Picture((2200, 900)); stage(pic, X, UPPER); arrow(pic, X[i] + (0, 0, 1), (0, 0, -1), 34); pic.pl.add_mesh(pv.Sphere(4.5, X[j] + (0, 0, 2)), color=RED); show(ax[0], pic, "Arm with actuator (green) and sensor (red)")
-    for a, k, col in zip(ax[1:], (0, 1, 2, 4), (LOWER, "#d5d8df", LOWER, LOWER)):
-        U = np.zeros(X.size); U[A.free] = A.V[:, k]; U = U.reshape(-1, 3); pic = Picture(size); stage(pic, X + 26 * U / np.abs(U).max(), col); show(a, pic, "mode %d, %s Hz%s" % (k + 1, "{:,.0f}".format(np.sqrt(A.lam[k]) / 2 / np.pi), ": sideways, unseen" if k == 1 else ""))
-    save(fig, "ch09_meshes.pdf")
-
-
 def main():
-    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13", "ch13b", "ch08", "ch09"]
+    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13", "ch13b", "ch08"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 

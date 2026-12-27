@@ -6,7 +6,7 @@ ch08_assets.py -- numbers, figures and tables of Chapter 12 (projection: POD, Ga
 Two springs by hand; a plate with a hole and a repaired region (ch08_plate.py): errors of displacement, energy and stress, bound without a full solution,
 cost on four meshes, 20,000 random cases, greedy choice of the training, sampling plans, separate bases per region, mass weighting; the beam of version 3
 for the moving load and for vibration modes.  Writes figures/ch08_*.pdf, tables/ch08_*.tex, tables/numbers_ch08_v4.tex (prefix cpr).
-Pictures of the mesh: materials_meshes.py (ch08).  Run from the repository root with one thread (about 15 minutes the first time, then cached):
+Pictures of the mesh: materials_meshes.py (ch08); opening figure: intro_pictures.py.  Run from the repository root with one thread (about 15 minutes the first time, then cached):
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src python packages_book/book_v4/scripts/ch08_assets.py [exp_modes ...]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -196,10 +196,6 @@ def exp_beam():
 
 
 # ---------------------------------------------------------------- sketches
-def fig_places():
-    P = matplotlib.patches; fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained"); a = ax[0]; a.add_patch(plt.Rectangle((0, 1.6), 8, 0.35, fc=pal.UPPER, ec=pal.INK)); x = np.linspace(0.8, 7.2, 60); a.plot(x, 1.6 - 1.3 * (np.abs(x - 4) / 3.2) ** 2, color=pal.STEEL, lw=7); [a.plot([q, q], [1.6 - 1.3 * (abs(q - 4) / 3.2) ** 2, 1.6], color=pal.STEEL, lw=3) for q in (1.4, 2.2, 5.8, 6.6)]; [a.add_patch(plt.Circle((q, 1.78), 0.17, fc=pal.CRACK, ec=pal.INK, zorder=5)) for q in (1.4, 3.0, 5.0, 6.6)]; a.add_patch(P.FancyBboxPatch((3.0, 2.95), 2.0, 0.85, boxstyle="round,pad=0.08", fc=pal.RESIN_C, ec=pal.INK)); a.text(4, 3.37, "model", ha="center", va="center"); [arr(a, (q, 2.05), (3.4 + 0.3 * i, 2.8), pal.LOAD, 1.6, size=11) for i, q in enumerate((1.4, 3.0, 5.0, 6.6))]; a.set(xlim=(-0.2, 8.2), ylim=(-0.1, 4.0), title="(a) bridge with sensors"); a = ax[1]; x = np.linspace(-3, 3, 200); y = 1.9 - 0.9 * np.exp(-(x / 0.6) ** 2); a.fill_between(x, 0, y, color=pal.PINK, ec=pal.INK); a.plot([0.0, 1.6], [1.05, 3.6], color=pal.STEEL, lw=8, solid_capstyle="round"); arr(a, (-0.9, 3.2), (-0.25, 1.75), pal.LOAD, 2.4); a.set(xlim=(-3.1, 3.1), ylim=(-0.1, 4.0), title="(b) training for surgery"); a = ax[2]; a.add_patch(plt.Rectangle((0, 0.2), 6, 3.3, fc=pal.UPPER, ec=pal.INK)); [a.plot([q, q], [0.2, 3.5], "--", color=pal.INK, lw=1) for q in (0.7, 5.3)]; a.add_patch(plt.Circle((3, 1.85), 1.15, fc=pal.LOWER, ec=pal.INK)); a.add_patch(plt.Circle((3, 1.85), 0.42, fc="white", ec=pal.INK)); [arr(a, p, q, pal.LOAD, 2.4) for p, q in (((6.05, 1.85), (6.95, 1.85)), ((-0.05, 1.85), (-0.95, 1.85)))]; a.set(xlim=(-1.1, 7.1), ylim=(-0.1, 4.0), title="(c) bonded repair"); [(q.axis("off"), q.set_aspect("equal")) for q in ax]; save(fig, "ch08_places.pdf")
-
-
 def fig_springs():
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.6), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; a.add_patch(plt.Rectangle((-0.3, -0.5), 0.3, 1.0, fc=pal.STEEL, ec=pal.INK))
     for x0, c, l in ((0, pal.UPPER, "$k_1$"), (2.6, pal.LOWER, "$k_2$")):
@@ -228,7 +224,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_places, fig_springs, fig_designs, exp_springs, exp_modes, exp_outside, exp_cost, exp_random, exp_training, exp_beam, listing):
+    for part in (fig_springs, fig_designs, exp_springs, exp_modes, exp_outside, exp_cost, exp_random, exp_training, exp_beam, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:
