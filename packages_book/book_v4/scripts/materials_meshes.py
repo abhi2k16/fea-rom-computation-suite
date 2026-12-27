@@ -24,7 +24,7 @@ sys.path[:0] = [str(BOOK / "scripts"), str(EX / "delamination_3d"), str(EX / "ph
 from fea_engine import visualization as viz
 from fea_engine.homogenization import fibre_cell_mesh
 from fea_engine.mesh import Mesh, extrude_mesh, rectangle_mesh, rectangle_mesh_from_partitions
-from mesh_pictures import (CRACK, FIBRE_C, FRAME, INK, LOAD, LOWER, PLATE, PLIES, RED, RESIN_C, STEEL, UPPER, Picture, arrow, by_size, coloured,
+from mesh_pictures import (CRACK, FIBRE_C, FRAME, INK, LEVER, LOAD, LOWER, PLATE, PLIES, RED, RESIN_C, STEEL, UPPER, Picture, arrow, by_size, coloured,
                            flat_view, measure, pointer, show)
 
 NUM = {}
@@ -178,9 +178,11 @@ def ch03():
     fig, ax = plt.subplots(2, 3, figsize=(9.8, 5.4), layout="constrained"); up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]]                   # z upwards
     mat = c3.Material(E=2.1e11, nu=0.3, rho=7850.0); h, L, W, P = 0.01, 1.0, 0.2, -1000.0; Db, Ds = c3.D_mindlin_plate(mat, h); m = c3.rectangle_mesh(L, W, 4, 2)
 
+    react = []
+
     def strip(rule):
-        s = c3.FESystem(m, c3.Quad4MindlinPlate()); s.assemble_stiffness((Db, Ds), integration=rule); left = m.nodes_on_plane(axis=0, value=0.0); s.fix_dofs(left, [0, 1, 2]); s.add_nodal_force(m.nodes_on_plane(axis=0, value=L), 0, P); return np.asarray(s.solve_static()).ravel()[::3]
-    w1, w2 = strip("sri"), strip("full"); num("cecStripTip", "%.0f" % (-1e3 * w1.min())); num("cecStripTipFull", "%.2g" % (-1e3 * w2.min())); lift = lambda w: np.c_[m.nodes[:, 0], w, -m.nodes[:, 1]]; D = (0.45, 0.75, 1.0)
+        s = c3.FESystem(m, c3.Quad4MindlinPlate()); s.assemble_stiffness((Db, Ds), integration=rule); left = m.nodes_on_plane(axis=0, value=0.0); s.fix_dofs(left, [0, 1, 2]); s.add_nodal_force(m.nodes_on_plane(axis=0, value=L), 0, P); u = np.asarray(s.solve_static()).ravel(); react.append(abs(np.asarray(s.K @ u).ravel()[3 * left].sum() / P + 1)); return u[::3]
+    w1, w2 = strip("sri"), strip("full"); num("cecStripReact", "$%s\\times10^{%d}$" % ("%.0f" % (max(react) / 10 ** np.floor(np.log10(max(react)))), np.floor(np.log10(max(react)))) if max(react) > 0 else "0"); num("cecStripTip", "%.0f" % (-1e3 * w1.min())); num("cecStripTipFull", "%.2g" % (-1e3 * w2.min())); lift = lambda w: np.c_[m.nodes[:, 0], w, -m.nodes[:, 1]]; D = (0.45, 0.75, 1.0)
     pic = Picture((1300, 1000)); pic.pl.add_mesh(pv.Box((0, L, -h / 2, h / 2, -W, 0)), color=UPPER); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.08, 0.08, -W - 0.03, 0.03)), color=STEEL); [arrow(pic, (0.985, 0.01, -z), (0, -1, 0), 0.16) for z in (0.02, 0.1, 0.18)]; pic.view(D); show(ax[0, 0], pic, "Thin strip", pad=(20, 20, 20, 110)); measure(ax[0, 0], pic, (0, -0.12, 0.03), (L, -0.12, 0.03), "1 m, 10 mm thick", (0, 45))
     pic = Picture((1300, 1000)); coloured(pic, Mesh(lift(0 * w1), m.elements, 3), np.arange(8) % 2, (LOWER, RESIN_C)); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.08, 0.08, -W - 0.03, 0.03)), color=STEEL); pic.view(D); show(ax[0, 1], pic, "Mesh: 4 × 2 plate elements", pad=(20, 20, 20, 110))
     pic = Picture((1300, 1000)); q = 0.25 / -w1.min(); coloured(pic, Mesh(lift(q * w1), m.elements, 3), np.zeros(8), (PLATE, PLATE)); coloured(pic, Mesh(lift(q * w2), m.elements, 3), np.zeros(8), (CRACK, CRACK)); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.08, 0.08, -W - 0.03, 0.03)), color=STEEL); pic.view(D); show(ax[0, 2], pic, "Two integration rules", pad=(20, 20, 20, 60)); a = ax[0, 2]; a.text(*pic.at((0.72, 0.06, 0)), "full: locked", ha="center", va="bottom", fontsize=11.5); a.text(*pic.at((0.62, -0.23, 0.0)), "one point\nfor shear", ha="center", va="center", fontsize=11.5)
