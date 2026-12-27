@@ -348,19 +348,11 @@ def main():
         fh.write("\\bottomrule\n\\end{tabular}\n")
 
     lines = [
-        f"E* = {estar:.6g}",
-        f"cylinder P = {res.P:.6g}",
-        f"cylinder a = {fine['a']:.6g}",
-        f"cylinder last closed = {fine['chk']['last_active']:.6g}",
-        f"cylinder first open = {fine['chk']['first_open']:.6g}",
-        f"cylinder p0 = {fine['p0']:.6g}",
-        f"cylinder p0_FE = {fine['p0_fe']:.6g}",
-        f"cylinder active = {res.n_active}",
-        f"wedge P = {wed['res'].P:.6g}",
-        f"wedge a = {wed['a']:.6g}",
-        f"wedge last closed = {wed['chk']['last_active']:.6g}",
-        f"wedge first open = {wed['chk']['first_open']:.6g}",
-        f"wedge active = {wed['res'].n_active}",
+        f"P = {res.P:.1f} N/mm",
+        f"a = {fine['a']:.3f} mm",
+        f"p0 = {fine['p0']:.1f} N/mm^2",
+        f"peak nodal pressure = {fine['p0_fe']:.1f} N/mm^2",
+        f"active nodes = {res.n_active}",
     ]
     with open(os.path.join(TAB, "ch07_hertz_out.txt"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -382,9 +374,9 @@ def main():
     num("ctcHzAopen", f"{fine['chk']['first_open']:.3f}")
     num("ctcHzAerr", pct(fine["a_err"]))
     num("ctcHzBracket", "yes" if fine["chk"]["last_active"] <= fine["a"] <= fine["chk"]["first_open"] else "no")
-    num("ctcHzP0", f"{fine['p0']:.1f}")
-    num("ctcHzP0fe", f"{fine['p0_fe']:.1f}")
-    num("ctcHzP0err", pct(fine["p0_err"]))
+    num("ctcHzPeak", f"{fine['p0']:.1f}")
+    num("ctcHzPeakFe", f"{fine['p0_fe']:.1f}")
+    num("ctcHzPeakErr", pct(fine["p0_err"]))
     num("ctcHzInner", pct(fine["inner"]))
     num("ctcHzInnerN", str(fine["n_inner"]))
     num("ctcHzActive", str(res.n_active))
@@ -397,7 +389,7 @@ def main():
     num("ctcHzOpen", f"{fine['chk']['open_gap']:.4f}")
     num("ctcHzTime", f"{fine['time']:.2f}")
     num("ctcHzCoarseAerr", pct(coarse["a_err"]))
-    num("ctcHzCoarseP0err", pct(coarse["p0_err"]))
+    num("ctcHzCoarsePeakErr", pct(coarse["p0_err"]))
     num("ctcHzCoarseInner", pct(coarse["inner"]))
     num("ctcHzCoarseA", f"{coarse['a']:.3f}")
     num("ctcHzCoarseAfe", f"{coarse['chk']['last_active']:.3f}")
@@ -428,8 +420,8 @@ def main():
     num("ctcHzWinnerN", str(wed["n_inner"]))
     num("ctcHzWactive", str(wed["res"].n_active))
     num("ctcHzWapex", f"{wed['p_apex']:.1f}")
-    num("ctcHzWx1", f"{wed['x1']:.3f}")
-    num("ctcHzWpx1", f"{wed['p_x1']:.1f}")
+    num("ctcHzWfirst", f"{wed['x1']:.3f}")
+    num("ctcHzWpfirst", f"{wed['p_x1']:.1f}")
     num("ctcHzWpth", f"{wed['p_th_x1']:.1f}")
     num("ctcHzWgap", sci(wed["chk"]["gap_min"]))
     num("ctcHzWcomp", sci(wed["chk"]["comp"]))
