@@ -16,6 +16,7 @@ warnings.simplefilter("ignore")
 from contact_fixtures import NonlinearChainContact
 from rom_engine.hyper_reduction import ECSW, DEIM, ecsw_training_matrix, ecsw_weights
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); from ch17_assets import BLUE, GOLD, GREY, RED      # also sets the figure style
+plt.rcParams["axes.prop_cycle"] = plt.cycler(color=[BLUE, RED, GOLD, GREY, "k"])
 FIG = os.path.join(HERE, "..", "figures"); TAB = os.path.join(HERE, "..", "tables"); OLD = os.path.join(HERE, "..", "..", "book_v3", "tables")
 NI, NF = {}, {}
 def sci(x):
