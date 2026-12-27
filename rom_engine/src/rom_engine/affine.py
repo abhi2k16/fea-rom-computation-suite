@@ -44,6 +44,7 @@ References (methods in this module are adopted from):
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
+import scipy.sparse as sp
 
 
 def _as_array(x):
@@ -64,6 +65,14 @@ def _as_array(x):
     return x if np.iscomplexobj(x) else x.astype(float, copy=False)
 
 
+def _as_matrix(A):
+    """Like _as_array, but a scipy sparse matrix stays sparse (as CSR; integer entries become float)."""
+    if sp.issparse(A):
+        A = A.tocsr()
+        return A if A.dtype.kind in "fc" else A.astype(float)
+    return _as_array(A)
+
+
 class AffineDecomposition:
     """A parameter-independent affine decomposition of a system matrix
     (or several -- e.g. stiffness AND mass, if both are affine in the
@@ -72,8 +81,9 @@ class AffineDecomposition:
 
     Parameters
     ----------
-    components : sequence of ndarray, each (n_dof, n_dof)
-        The Q parameter-independent component matrices K_1, ..., K_Q.
+    components : sequence of ndarray or scipy sparse matrices, each (n_dof, n_dof)
+        The Q parameter-independent component matrices K_1, ..., K_Q. Sparse ones stay sparse: `assemble` then
+        returns a sparse matrix, while the projected matrices are always dense (n_modes, n_modes).
     theta_func : callable
         mu -> array-like of length Q, the parameter-dependent scalar
         coefficients theta_1(mu), ..., theta_Q(mu). Called once per
@@ -85,7 +95,7 @@ class AffineDecomposition:
     """
 
     def __init__(self, components, theta_func):
-        self.components = [_as_array(Kq) for Kq in components]
+        self.components = [_as_matrix(Kq) for Kq in components]
         if len(self.components) == 0:
             raise ValueError("need at least one component matrix")
         shape0 = self.components[0].shape
@@ -141,14 +151,14 @@ class AffineDecomposition:
             raise ValueError(
                 f"basis has {V.shape[0]} rows, components have {self.n_dof} -- "
                 "basis and components must be on the same (full) dof numbering")
-        self.reduced_components = [V.T @ Kq @ V for Kq in self.components]
-        # One projection short of reduced_components above -- Kq @ V,
+        self.component_action = [Kq @ V for Kq in self.components]
+        self.reduced_components = [V.T @ KqV for KqV in self.component_action]
+        # component_action is one projection short of reduced_components -- Kq @ V,
         # (n_dof, n_modes), not yet hit with V.T on the left -- cached
         # at the SAME offline cost as reduced_components (same V, same
         # matrix products, just kept before the final contraction).
         # This is what makes assemble_action() below possible without
         # ever forming the full (n_dof, n_dof) A(mu).
-        self.component_action = [Kq @ V for Kq in self.components]
         self.n_modes = V.shape[1]
         return self
 

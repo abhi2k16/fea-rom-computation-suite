@@ -196,3 +196,20 @@ def test_solve_reduced_matches_manual_assemble_and_solve():
     print(f"solve_reduced() vs manual assemble_reduced()+solve, max abs diff: {err:.3e}")
     assert err < 1e-12, "solve_reduced(mu, F_r) must equal np.linalg.solve(assemble_reduced(mu), F_r)"
     print("PASS -- solve_reduced() is consistent with a manual assemble_reduced()+solve")
+
+
+@pytest.mark.parametrize("fmt", ["csr", "csc", "coo"])
+def test_sparse_components_give_the_dense_result(fmt):
+    import scipy.sparse as sp
+    rng = np.random.default_rng(0)
+    Ks = [(lambda A: A + A.T)(np.where(rng.uniform(size=(30, 30)) < 0.1, rng.normal(size=(30, 30)), 0.0)) for _ in range(3)]
+    V = np.linalg.qr(rng.normal(size=(30, 4)))[0]
+    theta = lambda mu: [1.0, mu[0], 1j * mu[1]]
+    dense = AffineDecomposition(Ks, theta).project(V)
+    sparse = AffineDecomposition([sp.csr_matrix(K).asformat(fmt) for K in Ks], theta).project(V)
+    mu, q = (2.0, 0.3), rng.normal(size=4)
+    assert sp.issparse(sparse.assemble(mu))
+    np.testing.assert_allclose(sparse.assemble(mu).toarray(), dense.assemble(mu), atol=1e-13)
+    assert isinstance(sparse.assemble_reduced(mu), np.ndarray)
+    np.testing.assert_allclose(sparse.assemble_reduced(mu), dense.assemble_reduced(mu), atol=1e-13)
+    np.testing.assert_allclose(sparse.assemble_action(mu, q), dense.assemble_action(mu, q), atol=1e-13)

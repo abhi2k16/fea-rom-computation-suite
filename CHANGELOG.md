@@ -9,6 +9,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ### Changed (rom_engine)
 - `ecsw_weights` and `ecsw_weights_with_required` give a `RuntimeWarning` when the fit stops above the requested tolerance, and report it as `info["converged"]`. Before, the method `"lh"` could stop near 1e-8 without notice. The weights are unchanged.
 
+### Added (rom_engine)
+- `AffineDecomposition` and `GalerkinROM` accept scipy sparse matrices, so large meshes need no dense copy. The projected matrices stay dense arrays; results for dense input are the same to round-off.
+
 ## fea_engine 1.1.1
 
 ### Fixed (fea_engine, delamination in 3-D)

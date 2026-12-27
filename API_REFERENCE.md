@@ -2094,7 +2094,7 @@ Offline/online split for parameter-dependent matrices K(mu) = sum theta_i(mu) K_
 
 <details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
 
-- 🧱 **`class AffineDecomposition(components, theta_func)`** ★ — A parameter-independent affine decomposition of a system matrix (or several -- e.g. stiffness AND mass, if both are affine in the parameters), with an offline projection step for fast reduced online queries.
+- 🧱 **`class AffineDecomposition(components, theta_func)`** ★ — Dense or scipy sparse components. A parameter-independent affine decomposition of a system matrix (or several -- e.g. stiffness AND mass, if both are affine in the parameters), with an offline projection step for fast reduced online queries.
   - `.assemble(mu)` — theta_1(mu)*K_1 +...
   - `.project(basis)` — Project every component matrix onto a reduced basis ONCE -- the offline step that makes assemble_reduced() cheap.
   - `.assemble_action(mu, q)` — A(mu) @ V @ q, i.e. the full-order EFFECT of applying the full operator to an already-reduced state q -- WITHOUT ever forming the full (n_dof, n_dof) ...
@@ -2542,7 +2542,7 @@ Galerkin (projection) reduced model: project K, M, F onto a basis and solve stat
 
 <details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
 
-- 🧱 **`class GalerkinROM(basis)`** ★ — A reduced-order model built by Galerkin-projecting a full-order linear system onto a fixed basis V.
+- 🧱 **`class GalerkinROM(basis)`** ★ — Dense or scipy sparse matrices. A reduced-order model built by Galerkin-projecting a full-order linear system onto a fixed basis V.
   - `.project_matrix(A)` — V^T A V -- the reduced counterpart of a full (n_dof, n_dof) matrix (stiffness, mass, damping,...).
   - `.project_vector(b)` — V^T b -- the reduced counterpart of a full (n_dof,) or (n_dof, k) load/right-hand-side vector (or batch of vectors).
   - `.expand(q)` — V @ q -- reduced coordinates back to a full-order approximation.

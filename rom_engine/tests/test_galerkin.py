@@ -180,3 +180,18 @@ def test_solve_modal_before_reduce_system_raises():
     with pytest.raises(RuntimeError, match="reduce_system"):
         rom.solve_modal()
     print("PASS -- solve_modal() before reduce_system(K, M) raises RuntimeError")
+
+
+def test_sparse_matrices_give_the_dense_result():
+    import scipy.sparse as sp
+    n = 40
+    K = sp.diags([-np.ones(n - 1), 2 * np.ones(n), -np.ones(n - 1)], [-1, 0, 1], format="csc")
+    M = sp.eye(n, format="csr", dtype=int)                                    # integer entries must not break it
+    F = np.arange(1.0, n + 1)
+    V = np.linalg.qr(np.random.default_rng(1).normal(size=(n, 6)))[0]
+    a = GalerkinROM(V).reduce_system(K, M, F)
+    b = GalerkinROM(V).reduce_system(K.toarray(), M.toarray(), F)
+    assert isinstance(a.K_r, np.ndarray)
+    np.testing.assert_allclose(a.K_r, b.K_r, atol=1e-13)
+    np.testing.assert_allclose(a.solve_static()[0], b.solve_static()[0], atol=1e-10)
+    np.testing.assert_allclose(a.solve_modal()[0], b.solve_modal()[0], atol=1e-12)

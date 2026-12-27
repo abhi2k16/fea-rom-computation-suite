@@ -30,7 +30,7 @@ ordinary finite element method itself a Galerkin method one level up
 (there, V is the FE shape functions; here, V is the reduced basis).
 
 This module is deliberately FE-package-agnostic: K, M, F are plain
-numpy arrays (or anything duck-typing an ndarray for @ and .T), so it
+numpy arrays or scipy sparse matrices, so it
 works with matrices from fea_engine, from any other FE code, or from a
 hand-built K/M/F for a toy problem, as long as they're already
 assembled on the SAME (full) degree-of-freedom numbering the basis V
@@ -38,6 +38,7 @@ was extracted on.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
+import scipy.sparse as sp
 from scipy.linalg import eigh
 
 
@@ -49,6 +50,14 @@ def _as_array(x):
     library" convention)."""
     x = np.asarray(x)
     return x if np.iscomplexobj(x) else x.astype(float, copy=False)
+
+
+def _as_matrix(A):
+    """Like _as_array, but a scipy sparse matrix stays sparse (as CSR; integer entries become float)."""
+    if sp.issparse(A):
+        A = A.tocsr()
+        return A if A.dtype.kind in "fc" else A.astype(float)
+    return _as_array(A)
 
 
 class GalerkinROM:
@@ -80,14 +89,14 @@ class GalerkinROM:
     # -----------------------------------------------------------------
     def project_matrix(self, A):
         """V^T A V -- the reduced counterpart of a full (n_dof, n_dof)
-        matrix (stiffness, mass, damping, ...)."""
-        A = _as_array(A)
-        return self.V.T @ A @ self.V
+        matrix (stiffness, mass, damping, ...). A may be a scipy sparse
+        matrix; the result is always a dense array."""
+        return self.V.T @ (_as_matrix(A) @ self.V)
 
     def project_vector(self, b):
         """V^T b -- the reduced counterpart of a full (n_dof,) or
         (n_dof, k) load/right-hand-side vector (or batch of vectors)."""
-        b = _as_array(b)
+        b = b.toarray() if sp.issparse(b) else _as_array(b)
         return self.V.T @ b
 
     def expand(self, q):
