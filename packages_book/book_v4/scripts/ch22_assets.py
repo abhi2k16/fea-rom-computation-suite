@@ -104,7 +104,7 @@ def part_ladder():
     fig, ax = plt.subplots(figsize=(9.6, 3.9), layout="constrained"); ax.axis("off"); ax.set(xlim=(0, 12), ylim=(0, 5.2))
     steps = [("fibre, resin, bond", "Case 3: four epoxies", 7.4), ("ply", "Case 4: T700/LY556", 5.8), ("bonded plies", "Cases 1 and 2: delamination", 4.2), ("joint, stiffener, panel", "Chapter 9: bolted joint", 3.1), ("whole structure", "not in this book", 2.1)]
     for i, (a, b, w) in enumerate(steps):
-        ax.add_patch(plt.Rectangle((3.9 - w / 2, 0.15 + i), w, 0.88, fc=(pal.RESIN_C, pal.PLIES[90], pal.UPPER, pal.PLATE, pal.LEVER)[i], ec=pal.INK)); ax.text(3.9, 0.59 + i, a, ha="center", va="center", fontsize=12)
+        ax.add_patch(plt.Rectangle((3.9 - w / 2, 0.15 + i), w, 0.88, fc=(pal.RESIN_C, pal.PINK, pal.UPPER, pal.PLATE, pal.LEVER)[i], ec=pal.INK)); ax.text(3.9, 0.59 + i, a, ha="center", va="center", fontsize=12)
         ax.text(8.0, 0.59 + i, b, ha="left", va="center", fontsize=12, color=GREY if i == 4 else "k")
     ax.annotate("", (0.05, 5.0), (0.05, 0.2), arrowprops=dict(arrowstyle="-|>", color=pal.FRAME, lw=2.6)); ax.text(0.2, 4.55, "fewer tests,\nhigher cost", color=pal.FRAME, fontsize=11.5, va="center")
     save(fig, "ch22_ladder.pdf")

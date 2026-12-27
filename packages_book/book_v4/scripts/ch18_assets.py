@@ -127,7 +127,7 @@ def part_element():
     a = ax[0]; a.axis("off"); a.set(xlim=(0, 4), ylim=(-0.25, 2.5))
     for x in (0.4, 3.6):
         a.plot([x, x], [0.3, 2.0], color=pal.INK, lw=3)
-    spring(a, 0.4, 3.6, 2.0, color=pal.PLIES[90]); a.text(2, 2.22, r"$E_\infty$", ha="center", fontsize=13)
+    spring(a, 0.4, 3.6, 2.0, color=pal.PINK); a.text(2, 2.22, r"$E_\infty$", ha="center", fontsize=13)
     spring(a, 0.4, 2.0, 1.15); damper(a, 2.0, 3.6, 1.15); a.text(1.2, 1.38, "$E_1$", ha="center", fontsize=13); a.text(2.8, 1.38, r"$\eta_1=E_1\tau_1$", ha="center", fontsize=13)
     spring(a, 0.4, 2.0, 0.3); damper(a, 2.0, 3.6, 0.3); a.text(1.2, 0.53, "$E_2$", ha="center", fontsize=13); a.text(2.8, 0.53, r"$\eta_2=E_2\tau_2$", ha="center", fontsize=13)
     a.annotate("", (0.02, 1.15), (0.38, 1.15), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6)); a.annotate("", (3.98, 1.15), (3.62, 1.15), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6)); a.text(2, -0.15, r"same strain $\varepsilon$, stresses add up", ha="center", fontsize=12)

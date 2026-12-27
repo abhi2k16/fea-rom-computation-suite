@@ -417,7 +417,7 @@ def part_theory():
     x = ax[0]; dark = pal.INK
     x.fill([0, 4.2, 4.2, 0], [1.05, 1.05, 2.05, 2.05], color=pal.UPPER, ec=dark); x.fill([0, 4.2, 4.2, 0], [-0.05, -0.05, 0.95, 0.95], color=pal.LOWER, ec=dark)
     x.fill([4.2, 8.4, 8.4, 4.2], [1, 1, 2.05, 2.05], color=pal.UPPER, ec=dark); x.fill([4.2, 8.4, 8.4, 4.2], [-0.05, -0.05, 1, 1], color=pal.LOWER, ec=dark); x.plot([4.2, 8.4], [1, 1], ":", color=dark); x.plot([0, 4.2], [1, 1], color=pal.RED, lw=3)
-    x.fill([4.2, 5.2, 5.2, 4.2], [-0.05, -0.05, 2.05, 2.05], color=pal.PLIES[90], ec=dark, lw=0.6); x.text(4.7, 2.2, r"$\mathrm{d}a$", ha="center", fontsize=12)
+    x.fill([4.2, 5.2, 5.2, 4.2], [-0.05, -0.05, 2.05, 2.05], color=pal.PINK, ec=dark, lw=0.6); x.text(4.7, 2.2, r"$\mathrm{d}a$", ha="center", fontsize=12)
     for y0, lab in ((1.55, "$M_1$"), (0.45, "$M_2$")):
         x.annotate("", xy=(-0.25, y0 + 0.42), xytext=(-0.25, y0 - 0.42), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=2.2, color=pal.LOAD)); x.text(-1.0, y0, lab, ha="right", va="center", fontsize=12)
     x.annotate("", xy=(8.65, 0.45), xytext=(8.65, 1.55), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=2.2, color=pal.LOAD)); x.text(9.75, 1, "$M_1+M_2$", va="center", fontsize=12)

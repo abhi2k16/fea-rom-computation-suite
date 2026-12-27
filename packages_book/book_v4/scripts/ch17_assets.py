@@ -143,7 +143,7 @@ def part_scales():
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained")
     for i, a in enumerate((0, 90, 45, -45, 90, 0)):
         ax[0].add_patch(plt.Rectangle((0, i), 9, 1, fc=pal.PLIES[a], ec=pal.INK)); ax[0].text(4.5, i + 0.5, r"$%d^\circ$" % a, ha="center", va="center", fontsize=12)
-    ax[0].add_patch(plt.Rectangle((7.5, 1.1), 0.9, 0.8, fc="none", ec=pal.FRAME, lw=2.4)); ax[0].set(xlim=(-0.2, 9.2), ylim=(-0.2, 6.2), aspect="equal", title="Laminate: millimetres")
+    ax[0].add_patch(plt.Rectangle((7.5, 0.1), 0.9, 0.8, fc="none", ec=pal.FRAME, lw=2.4)); ax[0].set(xlim=(-0.2, 9.2), ylim=(-0.2, 6.2), aspect="equal", title="Laminate: millimetres")
     m, phase = fibre_cell_mesh(VF, "random", n_fibres=30, seed=3, h=0.2)
     ax[1].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C]))
     c = m.nodes.max(axis=0) / 2; ax[1].add_patch(plt.Rectangle(c - [1.25, 2.1], 2.5, 4.2, fc="none", ec=pal.FRAME, lw=2.4)); ax[1].set(aspect="equal", title="Ply: 0.1 millimetre")
