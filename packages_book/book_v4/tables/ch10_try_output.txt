@@ -1,0 +1,4 @@
+1200 unknowns, 14 columns; residual before each solve:
+210 Hz: 8e-01  800 Hz: 4e-02  110 Hz: 1e-03  920 Hz: 4e-04  360 Hz: 3e-05
+largest bound in the band 2e-05
+at 333 Hz: error 1.0e-05, bound 2.2e-05

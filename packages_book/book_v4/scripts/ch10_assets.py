@@ -118,7 +118,7 @@ def run_panel():
     # choice of the frequencies
     picks = {"even": {n: even(n) for n in SOLVES}}
     for tag, ind in (("residual", "residual"), ("hier", "hierarchical")):
-        _, h = greedy_train_frequency_basis(om, None, None, p.shake, components=p.parts, theta_func=cp.theta, K_ref=K0, real=True, indicator=ind, tol=1e-14, max_modes=max(SOLVES))
+        h = stored("picks_" + tag, lambda: greedy_train_frequency_basis(om, None, None, p.shake, components=p.parts, theta_func=cp.theta, K_ref=K0, real=True, indicator=ind, tol=1e-14, max_modes=max(SOLVES))[1])
         s = even(3) + [int(np.argmin(abs(om - q[0]))) for q in h]; picks[tag] = {n: s[:n] for n in SOLVES}; out["order_" + tag] = FREQ[s[:max(SOLVES)]].tolist()
     for tag, d in picks.items():
         for n, i in d.items():
@@ -136,7 +136,7 @@ def run_panel():
     # random shaking, 0.04 g^2/Hz: acceleration of the centre, on a fine grid with the reduced model; bound of the RMS
     fine = np.linspace(cp.F_LO, cp.F_HI, 4901); S = 0.04; acc = lambda e, ff: np.array([1.0 - (2 * np.pi * f) ** 2 * (c @ e.V @ e.solve(2 * np.pi * f)) / cp.G_ACC for f in ff]); lu = fac; dual = float(np.sqrt(c @ lu.solve(c)))
     for n in SOLVES:
-        e = model(snap(picks["residual"][n]), bound=True); H = acc(e, fine); d = np.array([(2 * np.pi * f) ** 2 * dual * e.bound(2 * np.pi * f) / cp.G_ACC for f in fine]); out["rms_%d" % n] = [float(np.sqrt(np.trapezoid(S * abs(H) ** 2, fine))), float(np.sqrt(np.trapezoid(S * d ** 2, fine)))]
+        e = model(snap(picks["residual"][n]), bound=True); H = acc(e, fine); d = np.array([(2 * np.pi * f) ** 2 * dual * e.bound(2 * np.pi * f) / cp.G_ACC for f in fine[::10]]); out["rms_%d" % n] = [float(np.sqrt(np.trapezoid(S * abs(H) ** 2, fine))), float(np.sqrt(np.trapezoid(S * d ** 2, fine[::10])))]
     out["fine"] = [fine.tolist(), (S * abs(H) ** 2).tolist()]
     H = acc(e, FREQ); full = 1.0 - om ** 2 * (x1 @ c) / cp.G_ACC; out["acc_check"] = float(np.abs(H - full).max() / np.abs(full).max()); out["accgrid"] = [float(np.sqrt(np.trapezoid(S * abs(full) ** 2, FREQ)))]
     # cost
@@ -184,6 +184,88 @@ def exp_hand():
             num("cfdHq", "%.3f" % q[0]); num("cfdHx", "(%.3f,\\ %.3f)" % tuple(x)); num("cfdHr", "(%.3f,\\ %.3f)" % tuple(r)); num("cfdHen", "%.3f" % ne); num("cfdHren", "%.3f" % re); num("cfdHs", "%.2f" % s)
         num("cfdHb" + tag, count(round(r2 / s / n2, -2 if tag == "B" else 0))); num("cfdHratio" + tag, "%.3f" % (re / ne))
     table("ch10_hand_v4.tex", "@{}rrrrrrr@{}", r"$\kappa$ & $\|\bm e\|_2$ & $\|\bm\rho\|_2$ & bound / error & $\|\bm e\|_K$ & $\|\bm\rho\|_{K^{-1}}$ & ratio", rows)
+
+
+def q3(v):
+    return float(np.min(v)), float(np.median(v)), float(np.max(v))
+
+
+def exp_panel():
+    o = stored("panel", run_panel); f = np.array(FREQ); W = {3: "Three", 5: "Five", 7: "Seven", 9: "Nine", 11: "Eleven"}
+    for k, v in dict(N=count(o["n"]), Nf=len(FREQ), ModesIn=sum(m < cp.F_HI for m in o["modes"]), Mk=MODES, Next=count(round(o["modes"][MODES], -1)), T="%.1f" % stored("sweep_time", dict), Ton="%.2f" % (1e3 * o["t_solve"]), Tbound="%.0f" % (1e3 * o["t_bound"]), Toff="%.0f" % o["t_off"], Tmodes="%.0f" % o["t_modes"], ColsN=o["residual_9"]["cols"], ColsB=o["cols9"], FirstHz="%.0f" % o["modes"][0]).items():
+        num("cfd" + k, v)
+    num("cfdSweep", "%.0f" % (len(FREQ) * stored("sweep_time", dict) / 60)); num("cfdElo", "%.1f" % cp.modulus(2 * np.pi * cp.F_LO).real); num("cfdEhi", "%.0f" % cp.modulus(2 * np.pi * cp.F_HI).real); lo, hi = (cp.modulus(2 * np.pi * v) for v in (cp.F_LO, cp.F_HI)); num("cfdLlo", "%.1f" % (lo.imag / lo.real)); num("cfdLhi", "%.1f" % (hi.imag / hi.real)); num("cfdEtaLo", "%.0f" % (100 * min(o["mse"]["eta"]))); num("cfdEtaHi", "%.0f" % (100 * max(o["mse"]["eta"])))
+    row = lambda name, d, solves: [name, solves, "%d" % d["cols"], sci(max(d["state"])) if max(d["state"]) < 0.05 else "%.2f" % max(d["state"]), sci(d["centre"]) if d["centre"] < 0.05 else "%.2f" % d["centre"], sci(d["rms"]) if d["rms"] < 5e-3 else "%.3f" % d["rms"]]
+    rows = [row("18 modes, stiffness at 500 Hz", o["modes_b_18"], "--"), row("40 modes, stiffness at 500 Hz", o["modes_b_40"], "--"), row("18 modes with static answers", o["static_18"], "--"), row("5 frequencies, evenly spaced", o["even_5"], "5"), row("9 frequencies, evenly spaced", o["even_9"], "9"), row("9 frequencies, chosen by the residual", o["residual_9"], "9")]
+    table("ch10_bases_v4.tex", "@{}lrrrrr@{}", "Basis & solves & columns & whole field & centre & rms", rows)
+    for t, k in (("Meighteen", "modes_b_18"), ("Mforty", "modes_b_40"), ("Mstat", "static_18"), ("Ev", "even_9"), ("Re", "residual_9"), ("Hi", "hier_9"), ("Other", "other"), ("Both", "both"), ("BothS", "both_shake"), ("Push", "push9")):
+        d = o[k]; m = max(d["state"]); num("cfd" + t, sci(m) if m < 0.05 else "%.0f\\,\\%%" % (100 * m)); num("cfd" + t + "C", sci(d["centre"]) if d["centre"] < 0.05 else "%.0f\\,\\%%" % (100 * d["centre"])); num("cfd" + t + "Med", sci(np.median(d["state"])) if np.median(d["state"]) < 0.05 else "%.0f\\,\\%%" % (100 * np.median(d["state"])))
+    num("cfdBothCols", o["both"]["cols"]); num("cfdMseC", "%.0f" % (100 * o["mse"]["centre"])); num("cfdMseR", "%.1f" % (100 * abs(o["mse"]["rms"]))); num("cfdOtherEst", "%.2f" % np.median(o["other_est"])); num("cfdOrder", ", ".join("%.0f" % v for v in o["order_residual"][3:9])); num("cfdOrderHi", ", ".join("%.0f" % v for v in o["order_hier"][3:9]))
+    ratio = [max(o["even_%d" % n]["state"]) / max(o["residual_%d" % n]["state"]) for n in (5, 7, 9, 11)]; num("cfdGainFive", "%.1f" % ratio[0]); num("cfdGainLo", "%.0f" % min(ratio[1:])); num("cfdGainHi", "%.0f" % max(ratio[1:])); num("cfdGainMed", "%.1f" % (np.median(o["residual_9"]["state"]) / np.median(o["even_9"]["state"])))
+    # residual and bound
+    rows, allr, alle = [], [], []
+    for n in SOLVES:
+        e = o["est_%d" % n]; a = {k: np.array(v) for k, v in e.items() if isinstance(v, list)}; g = h = ~np.isin(np.round(f, 6), np.round(o["residual_%d" % n]["freq"], 6)); r, b, u = a["res"][g] / a["err"][g], a["bound"][h] / a["berr"][h], a["res2"][g] / a["err2"][g]; rows.append(["%d" % n, "%d" % e["cols"], sci((a["berr"] / a["size"]).max(), 1), sci((a["bound"] / a["size"]).max(), 1), "%.1f / %.1f / %.1f" % q3(b), "%.2f / %.2f / %.2f" % q3(r), "%s to %s" % (count(round(u.min())), count(round(u.max(), -1)))]); allr.append(r); alle.append(b); num("cfdFin" + W[n], int(np.isfinite(a["bound"]).sum())); num("cfdBnd" + W[n], sci((a["bound"] / a["size"]).max())); num("cfdBerr" + W[n], sci((a["berr"] / a["size"]).max())); num("cfdRms" + W[n], "%.2f" % o["rms_%d" % n][0])
+        d = o["rms_%d" % n][1]; num("cfdDrms" + W[n], ("%.1f" % d) if d > 1 else ("%.2f" % d) if d > 0.05 else sci(d)); print(n, r.min(), b.min(), len(b))
+    table("ch10_bound_v4.tex", "@{}rrrrrrr@{}", r"solves & columns & \shortstack[r]{largest\\error} & \shortstack[r]{largest\\bound} & bound / error & residual / error & \shortstack[r]{residual / error,\\Euclidean}", rows)
+    al = np.concatenate(alle); num("cfdPmed", "%.1f" % min(np.median(b) for b in alle)); num("cfdPmedHi", "%.1f" % max(np.median(b) for b in alle)); num("cfdPhi", "%.0f" % al.max()); ar = np.concatenate(allr); num("cfdRlo", "%.1f" % ar.min()); num("cfdRhi", "%.1f" % ar.max())
+    for m, t in ((14, "Lo"), (18, "Mid"), (59, "Hi")):
+        d = o["m_%d" % m]; num("cfdM%sN" % t, m); num("cfdM%sF" % t, d["finite"]); num("cfdM%sNext" % t, count(round(d["next"], -1))); num("cfdM%sMed" % t, "%.1f" % d["med"])
+    num("cfdBreak", "%.0f" % (9 + (o["t_off"] + o["t_modes"]) / stored("sweep_time", dict)))
+    # figures
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained"); a = ax[0]
+    for k, lab, c, ls in (("modes_b_40", "40 modes", RED, "-"), ("static_18", "18 modes with static answers", GOLD, "-"), ("residual_9", "9 full solves", BLUE, "-")):
+        a.semilogy(f, o[k]["state"], ls, color=c, label="%s, %d columns" % (lab, o[k]["cols"]))
+    a.set(xlabel="frequency (Hz)", ylabel="relative error of the field", ylim=(1e-14, 60), title="One basis for the whole band"); a.legend(loc="lower left", fontsize=11); a = ax[1]; nn = list(SOLVES)
+    for k, lab, c, mk in (("even", "evenly spaced", GREY, "s"), ("hier", "change of the model", GOLD, "^"), ("residual", "residual", BLUE, "o")):
+        a.semilogy(nn, [max(o["%s_%d" % (k, n)]["state"]) for n in nn], mk + "-", color=c, label=lab)
+    a.set(xlabel="full solves", ylabel="largest error in the band", xticks=nn, title="Where to solve"); a.legend(); save(fig, "ch10_solves.pdf")
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", sharey=True)
+    for a, n in zip(ax, (5, 9)):
+        e = o["est_%d" % n]; s = np.array(e["size"]); a.semilogy(f, np.array(e["bound"]) / s, color=RED, label="bound"); a.semilogy(f, np.array(e["berr"]) / s, color=BLUE, lw=2, label="true error"); a.semilogy(f, np.array(e["bres"]) / s, ":", color=GOLD, lw=2, label="residual"); q = o["residual_%d" % n]["freq"]; a.plot(q, [2e-13] * n, "^", color=GREY, ms=8, clip_on=False); a.set(xlabel="frequency (Hz)", title="%d full solves" % n, ylim=(2e-13, 3))
+    ax[0].set_ylabel("relative to the size of the field"); ax[0].legend(loc="lower left", bbox_to_anchor=(0.0, 0.08)); save(fig, "ch10_bound.pdf")
+    x, y = map(np.array, o["fine"]); fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.8), layout="constrained", width_ratios=[1.25, 1]); ax[0].semilogy(x, y, color=BLUE, label="centre of the panel"); ax[0].axhline(0.04, color=GREY, ls="--", label="shaker"); ax[0].set(xlabel="frequency (Hz)", ylabel="spectrum (g$^2$/Hz)", title="Acceleration"); ax[0].legend(loc="upper right"); ax[1].semilogy(nn, [o["rms_%d" % n][1] for n in nn], "o-", color=RED, label="bound of the error"); ref = o["rms_11"][0]; ax[1].semilogy(nn[:-1], [abs(o["rms_%d" % n][0] - ref) for n in nn[:-1]], "s-", color=BLUE, label="change against 11 solves"); ax[1].axhline(ref, color=GREY, ls="--"); ax[1].text(7.2, 1.6 * ref, "rms, %.1f g" % ref, color="0.35", ha="left"); ax[1].set(xlabel="full solves", ylabel="rms acceleration (g)", xticks=nn, title="Error of the rms", ylim=(1e-11, 3e2)); ax[1].legend(loc="lower left"); save(fig, "ch10_random.pdf"); num("cfdFine", count(len(x))); num("cfdGain", "%.0f" % (ref / np.sqrt(0.04 * (cp.F_HI - cp.F_LO)))); num("cfdIn", "%.1f" % np.sqrt(0.04 * (cp.F_HI - cp.F_LO))); num("cfdShare", "%.0f" % (100 * np.trapezoid(y[x < 220], x[x < 220]) / np.trapezoid(y, x)))
+
+
+def exp_beam():
+    o = stored("beam", run_beam); s = o["solves"]
+    for k, v in dict(Bn=o["n"], Bgreedy=sci(s["greedy5"], 1), Beven=sci(s["even5"], 1), Bsplit=sci(s["split3"], 1), Bsplitfour=sci(s["split4"], 1), Bcomplex="%.1f" % s["complex3"], Bcfour=sci(s["complex4"], 1), Bnum=o["number"], Bfin=o["new"]["finite"], Bmed="%.2f" % o["new"]["ratio"][1], Bmax="%.2f" % o["new"]["ratio"][2], Brlo="%.2f" % o["new"]["res"][0], Bworst=sci(o["new"]["worst"]), Lip=o["lip"]["finite"], Lp=o["lp"]["finite"], LpMed=count(round(o["lp"]["med"], -2)), LipMed=count(round(o["lip"]["med"], -2)), Exact=count(round(o["exact"][1], -1)), Tip=sci(o["tip"]), State=sci(o["state"]), Gone="%.1f" % (100 * abs(o["grid"]["1500"] / o["grid"]["200000"] - 1)), Gtwo="%.1f" % (100 * abs(o["grid"]["3000"] / o["grid"]["200000"] - 1)), Lone="%.2f" % (100 * abs(o["lyap_1"] / o["grid"]["200000"] - 1)), Lthree="%.2f" % (100 * abs(o["lyap_3"] / o["grid"]["200000"] - 1))).items():
+        num("cfd" + k, v)
+    q = o["curve"]; x = q["x"]; fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", sharey=True)
+    ax[0].semilogy(x, q["exact"], color=GOLD, label="bound with the exact $\\sigma_{min}$"); ax[0].semilogy(o["lp"]["x"], o["lp"]["y"], "^", color=RED, ms=5, label="bound from a linear program"); ax[0].semilogy(x, q["err2"], color=BLUE, lw=2, label="true error"); ax[0].set(xlabel=r"$\omega/\omega_1$", ylabel="relative error", title="Euclidean norm", ylim=(1e-9, 1e4)); ax[0].legend(loc="upper left", fontsize=11)
+    ax[1].semilogy(x, q["new"], color=RED, lw=3.5, alpha=0.5, label="bound"); ax[1].semilogy(x, q["err"], color=BLUE, lw=1.6, label="true error"); ax[1].set(xlabel=r"$\omega/\omega_1$", title="Energy norm"); ax[1].legend(loc="upper left", fontsize=11); save(fig, "ch10_norms.pdf")
+
+
+def sketches():
+    """How a constrained layer works; modulus of the polymer; the two masses."""
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.7), layout="constrained", width_ratios=[1.35, 1]); a = ax[0]; a.axis("off"); a.set(xlim=(-5.4, 5.6), ylim=(-0.5, 5.9)); s = np.linspace(-4.4, 4.4, 60)
+    for y0, slip, title in ((3.7, 0.0, "flat"), (0.1, 0.55, "bent: the sheet slides, the polymer is sheared")):
+        bend = 0.0 if not slip else 0.055
+        mid = lambda x, h: (x - 2 * bend * x * h, y0 + bend * (4.4 ** 2 - x ** 2) + h)
+        for h0, h1, c in ((0.0, 0.55, pal.PLATE), (0.55, 1.0, pal.RESIN_C), (1.0, 1.25, pal.UPPER)):
+            sh = lambda h: slip * s / 4.4 * -1 * np.clip((h - 0.55) / 0.45, 0, 1); p0, p1 = mid(s + sh(h0), h0), mid(s + sh(h1), h1); a.fill(np.r_[p0[0], p1[0][::-1]], np.r_[p0[1], p1[1][::-1]], fc=c, ec=pal.INK, lw=1.0)
+        for x in np.linspace(-4.0, 4.0, 9):
+            q0 = mid(x, 0.55); q1 = mid(x - slip * x / 4.4, 1.0); a.plot([q0[0], q1[0]], [q0[1], q1[1]], color=pal.RED, lw=1.8)
+        a.text(0, y0 + (1.55 if not slip else 2.6), title, ha="center", fontsize=12.5)
+    a.annotate("thin sheet", (4.0, 4.85), (5.2, 5.6), ha="center", fontsize=11.5, arrowprops=dict(arrowstyle="->")); a.text(-4.6, 3.85, "panel", ha="right", fontsize=11.5); a.text(-4.6, 4.38, "polymer", ha="right", fontsize=11.5); a.set_xlim(-6.4, 6.0)
+    f = np.geomspace(5, 5000, 200); E = cp.modulus(2 * np.pi * f); a = ax[1]; a.loglog(f, E.real, color=BLUE, label="stiffness $E'$"); a.loglog(f, E.imag, color=RED, label="loss $E''$"); a.axvspan(cp.F_LO, cp.F_HI, color="0.92"); a.set(xlabel="frequency (Hz)", ylabel="modulus (MPa)", title="Polymer at 27 °C"); a.legend(loc="upper left"); save(fig, "ch10_layer.pdf")
+    fig, a = plt.subplots(figsize=(8.0, 2.7), layout="constrained"); a.axis("off"); a.set(xlim=(-0.5, 10.6), ylim=(-0.9, 2.3), aspect="equal"); a.add_patch(plt.Rectangle((-0.3, -0.3), 0.3, 1.9, fc=pal.STEEL, ec=pal.INK))
+
+    def spring(x0, x1, y, lw, n=6, c=pal.INK):
+        t = np.linspace(x0 + 0.25, x1 - 0.25, 2 * n + 1); a.plot(np.r_[x0, t, x1], y + 0.22 * np.r_[0, 0, [(-1) ** k for k in range(2 * n - 1)], 0, 0], color=c, lw=lw)
+    spring(0, 3.0, 0.65, 1.6); spring(4.2, 6.2, 0.65, 4.0, 4)
+    for x, t, c in ((3.0, "1", pal.UPPER), (6.2, "2", pal.LOWER)):
+        a.add_patch(plt.Rectangle((x, 0.1), 1.2, 1.1, fc=c, ec=pal.INK)); a.text(x + 0.6, 0.65, t, ha="center", va="center", fontsize=14)
+    a.annotate("", (9.3, 0.65), (7.45, 0.65), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=3, mutation_scale=20)); a.text(9.45, 0.65, "$\\cos\\omega t$", color=pal.LOAD, fontsize=14, va="center"); a.text(1.5, 1.2, "stiffness 1", ha="center", fontsize=12.5); a.text(5.2, 1.45, "stiffness $\\kappa$", ha="center", fontsize=12.5)
+    a.annotate("", (7.4, -0.45), (3.0, -0.45), arrowprops=dict(arrowstyle="<->", color=pal.RED, lw=1.6)); a.text(5.2, -0.82, "basis: both move together", ha="center", color=pal.RED, fontsize=12.5); save(fig, "ch10_masses.pdf")
+
+
+def listing():
+    import re
+    tex = BOOK / "chapters" / "ch10.tex"
+    if not tex.exists():
+        return
+    body = re.search(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:fr-try\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S).group(1); r = subprocess.run([sys.executable, "-c", body], capture_output=True, text=True, check=True); (TAB / "ch10_try_output.txt").write_text(r.stdout); print(r.stdout)
 
 
 def main():

@@ -13,6 +13,7 @@ ch13_opening.pdf   contribution of every element of the plate to the reduced for
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
 ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
+ch10_opening.pdf, ch10_meshes.pdf   panel without and with a damping layer; its layers and mesh
 Run from the repository root:
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src xvfb-run -a python packages_book/book_v4/scripts/intro_pictures.py [ch08 ch09]
 """
@@ -280,6 +281,32 @@ def ch22():
     print("resin end", y[-1] / sm[-1] - 1, "ply", [pb.case(("compression", bond, k))[1][:, 1].max() for k in pb.SEEDS], "beam", c[:, 1].max(), "joint", r["hollow"][65])
 
 
+def ch10():
+    """Panel with a damping layer: response of the centre without and with the layer, and shapes at two peaks; second figure: layers and mesh."""
+    import ch10_assets as c
+    import scipy.sparse as sp
+    import scipy.sparse.linalg as sl
+    from mesh_pictures import by_size, measure, pointer
+    cp = c.cp; p = c.panel(); X = p.mesh.nodes; E = p.mesh.elements; cache = c.CACHE / "ch10_opening.npz"
+    if not cache.exists():
+        from fea_engine import D_solid3d, FESystem, Hex20Solid3D, Material
+        s = FESystem(Mesh(X, E[p.layer == 0], 3), Hex20Solid3D(), sparse=True); s.assemble_stiffness(D_solid3d(Material(E=70e3, nu=0.33, rho=2.7e-9))); s.assemble_mass(2.7e-9 * np.eye(3)); k = np.unique(E[p.layer == 0]); f = np.intersect1d(p.free, (3 * k[:, None] + np.arange(3)).ravel()); K, M = (sp.csr_matrix(q)[f][:, f].tocsc() for q in (s.K, s.M))
+        lu = c.cp.sparse_factor(K); lam, P = sl.eigsh(K, 60, M, sigma=0, OPinv=sl.LinearOperator(K.shape, lu.solve)); up = np.zeros(3 * len(X)); up[2::3] = cp.G_ACC; load = P.T @ -(M @ up[f]); row = P[np.searchsorted(f, 3 * p.node(cp.A / 2, cp.B / 2) + 2)]; w = 2 * np.pi * np.linspace(cp.F_LO, cp.F_HI, 4000); bare = np.array([abs(1 - q * q * (row @ (load / (lam * (1 + 0.01j) - q * q))) / cp.G_ACC) for q in w])
+        o = c.stored("panel", c.run_panel); i = [int(np.argmin(abs(c.FREQ - q))) for q in o["residual_9"]["freq"]]; m = c.EnergyErrorBound(p.parts, cp.theta, c.real_columns(c.reference()[i, :, 0].T), p.shake, p.K0); y = m.response(w, p.centre); damped = abs(1 - w * w * y / cp.G_ACC); peaks = [w[j] for j in range(1, len(w) - 1) if damped[j] > max(damped[j - 1], damped[j + 1])]; print("peaks", np.array(peaks) / 2 / np.pi, "bare max", bare.max(), "damped", damped.max(), np.sqrt(lam[:8]) / 2 / np.pi)
+        S = [p.full(m.V @ m.solve(q))[:, 2] for q in (peaks[0], peaks[1])]; S = [(z * np.exp(-1j * np.angle(z[np.argmax(abs(z))]))).real for z in S]; np.savez(cache, f=w / 2 / np.pi, bare=bare, damped=damped, peaks=peaks, S=np.array(S))
+    q = np.load(cache); fig, ax = plt.subplots(figsize=(9.6, 4.6), layout="constrained"); ax.semilogy(q["f"], q["bare"], color=GREY, lw=1.6, label="panel alone, 2 mm of aluminium"); ax.semilogy(q["f"], q["damped"], color=BLUE, lw=2.6, label="with polymer and thin sheet"); ax.set(xlabel="frequency of the shaking (Hz)", ylabel="acceleration of the centre / shaking", xlim=(20, 1000), ylim=(0.03, 600)); ax.legend(loc="lower left", fontsize=12); cm = matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#eef6fb", pal.LOWER, pal.RED])
+    for z, w, at in zip(q["S"], q["peaks"], ((0.30, 0.86), (0.575, 0.84))):
+        top = Mesh(np.c_[X[:, 0], X[:, 2] * 0 + 55 * z / abs(z).max(), -X[:, 1]], E[p.layer == 2], 3); pic = Picture((1100, 700)); g = viz.to_pyvista(top); g.point_data["s"] = z / abs(z).max(); pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=2), scalars="s", clim=(-1, 1), cmap=cm, show_scalar_bar=False, smooth_shading=True); pic.view((0.5, 0.75, 1.0)); f = w / 2 / np.pi; ax.add_artist(AnnotationBbox(OffsetImage(cut(pic), zoom=0.13), (f, np.interp(f, q["f"], q["damped"])), xybox=at, xycoords="data", boxcoords="axes fraction", frameon=False, arrowprops=dict(arrowstyle="-", color=BLUE, lw=1.2))); ax.text(at[0] + 0.0, at[1] - 0.135, "%.0f Hz" % f, transform=ax.transAxes, ha="center", fontsize=12)
+    save(fig, "ch10_opening.pdf"); a = q["bare"].max(), q["damped"].max(); (c.TAB / "numbers_ch10_opening.tex").write_text("\\newcommand{\\cfdPeakBare}{%.0f\\xspace}\n\\newcommand{\\cfdPeakDamped}{%.0f\\xspace}\n\\newcommand{\\cfdPeakOne}{%.0f\\xspace}\n\\newcommand{\\cfdPeakTwo}{%.0f\\xspace}\n\\newcommand{\\cfdMeshEl}{%d\\xspace}\n" % (*a, q["peaks"][0] / 2 / np.pi, q["peaks"][1] / 2 / np.pi, len(E)))
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.5), layout="constrained"); up = lambda x, k=1.0: np.c_[x[:, 0], k * x[:, 2], -x[:, 1]]; pic = Picture((1500, 900)); z = np.r_[0, np.cumsum(cp.T)] * 9
+    for k, (cut_, col) in enumerate(((0.0, pal.PLATE), (0.33, pal.RESIN_C), (0.55, pal.UPPER))):
+        pic.pl.add_mesh(pv.Box((0, cp.A * (1 - cut_), z[k], z[k + 1], -cp.B, 0)), color=col)
+    for b in ((-12, 0, -14, 40, -cp.B - 12, 0), (0, cp.A, -14, 40, -cp.B - 12, -cp.B), (cp.A, cp.A + 12, -14, 40, -cp.B - 12, 0)):
+        pic.pl.add_mesh(pv.Box(b), color=pal.STEEL)
+    pic.view((0.35, 0.75, 1.0)); show(ax[0], pic, "Layers, front clamp removed", pad=(60, 40, 20, 150)); measure(ax[0], pic, (0, -30, 0), (cp.A, -30, 0), "400 mm", (0, 55)); [ax[0].text(*pic.at((x, y, -150)), t, ha="center", va="center", fontsize=11.5) for x, y, t in ((90, z[3], "sheet"), (223, z[2], "polymer"), (333, z[1], "panel"))]
+    pic = Picture((1500, 900)); W = X.copy(); W[:, 2] = np.interp(X[:, 2], np.r_[0, np.cumsum(cp.T)], [0, 18, 24, 32]); coloured(pic, Mesh(up(W), E[:, :8], 3), p.layer, (pal.PLATE, pal.RESIN_C, pal.UPPER)); pic.view((0.35, 0.75, 1.0)); show(ax[1], pic, "Mesh", pad=(40, 40, 20, 150)); pointer(ax[1], pic, (0.3 * cp.A, 32, -0.375 * cp.B), (0.12 * cp.A, 120, -0.6 * cp.B), "point force", pal.LOAD); save(fig, "ch10_meshes.pdf")
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10"):
         globals()[name](); print(name, flush=True)
