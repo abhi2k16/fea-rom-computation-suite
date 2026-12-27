@@ -1,0 +1,5 @@
+critical step 5.004e-05 s
+dt = 0.90 dtc: late/early amplitude 1.01, largest |u| 1.1e-02 m
+dt = 0.99 dtc: late/early amplitude 0.987, largest |u| 1.1e-02 m
+dt = 1.01 dtc: late/early amplitude 1.65e+49, largest |u| 2.7e+68 m
+dt = 1.10 dtc: late/early amplitude 3.13e+154, largest |u| 9.2e+225 m

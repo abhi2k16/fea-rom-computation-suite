@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-materials_meshes.py -- geometry and meshes of the problems in Chapters 3, 5, 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
+materials_meshes.py -- geometry and meshes of the problems in Chapters 3, 4, 5, 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
 
 The meshes are those of the computations.  Writes figures/ch17_meshes.pdf ... ch21_meshes.pdf and tables/numbers_ch17_meshes.tex ... .
 Run from the repository root (PyVista needs a display; without one use xvfb-run); arguments select chapters:
-    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch03 ch05 ch17 ch18 ch19 ch20 ch21]
+    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch03 ch04 ch05 ch17 ch18 ch19 ch20 ch21]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys
@@ -195,6 +195,22 @@ def ch03():
     pic.view((-0.25, 0.4, 1.0)); show(ax[1, 2], pic, "Wall: half, 2 through it", pad=(20, 20, 20, 100)); measure(ax[1, 2], pic, (0, -0.45, 0), (2, -0.45, 0), "2 m", (0, 45)); save(fig, "ch03_meshes.pdf")
 
 
+# ---------------------------------------------------------------- Chapter 4
+def ch04():
+    """Bracket with an equipment box: geometry, mesh and the first four modes."""
+    import ch04_assets as c4
+    d = c4.bracket(); up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]] * 1e3; X, el, kind = d["X"], d["el"], d["kind"]; view = (0.75, 0.45, 1.0); fig, ax = plt.subplots(2, 3, figsize=(9.8, 6.4), layout="constrained")
+
+    def bolts(pic):
+        for y in (0, 48):
+            pic.pl.add_mesh(pv.Box((30, 56, -8, 0, -y - 12, -y)), color=STEEL)
+    pic = Picture((1100, 1000)); coloured(pic, Mesh(up(X), el, 3), kind, (UPPER, LOWER), edges=False); bolts(pic); arrow(pic, (100, -4, -30), (1, 0, 0), 26); arrow(pic, (72, -4, -30), (-1, 0, 0), 26) if False else None; pic.view(view); show(ax[0, 0], pic, "Bracket and box of 1 kg", pad=(20, 60, 40, 90)); measure(ax[0, 0], pic, (74, 0, 0), (74, 110, 0), "110 mm", (110, 0))
+    pic = Picture((1100, 1000)); by_size(pic, Mesh(up(X), el, 3)); bolts(pic); pic.view(view); show(ax[0, 1], pic, "Mesh: %d bricks" % len(el), pad=(20, 20, 40, 90))
+    for a, i in zip((ax[0, 2], ax[1, 0], ax[1, 1], ax[1, 2]), range(4)):
+        u = d["Phi"][:, i].reshape(-1, 3); s = 0.016 / np.abs(u).max(); m = Mesh(up(X + s * u), el, 3); pic = Picture((1100, 1000)); viz.plot_field(m, np.linalg.norm(u, axis=1) / np.linalg.norm(u, axis=1).max(), cmap="plasma", clim=(0, 1), show_edges=True, edge_color=INK, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl); [pic.pl.remove_scalar_bar(n) for n in list(pic.pl.scalar_bars.keys())]; bolts(pic); pic.view(view); show(a, pic, "Mode %d: %.0f Hz" % (i + 1, d["f"][i]), pad=(20, 20, 40, 60))
+    save(fig, "ch04_meshes.pdf"); num("cdyBrNodes", count(len(X)))
+
+
 # ---------------------------------------------------------------- Chapter 5
 def ch05():
     """Shallow arch of solid elements: geometry, mesh and three states of the snap-through."""
@@ -251,7 +267,7 @@ def ch21():
 
 
 def main():
-    pick = sys.argv[1:] or ["ch03", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21"]
+    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 

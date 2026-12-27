@@ -191,13 +191,14 @@ def exp_wave():
     exact = lambda t: c / (EB * area) * (P(t - (LB - x) / c) - P(t - (LB + x) / c)); times = (0.5 * T, 0.9 * T, 1.5 * T)
     for name, fac, run in (("central differences, $\\Delta t=h/c$", 1, s.solve_transient_explicit), ("Newmark, $\\Delta t=h/c$", 1, s.solve_transient_implicit), ("Newmark, $\\Delta t=5h/c$", 5, s.solve_transient_implicit)):
         dt = fac * h / c; t, U = run(load, 1.5 * T, dt); out[name] = [np.asarray(U)[int(round(q / dt)), 2 * low] for q in times]
+    t, U = s.solve_transient_explicit(load, 1.5 * T, 0.5 * h / c); half = max(np.abs(np.asarray(U)[int(round(q / (0.5 * h / c))), 2 * low] - exact(q)).max() for q in times); num("cdyWaveHalf", sci(half / np.abs(exact(times[0])).max()))
     scale = np.abs(exact(times[0])).max(); e = {k: max(np.abs(u - exact(q)).max() for u, q in zip(v, times)) / scale for k, v in out.items()}; k = list(e); num("cdyWaveExplicit", sci(e[k[0]])); num("cdyWaveNewmark", f"{100 * e[k[1]]:.1f}"); num("cdyWaveNewmarkBig", f"{100 * e[k[2]]:.0f}"); print("wave", e)
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained", sharey=True); st = lambda u: np.gradient(u, x) * EB / 1e6
     for a, i, q in zip(ax, range(3), times):
         a.plot(x, st(exact(q)), color="k", lw=3, alpha=0.35, label="exact")
         for (name, u), col in zip(out.items(), (RED, BLUE, GOLD)):
             a.plot(x, st(u[i]), color=col, lw=1.4, label=name)
-        a.set(xlabel="$x$ (m)", title=("on its way to the clamp", "arriving", "reflected")[i], ylim=(-9, 28))
+        a.set(xlabel="$x$ (m)", title=("on its way to the clamp", "arriving", "reflected")[i], ylim=(-7, 16))
     ax[0].set_ylabel("stress (MPa)"); h_, l_ = ax[0].get_legend_handles_labels(); fig.legend(h_, l_, loc="outside upper center", ncols=2, frameon=False); save(fig, "ch04_wave.pdf")
 
 
