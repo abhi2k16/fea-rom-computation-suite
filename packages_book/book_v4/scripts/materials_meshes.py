@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-materials_meshes.py -- geometry and meshes of the problems in Chapters 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
+materials_meshes.py -- geometry and meshes of the problems in Chapters 5, 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
 
 The meshes are those of the computations.  Writes figures/ch17_meshes.pdf ... ch21_meshes.pdf and tables/numbers_ch17_meshes.tex ... .
 Run from the repository root (PyVista needs a display; without one use xvfb-run); arguments select chapters:
-    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch17 ch18 ch19 ch20 ch21]
+    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch05 ch17 ch18 ch19 ch20 ch21]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys
@@ -171,6 +171,26 @@ def ch20():
     save(fig, "ch20_meshes.pdf")
 
 
+# ---------------------------------------------------------------- Chapter 5
+def ch05():
+    """Shallow arch of solid elements: geometry, mesh and three states of the snap-through."""
+    import ch05_assets as c5
+    fig, ax = plt.subplots(2, 3, figsize=(9.8, 3.6), layout="constrained"); m, idx = c5.arch_mesh(4.0); z = c5.arch_run(4.0, 40, 36); x, D = m.nodes, (0.16, 0.2, 1.0); num("cnlMeshArch", count(len(m.elements)))
+
+    def clamps(pic):
+        for a, b in ((-3, 0.6), (99.4, 103)):
+            pic.pl.add_mesh(pv.Box((a, b, -3.5, 4.0, -1.0, 11.0)), color=STEEL)
+    body = Mesh(x, m.elements, 3)
+    pic = Picture((1400, 700)); coloured(pic, body, np.zeros(len(m.elements)), (UPPER, UPPER), edges=False); clamps(pic); arrow(pic, (50, 5.2, 5), (0, -1, 0), 13); pic.view(D); show(ax[0, 0], pic, "Geometry", pad=(20, 20, 20, 130)); measure(ax[0, 0], pic, (0, -7, 11), (100, -7, 11), "100 mm", (0, 50))
+    pic = Picture((1400, 700)); coloured(pic, body, np.arange(len(m.elements)) % 2, (LOWER, RESIN_C)); clamps(pic); pic.view(D); show(ax[0, 1], pic, "Mesh")
+    pic = Picture((1400, 700)); coloured(pic, body, np.arange(len(m.elements)) % 2, (LOWER, RESIN_C)); pic.view(D, focus=(50, 4, 5), zoom=4.5); show(ax[0, 2], pic, "Mesh at the crown")
+    k1, k2 = int(np.argmax(z["lam"][z["w"] < 3])), int(np.argmin(np.where((z["w"] > 3) & (z["w"] < 6), z["lam"], 1e9))); k3 = int(np.argmax((z["w"] > 5) & (z["lam"] > z["lam"][k1])))
+    for a, k, name in ((ax[1, 0], k1, "Limit load"), (ax[1, 1], k2, "Lowest load after it"), (ax[1, 2], k3, "Turned through")):
+        u = z["U"][k].reshape(-1, 3); q = Mesh(x + u, m.elements, 3); pic = Picture((1400, 700)); viz.plot_field(q, -u[:, 1], cmap="plasma", clim=(0, 7), show_edges=True, edge_color=INK, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl); [pic.pl.remove_scalar_bar(n) for n in list(pic.pl.scalar_bars.keys())]
+        clamps(pic); pic.view(D); show(a, pic, "%s: %.1f mm, %.0f N" % (name, z["w"][k], z["lam"][k]))
+    fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 7), "plasma"), ax=ax[1].tolist(), shrink=0.8, label="deflection (mm)"); save(fig, "ch05_meshes.pdf")
+
+
 # ---------------------------------------------------------------- Chapter 19
 def ch21():
     """Beam and plate of the reduced delaminations; the node pairs of the interface in the groups of the reduced model."""
@@ -207,7 +227,7 @@ def ch21():
 
 
 def main():
-    pick = sys.argv[1:] or ["ch17", "ch18", "ch19", "ch20", "ch21"]
+    pick = sys.argv[1:] or ["ch05", "ch17", "ch18", "ch19", "ch20", "ch21"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 

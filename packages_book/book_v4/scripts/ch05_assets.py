@@ -424,7 +424,7 @@ def fig_truss_geometry():
     d = np.linspace(0, 2 * h0, 400); q = ax[1]; q.plot(d / h0, P_cf(d) / 1e3, color=BLUE, label="truss"); u = np.linspace(0, 0.32 * h0, 2); q.plot(u / h0, k0 * u / 1e3, "--", color=GREY, label="linear analysis"); q.plot([ds / h0], [Pm / 1e3], "o", color=RED, ms=8); q.annotate("limit point", (ds / h0, Pm / 1e3), (0.8, 21), color=RED, arrowprops=dict(arrowstyle="-|>", color=RED)); q.axhline(0, color="k", lw=0.8)
     q.set(xlabel="apex deflection $\\delta/h_0$", ylabel="load $P$ (kN)", title="Load of the truss", ylim=(-19, 27)); q.legend(loc="lower left"); save(fig, "ch05_model.pdf")
     from scipy.optimize import brentq
-    num("cnlTrussRise", f"{h0/a:.1f}"); num("cnlLinShare", f"{100 * Pm / k0 / ds:.0f}"); num("cnlLinTwo", f"{100 * (2 * Pm / k0) / h0:.0f}"); d8 = brentq(lambda v: P_cf(v) - 0.8 * Pm, 0, ds); num("cnlLinEighty", f"{100 * (1 - 0.8 * Pm / k0 / d8):.0f}")
+    num("cnlTrussRise", f"{h0/a:.1f}"); num("cnlLinShare", f"{100 * Pm / k0 / ds:.0f}"); num("cnlTwiceLin", f"{100 * (2 * Pm / k0) / h0:.0f}"); d8 = brentq(lambda v: P_cf(v) - 0.8 * Pm, 0, ds); num("cnlLinEighty", f"{100 * (1 - 0.8 * Pm / k0 / d8):.0f}")
     f, cd = truss(); f.add_nodal_force([1], 1, -0.9 * Pm); _, U = nls.solve_nonlinear_static(f, (E_, A_), n_steps=6, tol=1e-12); R = np.asarray(f.assemble_internal_force(U[-1], (E_, A_)))
     num("cnlModDefl", f"{-U[-1, 3] * 1e3:.2f}"); num("cnlModRest", sci(max(np.abs(R[2:4] - [0, -0.9 * Pm]).max() / (0.9 * Pm), 1e-17))); num("cnlModErr", sci(abs(P_cf(-U[-1, 3]) / (0.9 * Pm) - 1))); num("cnlModReact", sci(abs(R[1] + R[5] - 0.9 * Pm) / Pm)); num("cnlModH", f"{abs(R[0]) / 1e3:.0f}")
 
@@ -758,13 +758,13 @@ def exp_transient():
     num("cnlTrImpErrTwenty", sci(i_[-1, 1])); num("cnlTrImpErrOne", sci(i_[4, 1])); num("cnlTrExpErrLim", sci(e_[5, 1]))
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.1), layout="constrained")
     ok = np.isfinite(e_[:, 1]) & (e_[:, 1] < 2)
-    ax[0].loglog(e_[ok, 0], np.maximum(e_[ok, 1], 1e-8), "o-", ms=3, label="explicit")
+    ax[0].loglog(e_[ok, 0], np.maximum(e_[ok, 1], 1e-8), "o-", ms=5, color=BLUE, label="explicit")
     ax[0].loglog(e_[~ok, 0], np.full((~ok).sum(), 3.0), "x", color=BLUE, ms=6, label="explicit, diverged")
-    ax[0].loglog(i_[:, 0], np.maximum(i_[:, 1], 1e-8), "s-", ms=3, label="implicit")
-    ax[0].axvline(1.0, color="k", ls=":", lw=0.8); ax[0].text(1.15, 1.2e-6, "limit of the explicit method", rotation=90, va="bottom"); ax[0].set(ylim=(5e-7, 3e3), title="Error of the largest deflection")
+    ax[0].loglog(i_[:, 0], np.maximum(i_[:, 1], 1e-8), "s-", ms=5, color=RED, label="implicit")
+    ax[0].axvline(1.0, color="k", ls=":", lw=0.8); ax[0].set(ylim=(5e-7, 3e3), title="Error of the largest deflection")
     ax[0].axvline(dtc / dtl, color=GREY, ls=":", lw=0.8)
     ax[0].set_xlabel("time step / lumped explicit limit"); ax[0].set_ylabel("relative error"); ax[0].legend(loc="upper left")
-    ax[1].semilogx(cnt[:, 0], cnt[:, 1], "o-", ms=3, label="mean"); ax[1].semilogx(cnt[:, 0], cnt[:, 2], "s--", ms=3, label="largest")
+    ax[1].semilogx(cnt[:, 0], cnt[:, 1], "o-", ms=5, color=BLUE, label="mean"); ax[1].semilogx(cnt[:, 0], cnt[:, 2], "s--", ms=5, color=RED, label="largest")
     ax[1].set_xlabel("time step $\\Delta t/T$"); ax[1].set_title("Newton iterations per step"); ax[1].legend(); ax[1].set_ylim(0, cnt[:, 2].max() + 1)
     save(fig, "ch05_tr_stepsize.pdf")
 
@@ -907,13 +907,13 @@ def exp_arch():
     with open(os.path.join(TAB, "ch05_arch.tex"), "w") as fh:
         fh.write("\\begin{tabular}{@{}lrrrrrr@{}}\n\\toprule\n\\shortstack[l]{elements\\\\along the arch} & unknowns & \\shortstack[r]{limit\\\\load (N)} & \\shortstack[r]{crown\\\\there (mm)} & \\shortstack[r]{lowest load\\\\after it (N)} & \\shortstack[r]{difference of the\\\\limit load (\\%)} & \\shortstack[r]{time\\\\(s)} \\\\\n\\midrule\n" + "".join(" & ".join(q) + " \\\\\n" for q in rows) + "\\bottomrule\n\\end{tabular}\n")
     z = arch_run(4.0, 40, 36); h = arch_run(8.0, 40, 40); t8 = arch_theory(8.0); k0 = (th[(th[:, 2] > 0) & (th[:, 2] < 0.02)][-1]); lin = k0[1] / k0[2]
-    num("cnlArchP", rows[2][2]); num("cnlArchPt", f"{Pt:.1f}"); num("cnlArchDiff", f"{abs(100 * (float(rows[2][2]) / Pt - 1)):.1f}"); num("cnlArchN", z["n"]); num("cnlArchNegA", int(z["neg"].max())); num("cnlArchNegB", int(h["neg"].max())); num("cnlArchLin", f"{100 * Pt / lin / wt:.0f}"); P8, W8 = peak(h["w"], h["lam"])[::-1]; T8 = t8[t8[:, 2] < 4.8][:, 1].max(); num("cnlArchEight", f"{P8:.1f}"); num("cnlArchEightDiff", f"{abs(100 * (P8 / T8 - 1)):.1f}"); num("cnlArchEl", 40)
+    num("cnlArchP", rows[2][2]); num("cnlArchPt", f"{Pt:.1f}"); num("cnlArchDiff", f"{abs(100 * (float(rows[3][2]) / Pt - 1)):.1f}"); num("cnlArchN", z["n"]); num("cnlArchNegA", int(z["neg"].max())); num("cnlArchNegB", int(h["neg"].max())); num("cnlArchLin", f"{100 * Pt / lin / wt:.0f}"); P8, W8 = peak(h["w"], h["lam"])[::-1]; T8 = t8[t8[:, 2] < 4.8][:, 1].max(); num("cnlArchEight", f"{P8:.1f}"); num("cnlArchEightDiff", f"{abs(100 * (P8 / T8 - 1)):.1f}"); num("cnlArchEl", 40)
     two = np.flatnonzero(h["neg"] == 2); num("cnlArchTwoA", f"{h['w'][two[0]] / 8:.2f}"); num("cnlArchTwoB", f"{h['w'][two[-1]] / 8:.2f}"); num("cnlArchTwoLim", f"{W8 / 8:.2f}"); tk = t8[np.flatnonzero(t8[:, 0] >= kb)]; num("cnlArchTwoTa", f"{tk[:, 2].min() / 8:.2f}"); num("cnlArchTwoTb", f"{tk[:, 2].max() / 8:.2f}"); print("two negative", h["w"][two[0]] / 8, h["w"][two[-1]] / 8, "theory", tk[:, 2].min() / 8, tk[:, 2].max() / 8, "P8", P8, T8)
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.2), layout="constrained"); a = ax[0]; s = th[(th[:, 2] < 6.8)]; a.plot(s[:, 2], s[:, 1], color="k", lw=1.2, label="arch theory"); keep = z["w"] < 6.8; a.plot(z["w"][keep], z["lam"][keep], "o", mfc="none", color=BLUE, label="solid elements"); g = np.linspace(0, 0.9, 2); a.plot(g, lin * g, "--", color=GREY, label="linear analysis"); a.set(xlabel="deflection of the crown (mm)", ylabel="load (N)", title="Rise of 4 thicknesses", ylim=(0, 110)); a.legend(loc="upper center")
     a = ax[1]
     for r_, col in ((4.0, BLUE), (lim, GOLD), (8.0, RED)):
         q = arch_theory(r_); q = q[(q[:, 2] / r_ < 1.75)]; a.plot(q[:, 2] / r_, q[:, 0], color=col, label="rise %.1f thicknesses" % r_)
-    a.axhline(kb, ls=":", color="k"); a.text(0.02, kb + 0.12, "sideways tipping possible"); a.set(xlabel="deflection of the crown / rise", ylabel="thrust number $k\\ell$", title="Compression in the arch", ylim=(0, 10.5)); a.legend(loc="lower center"); save(fig, "ch05_arch.pdf")
+    a.axhline(kb, ls=":", color="k"); a.text(0.87, 10.0, "above the dotted line:\nsideways tipping", ha="center", va="center"); a.set(xlabel="deflection of the crown / rise", ylabel="thrust number $k\\ell$", title="Compression in the arch", ylim=(0, 11.2)); a.legend(loc="lower center"); save(fig, "ch05_arch.pdf")
 
 
 def main():
