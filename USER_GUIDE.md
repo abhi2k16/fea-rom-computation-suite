@@ -2167,8 +2167,11 @@ mesh, hist = optimize_mesh(
 
 `zz1_error` is `|W - W*| / W` with `W` from the raw CST stress and `W*`
 from the nodally recovered field (Zienkiewicz & Zhu 1987 recovery, already
-in `adaptivity.py`). New nodes are edge midpoints of the current
-triangulation — there is no CAD remesh. Nested gallery:
+in `adaptivity.py`). It is close to the *square* of the relative error; `make_zz_criterion`
+tests the error itself (`threshold=0.05` means 5 %). New nodes are edge midpoints. **On a curved outline**
+pass `boundary=arc_boundary([(center, radius)])` to `optimize_mesh`, `adaptive_refine_solve` or
+`refine_triangle_mesh_longest_edge`; otherwise the refined mesh keeps the corners of the first polygon and the
+stress there grows without limit. To improve only the shape of triangles, call `swap_edges(mesh)` first. Nested gallery:
 `fea_engine/examples/gallery/mesh_optimization/` (`mesh_optim0` quality,
 `mesh_optim1` L-bracket, `mesh_optim2` cantilever, `mesh_optim3` plate
 with a hole). Build the local HTML index with `python build_html.py` in
