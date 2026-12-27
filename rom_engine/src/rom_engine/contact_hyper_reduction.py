@@ -30,6 +30,8 @@ References (methods in this module are adopted from):
   - C. Farhat, P. Avery, T. Chapman, J. Cortial (2014), "Dimensional reduction of nonlinear finite element dynamic models with finite rotations and energy-based mesh sampling and weighting for computational efficiency", Int. J. Numer. Meth. Engng 98(9)
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import warnings
+
 import numpy as np
 from scipy.linalg import qr
 from scipy.optimize import nnls
@@ -44,7 +46,8 @@ __all__ = ["ecsw_weights_with_required", "fit_contact_aware_ecsw", "complete_con
 
 def ecsw_weights_with_required(G, b, required, tol=1e-6, max_elements=None):
     """ECSW weights with the elements in `required` pinned at weight one: the remaining columns are fitted to
-    b - G[:, required].sum(1) by the same sparse non-negative least squares as `ecsw_weights`. Returns (w, info)."""
+    b - G[:, required].sum(1) by the same sparse non-negative least squares as `ecsw_weights`. Returns (w, info).
+    As there, a `RuntimeWarning` is given and info['converged'] is False if the tolerance is not reached."""
     G = np.asarray(G, float)
     b = np.asarray(b, float)
     n = G.shape[1]
@@ -54,15 +57,25 @@ def ecsw_weights_with_required(G, b, required, tol=1e-6, max_elements=None):
     w = np.zeros(n)
     w[req] = 1.0
     info = dict(residual=0.0, n_selected=len(req), iterations=0)
+    own_limit = False
     if free.size and np.linalg.norm(target) > 0:
         cap = None if max_elements is None else max(0, int(max_elements) - len(req))
-        wf, inf2 = ecsw_weights(G[:, free], target, tol=tol * np.linalg.norm(b) / max(np.linalg.norm(target), 1e-300),
-                                max_elements=cap)
+        with warnings.catch_warnings():         # repeated below with the residual and tolerance of the whole fit
+            warnings.filterwarnings("ignore", message="ecsw_weights:", category=RuntimeWarning)
+            wf, inf2 = ecsw_weights(G[:, free], target,
+                                    tol=tol * np.linalg.norm(b) / max(np.linalg.norm(target), 1e-300),
+                                    max_elements=cap)
+        own_limit = cap is not None and inf2["n_selected"] >= cap
         w[free] = wf
         info = dict(residual=float(np.linalg.norm(b - G @ w) / max(np.linalg.norm(b), 1e-300)),
                     n_selected=int(np.count_nonzero(w)), iterations=inf2["iterations"])
     else:
         info["residual"] = float(np.linalg.norm(b - G @ w) / max(np.linalg.norm(b), 1e-300))
+    info["converged"] = bool(info["residual"] <= tol * (1.0 + 1e-9))
+    if not info["converged"] and not own_limit:
+        warnings.warn(f"ecsw_weights_with_required: the fit stopped at a relative residual of {info['residual']:.1e}, "
+                      f"above the requested tolerance {tol:.1e} ({info['n_selected']} elements).",
+                      RuntimeWarning, stacklevel=2)
     return w, info
 
 

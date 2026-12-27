@@ -235,9 +235,15 @@ def ecsw_weights(G, b, tol=1e-6, max_elements=None, *, method="lh", max_iteratio
     Returns
     -------
     w : (n_elem,) weights (zero for unselected elements)
-    info : dict with 'residual' (relative, all rows), 'n_selected', 'iterations', 'method', 'seconds'
+    info : dict with 'residual' (relative, all rows), 'n_selected', 'iterations', 'method', 'seconds' and
+        'converged' (True if the residual on the fitted rows is within `tol`).
+
+    A `RuntimeWarning` is given when the tolerance is not reached for a reason the caller did not choose. The
+    usual one: near 1e-8 the gradient sinks to round-off and method "lh" stops. No warning is given when the
+    caller's own `max_elements` or `max_iterations` ended the search; 'converged' is then False.
     """
     import time
+    import warnings
     t0 = time.perf_counter()
     G = _as_array(G).astype(float)
     b = _as_array(b).astype(float)
@@ -246,7 +252,8 @@ def ecsw_weights(G, b, tol=1e-6, max_elements=None, *, method="lh", max_iteratio
     if method not in ("lh", "greedy", "qr"):
         raise ValueError("method must be 'lh', 'greedy' or 'qr'")
     if bn == 0:
-        return np.zeros(n), dict(residual=0.0, n_selected=0, iterations=0, method=method, seconds=0.0)
+        return np.zeros(n), dict(residual=0.0, n_selected=0, iterations=0, method=method, seconds=0.0,
+                                 converged=True)
     Gf, bf = G, b
     if snapshot_stride != 1:
         if block is None or snapshot_stride < 1 or G.shape[0] % block:
@@ -276,8 +283,17 @@ def ecsw_weights(G, b, tol=1e-6, max_elements=None, *, method="lh", max_iteratio
     r = b - G @ w
     info = dict(residual=float(np.linalg.norm(r) / bn), n_selected=int(np.count_nonzero(w)), iterations=int(it),
                 method=method, seconds=time.perf_counter() - t0)
+    fit_residual = float(np.linalg.norm(bf - Gf @ w) / bfn) if bfn > 0 else 0.0
+    info["converged"] = bool(fit_residual <= tol * (1.0 + 1e-9))
     if fallback:
         info["fallback"] = "lh: " + fallback
+    own_limit = ((max_elements is not None and info["n_selected"] >= cap)
+                 or (max_iterations is not None and method != "qr" and it >= max_iter))
+    if not info["converged"] and not own_limit:
+        hint = ' Try method="greedy" or "qr", or a larger tolerance.' if method == "lh" else " Try a larger tolerance."
+        warnings.warn(f"ecsw_weights: the fit stopped at a relative residual of {fit_residual:.1e}, above the "
+                      f"requested tolerance {tol:.1e} ({info['n_selected']} elements selected)." + hint,
+                      RuntimeWarning, stacklevel=2)
     return w, info
 
 

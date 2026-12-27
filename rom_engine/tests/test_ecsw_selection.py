@@ -107,3 +107,39 @@ def test_panel_support_and_forces_by_method():
         for q in rng.normal(size=(3, 2)) * .1:
             ref = np.einsum("eia,ei->a", Ve, el.internal_force_batch(coords, Ve @ q, D))
             np.testing.assert_allclose(m.reduced_force(q), ref, atol=1e-9)
+
+
+def _chain_problem():
+    from contact_fixtures import NonlinearChainContact
+    from rom_engine.hyper_reduction import ecsw_training_matrix
+    m = NonlinearChainContact()
+    X = np.array([m.solve(s, g)[0] for s in (0.5, 1, 1.5, 2, 2.5, 3) for g in (-0.08, -0.15, -0.25)]).T
+    U = np.linalg.svd(X, full_matrices=False)[0][:, :8]
+    return ecsw_training_matrix(U, U @ (U.T @ X), m.elem_dofs, m.elem_force)
+
+
+def test_warns_when_tolerance_is_not_reached():
+    G, b = _chain_problem()
+    with pytest.warns(RuntimeWarning, match="above the requested tolerance"):
+        _, info = ecsw_weights(G, b, tol=1e-12)
+    assert not info["converged"] and info["residual"] > 1e-12
+
+
+def test_no_warning_when_converged_or_limited_by_the_caller():
+    import warnings
+    G, b = _chain_problem()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert ecsw_weights(G, b, tol=1e-6)[1]["converged"]
+        assert not ecsw_weights(G, b, tol=1e-6, max_elements=3)[1]["converged"]
+        assert not ecsw_weights(G, b, tol=1e-6, max_iterations=3)[1]["converged"]
+        assert ecsw_weights(G, np.zeros(len(b)))[1]["converged"]
+
+
+def test_required_elements_report_the_same():
+    from rom_engine.contact_hyper_reduction import ecsw_weights_with_required
+    G, b = _chain_problem()
+    assert ecsw_weights_with_required(G, b, [0, 1], tol=1e-6)[1]["converged"]
+    with pytest.warns(RuntimeWarning, match="ecsw_weights_with_required"):
+        _, info = ecsw_weights_with_required(G, b, [0, 1], tol=1e-15)
+    assert not info["converged"]
