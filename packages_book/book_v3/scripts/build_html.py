@@ -2320,6 +2320,8 @@ def nested_toc_html(
         return ""
 
     def render(chunk: list[tuple[str, str, int]]) -> str:
+        if not chunk:
+            return ""
         parts = ["<ul>"]
         i = 0
         while i < len(chunk):

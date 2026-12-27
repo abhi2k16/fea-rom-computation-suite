@@ -154,7 +154,7 @@ def adaptive(every, train=8, modes=20):
                 return s + [(OPEN[len(s)], factor * P, factor * p.cracked_area(), 0)]
             return reduced
         c = AdaptiveROMController(full_step, lambda s: np.r_[f.U, s[-1][0]], build, train_steps=train, refresh_steps=1, policy=FixedInterval(every))
-        s, _ = c.run([], len(OPEN))
+        s = c.run([], len(OPEN))
         return dict(rows=[list(map(float, r)) for r in s], **spent)
     return stored("adaptive_%d_%d_%d" % (every, train, modes), run)
 
