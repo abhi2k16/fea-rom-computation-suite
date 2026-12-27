@@ -78,8 +78,8 @@ b_ = ax[1]; b_.plot(rs, [nel] * len(rs), "k--", label="naive"); b_.plot(rs, cnt,
 for x, y in zip(rs, cnt): b_.annotate(str(y), (x, y), textcoords="offset points", xytext=(0, 4), ha="center")
 b_.set_xlabel("reduced unknowns $r$"); b_.set_ylabel("elements evaluated per force"); b_.set_title("cost of one force"); b_.legend(loc="center right")
 c = ax[2]; c.loglog(tols, res, "s-", color=RED, ms=5, label="training residual"); c.loglog(tols, eu, "o-", color=BLUE, ms=5, label="unseen states"); c.loglog(tols, eo, "^--", color=GOLD, ms=5, label="out of range")
-c.set_ylim(1e-9, 1e3); c.invert_xaxis(); c.set_xlabel("tolerance"); c.set_ylabel("relative error"); c.set_title("the tolerance", pad=16); c.legend(loc="upper right")
-sx = c.secondary_xaxis("top"); sx.set_xticks(tols); sx.set_xticklabels([str(n_) for n_ in nsel]); sx.set_xlabel("elements selected", labelpad=1); sx.minorticks_off()
+c.set_ylim(1e-9, 1e3); c.invert_xaxis(); c.set_xlabel("tolerance"); c.set_ylabel("relative error"); c.set_title("tolerance", pad=8); c.legend(loc="upper right")
+sx = c.secondary_xaxis("top"); sx.set_xticks(tols); sx.set_xticklabels([str(n_) for n_ in nsel]); sx.minorticks_off()
 fig.tight_layout(); fig.savefig(os.path.join(FIG, "ch13_intro.pdf"))
 
 # ---------------- F1: path of the fit, training matrix, singular values
@@ -95,7 +95,7 @@ NF.update(chfKAbove=str(k0 - 1), chfKBelow=str(k0), chfPathKBelow=sci(path[k0 - 
 fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.9), gridspec_kw=dict(width_ratios=[1, 1.35, 0.9]))
 a = ax[0]; a.semilogy(range(1, len(path) + 1), path, "o-", ms=5)
 for t, cn_, col in ((1e-2, "TwoE", GOLD), (1e-3, "ThreeE", GREY), (1e-4, "FourE", RED), (1e-8, "EightE", "k")):
-    a.axhline(t, color=col, ls=":", lw=.8); a.text(len(path) - .3, t, f"{t:g}", va="bottom", ha="right", color=col)
+    a.axhline(t, color=col, ls=":", lw=.8); a.text(1 if t < 1e-6 else len(path) - .3, t, f"$10^{{{round(np.log10(t))}}}$", va="bottom", ha="left" if t < 1e-6 else "right", color=col)
 a.set_xlabel("elements selected"); a.set_ylabel(r"$\|\mathbf{G}\mathbf{w}-\mathbf{b}\|/\|\mathbf{b}\|$"); a.set_title("path of the fit")
 bb = ax[1]; bb.imshow(np.log10(np.abs(G) + 1e-12), aspect="auto", cmap="viridis", vmin=-8, vmax=np.log10(np.abs(G).max()), interpolation="nearest")
 bb.plot(sel, np.full(len(sel), -2.5), "v", color=RED, ms=5, clip_on=False); bb.set_xlabel("element (column)"); bb.set_ylabel("row (training state, mode)")
