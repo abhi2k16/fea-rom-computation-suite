@@ -282,7 +282,7 @@ def ch13():
 def ch13b():
     """Roller and pad of Chapter 18: geometry, mesh with the solution, elements that carry weight when the pad deforms strongly."""
     import ch13b_assets as c
-    P = c.pad()["P"]; X, E = P.mesh.nodes, P.mesh.elements; fig, ax = plt.subplots(3, 1, figsize=(9.8, 9.6), layout="constrained"); size, foc, half = (2400, 1000), (60, 26, 0), 33
+    P = c.pad()["P"]; X, E = P.mesh.nodes, P.mesh.elements; fig, ax = plt.subplots(3, 1, figsize=(9.8, 8.6), layout="constrained"); size, foc, half = (2400, 1000), (60, 21, 0), 26
     def roller(pic, x0, d, z=0.0):
         pic.pl.add_mesh(pv.Disc(center=(x0, 30 - d + c.RAD, z), inner=0, outer=c.RAD, normal=(0, 0, 1), c_res=120), color=STEEL)
     pic = Picture(size); pic.pl.add_mesh(pv.Box((0, 120, 0, 30, -1, 0)), color=UPPER); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, 60, 0); arrow(pic, (60, 40, 2), (0, -1, 0), 14); flat_view(pic, foc, half); show(ax[0], pic, "Pad, 120 mm x 30 mm, fixed below; roller of radius 20 mm at any position", True)
