@@ -13,6 +13,7 @@ ch13_opening.pdf   contribution of every element of the plate to the reduced for
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
 ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
+ch11_opening.pdf, ch11_meshes.pdf, ch11_shapes.pdf   wing, pylon and engine: a mode and its contributions, parts, shapes of the wing
 ch10_opening.pdf, ch10_meshes.pdf   panel without and with a damping layer; its layers and mesh
 Run from the repository root:
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src xvfb-run -a python packages_book/book_v4/scripts/intro_pictures.py [ch08 ch09]
@@ -307,6 +308,43 @@ def ch10():
     pic = Picture((1500, 900)); W = X.copy(); W[:, 2] = np.interp(X[:, 2], np.r_[0, np.cumsum(cp.T)], [0, 18, 24, 32]); coloured(pic, Mesh(up(W), E[:, :8], 3), p.layer, (pal.PLATE, pal.RESIN_C, pal.UPPER)); pic.view((0.35, 0.75, 1.0)); show(ax[1], pic, "Mesh", pad=(40, 40, 20, 150)); pointer(ax[1], pic, (0.3 * cp.A, 32, -0.375 * cp.B), (0.12 * cp.A, 120, -0.6 * cp.B), "point force", pal.LOAD); save(fig, "ch10_meshes.pdf")
 
 
+def ch11():
+    """Wing, pylon and engine: a mode of the assembly split into its two contributions; parts and mesh; kinds of shapes of the wing."""
+    import ch11_assets as c
+    from matplotlib import gridspec
+    from mesh_pictures import measure, pointer
+    a = c.wing(); X, E, P = a.X, a.mesh.elements, a.part; C = [c.part(p, "cb")[0] for p in range(3)]; w = c.stored("wing", c.run_wing); m = a.join([c.cw.truncate(q, 16 if p else 60) for p, q in enumerate(C)]); f, Y = m.solve_modal(10); up = lambda x: np.c_[x[:, 1], x[:, 2], x[:, 0]]; VIEW = (-0.45, 0.55, 1.0)
+    cm = matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#eef6fb", pal.LOWER, pal.RED]); red = np.unique(a.gamma // 3)
+
+    def body(pic, u, gap=0.0, top=None, scale=1.0, field=None):
+        g = np.linalg.norm(u, axis=1) if field is None else field; top = top or abs(g).max()
+        for p in range(3):
+            q = viz.to_pyvista(Mesh(up(X + scale * u) + [0, -gap * p, 0], E[P == p][:, :8], 3)); q.point_data["s"] = g; pic.pl.add_mesh(q.extract_surface(algorithm="dataset_surface"), scalars="s", clim=(-top, top), cmap=cm, show_scalar_bar=False, smooth_shading=False)
+    j = 4; y = Y[:, j]; carry = y.copy(); carry[a.nb:] = 0; u, us = a.on_nodes(m, y), a.on_nodes(m, carry); k = np.argmax(abs(u[:, 2])); u, us = u / u[k, 2], us / u[k, 2]; add = u - us; print("mode", f[j], "largest added", abs(add).max(), "of", abs(u).max())
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.6), layout="constrained"); mag = 1.0
+    for q, v, t in zip(ax, (u, us, add), ("Mode of the assembly, %.0f Hz" % f[j], "Interfaces move, parts follow", "Each part vibrates by itself")):
+        pic = Picture((1200, 900)); body(pic, v, 0.0, 1.0, 90.0, v[:, 2]); pic.view(VIEW); show(q, pic, t, pad=(20, 20, 20, 20)); q.title.set_fontsize(12.5)
+    fig.text(0.342, 0.45, "=", fontsize=26, ha="center"); fig.text(0.668, 0.45, "+", fontsize=26, ha="center"); save(fig, "ch11_opening.pdf"); (c.TAB / "numbers_ch11_opening.tex").write_text("\\newcommand{\\ccwOpen}{%.0f\\xspace}\n\\newcommand{\\ccwOpenAdd}{%.0f\\xspace}\n" % (f[j], 100 * abs(add).max()))
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.7), layout="constrained", width_ratios=[1.35, 1]); pic = Picture((1500, 1000)); cols = (pal.UPPER, pal.LOWER, pal.PLATE); gap = 60
+    for p in range(3):
+        q = viz.to_pyvista(Mesh(up(X) + [0, -gap * p, 0], E[P == p][:, :8], 3)); pic.pl.add_mesh(q.extract_surface(algorithm="dataset_surface"), color=cols[p])
+    face = np.array([[0, 1, 2, 3], [4, 5, 6, 7]])
+    for z, sh in ((0.0, 0), (0.0, -gap), (-40.0, -gap), (-40.0, -2 * gap)):
+        k = 1 if (z == 0.0) else 0; q = E[P == 1][:, face[k]]; q = q[np.isclose(X[q][:, :, 2], z).all(axis=1)]; pts = up(X)[q.ravel()] + [0, sh + (0.4 if sh in (0, -gap) and z == 0 and sh == 0 else 0.4), 0]; pic.pl.add_mesh(pv.PolyData(pts, np.c_[np.full(len(q), 4), np.arange(4 * len(q)).reshape(-1, 4)].ravel()), color=pal.RED)
+    pic.pl.add_mesh(pv.Box((-25, 0, -40, 50, -15, 265)), color=pal.STEEL); pic.view(VIEW); show(ax[0], pic, "Parts and interfaces", pad=(20, 20, 130, 30)); measure(ax[0], pic, (0, 75, 0), (800, 75, 0), "800 mm", (0, -45)); [ax[0].text(*pic.at(q), t, fontsize=12.5, ha="center", va="center") for q, t in (((560, 12, 140), "wing"), ((345, -80, 130), "pylon"), ((420, -205, 90), "engine"))]
+    pic = Picture((1200, 1000)); coloured(pic, Mesh(up(X), E[:, :8], 3), P, cols); pic.view((-0.5, -0.35, 1.0)); cam = pic.pl.camera; d = np.array([-0.5, -0.35, 1.0]); o = np.array([275.0, -40.0, 120.0]); cam.focal_point = tuple(o); cam.position = tuple(o + 900 * d); cam.parallel_scale = 125; show(ax[1], pic, "Mesh at the pylon, from below", pad=(0, 0, 0, 0)); save(fig, "ch11_meshes.pdf")
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained"); R = a.rigid(); fr = c.kept("free_wing", lambda: free_wing(a))
+    for q, v, t in zip(ax, (C[0].T[:, :a.maps[0].size] @ R[a.maps[0], 2], C[0].T[:, a.maps[0].size], fr), ("Interface lifted", "First mode, interface held", "First mode, interface free")):
+        z = np.zeros(3 * len(X)); z[a.dofs[0]] = v; z = z.reshape(-1, 3); z /= z[np.argmax(abs(z[:, 2])), 2]; pic = Picture((1200, 800)); g = viz.to_pyvista(Mesh(up(X + 110 * z), E[P == 0][:, :8], 3)); g.point_data["s"] = z[:, 2]; pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface"), scalars="s", clim=(-1, 1), cmap=cm, show_scalar_bar=False); n = a.cut[0][::3] // 3; pic.pl.add_mesh(pv.PolyData(up(X + 110 * z)[n]), color=pal.RED, point_size=9, render_points_as_spheres=True); pic.view(VIEW); show(q, pic, t, pad=(20, 20, 20, 20)); q.title.set_fontsize(12.5)
+    save(fig, "ch11_shapes.pdf")
+
+
+def free_wing(a):
+    import scipy.sparse.linalg as sl
+    from rom_engine.frequency import sparse_factor
+    K, M, _ = a.parts[0]; lu = sparse_factor(K); return sl.eigsh(K.tocsc(), 1, M.tocsc(), sigma=0, OPinv=sl.LinearOperator(K.shape, lu.solve))[1][:, 0]
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11"):
         globals()[name](); print(name, flush=True)
