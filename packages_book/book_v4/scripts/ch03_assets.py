@@ -219,7 +219,7 @@ def exp_table():
             c = getattr(el, n)
             rows.append((fam, n, c.n_nodes, c.dofs_per_node, c.gauss_order))
     with open(os.path.join(TAB, "ch03_elements.tex"), "w") as fh:
-        fh.write("\\begin{tabular}{llrrr}\n\\toprule\nfamily & element & nodes & dofs per node & \\code{gauss\\_order} \\\\\n\\midrule\n")
+        fh.write("\\begin{tabular}{llrrr}\n\\toprule\nfamily & element & nodes & dofs per node & \\code{gauss_order} \\\\\n\\midrule\n")
         for fam, n, nn, dp, g in rows:
             fh.write(f"{fam} & \\code{{{n}}} & {nn} & {dp} & {g} \\\\\n")
         fh.write("\\bottomrule\n\\end{tabular}\n")
