@@ -6,7 +6,7 @@ ch02_assets.py -- numbers, figures and tables of Chapter 2 (meshes), version 4.
 A bar by hand; skin around a fuselage window (ch02_window.py): grading, curved edges, refinement by an error estimate with new nodes on the
 chords and on the arc; a clockwise element, a seam that does not match, distorted elements, a sheared strip, Cook's membrane.  Writes
 figures/ch02_*.pdf, tables/ch02_*_v4.tex and tables/numbers_ch02_v4.tex (prefix cmw).  Opening figure and meshes: intro_pictures.py ch02.
-figures/ch02_elements.pdf is the figure of version 3.  Run from the repository root (about 3 minutes the first time, then cached):
+Run from the repository root (about 3 minutes the first time, then cached):
     OMP_NUM_THREADS=2 PYTHONPATH=fea_engine/src:rom_engine/src python packages_book/book_v4/scripts/ch02_assets.py [exp_window ...]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -208,10 +208,10 @@ def run_distort():
 
 def exp_strip():
     m = rectangle_mesh(3.0, 1.0, 18, 6); X = m.nodes.copy(); X[:, 0] += 0.75 * X[:, 1]; first = split_quads_to_tri3(Mesh(X, m.elements, 2)); fine, _ = optimize_mesh(first, make_quality_criterion(quality=0.8, ratio=0.9), max_iter=4, fraction=0.4); swap, n = swap_edges(first); Q = [element_quality(k) for k in (first, fine, swap)]; num("StripN", len(first.elements)); num("StripFine", count(len(fine.elements))); num("StripQ", "%.2f" % Q[0].min()); num("StripFineMin", "%.2f" % Q[1].min()); num("StripFineMean", "%.2f" % Q[1].mean()); num("StripSwap", "%.2f" % Q[2].min()); num("StripSwaps", n)
-    fig, ax = plt.subplots(3, 1, figsize=(9.0, 6.2), layout="constrained")
-    for a, k, q, t in zip(ax, (first, fine, swap), Q, ("start: {} triangles", "after four passes of refinement: {} triangles", "after swapping edges: {} triangles")):
-        c = a.add_collection(PolyCollection(k.nodes[k.elements], array=q, cmap=QUALITY, edgecolors=pal.INK, linewidths=0.5, clim=(0.4, 1))); a.set(xlim=(-0.05, 3.8), ylim=(-0.03, 1.03), aspect="equal"); a.set_title(t.format("{:,}".format(len(k.elements)))); a.axis("off")
-    fig.colorbar(c, ax=ax, shrink=0.6, label="quality $q$"); save(fig, "ch02_strip.pdf")
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 2.2), layout="constrained")
+    for a, k, q, t in zip(ax, (first, fine, swap), Q, ("start, {} triangles", "refined, {} triangles", "swapped, {} triangles")):
+        c = a.add_collection(PolyCollection(k.nodes[k.elements], array=q, cmap=QUALITY, edgecolors=pal.INK, linewidths=0.6, clim=(0.4, 1))); a.set(xlim=(0.95, 2.6), ylim=(-0.01, 1.01), aspect="equal"); a.set_title(t.format("{:,}".format(len(k.elements)))); a.axis("off")
+    fig.colorbar(c, ax=ax, shrink=0.95, label="quality $q$"); save(fig, "ch02_strip.pdf")
 
 
 # --------------------------------------------------------------------------------------------------- check of the estimate
@@ -240,6 +240,37 @@ def exp_terms():
     a.text(0, 4.1, "coordinates: node, $x$, $y$", fontsize=12.5, weight="bold"); [a.text(0.2, 3.2 - 0.95 * j, "%2d :  %5.2f  %5.2f" % (v, *(X[v] + 0.0)), fontsize=12.5, family="monospace", color=pal.RED if v == k else "k") for j, v in enumerate((8, 9, 10))]; save(fig, "ch02_terms.pdf"); num("TermNode", k); num("TermN", len(mine))
 
 
+def exp_elements():
+    """Ideal elements; the place of each node is found from the shape functions of the package."""
+    import itertools
+    from fea_engine import elements as el
+    solid = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]; tet = [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)]; tri, quad = [(0, 1), (1, 2), (2, 0)], [(0, 1), (1, 2), (2, 3), (3, 0)]
+    fig, ax = plt.subplots(2, 4, figsize=(9.8, 5.0), layout="constrained")
+    for a, (name, t, lines, nc) in zip(ax.ravel(), (("Tri3PlaneStress", "triangle, 3 nodes", tri, 3), ("Quad4PlaneStress", "quadrilateral, 4", quad, 4), ("Tri6PlaneStress", "triangle, 6", tri, 3), ("Quad8PlaneStress", "quadrilateral, 8", quad, 4), ("Tet4Solid3D", "tetrahedron, 4", tet, 4), ("Hex8Solid3D", "brick, 8", solid, 8), ("Tet10Solid3D", "tetrahedron, 10", tet, 4), ("Hex20Solid3D", "brick, 20", solid, 8))):
+        e = getattr(el, name)(); d = e.dim; simplex = nc in (3, 4) and lines in (tri, tet); X = []
+        for k in range(e.n_nodes):
+            X.append(next(p for p in itertools.product((0.0, 0.5, 1.0) if simplex else (-1.0, 0.0, 1.0), repeat=d) if (not simplex or sum(p) <= 1) and np.allclose(e.shape_and_derivs(p)[0], np.eye(e.n_nodes)[k])))
+        X = np.array(X); P = X if d == 2 else np.c_[X[:, 0] + 0.42 * X[:, 1], X[:, 2] + 0.30 * X[:, 1] - 0.12 * X[:, 0]]
+        if d == 2:
+            a.add_patch(plt.Polygon(P[:nc], fc=pal.UPPER, ec=pal.INK, lw=1.6))
+        else:
+            a.add_patch(plt.Polygon(P[:nc][hull(P[:nc])], fc=pal.PLATE, ec="none", alpha=0.55)); [a.plot(*P[[i, j]].T, color=pal.INK, lw=1.4, ls="--" if hidden(name, i, j) else "-") for i, j in lines]
+        for k, p in enumerate(P):
+            a.text(*p, str(k), ha="center", va="center", fontsize=9.5, zorder=5, bbox=dict(boxstyle="circle,pad=0.18", fc="w" if k < nc else pal.LOWER, ec=pal.INK, lw=0.9))
+        c, h = (P.min(0) + P.max(0)) / 2, 0.62 * np.ptp(P, axis=0).max(); a.set(xlim=(c[0] - h, c[0] + h), ylim=(c[1] - h, c[1] + h), aspect="equal"); a.set_title(t, fontsize=12); a.axis("off")
+    save(fig, "ch02_elements.pdf")
+
+
+def hull(P):
+    from scipy.spatial import ConvexHull
+    return ConvexHull(P).vertices
+
+
+def hidden(name, i, j):
+    """Edges at the back of the drawings."""
+    return 3 in (i, j) if name.startswith("Hex") else (i, j) in ((0, 2), (2, 0))
+
+
 def listing():
     tex = BOOK / "chapters" / "ch02.tex"
     if not tex.exists():
@@ -249,7 +280,7 @@ def listing():
 
 
 def main():
-    todo = sys.argv[1:] or ["exp_terms", "exp_hand", "exp_window", "exp_defects", "exp_strip", "exp_cook", "listing"]
+    todo = sys.argv[1:] or ["exp_terms", "exp_elements", "exp_hand", "exp_window", "exp_defects", "exp_strip", "exp_cook", "listing"]
     for f in todo:
         globals()[f](); print(f, flush=True)
     if not sys.argv[1:]:

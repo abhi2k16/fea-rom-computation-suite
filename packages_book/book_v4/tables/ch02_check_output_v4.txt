@@ -1,0 +1,3 @@
+good                   area 2.000, smallest det J +0.0156, open nodes 0
+one element clockwise  area 2.000, smallest det J -0.0156, open nodes 0
+seam 4 / 5             area 2.000, smallest det J +0.0100, open nodes 7
