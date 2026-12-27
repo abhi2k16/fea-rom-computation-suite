@@ -46,23 +46,44 @@ References (methods in this module are adopted from):
   - B. Besselink, U. Tabak, A. Lutowska, N. van de Wouw, H. Nijmeijer, D. J. Rixen, M. E. Hochstenbach, W. H. A. Schilders (2013), "A comparison of model reduction techniques from structural dynamics, numerical mathematics and systems and control", J. Sound Vib. 332(19)
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import warnings
+
 import numpy as np
+import scipy.sparse as sp
 from scipy.linalg import lu_factor, lu_solve, eig
+from scipy.sparse.linalg import splu
 
 from .state_space import to_state_space
+
+
+def _solver(A):
+    """Factorize A once and return x -> A^-1 x: dense LU, or sparse LU (SuperLU) if A is a scipy sparse matrix."""
+    if sp.issparse(A):
+        return splu(sp.csc_matrix(A)).solve
+    fac = lu_factor(A)
+    return lambda x: lu_solve(fac, x)
+
+
+def _dtype(*arrays):
+    return complex if any(a is not None and np.iscomplexobj(a) for a in arrays) else float
+
+
+def _matrix(A, dtype):
+    """A as an array of the given dtype; a scipy sparse matrix stays sparse."""
+    return sp.csr_matrix(A, dtype=dtype) if sp.issparse(A) else np.asarray(A, dtype=dtype)
 
 
 def arnoldi_basis(A, E, B, k, s0=0.0, tol=1e-12):
     """Orthonormal (modified Gram-Schmidt) basis of the order-k block
     Krylov subspace K_k((A - s0*E)^-1 E, (A - s0*E)^-1 B), built from
-    ONE dense LU factorization of (A - s0*E), reused for every
+    ONE LU factorization of (A - s0*E) (sparse if A and E are), reused for every
     iteration (each new "generation" of directions costs one E-multiply
     plus one triangular back-substitution per column, not a fresh
     solve).
 
     Parameters
     ----------
-    A, E : ndarray (n, n)
+    A, E : ndarray or scipy sparse matrix (n, n)
         The state-space pencil (state_space.to_state_space(..., form="E")).
     B : ndarray (n, n_in)
         Input map -- ALL n_in columns seed the block Krylov recursion
@@ -80,8 +101,8 @@ def arnoldi_basis(A, E, B, k, s0=0.0, tol=1e-12):
         Besselink et al. choice; any other point is the ordinary shift-and-invert
         generalization of the same construction.
     tol : float
-        A candidate direction with norm below this (after being
-        orthogonalized against everything already kept) is judged
+        A candidate direction whose norm falls below tol times its
+        norm before the orthogonalization is judged
         numerically dependent and dropped (deflated) rather than
         normalized and kept, since dividing by a ~0 norm would inject
         numerical noise into the basis, not real new subspace content.
@@ -92,27 +113,27 @@ def arnoldi_basis(A, E, B, k, s0=0.0, tol=1e-12):
         k' can be smaller than k if the Krylov subspace closes
         (deflates completely) before reaching the requested size --
         this happens for a genuinely low-order system, and is reported
-        via V's own actual shape rather than silently padded.
+        via V's own actual shape rather than silently padded, with
+        a RuntimeWarning.
     """
     n, n_in = B.shape
-    A = np.asarray(A, dtype=complex if np.iscomplexobj(A) or np.iscomplexobj(E) or np.iscomplexobj(B) or np.iscomplexobj(s0) else float)
-    E = np.asarray(E, dtype=A.dtype)
-    B = np.asarray(B, dtype=A.dtype)
-    As = A - s0 * E
-    lu, piv = lu_factor(As)
+    dtype = _dtype(A, E, B, np.asarray(s0))
+    A, E, B = _matrix(A, dtype), _matrix(E, dtype), np.asarray(B, dtype=dtype)
+    solve = _solver(A - s0 * E)
 
     V_cols = []
-    generation = lu_solve((lu, piv), B)
+    generation = solve(B)
     while len(V_cols) < k:
         new_gen = []
         for j in range(generation.shape[1]):
             w = generation[:, j].copy()
+            size = np.linalg.norm(w)
             for v in V_cols:
                 w = w - (np.vdot(v, w)) * v
             for v in new_gen:
                 w = w - (np.vdot(v, w)) * v
             norm_w = np.linalg.norm(w)
-            if norm_w > tol:
+            if norm_w > tol * size:
                 w = w / norm_w
                 new_gen.append(w)
                 V_cols.append(w)
@@ -120,9 +141,12 @@ def arnoldi_basis(A, E, B, k, s0=0.0, tol=1e-12):
                     break
         if not new_gen:
             break   # subspace numerically exhausted before reaching k
-        generation = lu_solve((lu, piv), E @ np.column_stack(new_gen))
+        generation = solve(E @ np.column_stack(new_gen))
     if not V_cols:
         raise ValueError("Krylov subspace is empty -- B is (numerically) zero?")
+    if len(V_cols) < k:
+        warnings.warn(f"arnoldi_basis: only {len(V_cols)} of the {k} requested vectors are independent",
+                      RuntimeWarning, stacklevel=2)
     return np.column_stack(V_cols)
 
 
@@ -239,8 +263,8 @@ class KrylovROM:
         self.W = W
         self.s0 = s0
         W_eff = V if W is None else W
-        self.A_r = W_eff.conj().T @ ss.A @ V
-        self.E_r = W_eff.conj().T @ ss.E @ V
+        self.A_r = W_eff.conj().T @ (ss.A @ V)
+        self.E_r = W_eff.conj().T @ (ss.E @ V)
         self.B_r = W_eff.conj().T @ ss.B
         self.Cout_r = ss.Cout @ V
 
@@ -257,10 +281,10 @@ class KrylovROM:
 
         Parameters
         ----------
-        M, K : ndarray (n_dof, n_dof)
+        M, K : ndarray or scipy sparse matrix (n_dof, n_dof)
         B : ndarray (n_dof, n_in) or (n_dof,)
         Cout : ndarray (n_out, n_dof) or (n_dof,)
-        C : ndarray (n_dof, n_dof), optional
+        C : ndarray or scipy sparse matrix (n_dof, n_dof), optional
         s0 : float or complex
             Expansion point (default 0, matching Besselink et al.).
         k : int

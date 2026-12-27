@@ -55,6 +55,7 @@ number of inputs/outputs (that's the whole point of the "port" view).
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
+import scipy.sparse as sp
 
 
 def _as_array(x):
@@ -126,14 +127,35 @@ class StateSpaceSystem:
         return "A" if self.E is None else "E"
 
 
+def _sparse_state_space(M, K, C, B, Cout, form):
+    """Descriptor form with sparse A and E; B and Cout stay dense (few columns / rows)."""
+    if form != "E":
+        raise ValueError("sparse matrices need form='E': the explicit form 'A' would fill M^-1 K. Reduce the model to "
+                         "its lowest modes first, or pass dense arrays.")
+    M, K = sp.csr_matrix(M), sp.csr_matrix(K)
+    n = M.shape[0]
+    if K.shape != (n, n):
+        raise ValueError(f"M and K must be the same (n_dof, n_dof) shape, got {M.shape} vs {K.shape}")
+    if B is None or Cout is None:
+        raise ValueError("sparse matrices need explicit B and Cout (the default is every dof)")
+    B, Cout = _as_2d_map(B, n, axis="in"), _as_2d_map(Cout, n, axis="out")
+    if B.shape[0] != n or Cout.shape[1] != n:
+        raise ValueError(f"B needs {n} rows and Cout {n} columns, got shapes {B.shape} and {Cout.shape}")
+    Id = sp.identity(n, format="csr")
+    A = sp.bmat([[None, Id], [-K, None if C is None else -sp.csr_matrix(C)]], format="csr")
+    E = sp.bmat([[Id, None], [None, M]], format="csr")
+    return StateSpaceSystem(A=A, B=np.vstack([np.zeros_like(B), B]), Cout=np.hstack([Cout, np.zeros_like(Cout)]), E=E,
+                            n_dof=n)
+
+
 def to_state_space(M, K, C=None, B=None, Cout=None, form="E"):
     """Build a StateSpaceSystem from second-order (M, K[, C]) matrices
     and (optional) input/output maps.
 
     Parameters
     ----------
-    M, K : ndarray (n_dof, n_dof)
-        Mass and stiffness.
+    M, K : ndarray or scipy sparse matrix (n_dof, n_dof)
+        Mass and stiffness. Sparse input gives sparse A and E (form "E" only; B and Cout are then required).
     C : ndarray (n_dof, n_dof), optional
         Damping. Defaults to zero (undamped) if omitted -- note an
         undamped model's state-space poles sit exactly ON the imaginary
@@ -160,6 +182,8 @@ def to_state_space(M, K, C=None, B=None, Cout=None, form="E"):
     -------
     StateSpaceSystem
     """
+    if any(sp.issparse(X) for X in (M, K, C)):
+        return _sparse_state_space(M, K, C, B, Cout, form)
     M = _as_array(M)
     K = _as_array(K)
     n = M.shape[0]

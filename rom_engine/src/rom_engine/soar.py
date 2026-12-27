@@ -131,8 +131,12 @@ References (methods in this module are adopted from):
   - Z. Bai, Y. Su (2005), "SOAR: A second-order Arnoldi method for the solution of the quadratic eigenvalue problem", SIAM J. Matrix Anal. Appl. 26(3)
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import warnings
+
 import numpy as np
+import scipy.sparse as sp
 from scipy.linalg import lu_factor, lu_solve, eig
+from scipy.sparse.linalg import splu
 
 
 def _as_2d_input_map(x):
@@ -150,6 +154,23 @@ def _as_2d_output_map(x):
     x = np.asarray(x)
     x = x if np.iscomplexobj(x) else x.astype(float, copy=False)
     return x.reshape(1, -1) if x.ndim == 1 else x
+
+
+def _solver(A):
+    """Factorize A once and return x -> A^-1 x: dense LU, or sparse LU (SuperLU) if A is a scipy sparse matrix."""
+    if sp.issparse(A):
+        return splu(sp.csc_matrix(A)).solve
+    fac = lu_factor(A)
+    return lambda x: lu_solve(fac, x)
+
+
+def _dtype(*arrays):
+    return complex if any(a is not None and np.iscomplexobj(a) for a in arrays) else float
+
+
+def _matrix(A, dtype):
+    """A as an array of the given dtype; a scipy sparse matrix stays sparse."""
+    return sp.csr_matrix(A, dtype=dtype) if sp.issparse(A) else np.asarray(A, dtype=dtype)
 
 
 def soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None):
@@ -177,8 +198,8 @@ def soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None):
         Expansion point. s0=0 (the default) matches krylov.py's own
         default and gives K0=K.
     tol : float
-        A candidate direction with norm below this (after being
-        orthogonalized against everything already kept) is judged
+        A candidate direction whose norm falls below tol times its norm
+        before the orthogonalization is judged
         numerically dependent and not added to the basis -- see module
         docstring for why this does not, by itself, stop the raw
         recursion.
@@ -195,23 +216,19 @@ def soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None):
         k' can be smaller than k if the raw recursion is confirmed
         exhausted (see module docstring) before reaching the requested
         size -- reported via V's own actual shape rather than silently
-        padded, matching arnoldi_basis()'s convention.
+        padded, with a RuntimeWarning, matching arnoldi_basis()'s convention.
     """
     n = M.shape[0]
     B = _as_2d_input_map(B)
-    complex_dtype = (np.iscomplexobj(M) or np.iscomplexobj(K) or np.iscomplexobj(B)
-                      or np.iscomplexobj(s0) or (C is not None and np.iscomplexobj(C)))
-    dtype = complex if complex_dtype else float
-    M = np.asarray(M, dtype=dtype)
-    K = np.asarray(K, dtype=dtype)
-    B = np.asarray(B, dtype=dtype)
-    C = np.zeros((n, n), dtype=dtype) if C is None else np.asarray(C, dtype=dtype)
+    dtype = _dtype(M, K, B, C, np.asarray(s0))
+    M, K, B = _matrix(M, dtype), _matrix(K, dtype), np.asarray(B, dtype=dtype)
+    C = 0.0 * M if C is None else _matrix(C, dtype)
     if max_generations is None:
         max_generations = n + 10
 
     K0 = K + s0 * C + (s0 ** 2) * M
-    lu, piv = lu_factor(K0)
-    D1 = C + 2 * s0 * M   # A1 = -K0^-1 D1, applied via lu_solve below
+    solve = _solver(K0)
+    D1 = C + 2 * s0 * M   # A1 = -K0^-1 D1, applied via solve below
 
     V_cols = []
 
@@ -230,30 +247,31 @@ def soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None):
             if len(V_cols) == k:
                 break
             w = raw_block[:, j].copy()
+            size = np.linalg.norm(w)
             for v in V_cols:
                 w = w - np.vdot(v, w) * v
             for v in accepted:
                 w = w - np.vdot(v, w) * v
-            if np.linalg.norm(w) > tol:
+            if np.linalg.norm(w) > tol * size:
                 w = w / np.linalg.norm(w)
                 accepted.append(w)
                 V_cols.append(w)
                 added += 1
         return added
 
-    raw_prev = lu_solve((lu, piv), B)          # raw r_1 = K0^-1 B
+    raw_prev = solve(B)          # raw r_1 = K0^-1 B
     raw_prevprev = np.zeros_like(raw_prev)     # raw r_0 := 0
     _add_new_directions(raw_prev)
     if not V_cols:
         raise ValueError("SOAR subspace is empty -- B is (numerically) zero?")
 
-    generations = 0
-    while len(V_cols) < k and generations < max_generations:
+    generations = empty = 0
+    while len(V_cols) < k and generations < max_generations and empty < 10:
         rhs = np.hstack([D1 @ raw_prev, M @ raw_prevprev])
-        sol = lu_solve((lu, piv), rhs)
+        sol = solve(rhs)
         n_w = raw_prev.shape[1]
         raw_new = -sol[:, :n_w] - sol[:, n_w:]
-        _add_new_directions(raw_new)
+        empty = 0 if _add_new_directions(raw_new) else empty + 1
         raw_prevprev = raw_prev
         raw_prev = raw_new
         generations += 1
@@ -265,12 +283,58 @@ def soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None):
         # for an undamped system, so odd moments vanish identically),
         # not exhaustion; without this guard the loop would stop right
         # there and never reach the perfectly good, nonzero r_3.
-        if (generations >= 2 and np.linalg.norm(raw_new) < tol
-                and np.linalg.norm(raw_prevprev) < tol):
+        # The norms carry the units of the problem, so only an exact zero counts here; a sequence that keeps
+        # shrinking without new content is ended by `empty`.
+        if (generations >= 2 and not np.any(raw_new) and not np.any(raw_prevprev)):
             break   # both tracked raw generations are genuinely zero --
                      # the recursion cannot produce anything new from here
 
+    if len(V_cols) < k:
+        warnings.warn(f"soar_basis: the recursion gave only {len(V_cols)} of the {k} requested vectors. For light or "
+                      "Rayleigh damping use undamped_krylov_basis.", RuntimeWarning, stacklevel=2)
     return np.column_stack(V_cols)
+
+
+def undamped_krylov_basis(M, K, B, k, s0=0.0, tol=1e-12):
+    """Orthonormal (n_dof, k') basis, k' <= k, of span{K0^-1 B, (K0^-1 M) K0^-1 B, (K0^-1 M)^2 K0^-1 B, ...} with
+    K0 = K + s0^2 M: the second-order Krylov subspace of the structure WITHOUT damping, for use with
+    `SOARROM(M, C, K, B, Cout, V, s0)`, which projects the damping matrix like the others.
+
+    For s0 = 0 and Rayleigh damping C = alpha M + beta K, all vectors of `soar_basis` lie in this space, but they
+    contain each new direction only multiplied by a power of alpha. With light damping four SOAR vectors are then
+    worth about three. Here every step is orthogonalized before the next one, so no direction is lost. For other
+    kinds of damping the space is an approximation: check the result against the full model.
+    M, K may be scipy sparse matrices; s0 must be real or purely imaginary."""
+    B = _as_2d_input_map(B)
+    shift = s0 ** 2
+    if np.iscomplexobj(shift):
+        if abs(shift.imag) > 1e-14 * abs(shift):
+            raise ValueError("s0 must be real or purely imaginary")
+        shift = shift.real
+    dtype = _dtype(M, K, B)
+    M, K, B = _matrix(M, dtype), _matrix(K, dtype), np.asarray(B, dtype=dtype)
+    solve = _solver(K + shift * M)
+    cols, block = [], solve(B)
+    while len(cols) < k:
+        new = []
+        for j in range(block.shape[1]):
+            w = block[:, j].copy()
+            size = np.linalg.norm(w)
+            for _ in range(2):
+                for v in cols:
+                    w = w - np.vdot(v, w) * v
+            if np.linalg.norm(w) > tol * size and len(cols) < k:
+                new.append(w / np.linalg.norm(w))
+                cols.append(new[-1])
+        if not new:
+            break
+        block = solve(M @ np.column_stack(new))
+    if not cols:
+        raise ValueError("Krylov subspace is empty -- B is (numerically) zero?")
+    if len(cols) < k:
+        warnings.warn(f"undamped_krylov_basis: only {len(cols)} of the {k} requested vectors are independent",
+                      RuntimeWarning, stacklevel=2)
+    return np.column_stack(cols)
 
 
 class SOARROM:
@@ -298,14 +362,14 @@ class SOARROM:
     def __init__(self, M, C, K, B, Cout, V, s0):
         self.V = V
         self.s0 = s0
-        self.M_r = V.conj().T @ M @ V
-        self.C_r = V.conj().T @ C @ V
-        self.K_r = V.conj().T @ K @ V
+        self.M_r = V.conj().T @ (M @ V)
+        self.C_r = V.conj().T @ (C @ V)
+        self.K_r = V.conj().T @ (K @ V)
         self.B_r = V.conj().T @ B
         self.Cout_r = Cout @ V
 
     @classmethod
-    def from_MCK(cls, M, K, B, Cout, C=None, s0=0.0, k=10, tol=1e-12):
+    def from_MCK(cls, M, K, B, Cout, C=None, s0=0.0, k=10, tol=1e-12, basis="soar"):
         """Build a SOARROM directly from second-order mass/stiffness
         (and, optionally, damping) matrices plus an input map B and
         output map Cout -- mirrors krylov.KrylovROM.from_MCK's
@@ -326,20 +390,26 @@ class SOARROM:
         k : int
             Target reduced SECOND-ORDER state count.
         tol : float
-            Passed through to soar_basis().
+            Passed through to the basis function.
+        basis : {"soar", "undamped"}
+            "soar" (default) uses soar_basis(); "undamped" uses
+            undamped_krylov_basis(), the better choice for light or
+            Rayleigh damping. M, C, K may be scipy sparse matrices.
         """
         n = M.shape[0]
         Cout = _as_2d_output_map(Cout)
-        dtype = complex if (np.iscomplexobj(M) or np.iscomplexobj(K) or np.iscomplexobj(B)
-                             or np.iscomplexobj(Cout) or np.iscomplexobj(s0)
-                             or (C is not None and np.iscomplexobj(C))) else float
-        M = np.asarray(M, dtype=dtype)
-        K = np.asarray(K, dtype=dtype)
+        dtype = _dtype(M, K, B, Cout, C, np.asarray(s0))
+        M, K = _matrix(M, dtype), _matrix(K, dtype)
         B = _as_2d_input_map(B).astype(dtype, copy=False)
         Cout = Cout.astype(dtype, copy=False)
-        C_mat = np.zeros((n, n), dtype=dtype) if C is None else np.asarray(C, dtype=dtype)
+        C_mat = 0.0 * M if C is None else _matrix(C, dtype)
 
-        V = soar_basis(M, K, B, k, C=C_mat, s0=s0, tol=tol)
+        if basis == "undamped":
+            V = undamped_krylov_basis(M, K, B, k, s0=s0, tol=tol)
+        elif basis == "soar":
+            V = soar_basis(M, K, B, k, C=C_mat, s0=s0, tol=tol)
+        else:
+            raise ValueError("basis must be 'soar' or 'undamped'")
         return cls(M, C_mat, K, B, Cout, V, s0)
 
     # -----------------------------------------------------------------
