@@ -64,6 +64,38 @@ def graded_partition(start, end, n, grade=1.0, dense_at="start"):
     return start + s * (end - start)
 
 
+def geometric_partition(start, end, n, ratio=1.0, dense_at="start"):
+    """n+1 points between start and end whose segment lengths grow by the constant factor ``ratio`` away from the ``dense_at`` end.
+
+    Every pair of neighbours has the same ratio, whereas the power law of ``graded_partition`` puts nearly all of the change into the
+    first pair.  With many segments a given ratio makes the first ones very small, so ``ratio`` should come closer to 1 as n grows."""
+    if n < 1 or ratio <= 0:
+        raise ValueError("geometric_partition needs n >= 1 and ratio > 0.")
+    if dense_at not in ("start", "end"):
+        raise ValueError(f"dense_at must be 'start' or 'end', got {dense_at!r}")
+    h = float(ratio) ** np.arange(n)
+    s = np.r_[0.0, np.cumsum(h) / h.sum()]
+    s[-1] = 1.0
+    if dense_at == "end":
+        s = 1.0 - s[::-1]
+    return start + s * (end - start)
+
+
+def partition_from_density(density, start, end, n, samples=4001):
+    """n+1 points between start and end with equal integrals of ``density`` in every segment (small segments where it is large).
+
+    For linear elements and an error measured in the energy the best density is ``|u''|^(2/3)``, which gives every element the same
+    share of the error.  ``density`` maps an array of positions to positive values."""
+    x = np.linspace(start, end, samples)
+    d = np.asarray(density(x), dtype=float) * np.ones(samples)
+    if n < 1 or np.any(d <= 0) or not np.all(np.isfinite(d)):
+        raise ValueError("partition_from_density needs n >= 1 and a positive, finite density.")
+    c = np.r_[0.0, np.cumsum(0.5 * (d[1:] + d[:-1]))]
+    out = np.interp(np.linspace(0.0, c[-1], n + 1), c, x)
+    out[0], out[-1] = start, end
+    return out
+
+
 def growth_ratio_of_partition(coords):
     """Max ratio between any two ADJACENT segment lengths in a 1-D
     partition (`coords` need only be strictly monotonic, not uniform).

@@ -108,7 +108,7 @@ from .mesh import (Mesh, MultiBlockMesh, line_mesh, rectangle_mesh,
                     plot_mesh_annotated)
 from .grading import (Hole, Fillet, EdgeBias, Notch, GradingPlan, MeshGradingError,
                        plan as grading_plan, graded_partition as grading_graded_partition,
-                       growth_ratio_of_partition, grade_for_growth_ratio,
+                       growth_ratio_of_partition, grade_for_growth_ratio, geometric_partition, partition_from_density,
                        threshold_field_size, dist_max_for_growth_ratio,
                        DEFAULT_GROWTH_RATIO)
 # NOTE: build_mesh() the function is deliberately NOT flattened to
@@ -148,12 +148,12 @@ from .iterative_solvers import (
 from .adaptivity import (
     element_stresses, zz_recovery_estimator, jump_residual_estimator,
     fixed_fraction_marking, threshold_marking, equidistribution_marking,
-    RefinementRecord, refine_triangle_mesh_longest_edge, adaptive_refine_solve,
+    RefinementRecord, refine_triangle_mesh_longest_edge, adaptive_refine_solve, arc_boundary,
 )
 from .mesh_optimization import (
     split_quads_to_tri3, element_areas, signed_element_areas, element_quality,
     quality_criterion, make_quality_criterion, zz1_error, make_zz1_criterion,
-    perturb_interior_nodes, optimize_mesh,
+    swap_edges, zz_relative_error, make_zz_criterion, perturb_interior_nodes, optimize_mesh,
 )
 
 from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, FractureResult,
@@ -226,7 +226,7 @@ __all__ = [
     "CONSTITUTIVE_REGISTRY",
     "Mesh", "MultiBlockMesh", "line_mesh", "rectangle_mesh",
     "rectangle_with_hole_mesh_quarter", "rectangle_with_hole_mesh_quarter_full",
-    "graded_partition", "rectangle_mesh_from_partitions", "weld_meshes",
+    "graded_partition", "geometric_partition", "partition_from_density", "rectangle_mesh_from_partitions", "weld_meshes",
     "mirror_mesh", "extrude_mesh",
     "hole_in_rectangle_mesh", "hole_in_rectangle_mesh_graded",
     "box_mesh", "box_with_hole_mesh", "plot_mesh_2d", "plot_mesh_3d", "plot_mesh_annotated",
@@ -263,10 +263,10 @@ __all__ = [
     "v_cycle", "multigrid_solve",
     "element_stresses", "zz_recovery_estimator", "jump_residual_estimator",
     "fixed_fraction_marking", "threshold_marking", "equidistribution_marking",
-    "RefinementRecord", "refine_triangle_mesh_longest_edge", "adaptive_refine_solve",
+    "RefinementRecord", "refine_triangle_mesh_longest_edge", "adaptive_refine_solve", "arc_boundary",
     "split_quads_to_tri3", "element_areas", "signed_element_areas", "element_quality",
     "quality_criterion", "make_quality_criterion", "zz1_error", "make_zz1_criterion",
-    "perturb_interior_nodes", "optimize_mesh",
+    "perturb_interior_nodes", "optimize_mesh", "swap_edges", "zz_relative_error", "make_zz_criterion",
 ]
 
 __version__ = "1.1.1"

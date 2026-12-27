@@ -14,6 +14,8 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 - `soar_basis` and `arnoldi_basis` drop a dependent vector by a tolerance relative to its own size. The absolute one depended on the units: for a stiff structure and a unit force `soar_basis` returned 1 vector of 4. Both now give a `RuntimeWarning` if they return fewer vectors than requested.
 
 ### Added (fea_engine)
+- **Refinement along the true outline.** `refine_triangle_mesh_longest_edge`, `adaptive_refine_solve` and `optimize_mesh` accept `boundary=`, a function that places new nodes of the outline; `arc_boundary([(center, radius), ...])` makes one for circular arcs. Without it (default, unchanged) a curved outline stays a polygon, and refinement drives the stress at its corners up without limit.
+- `swap_edges`: better triangles from the same nodes, before any refinement; `split_quads_to_tri3(..., diagonal="short")`. `make_zz_criterion` and `zz_relative_error`: the classical error estimate in the energy norm for `optimize_mesh`; the number of `zz1_error` is close to its square, now said in its docstring. `grading.geometric_partition` and `grading.partition_from_density`. 7 tests in `tests/test_mesh_on_curves.py`.
 - `convergence.three_mesh_estimate`: order and limit from three meshes without a known solution. `convergence.manufactured_body_force` and `convergence.body_load`: load for a chosen exact displacement field, for quadrilaterals and bricks, any elastic constants. 11 tests in `tests/test_code_verification.py`.
 
 ### Added (rom_engine)

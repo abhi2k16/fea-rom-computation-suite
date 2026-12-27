@@ -337,7 +337,7 @@ Signature notation: `name(arg, arg=default, *, keyword_only)`; methods are writt
 
 A-posteriori error estimation, element marking, conforming local mesh refinement and the solve-estimate-mark-refine loop. Use it when a mesh is too coarse near a singularity (re-entrant corner, crack tip) and you want the mesh to refine itself.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 8 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 9 functions</summary>
 
 - 🔧 **`element_stresses(mesh, elem_formulation, D, U)`** ★ — Per-element stress [sigma_xx, sigma_yy, sigma_xy], shape (n_elements, 3).
 - 🔧 **`zz_recovery_estimator(mesh, elem_formulation, D, U)`** ★ — Zienkiewicz & Zhu (1987)-style a posteriori error estimator: build a smoother, nodally-continuous recovered stress field sigma* by area-weighted-averaging the discontinuous per-element sigma_h over every element sharing each node ...
@@ -346,8 +346,9 @@ A-posteriori error estimation, element marking, conforming local mesh refinement
 - 🔧 **`threshold_marking(eta, threshold_rel=0.5)`** ★ — Mark every element whose eta_e exceeds threshold_rel * max(eta).
 - 🔧 **`equidistribution_marking(eta, n_target_elements)`** ★ — Mark elements whose error exceeds the level that would equidistribute the total squared (energy-norm) error evenly across n_target_elements -- the standard adaptive-FEM equidistribution prescription eta_e <= TOL/sqrt(N), applied ...
 - 🧱 **`class RefinementRecord(parent_element, level)`** ★ — parent/child tracking across one refinement step. parent_element[i] is the ORIGINAL (pre-refinement) element id new element i descended from; level[i] is its refinement depth relative to whatever `parent_level` was passed into ...
-- 🔧 **`refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None)`** ★ — Rivara (1984) longest-edge conforming bisection: refines every element in `marked` (boolean array, len == n_elements) PLUS whatever additional elements the conformity-preserving propagation step requires -- when triangle T's ...
-- 🔧 **`adaptive_refine_solve(mesh, elem_formulation, D, setup_fn, thickness=1.0, estimator='zz', marking='fixed_fraction', marking_param=0.3, max_refinements=5, tol=None, ...)`** ★ — The capstone loop: solve -> estimate -> mark -> refine -> re-solve.
+- 🔧 **`arc_boundary(arcs, tol=1e-6)`** ★ — Boundary function that puts new outline nodes on circular arcs `[(center, radius), ...]` instead of on their chords.
+- 🔧 **`refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None, boundary=None)`** ★ — `boundary(p, q)` places the new node of an outline edge; needed for curved outlines. Rivara (1984) longest-edge conforming bisection: refines every element in `marked` (boolean array, len == n_elements) PLUS whatever additional elements the conformity-preserving propagation step requires -- when triangle T's ...
+- 🔧 **`adaptive_refine_solve(mesh, elem_formulation, D, setup_fn, thickness=1.0, estimator='zz', marking='fixed_fraction', marking_param=0.3, max_refinements=5, tol=None, verbose=False, boundary=None)`** ★ — The capstone loop: solve -> estimate -> mark -> refine -> re-solve.
 
 </details>
 
@@ -1570,10 +1571,12 @@ DCB, ENF and lever-loaded MMB specimens with orthotropic arms, for comparison wi
 
 Mesh-grading / element-size functions (graded refinement towards features), shared by the structured and unstructured mesh front ends.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 6 classes &nbsp;·&nbsp; 🔧 6 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 6 classes &nbsp;·&nbsp; 🔧 8 functions</summary>
 
 - 🧱 **`class MeshGradingError()`** ★ (extends `Exception`) — Raised when a requested mesh-grading plan cannot be satisfied (an impossible growth ratio, a not-yet-implemented feature type), or by the Phase 4 dispatcher when an element formulation with rotational bending DOFs is asked to ...
 - 🔧 **`graded_partition(start, end, n, grade=1.0, dense_at='start')`** ★ — Monotonic 1-D partition of n+1 points between start and end, via a power law (grade=1.0 -> uniform; grade>1.0 -> points bunched toward the `dense_at` end, since s**grade rises slowly near s=0 for grade>1).
+- 🔧 **`geometric_partition(start, end, n, ratio=1.0, dense_at='start')`** ★ — Segments that grow by a constant factor.
+- 🔧 **`partition_from_density(density, start, end, n, samples=4001)`** ★ — Equal integral of `density` in every segment; |u''|^(2/3) spreads the energy error of linear elements evenly.
 - 🔧 **`growth_ratio_of_partition(coords)`** ★ — Max ratio between any two ADJACENT segment lengths in a 1-D partition (`coords` need only be strictly monotonic, not uniform).
 - 🔧 **`grade_for_growth_ratio(n, growth_ratio, dense_at='start', grade_max=50.0, tol=0.001, max_iter=60)`** ★ — Solve, by bisection, for the largest power-law exponent `grade` such that `graded_partition(0, 1, n, grade, dense_at)`'s realized growth ratio does not exceed `growth_ratio`.
 - 🧱 **`class Hole(center: tuple, radius: float, n_ring: int=12, h_min: float=None)`** ★ — A circular hole needing local mesh refinement -- the feature `rectangle_with_hole_mesh_quarter_full` already handles, now expressed declaratively instead of as bare positional parameters.
@@ -1755,17 +1758,20 @@ Read meshes of other programs: Abaqus, Gmsh and Ansys text files with `mesh_file
 
 Criterion-driven local refinement of Tri3 meshes. `optimize_mesh` calls `criterion(mesh) -> (converged, error_e)` and bisects the worst elements with Rivara longest-edge bisection (same algorithm as `adaptivity.refine_triangle_mesh_longest_edge`). Quality criteria need no solve; ZZ1 uses the existing nodal stress recovery. There is no CAD remesh. Gallery: `fea_engine/examples/gallery/mesh_optimization/`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🔧 10 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🔧 13 functions</summary>
 
-- 🔧 **`split_quads_to_tri3(mesh)`** ★ — Return a Tri3 Mesh; Quad4 cells are split on the (0, 2) diagonal.
+- 🔧 **`split_quads_to_tri3(mesh, diagonal='first')`** ★ — Return a Tri3 Mesh; Quad4 cells are split on the (0, 2) diagonal, or with `diagonal='short'` each on its shorter one.
+- 🔧 **`swap_edges(mesh, groups=None, max_pass=50)`** ★ — Better triangles from the same nodes by swapping common edges; edges between different `groups` stay. Returns `(mesh, number of swaps)`. Use it before quality refinement.
 - 🔧 **`element_areas(mesh)`**, **`signed_element_areas(mesh)`** ★ — Positive / signed triangle areas.
 - 🔧 **`element_quality(mesh, criteria='aspect')`** ★ — Per-element quality in [0, 1]. `aspect` is 4√3 A / (a²+b²+c²); `radius` is 2r/R; `angle` is min corner / 60°. Equilateral is 1; inverted elements score 0.
 - 🔧 **`quality_criterion(mesh, criteria='aspect', quality=0.8, ratio=0.6)`** ★ — Converged when at least `ratio` of elements have quality ≥ `quality`. `error_e = max(0, quality - q_e)`.
 - 🔧 **`make_quality_criterion(...)`** ★ — `criterion(mesh)` factory wrapping `quality_criterion`.
 - 🔧 **`zz1_error(mesh, elem_formulation, D, U, thickness=1.0)`** ★ — Global `|W−W*| / W` and per-element `|W*_e − W_e| / W` from raw CST stress vs nodally recovered stress (ZZ 1987 recovery).
 - 🔧 **`make_zz1_criterion(setup_fn, D, ...)`** ★ — Solve plane stress on every mesh, then apply `zz1_error`. `setup_fn(fesystem, mesh)` reapplies BCs and loads.
+- 🔧 **`zz_relative_error(mesh, elem_formulation, D, U)`** ★ — Classical estimate of the relative error in the energy norm, and the error of each element. (`zz1_error` is close to its square.)
+- 🔧 **`make_zz_criterion(setup_fn, D, elem_formulation=None, thickness=1.0, threshold=0.05)`** ★ — Criterion with the classical estimate; sparse solution.
 - 🔧 **`perturb_interior_nodes(mesh, amplitude=0.25, rng=None)`** ★ — Random interior-node motion for quality examples; boundary nodes stay put.
-- 🔧 **`optimize_mesh(mesh, criterion, *, max_iter=20, fraction=0.3, min_marked=1, verbose=False)`** ★ — Refine until `criterion(mesh)[0]` is True or `max_iter` is reached. Among elements with positive `error_e`, the worst `fraction` are bisected. Returns `(mesh, history)`.
+- 🔧 **`optimize_mesh(mesh, criterion, *, max_iter=20, fraction=0.3, min_marked=1, verbose=False, boundary=None)`** ★ — Refine until `criterion(mesh)[0]` is True or `max_iter` is reached. Among elements with positive `error_e`, the worst `fraction` are bisected. Returns `(mesh, history)`.
 
 </details>
 

@@ -209,7 +209,24 @@ def _longest_local_edge(coords):
     return int(np.argmax([d01, d12, d20]))
 
 
-def refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None):
+def arc_boundary(arcs, tol=1e-6):
+    """Boundary function for the refinement functions: new nodes on circular arcs instead of on their chords.
+
+    ``arcs`` is a list of ``(center, radius)``.  An edge of the outline whose two nodes lie on the same circle (within ``tol`` times the
+    radius) gets its new node on this circle; all other edges are halved."""
+    arcs = [(np.asarray(c, dtype=float), float(r)) for c, r in arcs]
+
+    def point(p, q):
+        m = 0.5 * (p + q)
+        for c, r in arcs:
+            d = np.linalg.norm(m - c)
+            if d > 0 and all(abs(np.linalg.norm(x - c) - r) <= tol * r for x in (p, q)):
+                return c + (m - c) * (r / d)
+        return m
+    return point
+
+
+def refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None, boundary=None):
     """Rivara (1984) longest-edge conforming bisection: refines every
     element in `marked` (boolean array, len == n_elements) PLUS
     whatever additional elements the conformity-preserving
@@ -224,6 +241,10 @@ def refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None):
     terminate without degenerating into arbitrarily thin triangles
     (Rivara's own termination argument: the longest edge in the
     propagation CHAIN is strictly decreasing, so it cannot cycle).
+
+    boundary: function (p, q) -> point, the place of the new node when the edge from p to q lies on the outline of the mesh; see
+    arc_boundary().  Without it new nodes are edge midpoints, so a curved outline stays the polygon of the first mesh, and its corners
+    attract more and more refinement.  Raises ValueError if a moved node turns a triangle inside out (first mesh too coarse).
 
     Returns (new_mesh, record) -- see RefinementRecord above."""
     from .mesh import Mesh
@@ -256,7 +277,9 @@ def refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None):
             return midpoints[ek]
         a, b = ek
         m = len(node_coords)
-        node_coords.append(0.5 * (node_coords[a] + node_coords[b]))
+        outline = boundary is not None and len(edge_to_tris[ek]) == 1
+        node_coords.append(np.asarray(boundary(node_coords[a], node_coords[b]), dtype=float) if outline
+                           else 0.5 * (node_coords[a] + node_coords[b]))
         midpoints[ek] = m
         return m
 
@@ -337,6 +360,11 @@ def refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None):
     remap = {old: new for new, old in enumerate(final_ids)}
     new_elements = np.array([tris[t] for t in final_ids], dtype=int)
     new_nodes = np.array(node_coords)
+    if boundary is not None:
+        x = new_nodes[new_elements]
+        d, e = x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]
+        if np.any(d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0] <= 0):
+            raise ValueError("moving new nodes to the boundary turned a triangle inside out; start with a finer mesh there.")
     record = RefinementRecord(
         parent_element=[parent_of[t] for t in final_ids],
         level=[level_of[t] for t in final_ids],
@@ -351,7 +379,7 @@ def refine_triangle_mesh_longest_edge(mesh, marked, parent_level=None):
 def adaptive_refine_solve(mesh, elem_formulation, D, setup_fn, thickness=1.0,
                            estimator="zz", marking="fixed_fraction",
                            marking_param=0.3, max_refinements=5, tol=None,
-                           verbose=False):
+                           verbose=False, boundary=None):
     """The capstone loop: solve -> estimate -> mark -> refine -> re-solve
     (fem_implementation_lessons.md Ch. 14-15). `setup_fn(fesystem,
     mesh)` is called on EVERY mesh in the sequence (initial and every
@@ -369,6 +397,8 @@ def adaptive_refine_solve(mesh, elem_formulation, D, setup_fn, thickness=1.0,
 
     Stops after max_refinements steps, or as soon as the TOTAL
     estimated error (sqrt(sum(eta**2))) drops below `tol` (if given).
+
+    boundary: see refine_triangle_mesh_longest_edge(); needed for curved outlines.
 
     Returns a list of dicts, one per mesh in the sequence: {'mesh':
     Mesh, 'n_elements': int, 'n_dofs': int, 'U': displacement vector,
@@ -418,6 +448,6 @@ def adaptive_refine_solve(mesh, elem_formulation, D, setup_fn, thickness=1.0,
 
         if not marked.any():
             break
-        current_mesh, record = refine_triangle_mesh_longest_edge(current_mesh, marked)
+        current_mesh, record = refine_triangle_mesh_longest_edge(current_mesh, marked, boundary=boundary)
 
     return history
