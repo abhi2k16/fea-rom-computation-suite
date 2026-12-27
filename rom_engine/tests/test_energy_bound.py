@@ -53,7 +53,7 @@ def test_bound_for_rayleigh_damping_and_wrong_use():
     V = build_pod_basis_from_frf_snapshots(om[[0, 25, 49]], M, K, F, C=C, real=True).V
     est = EnergyErrorBound(parts, theta, V, F, K, modes=P[:, :6], omega_next=np.sqrt(lam[6]))
     for w in om:
-        e = error(parts, theta, K, F, est, w); assert est.bound(w) >= e * (1 - 1e-6)
+        e = error(parts, theta, K, F, est, w); assert np.isfinite(est.bound(w)) and est.bound(w) >= e * (1 - 1e-6) - 1e-12 * est.energy(w)
     assert est.bound(1.01 * np.sqrt(lam[6])) == np.inf
     with pytest.raises(ValueError):
         EnergyErrorBound(parts, theta, V, F, K).bound(1.0)

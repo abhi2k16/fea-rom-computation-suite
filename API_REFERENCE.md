@@ -105,7 +105,7 @@ flowchart LR
 | Compare a full-order and a reduced-order solution (side by side, with error) | `compare_fields`, `field_error` | `fea_engine.visualization.pyvista_comparison` |
 | Reduce a model with POD + Galerkin | `PodBasis`, `GalerkinROM` | `rom_engine.pod`, `rom_engine.galerkin` |
 | Fast parameter sweeps | `AffineDecomposition` | `rom_engine.affine` |
-| Frequency-domain ROM and certified error bounds | `FrequencyROM`, greedy training, SCM bounds | `rom_engine.frequency`, `.greedy`, `.scm`, `.scm_lp` |
+| Frequency-domain ROM and certified error bounds | `FrequencyROM`, greedy training, `EnergyErrorBound`, SCM bounds | `rom_engine.frequency`, `.greedy`, `.energy_bound`, `.scm`, `.scm_lp` |
 | Systems-and-control MOR | `BalancedTruncationROM`, `KrylovROM`, `SOARROM`, `OptimalHankelNormROM` | `rom_engine.balanced_truncation`, `.krylov`, `.soar`, `.hankel_norm` |
 | Identify modes from FRF data only | Loewner identification and screening | `rom_engine.loewner`, `.screening` |
 | Nonlinear structural ROM | `IntrusiveNonlinearROM`, RBF/ICE surrogates, NNM backbones | `rom_engine.intrusive_nonlinear_rom`, `.nonlinear_rom`, `.nnm` |
