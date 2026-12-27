@@ -46,6 +46,8 @@ Three cases, in increasing generality (all handled by from_MCK()):
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 
 from .affine import AffineDecomposition
 from .galerkin import GalerkinROM
@@ -273,8 +275,59 @@ class FrequencyROM:
         return float(np.linalg.norm(x_self - x_other))
 
 
+def _components(M, K, C=None, rayleigh=None, components=None, theta_func=None):
+    """Matrices and factors of A(omega), either as given or from M, K and one of C, rayleigh."""
+    if (components is None) != (theta_func is None):
+        raise ValueError("give components and theta_func together")
+    if components is not None:
+        if C is not None or rayleigh is not None:
+            raise ValueError("components already describe the damping; do not give C or rayleigh as well")
+        return list(components), theta_func
+    if C is not None and rayleigh is not None:
+        raise ValueError("give at most one of C, rayleigh")
+    if C is not None:
+        return [M, C, K], _theta_general
+    if rayleigh is not None:
+        return [M, K], lambda omega, a=rayleigh[0], b=rayleigh[1]: _theta_rayleigh(omega, a, b)
+    return [M, K], _theta_undamped
+
+
+def sparse_factor(A):
+    """Sparse LU factorisation for matrices with a symmetric pattern, as stiffness matrices have (pivots on the diagonal,
+    minimum-degree ordering of A + A^T).  Much less fill than the default ordering of ``splu``."""
+    return spla.splu(sp.csc_matrix(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+
+
+def solve_frequencies(omegas, components, theta_func, F):
+    """Full-order solutions of A(omega) x = F, one factorisation per frequency.
+
+    Dense or scipy sparse ``components``.  ``F`` is a vector (n,) or several loads (n, p).  Returns (n, len(omegas)) or
+    (n, len(omegas) * p), the loads of one frequency next to each other."""
+    affine = AffineDecomposition(components, theta_func)
+    F = np.asarray(F)
+    out = []
+    for omega in np.atleast_1d(omegas):
+        A = affine.assemble(omega)
+        x = sparse_factor(A.astype(complex)).solve(F.astype(complex)) if sp.issparse(A) else np.linalg.solve(A, F)
+        out.append(np.asarray(x).reshape(len(F), -1))
+    return np.hstack(out)
+
+
+def real_columns(S):
+    """Real and imaginary part of every complex column, each scaled to unit length; vanishing columns are dropped.
+
+    A damped solution x = a + ib brings two real directions.  A basis that contains both reproduces x, and it keeps the
+    projected mass, damping and stiffness matrices real and symmetric."""
+    S = np.asarray(S)
+    X = np.hstack([S.real, S.imag]) if np.iscomplexobj(S) else S
+    size = np.linalg.norm(X, axis=0)
+    keep = size > 1e-14 * size.max()
+    return X[:, keep] / size[keep]
+
+
 def build_pod_basis_from_frf_snapshots(training_omegas, M, K, F, C=None,
-                                        n_modes=None, energy_threshold=None):
+                                        n_modes=None, energy_threshold=None, *,
+                                        real=False, components=None, theta_func=None):
     """Full-order-solve A(omega) x = F at each of a handful of TRAINING
     frequencies and POD the resulting (complex) snapshot matrix -- an
     alternative to a modal (undamped-eigenmode) basis for
@@ -306,20 +359,24 @@ def build_pod_basis_from_frf_snapshots(training_omegas, M, K, F, C=None,
         reduced model will later use).
     n_modes, energy_threshold :
         Passed straight through to PodBasis.fit().
+    real : bool
+        True: the real and the imaginary part of every solution enter as two real snapshots (see
+        :func:`real_columns`), so one full solve gives up to two columns.  Recommended for damped structures.
+    components, theta_func :
+        A(omega) = sum of theta_q(omega) * components[q], for stiffness or damping that depends on the frequency.
+        M, K and C are not used then and may be None.
+
+    All matrices may be dense or scipy sparse.  ``F`` may hold several loads as columns.
 
     Returns
     -------
     A fitted PodBasis (complex-valued V, since FRF solutions are
-    complex even when M, C, K are all real).
+    complex even when M, C, K are all real; real-valued with ``real=True``).
     """
-    M = np.asarray(M, dtype=float)
-    K = np.asarray(K, dtype=float)
-    C = np.asarray(C, dtype=float) if C is not None else None
-    n_dof = M.shape[0]
-    snaps = np.zeros((n_dof, len(training_omegas)), dtype=complex)
-    for i, omega in enumerate(training_omegas):
-        A = -(omega**2) * M + K
-        if C is not None:
-            A = A + 1j * omega * C
-        snaps[:, i] = np.linalg.solve(A, F)
+    parts, theta = _components(M, K, C=C, components=components, theta_func=theta_func)
+    snaps = solve_frequencies(training_omegas, parts, theta, F)
+    if real:
+        snaps = real_columns(snaps)
+        if n_modes is None and energy_threshold is None:                       # keep all but the numerically dependent columns
+            energy_threshold = 1 - 1e-15
     return PodBasis().fit(snaps, n_modes=n_modes, energy_threshold=energy_threshold)

@@ -38,11 +38,15 @@ References (methods in this module are adopted from):
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
 
-from .frequency import FrequencyROM, build_pod_basis_from_frf_snapshots
+from .energy_bound import EnergyErrorBound
+from .frequency import FrequencyROM, _components, real_columns, solve_frequencies
+from .pod import PodBasis
 
 
 def greedy_train_frequency_basis(training_omegas, M, K, F, C=None, rayleigh=None,
-                                  n_seed=3, tol=1e-4, max_modes=30):
+                                  n_seed=3, tol=1e-4, max_modes=30, *,
+                                  real=False, indicator="hierarchical", K_ref=None,
+                                  components=None, theta_func=None):
     """Weak-greedy construction of a POD-on-FRF-snapshots basis for
     FrequencyROM.
 
@@ -77,7 +81,21 @@ def greedy_train_frequency_basis(training_omegas, M, K, F, C=None, rayleigh=None
         candidates falls below this.
     max_modes : int
         Hard cap on basis size regardless of tol -- a runaway-training
-        safety limit.
+        safety limit.  With ``real=True`` it limits the number of full SOLVES, each of which brings two columns.
+    real : bool
+        True: train with the damping and use the real and the imaginary part of every solution as two real columns.
+        False (as before): with ``rayleigh`` the training solves leave the damping out, with ``C`` they are complex.
+    indicator : "hierarchical" or "residual"
+        "residual": the residual of the current model, measured in the energy norm of ``K_ref`` and divided by the
+        energy norm of the reduced solution.  Below the first frequency that the basis does not represent it is close to the
+        relative error itself (see energy_bound.py), so ``tol`` then has a meaning.
+    K_ref : matrix, optional
+        Symmetric positive definite stiffness for the energy norm; default ``K``.  Needed with ``components``.
+    components, theta_func :
+        A(omega) = sum of theta_q(omega) * components[q], for stiffness or damping that depends on the frequency;
+        M and K may be None then.
+
+    Matrices may be dense or scipy sparse; sparse ones are factorised once per selected frequency.
 
     Returns
     -------
@@ -91,22 +109,35 @@ def greedy_train_frequency_basis(training_omegas, M, K, F, C=None, rayleigh=None
         actually chose (e.g. confirming they cluster near a resonance),
         the direct claim this module's test suite checks.
     """
-    if C is not None and rayleigh is not None:
-        raise ValueError("give at most one of C, rayleigh")
-
-    M = np.asarray(M, dtype=float)
-    K = np.asarray(K, dtype=float)
+    if indicator not in ("hierarchical", "residual"):
+        raise ValueError("indicator must be 'hierarchical' or 'residual'")
+    parts, theta = _components(M, K, C=C, rayleigh=rayleigh, components=components, theta_func=theta_func)
+    train = (parts, theta) if real or rayleigh is None else _components(M, K)
+    if K_ref is None:
+        if K is None:
+            raise ValueError("give K_ref together with components")
+        K_ref = K
     F = np.asarray(F)
     training_omegas = np.asarray(training_omegas, dtype=float)
     if len(training_omegas) < n_seed + 1:
         raise ValueError("training_omegas needs more points than n_seed, so there's "
                           "something left for the greedy loop to choose from")
+    solved = {}
 
     def _rom_from(omegas):
-        basis = build_pod_basis_from_frf_snapshots(
-            omegas, M, K, F, C=C, n_modes=min(len(omegas), max_modes))
-        rom = FrequencyROM.from_MCK(M, K, basis.V, C=C, rayleigh=rayleigh)
-        return basis, rom
+        for om in omegas:
+            if om not in solved:
+                x = solve_frequencies([om], *train, F)
+                solved[om] = real_columns(x) if real else x
+        S = np.hstack([solved[om] for om in omegas])
+        basis = PodBasis().fit(S, n_modes=None if real else min(len(omegas), max_modes), energy_threshold=1 - 1e-15 if real else None)
+        return basis, FrequencyROM(parts, theta, basis.V)
+
+    def _residuals(basis):
+        est = EnergyErrorBound(parts, theta, basis.V, F, K_ref, factor=_residuals.factor)
+        _residuals.factor = est.factor
+        return np.array([est.residual(om) / max(est.energy(om), 1e-300) for om in remaining])
+    _residuals.factor = None
 
     seed_idx = np.linspace(0, len(training_omegas) - 1, n_seed).astype(int)
     selected = list(training_omegas[seed_idx])
@@ -117,7 +148,10 @@ def greedy_train_frequency_basis(training_omegas, M, K, F, C=None, rayleigh=None
     history = []
 
     while remaining and len(selected) < max_modes:
-        if rom_prev is None:
+        if indicator == "residual":
+            method = "residual"
+            rel_indicators = _residuals(basis)
+        elif rom_prev is None:
             method = "residual_fallback"
             F_norm = max(np.linalg.norm(F), 1e-30)
             rel_indicators = np.array([
