@@ -56,45 +56,6 @@ def count(n):
 
 
 # ---------------------------------------------------------------- sketches
-def part_idea():
-    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.5), layout="constrained")
-    x = np.linspace(0, 10, 200); lift = lambda a: 0.55 * np.clip((a - x) / 6, 0, None) ** 2
-    for a, tip, title in ((ax[0], 6.0, "What a growing crack changes"), (ax[1], 6.0, "What a trained basis knows")):
-        u = lift(tip); a.fill_between(x, 1.05 + u, 2.05 + u, color=pal.UPPER, ec=pal.INK, lw=0.8); a.fill_between(x, -0.05 - u, 0.95 - u, color=pal.LOWER, ec=pal.INK, lw=0.8)
-        a.set(title=title, xlim=(-1.2, 10.4), ylim=(-1.9, 4.1)); a.axis("off")
-    a = ax[0]
-    for s in np.arange(6.1, 10, 0.45):
-        a.plot([s, s], [0.95, 1.05], color=pal.INK, lw=2)
-    a.add_patch(plt.Rectangle((5.3, 0.35), 1.6, 1.3, fc="none", ec=pal.FRAME, lw=2.6)); a.text(6.1, 3.45, "front: moves, nonlinear", color=pal.FRAME, ha="center", fontsize=12); a.annotate("", (6.1, 1.7), (6.1, 3.25), arrowprops=dict(arrowstyle="-|>", color=pal.FRAME, lw=1.8))
-    a.text(3.0, 1.57, "arm: elastic", fontsize=12, ha="center", rotation=-8); a.text(3.0, 0.2, "always the same", fontsize=12, ha="center", rotation=8); a.text(8.6, 0.42, "ahead: springs", fontsize=12, ha="center")
-    a = ax[1]; a.axvspan(4.2, 6.0, ymin=0.34, ymax=0.53, color=pal.RESIN_C, zorder=3, ec=pal.INK, hatch="///", lw=0.6); a.plot([4.2, 4.2], [-0.9, 3.1], "--", color=pal.INK, lw=1.4); a.text(4.2, 3.35, "end of the training", ha="center", fontsize=12)
-    a.annotate("no mode opens here", (5.1, 0.75), (7.4, -1.35), fontsize=12, ha="center", color=pal.RED, arrowprops=dict(arrowstyle="-|>", color=pal.RED, lw=1.8), zorder=5)
-    for a in ax:
-        for y, s in ((2.75, 1), (-0.75, -1)):
-            a.annotate("", (-0.35, y + 1.0 * s), (-0.35, y), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.4, mutation_scale=18))
-    save(fig, "ch21_idea.pdf")
-
-
-def part_needs():
-    """Three tasks that repeat the same damage computation many times."""
-    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.3), layout="constrained"); a = ax[0]
-    a.add_patch(plt.Rectangle((0, 0), 10, 6.4, fc=pal.UPPER, ec=pal.INK))
-    for y in (1.3, 3.2, 5.1):
-        a.add_patch(plt.Rectangle((0, y - 0.22), 10, 0.44, fc=pal.LOWER, ec=pal.INK, lw=0.7))
-    for x, y, r in ((1.6, 2.25, 0.5), (4.3, 4.15, 0.75), (7.4, 2.25, 0.62), (8.7, 5.75, 0.38), (3.0, 0.55, 0.36)):
-        a.add_patch(plt.Circle((x, y), r, fc=pal.RED, ec="w", lw=1.5))
-    a.set(xlim=(-0.3, 10.3), ylim=(-0.3, 6.8), title="(a) places and sizes", aspect="equal"); a = ax[1]; x = np.linspace(-3, 3, 200)
-    a.fill_between(x, 3.0 * np.exp(-x ** 2 / 1.2), color=pal.PLIES[90], ec=pal.INK)
-    for s, c in zip(np.linspace(-1.8, 1.8, 7), pal.SIZES + [pal.PINK, pal.UPPER]):
-        a.plot([s, s], [0, 3.0 * np.exp(-s ** 2 / 1.2)], color=pal.INK, lw=1); a.add_patch(plt.Rectangle((s - 0.22, -1.15), 0.44, 0.75, fc=c, ec=pal.INK))
-    a.text(0, -1.75, "one run for each toughness", ha="center", fontsize=12); a.set(xlim=(-3.1, 3.1), ylim=(-2.0, 3.3), title="(b) scatter of the material"); a = ax[2]
-    a.add_patch(plt.Rectangle((0, 0), 4.6, 4.6, fc=pal.PLATE, ec=pal.INK)); [a.plot([q, q], [0, 4.6], color=pal.INK, lw=0.7) for q in (1.15, 2.3, 3.45)]; [a.plot([0, 4.6], [q, q], color=pal.INK, lw=0.7) for q in (1.15, 2.3, 3.45)]
-    a.plot(*np.meshgrid(np.arange(4) * 1.15 + 0.575, np.arange(4) * 1.15 + 0.575), "o", ms=5, color=pal.INK); a.add_patch(plt.Rectangle((6.2, 0.5), 3.6, 3.6, fc=pal.RESIN_C, ec=pal.FRAME, lw=2.4)); a.add_patch(plt.Circle((8.0, 2.3), 1.4, fc=pal.FIBRE_C, ec=pal.INK)); a.plot([6.3, 6.5, 6.35, 6.6], [0.55, 1.6, 2.9, 4.05], color=pal.CRACK, lw=3.5)
-    for y in (0.5, 4.1):
-        a.plot([4.025, 6.2], [4.025, y], color=pal.FRAME, lw=1.4)
-    a.set(xlim=(-0.3, 10.1), ylim=(-0.8, 5.2), title="(c) a unit cell at every point", aspect="equal"); [q.axis("off") for q in ax]; save(fig, "ch21_needs.pdf")
-
-
 def part_pairs():
     """Unit pair of forces and separation; columns of the compliance along the middle of the beam."""
     f, fixed, moved, shape, _ = ex.beam(); c = CondensedDelamination(f, fixed, moved, shape); num("crdOff", "%.0f" % ex.condensed("beam", 2.0)["offline"])
@@ -265,7 +226,7 @@ def listings():
 
 def main():
     CACHE.mkdir(exist_ok=True); only = sys.argv[1:]
-    for part in (part_needs, part_idea, part_pairs, part_string, part_model, part_pod, part_check, part_study, part_cell, listings):
+    for part in (part_pairs, part_string, part_model, part_pod, part_check, part_study, part_cell, listings):
         if not only or part.__name__ in only:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if not only:

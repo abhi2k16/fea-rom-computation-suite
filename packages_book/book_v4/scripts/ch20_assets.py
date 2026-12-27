@@ -273,38 +273,6 @@ def paint(a, q, d, title="", box=(0, 1, 0, 1)):
     return im
 
 
-def part_places():
-    fig, ax = plt.subplots(1, 3, figsize=(9.4, 2.9), layout="constrained")
-    skin, dark = pal.PLATE, pal.INK
-    a = ax[0]
-    a.fill([0, 10, 10, 0], [0, 0, 6, 6], color=skin, ec=dark)
-    for x in (2, 8):
-        a.fill([x - 0.35, x + 0.35, x + 0.35, x - 0.35], [0, 0, 6, 6], color=pal.LEVER, ec=dark, lw=0.6)
-    a.plot([4, 6], [3, 3], color="k", lw=2.5)
-    t = np.linspace(0, 1, 30)
-    for sg in (-1, 1):
-        a.plot(5 + sg * (1 + 1.55 * t), 3 + 2.1 * t ** 2.2, color=pal.RED, lw=3)
-    a.text(5, 3.45, "flap", ha="center", fontsize=10.5); a.text(2, -0.9, "strap", ha="center", fontsize=10.5); a.text(8, -0.9, "strap", ha="center", fontsize=10.5)
-    a.set_title("(a) aircraft skin under pressure")
-    a = ax[1]
-    for k, (lo, hi) in enumerate(((0, 1.4), (1.4, 4.6), (4.6, 6))):
-        a.fill([0, 10, 10, 0], [lo, lo, hi, hi], color=pal.PLIES[(0, 90)[k % 2]], ec=dark, lw=0.6)
-    for x in (2.5, 5, 7.5):
-        a.plot([x, x], [1.4, 4.6], color=pal.RED, lw=3)
-    a.annotate("", xy=(-1.4, 3), xytext=(0, 3), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.2, mutation_scale=16)); a.annotate("", xy=(11.4, 3), xytext=(10, 3), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.2, mutation_scale=16))
-    a.set_title("(b) cracks across a ply")
-    a = ax[2]
-    a.fill([0, 10, 10, 0], [0, 0, 6, 6], color=pal.LOWER, ec=dark)
-    a.add_patch(plt.Circle((5, 3), 1.1, color="w", ec=dark))
-    a.plot([6.1, 7.4], [3, 3], color=pal.RED, lw=3); a.plot([2.6, 3.9], [3, 3], color=pal.RED, lw=3)
-    for x in (2, 5, 8):
-        a.annotate("", xy=(x, 7.2), xytext=(x, 6), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.2, mutation_scale=16)); a.annotate("", xy=(x, -1.2), xytext=(x, 0), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.2, mutation_scale=16))
-    a.set_title("(c) crack that starts at a hole")
-    for a in ax:
-        a.axis("off"); a.set_aspect("equal"); a.set_xlim(-1.6, 11.6); a.set_ylim(-1.5, 7.4)
-    save(fig, "ch20_places.pdf")
-
-
 def part_theory():
     """Figures of the theory sections: energy against crack length, smeared crack, energy landscape of one element, onset of damage."""
     Eb, h, G = 135e3, 1.5, 0.28                                                                    # the beam of the chapter on cohesive interfaces
@@ -587,7 +555,7 @@ def main():
     with ProcessPoolExecutor(4) as pool:
         list(pool.map(case, CASES))
     only = sys.argv[1:]
-    for part in (part_places, part_theory, part_model, part_profile, part_strength, part_split, part_solver, part_fibre, part_3d, part_laminate, listings):
+    for part in (part_theory, part_model, part_profile, part_strength, part_split, part_solver, part_fibre, part_3d, part_laminate, listings):
         if not only or part.__name__ in only:
             r = part(); print(part.__name__, flush=True)
     if not only:
