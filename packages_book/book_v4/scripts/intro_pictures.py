@@ -13,6 +13,7 @@ ch13_opening.pdf   contribution of every element of the plate to the reduced for
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
 ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
+ch12_opening.pdf, ch12_modes.pdf   panel under a pressure pulse, mesh and modes
 ch11_opening.pdf, ch11_meshes.pdf, ch11_shapes.pdf   wing, pylon and engine: a mode and its contributions, parts, shapes of the wing
 ch10_opening.pdf, ch10_meshes.pdf   panel without and with a damping layer; its layers and mesh
 Run from the repository root:
@@ -345,6 +346,21 @@ def free_wing(a):
     K, M, _ = a.parts[0]; lu = sparse_factor(K); return sl.eigsh(K.tocsc(), 1, M.tocsc(), sigma=0, OPinv=sl.LinearOperator(K.shape, lu.solve))[1][:, 0]
 
 
+def ch12():
+    """Panel under a pressure pulse: centre deflection of three models with the shape at the first peak; mesh and the four modes."""
+    import ch12_assets as c
+    p = c.panel(); s = c.stored("pulse", c.run_pulse)["5e-05"]; m = c.Fitted(); t = 1e3 * np.array(s["t"]); H = c.H; cm = matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#eef6fb", pal.LOWER, pal.RED])
+
+    def surface(z, top, size=(1100, 700), edges=False, scale=1.0):
+        w = np.zeros(p.nd); w[p.free] = z; w = w[2::5]; pic = Picture(size); g = viz.to_pyvista(Mesh(np.c_[p.xy[:, 0], scale * w, -p.xy[:, 1]] * 1000, p.el, 3)); g.point_data["s"] = w; pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface"), scalars="s", clim=(-top, top), cmap=cm, show_scalar_bar=False, lighting=False, show_edges=edges, edge_color=pal.INK); pic.view((0.5, 0.8, 1.0)); return pic
+    d = np.load(c.CACHE / "ch12_pulse.npz"); k = int(np.argmax(d["U"][:, p.mid])); u = d["U"][k].astype(float); fig, ax = plt.subplots(figsize=(9.6, 4.5), layout="constrained"); ax.plot(t, s["lin"], color=GREY, lw=1.6, label="linear model"); ax.plot(t, s["full"], color=RED, lw=4, alpha=0.55, label="the program, 1,725 unknowns"); ax.plot(t, s["ice"], color=BLUE, lw=1.6, label="fitted model, 4 unknowns"); P = np.array(s["P"]); ax.fill_between(t, -9.6, -9.6 + 1.6 * P / P.max(), color=pal.LOAD, alpha=0.6, lw=0); ax.text(2.3, -9.2, "pressure, 20 kPa", color=pal.LOAD, fontsize=11.5, va="center"); ax.set(xlabel="time (ms)", ylabel="deflection of the centre / thickness", xlim=(0, 20), ylim=(-9.8, 13.5)); ax.legend(loc="upper right", fontsize=11.5)
+    ax.add_artist(AnnotationBbox(OffsetImage(cut(surface(u, abs(u[p.w]).max(), scale=18)), zoom=0.17), (d["t"][k] * 1e3, u[p.mid] / H), xybox=(0.30, 0.84), boxcoords="axes fraction", frameon=False, arrowprops=dict(arrowstyle="-", color=RED, lw=1.2))); ax.text(0.41, 0.86, "shape at %.1f ms,\ndeflection enlarged" % (d["t"][k] * 1e3), transform=ax.transAxes, fontsize=11.5, va="center"); save(fig, "ch12_opening.pdf")
+    fig, ax = plt.subplots(1, 5, figsize=(9.8, 2.3), layout="constrained"); show(ax[0], surface(0 * u, 1.0, edges=True), "Mesh")
+    for a, j in zip(ax[1:], range(4)):
+        v = m.V[:, j] / abs(m.V[p.w, j]).max(); show(a, surface(v, 1.0, scale=0.045), "%.0f Hz" % (np.sqrt(m.lam[j]) / 2 / np.pi))
+    [a.title.set_fontsize(13) for a in ax]; save(fig, "ch12_modes.pdf")
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12"):
         globals()[name](); print(name, flush=True)

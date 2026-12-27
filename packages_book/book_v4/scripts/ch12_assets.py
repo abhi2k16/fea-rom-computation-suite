@@ -193,6 +193,124 @@ def full_random(rms, runs, seconds=1e9):
         d = [np.load(name(s)) for s in runs]; return np.array([q["w"] for q in d]).T, float(np.mean([q["t"] for q in d]))
 
 
+def run_random():
+    m = Fitted(); p = panel(); out = {}; from scipy.signal import welch
+    for rms, runs in ((4000, range(8)), (1000, range(4))):
+        W, t = full_random(rms, runs); P = np.array([pressure(s, rms) for s in runs]).T; c = time.perf_counter(); q = m.motion(P, DT, p.c); ti = (time.perf_counter() - c) / len(runs); a = ((q @ m.w + P * m.rem[p.mid]) / H)[::2]; l = ((m.motion(P, DT, p.c, linear=True) @ m.w + P * m.rem[p.mid]) / H)[::2]; k = 500
+        r = {n: dict(rms=x[k:].std(axis=0).tolist(), peak=np.abs(x[k:]).max(axis=0).tolist(), kurt=float(np.mean((x[k:] / x[k:].std()) ** 4))) for n, x in (("full", W), ("ice", a), ("lin", l))}; r.update(t_full=t, t_ice=ti, path=[float(np.linalg.norm(a[:n, 0] - W[:n, 0]) / np.linalg.norm(W[:n, 0])) for n in (100, 200, 400, 800, 1600)]); f, S = welch(W[k:].T, 1 / (2 * DT), nperseg=1000); r["psd"] = [f.tolist(), S.mean(axis=0).tolist(), welch(a[k:].T, 1 / (2 * DT), nperseg=1000)[1].mean(axis=0).tolist(), welch(l[k:].T, 1 / (2 * DT), nperseg=1000)[1].mean(axis=0).tolist()]; out[str(rms)] = r; print(rms, {n: (np.mean(r[n]["rms"]), np.std(r[n]["rms"]), np.mean(r[n]["peak"]), r[n]["kurt"]) for n in ("full", "ice", "lin")}, r["path"], t, ti, flush=True)
+    out["level"] = []
+    for rms in (250, 500, 1000, 2000, 4000, 8000):
+        P = np.array([pressure(100 + s, rms) for s in range(16)]).T; q = m.motion(P, DT, p.c); a = (q @ m.w + P * m.rem[p.mid]) / H; l = (m.motion(P, DT, p.c, linear=True) @ m.w + P * m.rem[p.mid]) / H; out["level"].append([rms, float(a[1000:].std(axis=0).mean()), float(l[1000:].std(axis=0).mean()), float(np.abs(q).max() if False else np.abs(a).max())])
+    return out
+
+
+def run_backbone():
+    """Frequency against amplitude without damping: harmonic balance on the fitted model, release from a deflected shape in the full and the fitted model."""
+    p, m = panel(), Fitted(); hb = HarmonicBalanceSystem(m.lam, n_harmonics=5, n_time_samples=64); top = 2.6 * H / abs(m.w[0]); a, w, Z, ok = solve_nnm_backbone(hb, m.ice, (0.05 * top, top), n_points=40, domain="q_nl"); k = np.array(ok, bool) if np.ndim(ok) else np.ones(len(a), bool); A = [float(np.max(np.abs(sum(Z[i, 2 * h - 1] * np.cos(h * x) + Z[i, 2 * h] * np.sin(h * x) for h in range(1, 6)) @ m.w + Z[i, 0] @ m.w for x in np.linspace(0, 2 * np.pi, 5)[:1])) / H) if False else float(abs((Z[i, 0] + sum(Z[i, 2 * h - 1] for h in range(1, 6))) @ m.w) / H) for i in range(len(a))]; out = dict(amp=np.array(A)[k].tolist(), hz=(np.array(w)[k] / 2 / np.pi).tolist(), full=[], ice=[])
+
+    def freq(x, dt):
+        z = np.flatnonzero((x[:-1] > 0) & (x[1:] <= 0)); t = z + x[z] / (x[z] - x[z + 1]); return 1 / (np.diff(t).mean() * dt)
+    for P in (1e3, 5e3, 2e4, 4e4):
+        F = p.K @ m.V[:, 0]; F *= P / 2e4 * 1.0 / abs(m.V[p.mid, 0]) * H * 5.0 * np.sign(m.V[p.mid, 0]); u = p.static(F, 8); dt = 5e-5; n = 600; x = p.motion(np.zeros(n), dt, u0=u, damped=False); q0 = m.V.T @ (p.M @ u); y = m.motion(np.zeros((n, 1)), dt, 0.0, q0=q0)[:, 0] @ m.w; out["full"].append([float(u[p.mid] / H), freq(x, dt)]); out["ice"].append([float(q0 @ m.w / H), freq(y, dt)]); print(out["full"][-1], out["ice"][-1], flush=True)
+    return out
+
+
+# ---------------------------------------------------------------- the beam and the chain of version 3
+def run_identify():
+    """Steel cantilever of version 3: 14 or 100 samples of the response at the tip."""
+    import fea_fixtures as ff, loewner_fixtures as lf
+    fx = ff.damped_cantilever_beam_system(n=20); f = fx["free_dofs"]; ix = np.ix_(f, f); K, M, C, s, n = fx["K"][ix], fx["M"][ix], fx["C"][ix], fx["sys"], fx["n_dof"]; fu = np.sqrt(abs(la.eigh(K, M, eigvals_only=True))) / 2 / np.pi; lo, hi = 0.7 * fu[0], 1.3 * fu[3]
+    ev = la.eigvals(np.block([[0 * K, np.eye(len(K))], [-np.linalg.solve(M, K), -np.linalg.solve(M, C)]])); ev = ev[ev.imag > 0]; fr = np.abs(ev) / 2 / np.pi; k = (fr > lo) & (fr < hi); o = np.argsort(fr[k]); ft, zt = fr[k][o], (-ev.real / np.abs(ev))[k][o]
+    F = np.zeros(n); F[n - 2] = 1000.0; r = np.random.default_rng(7); fp = np.linspace(lo, hi, 100) * (1 + 1e-3 * r.standard_normal(100)); om = 2 * np.pi * fp; x = np.array([s.solve_harmonic(w, F)[n - 2] for w in om]); out = dict(f=ft.tolist(), z=zt.tolist(), band=[lo, hi], table={}, samples=[fp.tolist(), np.abs(x).tolist()])
+
+    def check(rom, z):
+        k = (rom.f >= lo) & (rom.f <= hi) & (z > 0) & (z < 1); a, b = rom.f[k], z[k]
+        if not len(a):
+            return [9.0, 9.0, 0]
+        j = [int(np.argmin(abs(a - q))) for q in ft]; return [float(max(abs(a[j] / ft - 1))), float(max(abs(b[j] - zt))), len(a)]
+    for nz in (0.0, 1e-4, 1e-3, 1e-2, 1e-1):
+        got = {k: [] for k in ("square", "few", "many12", "many14", "many18")}
+        for d in range(30):
+            q = np.random.default_rng(100 + d); xn = x + nz * abs(x) * (q.standard_normal(100) + 1j * q.standard_normal(100)) / 2 ** 0.5; i = q.choice(100, 14, replace=False); a, b = i[:7], i[7:]; m = LoewnerROM.fit(om[a], om[b], xn[a], xn[b]); got["square"].append(check(m, m.eta / np.sqrt(1 + m.eta ** 2))); m = LoewnerROM.fit_damped(om[a], om[b], xn[a], xn[b], order=14); got["few"].append(check(m, m.eta))
+            for r_ in (12, 14, 18):
+                m = LoewnerROM.fit_damped(om[::2], om[1::2], xn[::2], xn[1::2], order=r_); got["many%d" % r_].append(check(m, m.eta))
+        out["table"][str(nz)] = {k: dict(found=sum(v[0] < 0.02 for v in g), f=float(np.median([v[0] for v in g])), z=float(np.median([v[1] for v in g])), extra=float(np.mean([v[2] - 4 for v in g]))) for k, g in got.items()}; print(nz, out["table"][str(nz)], flush=True)
+    out["sv"] = {str(nz): (lambda m: (m.singular_values / m.singular_values[0]).tolist())(LoewnerROM.fit_damped(om[::2], om[1::2], *(lambda y: (y[::2], y[1::2]))(x + nz * abs(x) * (lambda q: (q.standard_normal(100) + 1j * q.standard_normal(100)) / 2 ** 0.5)(np.random.default_rng(100))))) for nz in (0.0, 1e-3, 1e-2)}; return out
+
+
+def run_matrices():
+    import test_operator_inference as toi
+    from rom_engine.operator_inference import infer_contact_operators
+    K, M = toi.system(); I = np.setdiff1d(np.arange(toi.N), toi.BND); w2, P = la.eigh(K[np.ix_(I, I)], M[np.ix_(I, I)]); Phi = P[:, :toi.R]; Psi = -np.linalg.solve(K[np.ix_(I, I)], K[np.ix_(I, toi.BND)]); U, A, G = toi.training_data(K, M, np.linalg.qr(Phi)[0]); out = {}
+    for nz in (0.0, 1e-3, 1e-2, 1e-1):
+        e = {"all": [], "known": []}
+        for d in range(10):
+            An = A + nz * np.abs(A).max() * np.random.default_rng(d).standard_normal(A.shape)
+            for k, kw in (("all", {}), ("known", dict(omega2=w2[:toi.R]))):
+                m = infer_contact_operators(U, An, G, toi.BND, Phi, Psi, **kw); rel = lambda a, b: float(np.linalg.norm(a - b) / np.linalg.norm(b)); e[k].append([rel(m.M, m.T.T @ M @ m.T), rel(m.K, m.T.T @ K @ m.T)])
+        out[str(nz)] = {k: np.median(v, axis=0).tolist() for k, v in e.items()}; print(nz, out[str(nz)], flush=True)
+    return dict(n=toi.N, nb=len(toi.BND), r=toi.R, table=out)
+
+
+def exp_hand():
+    """String of length 1 deflected at a quarter; stretching evened out along the string or kept in each piece."""
+    a = 0.25; e1, e2 = 0.5 / a ** 2, 0.5 / (1 - a) ** 2; fixed = e1 ** 2 * a + e2 ** 2 * (1 - a); even = (e1 * a + e2 * (1 - a)) ** 2; num("cbbSa", "%.0f" % e1); num("cbbSb", "%.2f" % e2); num("cbbSmean", "%.2f" % (e1 * a + e2 * (1 - a))); num("cbbSfix", "%.1f" % fixed); num("cbbSeven", "%.2f" % even); num("cbbSratio", "%.1f" % (fixed / even))
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 2.6), layout="constrained")
+    for q, t, c in zip(ax, ("The point moves only up", "The point may also slide"), ((pal.RED, pal.UPPER), (pal.LOWER, pal.LOWER))):
+        q.axis("off"); q.set(xlim=(-0.06, 1.06), ylim=(-0.16, 0.5), title=t); x = a if q is ax[0] else 0.21; q.plot([0, x], [0, 0.3], color=c[0], lw=6, solid_capstyle="round"); q.plot([x, 1], [0.3, 0], color=c[1], lw=6, solid_capstyle="round"); q.plot([0, 1], [0, 0], ":", color="0.5", lw=1.5); q.plot(x, 0.3, "o", color=pal.INK, ms=11); [q.add_patch(plt.Rectangle((z - 0.02, -0.07), 0.04, 0.14, fc=pal.STEEL, ec=pal.INK)) for z in (0, 1)]; q.annotate("", (x, 0.48), (x, 0.34), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6, mutation_scale=16)); q.annotate("", (a, 0.0), (a, 0.27), arrowprops=dict(arrowstyle="<->", color="0.4", lw=1)); q.text(a + 0.02, 0.1, "$w$", fontsize=13)
+    ax[0].text(0.03, 0.24, "stretched\nmuch", color=pal.RED, fontsize=11.5, ha="center"); ax[0].text(0.68, 0.2, "stretched little", color=pal.UPPER, fontsize=11.5); ax[1].text(0.62, 0.2, "same tension everywhere", fontsize=11.5); ax[1].annotate("", (0.13, 0.36), (0.2, 0.36), arrowprops=dict(arrowstyle="-|>", color=pal.INK, lw=1.6)); save(fig, "ch12_string.pdf")
+
+
+def pc(v, d=1):
+    v *= 100; return ("%.0f" if v >= 9.95 else "%%.%df" % d) % v + "\\,\\%"
+
+
+def exp_panel():
+    s, u, r, b = stored("static", run_static), stored("pulse", run_pulse), stored("random", run_random), stored("backbone", run_backbone); R = {int(q["p"]): q for q in s["rows"]}
+    for k, v in dict(N=count(s["n"]), Fone="%.0f" % s["hz"][0], Fpick=", ".join("%.0f" % s["hz"][i] for i in s["picked"]), Tr="%.0f" % s["t_train"], Tone="%.1f" % (s["t_train"] / 80), Tms="%.0f" % (1e3 * np.mean([q["ti"] for q in s["rows"]])), Twenty=pc(s["samples"]["20"][0]), Thirtyfive=pc(s["samples"]["35"][0]), Eighty=pc(s["samples"]["80"][0]), Terms=len(Fitted().ice.quad_idx) + len(Fitted().ice.cub_idx)).items():
+        num("cbb" + k, v)
+    q = R[20000]; num("cbbWfull", "%.2f" % q["full"]); num("cbbWlin", "%.1f" % q["lin"]); num("cbbWice", "%.2f" % q["ice"][0]); num("cbbWgal", "%.2f" % q["gal"][0]); num("cbbGalStiff", pc(1 - q["gal"][0] / q["full"])); num("cbbFieldIce", pc(q["ice"][1])); num("cbbFieldStat", pc(q["static"][1])); num("cbbFieldAll", pc(q["all"][1])); num("cbbLowIce", pc(R[1000]["ice"][1])); num("cbbLowStat", pc(R[1000]["static"][1], 2)); num("cbbWhigh", "%.1f" % R[50000]["full"]); num("cbbHighAll", pc(R[50000]["all"][1])); num("cbbRich", "%.2f" % q["rich"][0])
+    rows = [["%s" % count(q["p"])] + ["%.3f" % v if v < 9.95 else "%.1f" % v for v in (q["full"], q["lin"], q["gal"][0], q["ice"][0], q["static"][0])] + [pc(q["ice"][1]), pc(q["static"][1], 2 if q["static"][1] < 1e-3 else 1), pc(q["all"][1])] for q in s["rows"]]
+    (TAB / "ch12_static_v4.tex").write_text("\\begin{tabular}{@{}rrrrrrrrr@{}}\n\\toprule\n & \\multicolumn{5}{c}{deflection of the centre / thickness} & \\multicolumn{3}{c}{error of the whole field} \\\\\n\\cmidrule(lr){2-6}\\cmidrule(l){7-9}\npressure & full & linear & exact force & fitted & with static & fitted & with static & with static part \\\\\n(Pa) & & & on four modes & & part & & part & and stretching \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(" & ".join(x) for x in rows))
+    e = np.array(s["strain"][2]) * 1e6; [num("cbbE" + n + k, "%.0f" % e[i, j]) for i, n in enumerate(("full", "modes", "all", "lin")) for j, k in enumerate(("Up", "Low", "Mid"))]; q = R[5000]["rbf"]; num("cbbRbfLin", "%.1f" % R[5000]["lin"]); num("cbbRbfBoth", pc(max(abs(abs(v[0]) / R[5000]["full"] - 1) for v in q["both"].values()))); num("cbbRbfUp", pc(abs(q["one"]["1"][0] / R[5000]["full"] - 1))); num("cbbRbfDown", pc(abs(q["one"]["-1"][0] / R[5000]["full"] - 1))); num("cbbRbfFar", "%.1f" % R[50000]["rbf"]["both"]["1"][0])
+    d = u["5e-05"]; mx = lambda k: max(map(abs, d[k])); num("cbbPfull", "%.2f" % mx("full")); num("cbbPice", "%.2f" % mx("ice")); num("cbbPlin", "%.1f" % mx("lin")); num("cbbPerr", pc(d["err"])); num("cbbPtf", "%.0f" % d["tf"]); num("cbbPti", "%.2f" % d["ti"]); q = u["split"]; num("cbbRep", pc(q["modes"]["representability"])); num("cbbDyn", pc(q["modes"]["dynamics"])); num("cbbTot", pc(q["modes"]["total"])); num("cbbRichT", pc(q["rich"]["total"])); num("cbbRichN", q["rich"]["size"])
+    for t, k in (("", "4000"), ("L", "1000")):
+        q = r[k]; [num("cbbR%s%s" % (t, n), "%.2f" % np.mean(q[m]["rms"])) for n, m in (("full", "full"), ("ice", "ice"), ("lin", "lin"))]; num("cbbR%sLo" % t, "%.2f" % min(q["full"]["rms"])); num("cbbR%sHi" % t, "%.2f" % max(q["full"]["rms"])); num("cbbR%serr" % t, pc(abs(np.mean(q["ice"]["rms"]) / np.mean(q["full"]["rms"]) - 1))); [num("cbbR%speak%s" % (t, n), "%.1f" % np.mean(q[m]["peak"])) for n, m in (("Full", "full"), ("Ice", "ice"), ("Lin", "lin"))]
+    q = r["4000"]; num("cbbTfull", "%.0f" % (q["t_full"] / 60)); num("cbbTice", "%.1f" % q["t_ice"]); num("cbbPathA", pc(q["path"][0])); num("cbbPathB", pc(q["path"][2])); num("cbbDb", "%.0f" % (20 * np.log10(4000 / 2e-5))); num("cbbNinety", "%.0f" % (96 * q["t_full"] / 3600)); num("cbbDbL", "%.0f" % (20 * np.log10(1000 / 2e-5)))
+    q = np.array(b["full"]), np.array(b["ice"]); num("cbbBerr", pc(np.abs(q[1][:, 1] / q[0][:, 1] - 1).max())); num("cbbBlo", "%.0f" % q[0][0, 1]); num("cbbBhi", "%.0f" % q[0][-1, 1]); num("cbbBamp", "%.1f" % q[0][-1, 0])
+    # figures
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; m = Fitted(); P = np.linspace(0, 5e4, 26); w, q = [0.0], None
+    for z in P[1:]:
+        q = m.static(z, q); w.append((m.V @ q + z * m.rem)[panel().mid] / H)
+    x = np.array([v["p"] for v in s["rows"]]) / 1e3; a.plot(P / 1e3, w, color=BLUE, lw=2.2, label="fitted, four modes"); a.plot(P / 1e3, P / 1e3 * R[1000]["lin"], color=GREY, label="linear"); a.plot(np.r_[0, x], np.r_[0, [v["gal"][0] for v in s["rows"]]], "^--", color=GOLD, label="exact force on the four modes"); a.plot(x, [v["full"] for v in s["rows"]], "o", color=RED, ms=8, label="full model"); a.set(xlabel="pressure (kPa)", ylabel="deflection / thickness", ylim=(0, 3.6), title="Centre of the panel"); a.legend(loc="lower right", fontsize=11)
+    a = ax[1]; z = np.array([1, -1]); [a.plot(e[i, :2], z, ls, color=c, lw=2.2, ms=7, label=t) for i, c, ls, t in ((0, RED, "o-", "full model"), (2, BLUE, "s--", "fitted, with stretching"), (1, GOLD, "^-", "fitted, modes only"))]; a.axvline(0, color="k", lw=0.8); a.set(xlabel="strain ($10^{-6}$)", yticks=[-1, 0, 1], yticklabels=["bottom", "middle", "top"], title="Through the thickness, 20 kPa", ylim=(-1.3, 1.9)); a.legend(loc="upper left", fontsize=11); save(fig, "ch12_static.pdf")
+    q = r["4000"]; f, A, B, C = map(np.array, q["psd"]); fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained"); a = ax[0]; k = (f > 10) & (f < 1500); a.semilogy(f[k], C[k], color=GREY, label="linear"); a.semilogy(f[k], A[k], color=RED, lw=3, alpha=0.6, label="full model"); a.semilogy(f[k], B[k], color=BLUE, lw=1.4, label="fitted"); a.set(xlabel="frequency (Hz)", ylabel="spectrum of deflection / thickness (1/Hz)", title="Pressure of %d dB" % round(20 * np.log10(4000 / 2e-5))); a.legend(); L = np.array(r["level"]); a = ax[1]; a.loglog(L[:, 0], L[:, 2], color=GREY, label="linear"); a.loglog(L[:, 0], L[:, 1], color=BLUE, lw=2.2, label="fitted"); a.loglog([1000, 4000], [np.mean(r[k_]["full"]["rms"]) for k_ in ("1000", "4000")], "o", color=RED, ms=8, label="full model"); a.set(xlabel="rms pressure (Pa)", ylabel="rms deflection / thickness", title="Louder is not proportionally worse"); a.legend(); save(fig, "ch12_random.pdf")
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1.1, 1]); a = ax[0]; o = np.array([b["hz"], b["amp"]]); a.plot(o[0], o[1], color=BLUE, lw=2.2, label="fitted model, harmonic balance"); a.plot(np.array(b["full"])[:, 1], np.array(b["full"])[:, 0], "o", color=RED, ms=8, label="full model, released"); a.axvline(s["hz"][0], color=GREY, ls="--", lw=1); a.set(xlabel="frequency of free vibration (Hz)", ylabel="amplitude / thickness", ylim=(0, 3.3), title="Frequency rises with amplitude"); a.legend(loc="upper left", fontsize=11); a = ax[1]; q = u["split"]; v = [q["modes"]["representability"], q["modes"]["dynamics"], q["rich"]["total"], q["modes"]["total"]]; a.barh(range(4), v, color=[GREY, GOLD, GOLD, BLUE], edgecolor="k", lw=0.6); a.set_yticks(range(4), ["best with\nfour modes", "exact force,\nfour modes", "exact force, with\nstretching shapes", "fitted force,\nfour modes"]); a.invert_yaxis(); a.set(xscale="log", xlim=(5e-3, 1.5), xlabel="error over the pulse", title="Where the error comes from"); a.grid(axis="y", visible=False); save(fig, "ch12_backbone.pdf"); print({k: v for k, v in NUM.items()})
+
+
+def exp_identify():
+    o = stored("identify", run_identify); T = o["table"]; rows = []
+    for k in ("0.0", "0.0001", "0.001", "0.01", "0.1"):
+        t = T[k]; g = lambda q: "%d" % t[q]["found"]; h = lambda q, z: sci(t[q][z]) if t[q]["found"] > 15 else "--"; rows.append(["0" if k == "0.0" else pc(float(k), 2 if float(k) < 1e-3 else 1 if float(k) < 1e-2 else 0), g("square"), g("few"), g("many14"), h("few", "z"), h("many14", "f"), h("many14", "z")])
+    (TAB / "ch12_identify_v4.tex").write_text("\\begin{tabular}{@{}rrrrrrr@{}}\n\\toprule\n & \\multicolumn{3}{c}{successes in 30 trials} & 14 samples & \\multicolumn{2}{c}{100 samples, 14 states} \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-5}\\cmidrule(l){6-7}\nnoise & 14 samples, $\\omega^2$ & 14 samples, $\\mathrm i\\omega$ & 100 samples, $\\mathrm i\\omega$ & damping & frequency & damping \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(" & ".join(x) for x in rows)); num("cbbIz", " to ".join("%.1f" % (100 * v) for v in (min(o["z"]), max(o["z"])))); num("cbbIf", ", ".join("%.0f" % v for v in o["f"])); num("cbbIsq", T["0.0"]["square"]["found"]); num("cbbIsqZ", sci(T["0.0"]["square"]["z"])); num("cbbIfew", T["0.0"]["few"]["found"]); num("cbbIfewZ", sci(T["0.0"]["few"]["z"])); num("cbbIextra", "%.0f" % round(T["0.01"]["many14"]["extra"])); num("cbbImany", T["0.01"]["many14"]["found"]); num("cbbIsqOne", T["0.01"]["square"]["found"]); num("cbbIzOne", sci(T["0.01"]["many14"]["z"])); num("cbbIzmin", sci(min(o["z"])))
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.8), layout="constrained"); a = ax[0]; f, x = map(np.array, o["samples"]); a.semilogy(f, x / x.max(), ".", color=BLUE, ms=6, label="100 samples"); [a.axvline(v, color=GREY, lw=1, ls=":") for v in o["f"]]; a.set(xlabel="frequency (Hz)", ylabel="response / largest", title="What is measured"); a.legend(); a = ax[1]
+    for (k, v), c in zip(o["sv"].items(), (GREY, BLUE, RED)):
+        a.semilogy(np.arange(1, 31), v[:30], "o-", ms=4, color=c, label={"0.0": "no noise", "0.001": "0.1 %", "0.01": "1 %"}[k])
+    a.axvline(14, color="k", lw=1, ls="--"); a.text(14.5, 0.3, "14 kept", fontsize=11.5); a.set(xlabel="number", ylabel="singular value / largest", title="How many states?", ylim=(1e-13, 3)); a.legend(loc="lower left"); save(fig, "ch12_identify.pdf"); print(rows)
+
+
+def exp_matrices():
+    o = stored("matrices", run_matrices); rows = [["0" if k == "0.0" else pc(float(k), 1 if float(k) < 1e-2 else 0)] + [sci(v, 1) for v in (t["all"][0], t["known"][0], t["all"][1], t["known"][1])] for k, t in o["table"].items()]
+    (TAB / "ch12_matrices_v4.tex").write_text("\\begin{tabular}{@{}rrrrr@{}}\n\\toprule\n & \\multicolumn{2}{c}{mass} & \\multicolumn{2}{c}{stiffness} \\\\\n\\cmidrule(lr){2-3}\\cmidrule(l){4-5}\nnoise & all fitted & modes known & all fitted & modes known \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(" & ".join(x) for x in rows)); q = o["table"]["0.01"]; num("cbbMgain", "%.0f" % (q["all"][1] / q["known"][1])); q = o["table"]["0.1"]; num("cbbMgainTen", "%.0f" % (q["all"][1] / q["known"][1])); num("cbbMn", o["n"]); num("cbbMr", o["r"]); num("cbbMclean", pc(o["table"]["0.0"]["all"][0]))
+
+
+def listing():
+    tex = BOOK / "chapters" / "ch12.tex"
+    if not tex.exists():
+        return
+    body = re.search(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:ni-try\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S).group(1); r = subprocess.run([sys.executable, "-c", body], capture_output=True, text=True); assert r.returncode == 0, r.stderr; (TAB / "ch12_try_output_v4.txt").write_text(r.stdout); print(r.stdout)
+
+
 def main():
     todo = sys.argv[1:] or ["exp_hand", "exp_panel", "exp_identify", "exp_matrices", "listing"]
     for f in todo:
