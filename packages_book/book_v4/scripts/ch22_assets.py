@@ -309,7 +309,7 @@ def listings():
 
 def main():
     CACHE.mkdir(exist_ok=True); only = sys.argv[1:]
-    for part in (part_ladder, part_model, part_peek, part_fabric, part_epoxy, part_ply, part_all, listings):
+    for part in (part_model, part_peek, part_fabric, part_epoxy, part_ply, part_all, listings):
         if not only or part.__name__ in only:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if not only:

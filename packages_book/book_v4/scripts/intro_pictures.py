@@ -184,7 +184,7 @@ def ch21():
 def ch19():
     """Double cantilever beam pulled apart: load curve, and the stress along the arms with the state of the interface at three openings."""
     import ch19_assets as c
-    cache = c.CACHE / "ch19_opening.npz"; b = c.Beam(size=0.25); open_ = np.linspace(0.1, 5.0, 50); keep = (6, 24, 49); H = c.H
+    cache = c.CACHE / "ch19_opening.npz"; b = c.Beam(size=0.25, grow=26.0); open_ = np.linspace(0.1, 4.0, 40); keep = (6, 22, 39); H = c.H
     if not cache.exists():
         U, D, rows = [], [], []; pd = np.r_[b.clamp, b.dofs]
         for v in open_:
@@ -195,21 +195,21 @@ def ch19():
     fig = plt.figure(figsize=(9.8, 4.9), layout="constrained"); gs = fig.add_gridspec(3, 2, width_ratios=[1, 1.45]); a0 = fig.add_subplot(gs[:, 0]); tips = []
     for i, s in enumerate(keep):
         u, d = q["U"][s].reshape(-1, 3), q["D"][s]; a = fig.add_subplot(gs[i, 1]); Y = (X + u)[:, [0, 2]]; sx = c.E * (u[E][front][:, :, 0] @ (2 * g[0])) / lx
-        pc = PolyCollection(Y[face], array=sx, cmap=matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#eef6fb", pal.LOWER, pal.RED]), clim=(-700, 700), edgecolors="face", linewidths=0.3, snap=False); a.add_collection(pc)
+        pc = PolyCollection(Y[face], array=sx, cmap=matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#eef6fb", pal.LOWER, pal.RED]), clim=(-400, 400), edgecolors="face", linewidths=0.3, snap=False); a.add_collection(pc)
         mid = X[face][:, :, 2].mean(axis=1) > H
         for part, zs in ((face[~mid], (0.0, H)), (face[mid], (H, 2 * H))):
             for z in zs:
                 n = np.unique(part[np.isclose(X[part][:, :, 2], z)]); a.plot(*Y[n[np.argsort(X[n, 0])]].T, color=pal.INK, lw=0.9)
         xi = b.xi; broken, zone = d >= b.broken, (d > 0) & (d < b.broken); tip, end = xi[broken].max(), xi[zone].max(); tips.append((tip, end))
-        a.plot([tip, end], [H, H], color=pal.RED, lw=5, solid_capstyle="butt", zorder=5); a.plot([end, 60], [H, H], color=pal.INK, lw=2.4, zorder=4); a.plot([25, 25], [-2.9, -1.9], color="0.35", lw=1.4); a.add_patch(plt.Rectangle((60, -1.2), 1.6, 5.4, fc=pal.STEEL, ec=pal.INK))
+        a.plot([tip, end], [H, H], color=pal.RED, lw=5, solid_capstyle="butt", zorder=5); a.plot([end, 60], [H, H], color=pal.INK, lw=2.4, zorder=4); a.plot([25, 25], [-2.6, -1.0], color="0.35", lw=1.4); a.add_patch(plt.Rectangle((60, -1.2), 1.6, 5.4, fc=pal.STEEL, ec=pal.INK))
         for y, w in ((Y[:, 1].max(), 1), (Y[:, 1].min(), -1)):
             a.annotate("", (0.4, y + 1.5 * w), (0.4, y - 0.1 * w), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2, mutation_scale=12, shrinkA=0, shrinkB=0))
-        a.set(xlim=(-2, 62.5), ylim=(-3.2, 6.2), aspect=1.75); a.axis("off"); a.text(31, 5.0, "%d   opening %.1f mm, crack %.1f mm" % (i + 1, open_[s], tip), fontsize=12, va="center")
+        a.set(xlim=(-2, 62.5), ylim=(-3.9, 6.9), aspect=1.75); a.axis("off"); a.text(24, 5.4, "%d   opening %.1f mm, crack %.1f mm" % (i + 1, open_[s], tip), fontsize=12, va="center")
     fig.colorbar(pc, ax=fig.axes[1:], shrink=0.6, label="stress along the arm (MPa)")
-    k0 = rows[4, 1] / rows[4, 0]; top = rows[:, 1].max(); a0.plot([0, 1.35 * top / k0], [0, 1.35 * top], "--", color=GREY, lw=1.6); a0.text(1.37 * top / k0, 1.33 * top, "bond that cannot break", color="0.35", fontsize=11.5, va="center"); a0.plot(np.r_[0, rows[:, 0]], np.r_[0, rows[:, 1]], color=BLUE, lw=2.4)
+    k0 = rows[4, 1] / rows[4, 0]; top = rows[:, 1].max(); a0.plot([0, 1.35 * top / k0], [0, 1.35 * top], "--", color=GREY, lw=1.6); a0.text(1.42 * top / k0, 1.3 * top, "bond that\ncannot break", color="0.35", fontsize=11.5, va="center"); a0.plot(np.r_[0, rows[:, 0]], np.r_[0, rows[:, 1]], color=BLUE, lw=2.4)
     for i, s in enumerate(keep):
         a0.plot(*rows[s], "o", color=RED, ms=8); a0.annotate(str(i + 1), rows[s], xytext=(8, 7), textcoords="offset points", fontsize=13, weight="bold")
-    a0.set(xlabel="opening (mm)", ylabel="load (N per mm of width)", xlim=(0, 5.2), ylim=(0, 1.45 * top)); save(fig, "ch19_opening.pdf"); print(tips, rows[list(keep)], rows[rows[:, 1].argmax()], rows[-1, 0] * k0)
+    a0.set(xlabel="opening (mm)", ylabel="load (N per mm of width)", xlim=(0, 4.55), ylim=(0, 1.45 * top)); save(fig, "ch19_opening.pdf"); print(tips, rows[list(keep)], rows[rows[:, 1].argmax()], rows[-1, 0] * k0)
 
 
 def ch22():
@@ -232,8 +232,8 @@ def ch22():
                 r = g.rotate_y(turn, inplace=False); pic.pl.add_mesh(r if up > 0 else r.scale((1, -1, 1), inplace=False), color=c)
     pic.view((0.9, 0.75, 1.0)); pics.append(cut(pic))
     fig, ax = plt.subplots(figsize=(9.8, 5.5)); ax.set(xlim=(0, 12), ylim=(0, 6.735)); ax.axis("off"); w, colours = 2.94, (pal.RESIN_C, pal.PINK, pal.UPPER, pal.PLATE)
-    for i, (im, name, size) in enumerate(zip(pics, ("resin and fibre", "ply", "bonded plies", "joint"), ("a small bar", "0.05 mm", "100 mm", "50 mm"))):
-        x0, h = 0.05 + 3 * i, 0.95 + 0.85 * i; ax.add_patch(plt.Rectangle((x0, 0.05), w, h, fc=colours[i], ec=pal.INK, lw=1.2)); ax.text(x0 + w / 2, h - 0.28, name, ha="center", va="center", fontsize=13.5, weight="bold"); ax.text(x0 + w / 2, h - 0.68, size, ha="center", va="center", fontsize=12)
+    for i, (im, name, size) in enumerate(zip(pics, ("resin and fibre", "ply", "bonded plies", "joint"), ("bar of resin", "cell of 0.02 mm", "beam of 100 mm", "disc of 50 mm"))):
+        x0, h = 0.05 + 3 * i, 0.95 + 0.85 * i; ax.add_patch(plt.Rectangle((x0, 0.05), w, h, fc=colours[i], ec=pal.INK, lw=1.2)); ax.text(x0 + w / 2, h - 0.28, name, ha="center", va="center", fontsize=13.5, weight="bold"); ax.text(x0 + w / 2, h - 0.7, size, ha="center", va="center", fontsize=12.5)
         z = min(2.75 / im.shape[1], 2.1 / im.shape[0]); W, Hh = im.shape[1] * z, im.shape[0] * z; ax.imshow(im, extent=(x0 + w / 2 - W / 2, x0 + w / 2 + W / 2, h + 0.15, h + 0.15 + Hh), interpolation="lanczos", zorder=3)
     ax.set(xlim=(0, 12), ylim=(0, 6.0), aspect="equal"); ax.annotate("", (5.6, 5.75), (0.3, 4.1), arrowprops=dict(arrowstyle="-|>", color=pal.FRAME, lw=2.6)); ax.text(0.35, 5.35, "fewer tests,\nhigher cost", color=pal.FRAME, fontsize=13, va="center"); save(fig, "ch22_ladder.pdf"); print("cell", s)
 
