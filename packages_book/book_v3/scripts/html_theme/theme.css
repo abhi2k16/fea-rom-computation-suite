@@ -22,6 +22,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; color-scheme: dark; }
+:target, h1, h2, h3, .book-toc, .page-toc { scroll-margin-top: 0.8em; }
 body {
   margin: 0;
   font-family: Lato, "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -465,4 +466,5 @@ mjx-container { color: inherit; }
   .wy-nav-content-wrap { margin-left: 0; }
   .menu-toggle { display: block; }
   .wy-nav-content { padding: 3em 1em 3em; }
+  :target, h1, h2, h3, .book-toc, .page-toc { scroll-margin-top: 3.2em; }
 }
