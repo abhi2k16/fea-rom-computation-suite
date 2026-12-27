@@ -27,7 +27,7 @@ from rom_engine.adaptive_rom import AdaptiveROMController, FixedInterval
 
 CACHE = HERE / "cache"
 OPEN = np.linspace(0.1, 4.5, 45)                                               # mm, opening of the beam
-PUSH = np.linspace(0.05, 2.0, 40)                                              # mm, deflection of the plate
+PUSH = np.linspace(0.05, 1.65, 33)                                             # mm, deflection of the plate
 UNTIL = [np.inf]
 
 
@@ -186,8 +186,7 @@ def main():
             res["beam", ahead] = condensed("beam", ahead)
         for kw in (dict(size=0.75, layers=2), dict(size=0.5, layers=4), dict(size=0.375, layers=2), dict(size=0.375, layers=4), dict(size=0.3, layers=2)):
             res["beam", tuple(kw.values())] = condensed("beam", 2.0, **kw)
-        for ahead in (2.0, 4.0):
-            res["plate", ahead] = condensed("plate", ahead)
+        res["plate", 2.0] = condensed("plate", 2.0)
         study()
         full("beam", True, size=0.5, layers=2); full("beam", False, size=0.5, layers=2, G=0.4)
         for t in ("all", "half"):

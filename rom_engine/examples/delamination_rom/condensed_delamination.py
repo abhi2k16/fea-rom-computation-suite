@@ -10,10 +10,10 @@ forces that hold them together and ``v`` the prescribed load displacement,
 
 ``F`` and ``d0`` are computed once (one factorisation, one solve per interface unknown).  They do not know the law of the interface.
 
-Online the node pairs fall into three groups.  Broken ones carry no force and are dropped.  Intact ones far from the front are linear springs
-and are eliminated by a Cholesky factorisation.  Only the pairs near the front, the *window*, enter Newton's method.  After every step two checks
-are made at all pairs outside the window: an intact one must stay below its strength, a broken one must not close.  If a check fails the pair joins
-the window and the step is repeated.  So the result is that of the full model up to the tolerance of the solver, without training.
+Online the node pairs fall into four groups.  Broken and open ones carry no force and are dropped.  Broken and closed ones are springs against
+overlap, intact ones far from the front are springs in all directions; both are linear and are eliminated by a Cholesky factorisation.  Only the pairs
+near the front, the *window*, enter Newton's method.  After every step all pairs outside the window are checked: an intact one must stay below its
+strength, a broken one must not open or close.  If a check fails the pair joins the window and the step is repeated.  So the result is that of the full model up to the tolerance of the solver, without training.
 
 ``CondensedDelamination(model, fixed, moved, shape)`` takes a ``fea_engine.DelaminationFE3D`` before its first step.  ``PodDelamination`` is the
 trained alternative: Galerkin projection of the arms on POD modes, all interface points evaluated.
@@ -140,16 +140,18 @@ class CondensedDelamination(_Driver):
         near = np.ones(self.m, bool)
         if self.ahead is not None and (gone | hurt).any():
             near = cKDTree(self.xy[gone | hurt]).query(self.xy)[0] <= self.ahead
-        return gone, hurt | (~gone & near)
+        return gone, hurt | (~gone & near), gone & (self.d[:, 0] < 0)
 
-    def _condense(self, gone, window):
+    def _condense(self, gone, window, closed):
         A, rest = rows3(np.flatnonzero(window)), ~gone & ~window
-        I, F = rows3(np.flatnonzero(rest)), self.F
-        self._groups, self.A, self.I, self.rest = (gone, window), A, I, rest
+        spring = np.repeat(rest, 3)
+        spring[::3] |= closed                                                       # contact: only against overlap
+        I, F = np.flatnonzero(spring), self.F
+        self._groups, self.A, self.I, self.rest = (gone, window, closed), A, I, rest
         self.Fw, self.dw, self.Y = F[np.ix_(A, A)], self.d0[A], None
         if len(I):
             S = F[np.ix_(I, I)]
-            S[np.diag_indices(len(I))] += np.repeat(1.0 / (self.w_node[rest] * self.law.K), 3)       # springs in line with the arms
+            S[np.diag_indices(len(I))] += 1.0 / (self.w_node[I // 3] * self.law.K)       # springs in line with the arms
             G = F[np.ix_(I, A)]
             self.Y = sla.cho_solve(sla.cho_factor(S, lower=True, overwrite_a=True, check_finite=False), np.c_[G, self.d0[I]], check_finite=False)
             self.Fw, self.dw = self.Fw - G.T @ self.Y[:, :-1], self.dw - G.T @ self.Y[:, -1]
@@ -203,12 +205,12 @@ class CondensedDelamination(_Driver):
                 q[self.I] = self.Y[:, -1] * v - self.Y[:, :-1] @ out[2]
             d = (self.d0 * v - self.F @ q).reshape(-1, 3)
             pull = np.sqrt(np.maximum(d[:, 0], 0) ** 2 + d[:, 1] ** 2 + d[:, 2] ** 2)
-            gone, window = groups
-            late = (self.rest & (pull > min(self.law.t_n, self.law.t_s) / self.law.K)) | (gone & (d[:, 0] < 0))
+            gone, window, closed = groups
+            late = (self.rest & (pull > min(self.law.t_n, self.law.t_s) / self.law.K)) | (gone & (closed != (d[:, 0] < 0)))
             if not late.any():
                 break
             self.repeats += 1
-            groups = (gone & ~late, window | late)
+            groups = (gone & ~late, window | late, closed & ~late)
         for a, b in zip(self.state, out[1]):
             a[self.points] = b
         c = np.flatnonzero(self.rest[self.node])                                    # history of the springs
