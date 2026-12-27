@@ -99,12 +99,12 @@ def part_pairs():
     """Unit pair of forces and separation; columns of the compliance along the middle of the beam."""
     f, fixed, moved, shape, _ = ex.beam(); c = CondensedDelamination(f, fixed, moved, shape); num("crdOff", "%.0f" % ex.condensed("beam", 2.0)["offline"])
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.8), layout="constrained", width_ratios=[1.05, 1]); a = ax[0]
-    x = np.linspace(0, 10, 200); u = 0.018 * np.clip(10 - x, 0, None) ** 2 * (1 + 0.02 * x)
+    x = np.linspace(0, 10, 200); u = 0.0105 * x * (10 - x) ** 2
     a.fill_between(x, 1.3 + u, 2.2 + u, color=pal.UPPER, ec=pal.INK, lw=0.8); a.fill_between(x, -0.2 - u, 0.7 - u, color=pal.LOWER, ec=pal.INK, lw=0.8); a.add_patch(plt.Rectangle((10, -1.4), 0.5, 4.8, fc=pal.STEEL, ec=pal.INK))
-    g = lambda s: 0.018 * (10 - s) ** 2 * (1 + 0.02 * s)
+    g = lambda s: 0.0105 * s * (10 - s) ** 2; a.add_patch(plt.Circle((0.25, 1.75), 0.22, fc=pal.STEEL, ec=pal.INK, zorder=6)); a.add_patch(plt.Circle((0.25, 0.25), 0.22, fc=pal.STEEL, ec=pal.INK, zorder=6)); a.text(0.0, -1.0, "held", fontsize=12, ha="center"); a.text(10.25, -1.95, "clamp", fontsize=12, ha="center")
     for y0, y1 in ((1.3 + g(3.0) - 0.05, 1.3 + g(3.0) + 1.75), (0.7 - g(3.0) + 0.05, 0.7 - g(3.0) - 1.75)):
         a.annotate("", (3.0, y1), (3.0, y0), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6, mutation_scale=18), zorder=5)
-    a.text(3.0, 4.15, "unit forces at pair $j$", fontsize=13, color=pal.LOAD, ha="center"); a.annotate("", (6.0, 1.3 + g(6.0)), (6.0, 0.7 - g(6.0)), arrowprops=dict(arrowstyle="<->", color=pal.RED, lw=1.8)); a.text(6.25, 1.0, "separation $F_{ij}$", fontsize=13, color=pal.RED, va="center"); a.set(xlim=(-0.6, 11), ylim=(-3.2, 5.2), title="Two free arms, one pair of forces"); a.axis("off")
+    a.text(3.0, 5.35, "unit forces at pair $j$", fontsize=13, color=pal.LOAD, ha="center"); a.annotate("", (6.0, 1.3 + g(6.0)), (6.0, 0.7 - g(6.0)), arrowprops=dict(arrowstyle="<->", color=pal.RED, lw=1.8)); a.text(6.2, 1.0, "separation $F_{ij}$", fontsize=13, color=pal.RED, va="center"); a.set(xlim=(-0.6, 11), ylim=(-3.6, 6.0), title="Two free arms, one pair of forces"); a.axis("off")
     mid = np.flatnonzero(c.xy[:, 1] < 1e-9); mid = mid[np.argsort(c.xy[mid, 0])]; X = c.xy[mid, 0]
     for t, col in ((10, GREY), (27, BLUE), (35, RED)):
         j = mid[np.argmin(abs(X - t))]; ax[1].plot(X, 1e3 * c.F[3 * mid, 3 * j], color=col, label="$j$ at %.0f mm" % c.xy[j, 0])
@@ -150,7 +150,7 @@ def part_model():
     for k in (0, 2, 3):
         q = g["xy"][g["kind"] == k]; ax[1].plot(q[:, 0], q[:, 1], "s", ms=3.6, color=TONE[k], label="%s (%d)" % (KIND[k], len(q)))
     ax[1].set(xlabel="along the beam (mm)", ylabel="across, from the middle (mm)", title="Node pairs at 2.6 mm", ylim=(-0.5, 15)); ax[1].legend(loc="upper left", markerscale=1.8); save(fig, "ch21_model.pdf")
-    e = np.abs(r[:, 1] / full[:, 1] - 1); num("crdN", count(c["unknowns"])); num("crdM", count(c["interface"])); num("crdMpairs", c["interface"] // 3); num("crdWin", c["largest"]); num("crdFull", "%.0f" % full[:, 3].sum()); num("crdRun", "%.0f" % c["online"]); num("crdSum", "%.0f" % (c["offline"] + c["online"])); num("crdFast", "%.0f" % (full[:, 3].sum() / (c["offline"] + c["online"])))
+    e = np.abs(r[:, 1] / full[:, 1] - 1); num("crdFree", count(c["unknowns"])); num("crdM", count(c["interface"])); num("crdMpairs", c["interface"] // 3); num("crdWin", c["largest"]); num("crdFull", "%.0f" % full[:, 3].sum()); num("crdRun", "%.0f" % c["online"]); num("crdSum", "%.0f" % (c["offline"] + c["online"])); num("crdFast", "%.0f" % (full[:, 3].sum() / (c["offline"] + c["online"])))
     num("crdMed", sci(np.median(e))); num("crdMax", "%.1f" % (100 * e.max())); num("crdEnd", sci(e[-1])); num("crdPmax", "%.1f" % r[:, 1].max()); num("crdWinPairs", int((g["kind"] == 2).sum()))
 
 
