@@ -68,11 +68,11 @@ class Panel:
                 an = (x - up) * 4 / dt ** 2; r = F - self.force(x) - self.M @ (an + c * (vp + dt / 2 * an)); e = np.linalg.norm(r)
                 if it and e < 1e-8 * size:
                     break
-                if lu is None or (old is not None and e > 0.35 * old):                                # new tangent only if the old one converges slowly
+                if lu is None or it > 6 or (old is not None and e > 0.35 * old):                                # new tangent only if the old one converges slowly
                     lu = factor(self.tangent(x) + b * self.M); self.solves += 1
                 old = e; x = x + lu.solve(r)
             else:
-                raise RuntimeError("no convergence in time")
+                raise RuntimeError("no convergence in time: step %d, residual %.1e, size %.1e, deflection %.2f" % (len(out), e, size, u[self.mid] / H))
             u, a = x, (x - up) * 4 / dt ** 2; v = vp + dt / 2 * a; out.append(u[self.mid] if keep is None else u.copy())
         return np.array(out)
 
