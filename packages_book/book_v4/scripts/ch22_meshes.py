@@ -15,9 +15,9 @@ import numpy as np
 import pyvista as pv
 
 import ch22_assets as base                                                      # paths to the examples, figure style
-from ch22_assets import BLUE, EDGE, GOLD, RED, TAB, mt, save, table
+from ch22_assets import TAB, mt, save, table
 from fea_engine import visualization as viz
-from mesh_pictures import FIBRE_C, LOWER, RESIN_C, STEEL, UPPER, Picture, arrow, measure, show
+from mesh_pictures import FIBRE_C, FRAME, INK, LEVER, LOAD, LOWER, PLATE, RED, RESIN_C, STEEL, UPPER, Picture, arrow, by_size, measure, show
 from fea_engine.mesh import Mesh, box_mesh, extrude_mesh
 from fea_engine.phase_field_sharp_interface import _sharp_mesh
 import matplotlib.pyplot as plt
@@ -49,13 +49,13 @@ def beam(kind, lam="AS4/PEEK"):
     roll = lambda x, yy: pic.pl.add_mesh(pv.Cylinder((x, yy, W / 2), (0, 0, 1), 1.6, W + 3), color=STEEL)
     end = nodes[:, 0].max()
     if kind == "dcb":
-        for s, col in ((1, BLUE), (-1, BLUE)):
+        for s, col in ((1, LOAD), (-1, LOAD)):
             arrow(pic, (0.8, s * (H + 10), W / 2 if s > 0 else W), (0, s, 0), 9.5)
         pic.pl.add_mesh(pv.Box((end, end + 2.5, -5, 5, -2, W + 2)), color=STEEL)
     else:
         L = end / 2; roll(1.0, -H - 1.6); roll(end - 1.0, -H - 1.6); roll(L, H + 1.6)
         if kind == "mmb":
-            pic.pl.add_mesh(pv.Box((-1, L + c + 4, H + 7.5, H + 10.5, W / 2 - 4, W / 2 + 4)), color="#c9c9c9"); pic.pl.add_mesh(pv.Box((-0.2, 2.2, H, H + 7.5, W / 2 - 4, W / 2 + 4)), color="#c9c9c9"); pic.pl.add_mesh(pv.Box((L - 1.2, L + 1.2, H + 2.8, H + 7.5, W / 2 - 4, W / 2 + 4)), color="#c9c9c9"); arrow(pic, (L + c, H + 10.7, W / 2), (0, -1, 0), 10.0)
+            pic.pl.add_mesh(pv.Box((-1, L + c + 4, H + 7.5, H + 10.5, W / 2 - 4, W / 2 + 4)), color=LEVER); pic.pl.add_mesh(pv.Box((-0.2, 2.2, H, H + 7.5, W / 2 - 4, W / 2 + 4)), color=LEVER); pic.pl.add_mesh(pv.Box((L - 1.2, L + 1.2, H + 2.8, H + 7.5, W / 2 - 4, W / 2 + 4)), color=LEVER); arrow(pic, (L + c, H + 10.7, W / 2), (0, -1, 0), 10.0)
         else:
             arrow(pic, (L, H + 3.4, W / 2), (0, -1, 0), 10.0)
     pic.view((0.35, 0.42, 1.0), zoom=1.6 if kind != "mmb" else 1.5)
@@ -80,25 +80,32 @@ def fig_tipmesh():
 
     def side(mesh, field, size, focus, half):
         """Side view with the model height ``2 half`` filling the picture."""
-        pic = Picture(size); viz.plot_field(mesh, field, cmap=cmap, clim=(0, 2), show_edges=True, edge_color="#33505c", scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl)
+        pic = Picture(size); viz.plot_field(mesh, field, cmap=cmap, clim=(0, 2), show_edges=True, edge_color=INK, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl)
         for name in list(pic.pl.scalar_bars.keys()):
             pic.pl.remove_scalar_bar(name)
         pic.view((0, 0, 1)); pic.pl.camera.focal_point = focus; pic.pl.camera.position = (focus[0], focus[1], focus[2] + 400); pic.pl.camera.parallel_scale = half; return pic
     gs = ax[0, 0].get_gridspec(); ax[0, 0].remove(); ax[0, 1].remove(); top = fig.add_subplot(gs[0, :])
     m = Mesh(nodes, el, 2)
-    pic = side(m, col, (2600, 420), (51.0, 0, 0), 9.0); show(top, pic, "Whole beam in side view, 102 mm long", True, (10, 10, 70, 10)); p, q = pic.at((a - 0.6, 0.6, 0)), pic.at((a + 0.8, -0.6, 0)); top.add_patch(plt.Rectangle(p, *(q - p), fc="none", ec=RED, lw=1.6)); top.text(q[0] + 15, p[1] - 45, "enlarged below", color=RED, fontsize=11.5)
+    pic = Picture((2600, 420)); by_size(pic, m); pic.view((0, 0, 1)); pic.pl.camera.focal_point = (51.0, 0, 0); pic.pl.camera.position = (51.0, 0, 400); pic.pl.camera.parallel_scale = 9.0; show(top, pic, "Whole beam in side view, 102 mm long", True, (10, 10, 70, 10)); p, q = pic.at((a - 0.6, 0.6, 0)), pic.at((a + 0.8, -0.6, 0)); top.add_patch(plt.Rectangle(p, *(q - p), fc="none", ec=FRAME, lw=1.8)); top.text(q[0] + 15, p[1] - 45, "enlarged below", color=FRAME, fontsize=11.5)
     pic = side(m, col, (1300, 1000), (a + 0.15, 0, 0), 0.45); show(ax[1, 0], pic, "Phase-field interface: quadrilaterals", True, (0, 0, 0, 0)); ax[1, 0].annotate("crack tip", pic.at((a, 0, 0)), pic.at((a - 0.3, 0.2, 0)), color=RED, fontsize=12, arrowprops=dict(arrowstyle="->", color=RED, lw=1.4), bbox=dict(fc="w", ec="none", alpha=0.9, pad=1.5))
     # brick mesh of the cohesive computation (cohesive() in ch22_assets.py)
     he = 0.2; xs = np.r_[np.linspace(0, a - 4, int((a - 4) / 2) + 1)[:-1], np.arange(a - 4, a + 10 + 1e-9, he)]; xs = np.unique(np.round(np.r_[xs, np.linspace(xs[-1], 102.0, int((102.0 - xs[-1]) / 2) + 2)[1:], 51.0], 9)); xs = xs[np.r_[True, np.diff(xs) > 1e-6]]
     from fea_engine.mesh import rectangle_mesh_from_partitions
     flat = rectangle_mesh_from_partitions(xs, np.linspace(-h, h, 7)); bricks = extrude_mesh(flat, 1.0, 1); yb = bricks.nodes[bricks.elements].mean(axis=1)[:, 1]
-    pic = Picture((1300, 1000)); viz.plot_field(bricks, np.where(yb > 0, 1.0, 0.0), cmap=cmap, clim=(0, 2), show_edges=True, edge_color="#33505c", scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl)
+    pic = Picture((1300, 1000)); viz.plot_field(bricks, np.where(yb > 0, 1.0, 0.0), cmap=cmap, clim=(0, 2), show_edges=True, edge_color=INK, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl)
     for name in list(pic.pl.scalar_bars.keys()):
         pic.pl.remove_scalar_bar(name)
     pic.pl.add_mesh(pv.Box((0, a, -0.015, 0.015, -0.002, 1.002)), color=RED); pic.view((0.5, 0.4, 1)); d = np.array([0.5, 0.4, 1.0]); f = np.array([a + 0.6, 0, 0.5]); pic.pl.camera.focal_point = tuple(f); pic.pl.camera.position = tuple(f + 400 * d); pic.pl.camera.parallel_scale = 2.35
     show(ax[1, 1], pic, "Cohesive interface: bricks", False, (0, 0, 0, 0)); ax[1, 1].annotate("crack tip", pic.at((a, 0, 1)), pic.at((a - 1.5, 1.15, 1)), color=RED, fontsize=12, arrowprops=dict(arrowstyle="->", color=RED, lw=1.4), bbox=dict(fc="w", ec="none", alpha=0.9, pad=1.5))
     save(fig, "ch22_tipmesh.pdf")
     num("cexMeshEl", "{:,}".format(len(el)).replace(",", "\\,")); num("cexMeshT", "%.3f" % t); num("cexBrickEl", "{:,}".format(len(bricks.elements)).replace(",", "\\,")); num("cexMeshLayer", "%d" % layer.sum())
+
+
+def tint(pic, colour):
+    """Give the solid drawn by ``plot_deformed`` (grey by default) the colour of the material."""
+    for a in pic.pl.actors.values():
+        if isinstance(a, pv.Actor) and a.prop.style == "Surface":
+            a.prop.color = colour
 
 
 def cell_mesh(seed, n=6):
@@ -113,7 +120,7 @@ def fig_cells():
     # one element for the epoxies
     cube = box_mesh(1, 1, 1, 1, 1, 1); x = cube.nodes
     for i, (title, U, arrows) in enumerate((("pull, creep, relaxation", x * [0.3, -0.11, -0.11], (((1.85, 0.45, 0.5), (1, 0, 0)), ((-0.55, 0.45, 0.9), (-1, 0, 0)))), ("shear", np.c_[0.35 * x[:, 1], 0 * x[:, 0], 0 * x[:, 0]], (((1.25, 1.12, 0.5), (1, 0, 0)), ((0.1, -0.12, 1.0), (-1, 0, 0)))))):
-        pic = Picture((800, 760)); viz.plot_deformed(cube, U, scale=1.0, field=None, title=" ", show=False, plotter=pic.pl)
+        pic = Picture((800, 760)); viz.plot_deformed(cube, U, scale=1.0, field=None, title=" ", show=False, plotter=pic.pl); tint(pic, RESIN_C)
         for tip, d in arrows:
             arrow(pic, tip, d, 0.5 if i == 0 else 0.75)
         pic.view((0.45, 0.4, 1.0), zoom=0.95); ax = fig.add_subplot(gs[0, 3 * i:3 * i + 3]); show(ax, pic, "Epoxy: " + title)
@@ -123,11 +130,11 @@ def fig_cells():
         solid = viz.to_pyvista(Mesh(mesh.nodes, mesh.elements[phase == k], 2)).extract_surface(algorithm="dataset_surface").triangulate().extrude((0, 0, -1.6 * size[0]), capping=True); pic.pl.add_mesh(solid, color=c)
         if k:
             pic.pl.add_mesh(viz.to_pyvista(Mesh(mesh.nodes, mesh.elements[phase == 1], 2)).extract_surface(algorithm="dataset_surface").extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False), color=RED, line_width=4)
-    s, mid = size[0], size / 2; arrow(pic, (s * 1.5, mid[1], -0.5 * s), (1, 0, 0), 0.45 * s); arrow(pic, (-0.5 * s, mid[1], 0), (-1, 0, 0), 0.45 * s); pic.view((0.62, 0.42, 1.0), zoom=1.15); ax = fig.add_subplot(gs[0, 6:]); show(ax, pic, "Ply: cell with 6 fibres", pad=(20, 60, 20, 20)); p = pic.at((s * 1.5, mid[1], -0.5 * s)); ax.text(p[0] - 30, p[1] + 75, "pull", color=BLUE, fontsize=11.5, ha="center")
+    s, mid = size[0], size / 2; arrow(pic, (s * 1.5, mid[1], -0.5 * s), (1, 0, 0), 0.45 * s); arrow(pic, (-0.5 * s, mid[1], 0), (-1, 0, 0), 0.45 * s); pic.view((0.62, 0.42, 1.0), zoom=1.15); ax = fig.add_subplot(gs[0, 6:]); show(ax, pic, "Ply: cell with 6 fibres", pad=(20, 60, 20, 20)); p = pic.at((s * 1.5, mid[1], -0.5 * s)); ax.text(p[0] - 30, p[1] + 75, "pull", color=LOAD, fontsize=11.5, ha="center")
     p = pic.at((mid[0], 1.0 * s, -0.8 * s)); q = pic.at((mid[0], 1.0 * s, -1.5 * s)); ax.annotate("", q, p, arrowprops=dict(arrowstyle="-|>", color="w", lw=1.8)); ax.text(*(p + [-10, 30]), "fibres", fontsize=11.5, color="w", ha="center", va="center"); q = pic.at((s, 0.1 * s, -0.2 * s))
     info = []
     for i, (seed, n, title) in enumerate(((None, 2, "regular"), (0, 6, "random, 6 fibres"), (0, 12, "random, 12 fibres"))):
-        mesh, phase = cell_mesh(seed, n); pic = Picture((900, 900)); viz.plot_field(mesh, phase.astype(float), cmap=[RESIN_C, FIBRE_C], clim=(0, 1), show_edges=True, edge_color="#33505c", scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl)
+        mesh, phase = cell_mesh(seed, n); pic = Picture((900, 900)); viz.plot_field(mesh, phase.astype(float), cmap=[RESIN_C, FIBRE_C], clim=(0, 1), show_edges=True, edge_color=INK, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl)
         for name in list(pic.pl.scalar_bars.keys()):
             pic.pl.remove_scalar_bar(name)
         pic.pl.add_mesh(viz.to_pyvista(Mesh(mesh.nodes, mesh.elements[phase == 1], 2)).extract_surface(algorithm="dataset_surface").extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False), color=RED, line_width=4)
