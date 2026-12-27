@@ -38,7 +38,7 @@ from rom_engine.nonlinear_rom import AppliedLoadStrategy, MultiFidelitySurrogate
 NUM = {}
 LOADS = (1e3, 5e3, 2e4, 5e4)                                                   # Pa
 REACH = np.array([3.5, 1.2, 1.2, 0.6])                                         # largest linear amplitude of each mode in training / thickness
-DT, NRUN, NSTEP = 1e-4, 8, 15000                                               # random pressure
+DT, NRUN, NSTEP = 1e-4, 8, 10000                                               # random pressure
 
 
 def num(k, v):
