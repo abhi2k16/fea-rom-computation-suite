@@ -6,7 +6,7 @@ appa_viz.py -- figures and number macros for the visualisation section of Append
 Four checks, each drawn from the package:
   formulation   a 2-D Euler beam, plotted with and without the element formulation
   mode          four frames of the first mode, one scale and one colour range
-  compare       a rank-2 POD of a plane-stress strip against the full solution
+  compare       a rank-3 POD of a plane-stress strip against the full solution
   model         loads and supports, and a line sample of a hex cantilever
 
 Writes:
@@ -210,7 +210,7 @@ def plate_compare(tmp):
         (rv, displacement_vectors(mesh, U3), "(b) reduced, 3 modes", "viridis", (float(fv.min()), float(fv.max()))),
         (err, displacement_vectors(mesh, U), "(c) error", "magma", None),
     ]
-    fig, axs = plt.subplots(1, 3, figsize=(7.4, 2.5))
+    fig, axs = plt.subplots(1, 3, figsize=(7.6, 2.7), constrained_layout=True)
     quads = np.asarray(mesh.elements, dtype=int)
     for ax, (vals, vec, lab, cmap, clim) in zip(axs, panels):
         xy = np.asarray(mesh.nodes, dtype=float)[:, :2] + scale * vec[:, :2]
@@ -224,11 +224,10 @@ def plate_compare(tmp):
         ax.add_collection(pc)
         ax.autoscale_view()
         ax.set_aspect("equal", adjustable="box")
-        ax.set_title(lab, fontsize=8, loc="left")
+        ax.set_title(lab, fontsize=8, loc="left", pad=6)
         ax.set_xticks([])
         ax.set_yticks([])
-        fig.colorbar(pc, ax=ax, fraction=0.046, pad=0.02)
-    fig.tight_layout()
+        fig.colorbar(pc, ax=ax, fraction=0.046, pad=0.04)
     fig.savefig(os.path.join(FIG, "appa_viz_compare.pdf"), bbox_inches="tight")
     plt.close(fig)
     return {
@@ -272,7 +271,7 @@ def probe(tmp):
     shot = os.path.join(tmp, "model.png")
     plot_model(
         sys, U=U, field="displacement", scale="auto", show_reactions=False,
-        screenshot=shot, show=False, off_screen=True, window_size=(640, 360),
+        title=" ", screenshot=shot, show=False, off_screen=True, window_size=(800, 480),
     )
     line = sample_over_line(
         mesh, "uz", (0.0, B / 2, H / 2), (L, B / 2, H / 2),
@@ -284,7 +283,7 @@ def probe(tmp):
     eb = P * x**2 * (3.0 * L - x) / (6.0 * E * I)
     fig, axs = plt.subplots(1, 2, figsize=(7.4, 2.8), gridspec_kw={"width_ratios": [1.15, 1.0]})
     panel = crop(shot)
-    axs[0].imshow(panel[28:] if panel.shape[0] > 40 else panel)
+    axs[0].imshow(panel)
     axs[0].set_title("(a) loads and supports", fontsize=8, loc="left")
     axs[0].axis("off")
     axs[1].plot(x, 1e3 * uz, color="#2b6cb0", label="line sample")
