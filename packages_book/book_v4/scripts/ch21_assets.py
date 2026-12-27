@@ -256,7 +256,7 @@ def listings():
     if not tex.exists():
         return
     space = {}
-    for label, body in re.findall(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:rc-(\w+)\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S):
+    for label, body in re.findall(r"\\begin\{lstlisting\}\[caption=.*?label=\{lst:cd-(\w+)\}\]\n(.*?)\\end\{lstlisting\}", tex.read_text(), re.S):
         out, t = io.StringIO(), time.time()
         with contextlib.redirect_stdout(out):
             exec(compile(body, label, "exec"), space)
