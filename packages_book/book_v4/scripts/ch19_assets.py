@@ -540,7 +540,7 @@ def part_modes():
                 k = np.flatnonzero(abs(b.x[front, 2] - lev) < 1e-6) if side is None else np.flatnonzero(np.isin(front, side) | ((abs(b.x[front, 2] - lev) < 1e-6) & False))
                 k = k[np.argsort(p[k, 0])]; x.plot(*p[k].T, color=pal.INK, lw=1.2 if lev in (0, H, 2 * H) else 0.4)
         lev = np.unique(b.x[front, 2].round(6)); up = np.isin(front, b.f.plus)
-        row = lambda z, k=slice(None): (lambda i: p[i[np.argsort(p[i, 0])]])(np.flatnonzero((abs(b.x[front, 2] - z) < 1e-6) & k))
+        row = lambda z, k=True: (lambda i: p[i[np.argsort(p[i, 0])]])(np.flatnonzero((abs(b.x[front, 2] - z) < 1e-6) & k))
         for lo, hi, tone in ((row(lev[0]), row(H, ~up), pal.LOWER), (row(H, up), row(lev[-1]), pal.UPPER)):
             x.fill(*np.r_[lo, hi[::-1]].T, color=tone, lw=0, zorder=0)
         x.set(title=ttl, aspect="equal", xlabel="mm", xlim=(-3, 63), yticks=[]); x.grid(False); x.axvspan(60, 63, color=pal.STEEL)
