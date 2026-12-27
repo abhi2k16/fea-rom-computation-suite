@@ -279,8 +279,22 @@ def ch13():
     pic.pl.add_mesh(pv.Box((-0.025, 0, -0.03, 0.08, 0, 0.012)), color=STEEL); flat_view(pic, (0.5, 0.27), 0.34); show(ax[2], pic, "Hyper-reduced solution at a third, two thirds and all of the load", True, (20, 20, 10, 10)); save(fig, "ch13_meshes.pdf")
 
 
+def ch13b():
+    """Roller and pad of Chapter 18: geometry, mesh with the solution, elements that carry weight when the pad deforms strongly."""
+    import ch13b_assets as c
+    P = c.pad()["P"]; X, E = P.mesh.nodes, P.mesh.elements; fig, ax = plt.subplots(3, 1, figsize=(9.8, 9.6), layout="constrained"); size, foc, half = (2400, 1000), (60, 26, 0), 33
+    def roller(pic, x0, d, z=0.0):
+        pic.pl.add_mesh(pv.Disc(center=(x0, 30 - d + c.RAD, z), inner=0, outer=c.RAD, normal=(0, 0, 1), c_res=120), color=STEEL)
+    pic = Picture(size); pic.pl.add_mesh(pv.Box((0, 120, 0, 30, -1, 0)), color=UPPER); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, 60, 0); arrow(pic, (60, 40, 2), (0, -1, 0), 14); flat_view(pic, foc, half); show(ax[0], pic, "Pad, 120 mm x 30 mm, fixed below; roller of radius 20 mm at any position", True)
+    q = c.TEST[1]; u, l = P.solve(*q); U = np.zeros(2 * len(X)); U[P.free] = u; Y = X + U.reshape(-1, 2); pic = Picture(size); coloured(pic, Mesh(Y, E, 2), np.zeros(len(E)), (LOWER, LOWER)); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, *q, -0.5); t = P.top[l > 0]; pic.pl.add_mesh(pv.PolyData(np.c_[Y[t], np.full(len(t), 1.0)]), color=RED, point_size=13, render_points_as_spheres=True); flat_view(pic, foc, half); show(ax[1], pic, "Full solution at %.1f mm, %.1f mm deep; %d of %d top nodes touch (red)" % (*q, len(t), P.m), True)
+    s = c.padtl(); e = c.weights(np.arange(len(c.TRAIN_TL)), 1e-2, False); q = c.TEST_TL[1]; z = None
+    for k in (0.34, 0.67, 1.0):
+        r = c.solve_reduced_contact_newton(e, P.f, s["V"], P.B, P.c(q[0], q[1] * k), U_lam=s["W"], q0=z, tol=1e-8); z = r.q
+    U = s["P"].lift(r.u); Y = X + U.reshape(-1, 2); pic = Picture(size); coloured(pic, Mesh(Y, E, 2), np.where(e.weights > 0, 1, 0), (PLATE, RED)); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, *q, -0.5); flat_view(pic, foc, half); show(ax[2], pic, "Large displacements, %.1f mm deep, computed from %d elements (red)" % (q[1], e.n_selected), True); save(fig, "ch13b_meshes.pdf")
+
+
 def main():
-    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13"]
+    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13", "ch13b"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 
