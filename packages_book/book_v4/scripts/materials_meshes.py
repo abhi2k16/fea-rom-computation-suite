@@ -293,8 +293,26 @@ def ch13b():
     U = s["P"].lift(r.u); Y = X + U.reshape(-1, 2); pic = Picture(size); coloured(pic, Mesh(Y, E, 2), np.where(e.weights > 0, 1, 0), (PLATE, RED)); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, *q, -0.5); flat_view(pic, foc, half); show(ax[2], pic, "Large displacements, %.1f mm deep, computed from %d elements (red)" % (q[1], e.n_selected), True); save(fig, "ch13b_meshes.pdf")
 
 
+def ch08():
+    """Plate with a hole and a repaired region of Chapter 12: regions, mesh, stress of one case and error of the reduced model."""
+    import ch08_assets as c
+    s = c.plate(); P, q = s["P"], (1.0, 3.0, 0.0); X, E = P.X, P.E; cols = (UPPER, LOWER, PLATE); fig, ax = plt.subplots(2, 2, figsize=(9.8, 9.4), layout="constrained"); size = (1500, 1500)
+    pic = Picture(size); g = np.linspace(-np.pi / 2, np.pi / 2, 90); pic.pl.add_mesh(pv.Box((-100, 100, -100, 100, -1, 0)), color=UPPER)
+    for sgn, col in ((-1, LOWER), (1, PLATE)):
+        o = np.c_[sgn * np.cos(g), np.sin(g), 0 * g + 0.05]; p = np.r_[50 * o, 20 * o[::-1]]; p[:, 2] = 0.05; n = len(g); f = np.array([[4, i, i + 1, 2 * n - 2 - i, 2 * n - 1 - i] for i in range(n - 1)]); pic.pl.add_mesh(pv.PolyData(p, f.ravel()), color=col)
+    pic.pl.add_mesh(pv.Disc(center=(0, 0, 0.1), inner=0, outer=20, normal=(0, 0, 1), c_res=90), color="white")
+    for y in (-60, 0, 60):
+        arrow(pic, (124, y, 0), (1, 0, 0), 22); arrow(pic, (-124, y, 0), (-1, 0, 0), 22)
+    flat_view(pic, (0, 0), 128); show(ax[0, 0], pic, "Plate 200 mm x 200 mm, repair of radius 50 mm", True)
+    pic = Picture(size); coloured(pic, Mesh(X, E, 2), P.region, cols); flat_view(pic, (0, 0), 62); show(ax[0, 1], pic, "Mesh around the hole", True)
+    u = P.solve(q); M = c.Reduced(P, s["V"][:, :c.PICK]); w = M.V @ M.solve(q); B = P.strain_rows(range(len(E)), P.D); a, b = P.stress(u, B, np.arange(len(E))), P.stress(w, B, np.arange(len(E)))
+    for x, v, cm, lim, t in ((ax[1, 0], a, "turbo", (0, a.max()), "Stress, left half 1, right half 3 times as thick"), (ax[1, 1], np.log10(np.abs(a - b) / a.max() + 1e-9), "magma", (-5, -1), "Error of %d modes (dark: $10^{-5}$, bright: $10^{-1}$)" % c.PICK)):
+        pic = Picture(size); viz.plot_field(Mesh(X, E, 2), v, cmap=cm, clim=lim, show_edges=False, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl); [pic.pl.remove_scalar_bar(k) for k in list(pic.pl.scalar_bars.keys())]; flat_view(pic, (0, 0), 62); show(x, pic, t, True)
+    num("cprMeshPeak", "%.1f" % a.max()); save(fig, "ch08_meshes.pdf")
+
+
 def main():
-    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13", "ch13b"]
+    pick = sys.argv[1:] or ["ch03", "ch04", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21", "ch13", "ch13b", "ch08"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 
