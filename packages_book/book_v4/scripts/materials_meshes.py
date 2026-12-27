@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-materials_meshes.py -- geometry and meshes of the problems in Chapters 5, 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
+materials_meshes.py -- geometry and meshes of the problems in Chapters 3, 5, 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
 
 The meshes are those of the computations.  Writes figures/ch17_meshes.pdf ... ch21_meshes.pdf and tables/numbers_ch17_meshes.tex ... .
 Run from the repository root (PyVista needs a display; without one use xvfb-run); arguments select chapters:
-    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch05 ch17 ch18 ch19 ch20 ch21]
+    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch03 ch05 ch17 ch18 ch19 ch20 ch21]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys
@@ -171,6 +171,28 @@ def ch20():
     save(fig, "ch20_meshes.pdf")
 
 
+# ---------------------------------------------------------------- Chapter 3
+def ch03():
+    """The solved problems of the chapter: strip of plate elements with two integration rules, slender cantilever of bricks, distorted patch, wall."""
+    import ch03_assets as c3
+    fig, ax = plt.subplots(2, 3, figsize=(9.8, 5.4), layout="constrained"); up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]]                   # z upwards
+    mat = c3.Material(E=2.1e11, nu=0.3, rho=7850.0); h, L, W, P = 0.01, 1.0, 0.2, -1000.0; Db, Ds = c3.D_mindlin_plate(mat, h); m = c3.rectangle_mesh(L, W, 4, 2)
+
+    def strip(rule):
+        s = c3.FESystem(m, c3.Quad4MindlinPlate()); s.assemble_stiffness((Db, Ds), integration=rule); left = m.nodes_on_plane(axis=0, value=0.0); s.fix_dofs(left, [0, 1, 2]); s.add_nodal_force(m.nodes_on_plane(axis=0, value=L), 0, P); return np.asarray(s.solve_static()).ravel()[::3]
+    w1, w2 = strip("sri"), strip("full"); num("cecStripTip", "%.0f" % (-1e3 * w1.min())); num("cecStripTipFull", "%.2g" % (-1e3 * w2.min())); lift = lambda w: np.c_[m.nodes[:, 0], w, -m.nodes[:, 1]]; D = (0.45, 0.75, 1.0)
+    pic = Picture((1300, 1000)); pic.pl.add_mesh(pv.Box((0, L, -h / 2, h / 2, -W, 0)), color=UPPER); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.08, 0.08, -W - 0.03, 0.03)), color=STEEL); [arrow(pic, (0.985, 0.01, -z), (0, -1, 0), 0.16) for z in (0.02, 0.1, 0.18)]; pic.view(D); show(ax[0, 0], pic, "Thin strip", pad=(20, 20, 20, 110)); measure(ax[0, 0], pic, (0, -0.12, 0.03), (L, -0.12, 0.03), "1 m, 10 mm thick", (0, 45))
+    pic = Picture((1300, 1000)); coloured(pic, Mesh(lift(0 * w1), m.elements, 3), np.arange(8) % 2, (LOWER, RESIN_C)); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.08, 0.08, -W - 0.03, 0.03)), color=STEEL); pic.view(D); show(ax[0, 1], pic, "Mesh: 4 × 2 plate elements", pad=(20, 20, 20, 110))
+    pic = Picture((1300, 1000)); q = 0.25 / -w1.min(); coloured(pic, Mesh(lift(q * w1), m.elements, 3), np.zeros(8), (PLATE, PLATE)); coloured(pic, Mesh(lift(q * w2), m.elements, 3), np.zeros(8), (CRACK, CRACK)); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.08, 0.08, -W - 0.03, 0.03)), color=STEEL); pic.view(D); show(ax[0, 2], pic, "Two integration rules", pad=(20, 20, 20, 60)); a = ax[0, 2]; a.text(*pic.at((0.72, 0.06, 0)), "full: locked", ha="center", va="bottom", fontsize=11.5); a.text(*pic.at((0.62, -0.23, 0.0)), "one point\nfor shear", ha="center", va="center", fontsize=11.5)
+    # bricks
+    b = c3.box_mesh(1.0, 0.05, 0.05, 20, 4, 4); pic = Picture((1300, 1000)); coloured(pic, Mesh(up(b.nodes), b.elements, 3), (np.arange(len(b.elements)) // 16) % 2, (UPPER, "#9ad4ef")); pic.pl.add_mesh(pv.Box((-0.04, 0, -0.03, 0.08, -0.08, 0.03)), color=STEEL); arrow(pic, (0.99, 0.055, -0.025), (0, -1, 0), 0.13); pic.view(D); show(ax[1, 0], pic, "Slender beam of bricks", pad=(20, 20, 20, 20)); num("cecMeshBricks", count(len(b.elements)))
+    p = c3.T._patch_mesh(c3.T.Hex8Solid3D); x = p.nodes; cen = x[p.elements].mean(axis=1); cut = ~((cen[:, 0] > np.median(x[:, 0])) & (cen[:, 1] < np.median(x[:, 1])) & (cen[:, 2] > np.median(x[:, 2]))); pic = Picture((1300, 1000)); coloured(pic, Mesh(up(x), p.elements[cut], 3), np.arange(cut.sum()) % 4, (PLIES[90], PLIES[0], PLIES[45], PLIES[-45])); pic.view((0.8, 0.7, 1.0)); show(ax[1, 1], pic, "Distorted patch, cut open"); num("cecMeshPatch", count(len(p.elements)))
+    wl = c3.wall_mesh(2); X = wl.nodes; ex = Mesh(np.r_[np.c_[X, 0 * X[:, 0]], np.c_[X, 0 * X[:, 0] - 0.5]], np.c_[wl.elements, wl.elements + len(X)], 3); pic = Picture((1300, 1000)); coloured(pic, ex, X[wl.elements].mean(axis=1)[:, 0] > 2, (PLATE, LEVER)); pic.pl.add_mesh(pv.Box((3.0, 3.15, -0.6, 1.1, -0.6, 0.1)), color=STEEL)
+    for v in np.linspace(0.15, 1.75, 5):
+        arrow(pic, (v, 0.53, -0.25), (0, -1, 0), 0.45)
+    pic.view((-0.25, 0.4, 1.0)); show(ax[1, 2], pic, "Wall: half, 2 through it", pad=(20, 20, 20, 100)); measure(ax[1, 2], pic, (0, -0.45, 0), (2, -0.45, 0), "2 m", (0, 45)); save(fig, "ch03_meshes.pdf")
+
+
 # ---------------------------------------------------------------- Chapter 5
 def ch05():
     """Shallow arch of solid elements: geometry, mesh and three states of the snap-through."""
@@ -227,7 +249,7 @@ def ch21():
 
 
 def main():
-    pick = sys.argv[1:] or ["ch05", "ch17", "ch18", "ch19", "ch20", "ch21"]
+    pick = sys.argv[1:] or ["ch03", "ch05", "ch17", "ch18", "ch19", "ch20", "ch21"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 
