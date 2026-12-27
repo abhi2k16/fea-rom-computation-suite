@@ -108,6 +108,8 @@ forced_response_hbm            : forced, damped multi-harmonic response of a red
 
 energy_bound                   : residual and certified error bound of a frequency-domain model in the energy
                                  norm, finite in the whole band once the modes below a chosen frequency are known
+stored_outputs                 : stresses, reactions and other linear results of a reduced model from products
+                                 stored for the basis, without a return to the full mesh
 frequency                      : intrusive frequency-domain reduced-order modeling for linear structural
                                  dynamics.
 
@@ -282,6 +284,7 @@ from .galerkin import GalerkinROM
 from .affine import AffineDecomposition
 from .frequency import FrequencyROM, build_pod_basis_from_frf_snapshots, real_columns, solve_frequencies
 from .energy_bound import EnergyErrorBound, energy_orthonormal
+from .stored_outputs import StoredOutputs, von_mises_plane_stress
 from .greedy import greedy_train_frequency_basis
 from .random_vibration import psd_response, band_limited_gaussian_time_history
 from .scm import SingularValueLowerBound, certified_error_bound
@@ -423,7 +426,7 @@ __all__ = [
     "PodBasis", "MultiFieldPOD", "PartitionedPodBasis", "assemble_field_weight_matrix", "trapezoidal_field_gram",
     "GalerkinROM", "AffineDecomposition",
     "FrequencyROM", "build_pod_basis_from_frf_snapshots",
-    "greedy_train_frequency_basis", "EnergyErrorBound", "energy_orthonormal", "real_columns", "solve_frequencies",
+    "greedy_train_frequency_basis", "EnergyErrorBound", "energy_orthonormal", "StoredOutputs", "von_mises_plane_stress", "real_columns", "solve_frequencies",
     "psd_response", "band_limited_gaussian_time_history",
     "SingularValueLowerBound", "certified_error_bound",
     "LPSingularValueLowerBound", "certified_error_bound_lp",

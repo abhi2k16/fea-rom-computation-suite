@@ -13,7 +13,11 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 - **`free_interface_cms(method="macneal")` was plain modal truncation.** The residual flexibility was eliminated although the neighbour's force at the interface acts through it. The model now has the coordinates [interface displacements, modes] and a mass matrix that is zero for the interface; `K`, `M`, `T` and the size differ from before. `torch_free_interface_cms` changed in the same way (not run yet: no PyTorch in the test environment).
 - `soar_basis` and `arnoldi_basis` drop a dependent vector by a tolerance relative to its own size. The absolute one depended on the units: for a stiff structure and a unit force `soar_basis` returned 1 vector of 4. Both now give a `RuntimeWarning` if they return fewer vectors than requested.
 
+### Added (fea_engine)
+- `convergence.three_mesh_estimate`: order and limit from three meshes without a known solution. `convergence.manufactured_body_force` and `convergence.body_load`: load for a chosen exact displacement field, for quadrilaterals and bricks, any elastic constants. 11 tests in `tests/test_code_verification.py`.
+
 ### Added (rom_engine)
+- `StoredOutputs` and `von_mises_plane_stress` (new module `stored_outputs`): stresses and reactions of a reduced model from products stored for the basis, also with parameter-dependent stiffness. No return to the full mesh in a query. 3 tests in `tests/test_stored_outputs.py`.
 - `LoewnerROM.fit_damped`: identification in s = i omega with conjugate data and optional truncation (`order`). Exact for viscous damping, where `LoewnerROM.fit` (in omega^2) is not: 30 of 30 instead of 24 of 30 trials on the cantilever test, and usable with noisy samples. `fit` is unchanged.
 - `full_displacement` and `static_remainder` (module `membrane_expansion`): complete displacement of a fitted modal model, with stretching and the static part of the modes left out.
 - `infer_contact_operators(..., omega2=...)` and `fit_with_known_modes`: only the boundary blocks are fitted when the modes are known. 4 tests in `tests/test_blackbox_additions.py`.
