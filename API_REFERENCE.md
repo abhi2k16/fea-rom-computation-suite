@@ -2171,21 +2171,22 @@ Component mode synthesis: Guyan static condensation and Craig-Bampton substructu
 
 - 🧱 **`class GuyanModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, master: np.ndarray, slave: np.ndarray)`** ★
   - `.expand(u_master)`
-- 🔧 **`guyan(K, M, master)`** ★ — Static (Guyan-Irons) condensation onto the `master` DOFs.
+- 🔧 **`guyan(K, M, master)`** ★ — Static (Guyan-Irons) condensation onto the `master` DOFs. Dense or scipy sparse matrices.
 - 🧱 **`class CraigBamptonModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, interface: np.ndarray, internal: np.ndarray, omega_fixed: np.ndarray, n_interface: int, n_modes: int)`** ★ — Reduced substructure.
   - `.expand(coords)` — Full-order displacement from reduced coordinates.
   - 🏷️ `.freq_fixed_hz` *(property)*
-- 🔧 **`craig_bampton(K, M, interface, n_modes=None)`** ★ — Craig-Bampton reduction of one substructure.
-- 🧱 **`class CoupledModel(subs, interface_maps)`** ★ — Several Craig-Bampton substructures joined at shared interface DOFs.
+- 🔧 **`craig_bampton(K, M, interface, n_modes=None)`** ★ — Craig-Bampton reduction of one substructure. Dense or scipy sparse matrices (sparse: give `n_modes`).
+- 🧱 **`class CoupledModel(subs, interface_maps)`** ★ — Several reduced substructures (Craig-Bampton, or free-interface with interface coordinates) joined at shared interface DOFs. `.reduce_interface(n_keep=None, shapes=None)` returns a `ReducedCoupledModel` with a few interface shapes.
   - 🏷️ `.n` *(property)*
   - `.solve_modal(n_modes=6)` — Lowest natural frequencies [Hz] and shapes in reduced coordinates.
   - `.local_coords(k, x)` — Reduced coordinates of substructure k extracted from a global reduced vector x.
   - `.expand(k, x)` — Full-order displacement of substructure k for a global reduced vector x.
-- 🔧 **`couple(subs, interface_maps)`** ★ — Join Craig-Bampton substructures; see `CoupledModel`.
+- 🔧 **`couple(subs, interface_maps)`** ★ — Join reduced substructures; see `CoupledModel`.
 
-- 🧱 **`class FreeInterfaceModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, method: str, omega_free: np.ndarray, interface: np.ndarray, n_modes: int)`** ★ — Free-interface reduction of one substructure.
+- 🧱 **`class FreeInterfaceModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, method: str, omega_free: np.ndarray, interface: np.ndarray, n_modes: int, coordinates: str = "residual")`** ★ — Free-interface reduction of one substructure.
   - `.expand(coords)`
-- 🔧 **`free_interface_cms(K, M, interface, n_modes, method='rubin')`** ★ — Free-interface component mode synthesis with residual flexibility.
+- 🔧 **`free_interface_cms(K, M, interface, n_modes, method='rubin', coordinates=None)`** ★ — Free-interface component mode synthesis with residual flexibility; `coordinates="interface"` gives models for `couple`. Floating parts, dense or scipy sparse matrices.
+- 🔧 **`reduced_frequencies(K, M, n=None)`** ★ — Angular frequencies and shapes of reduced matrices; `M` may be singular.
 - 🧱 **`class InterfaceReducedModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, S: np.ndarray, omega_interface: np.ndarray, n_interface_kept: int, n_modes: int)`** ★ — Craig-Bampton model whose interface coordinates were replaced by characteristic constraint modes.
   - `.expand(coords)`
 - 🔧 **`reduce_interface(cb, n_keep)`** ★ — Interface reduction by characteristic constraint modes (Castanier, Tan and Pierre 2001): solve the eigenproblem of the constraint-mode block, K_bb x = lambda M_bb x, keep the `n_keep` lowest, and replace the physical interface coordinates by their amplitudes.
