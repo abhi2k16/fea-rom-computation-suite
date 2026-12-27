@@ -14,7 +14,11 @@ def block(label):
     m = re.search(r"\\begin\{lstlisting\}\[[^\]]*label=\{" + label + r"\}\]\n(.*?)\\end\{lstlisting\}", src, re.S)
     return m.group(1)
 
-for label, out in (("lst:me-nodal", "ch02_nodal_out.txt"), ("lst:me-try", "ch02_try_out.txt")):
+for label, out in (
+    ("lst:me-nodal", "ch02_nodal_out.txt"),
+    ("lst:me-try", "ch02_try_out.txt"),
+    ("lst:me-optim", "ch02_optim_out.txt"),
+):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         exec(compile(block(label), label, "exec"), {"__name__": "__listing__"})
