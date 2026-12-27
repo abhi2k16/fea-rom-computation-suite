@@ -107,7 +107,11 @@ def beam():
 
 
 def _beam_xy(mesh, vec, scale):
-    xy = np.asarray(mesh.nodes, dtype=float)[:, :2].copy()
+    nodes = np.asarray(mesh.nodes, dtype=float)
+    xy = np.zeros((len(nodes), 2))
+    xy[:, 0] = nodes[:, 0]
+    if nodes.shape[1] > 1:
+        xy[:, 1] = nodes[:, 1]
     xy[:, 0] += scale * vec[:, 0]
     xy[:, 1] += scale * vec[:, 1]
     return xy
@@ -124,7 +128,7 @@ def fig_formulation(b, tmp):
         (axs[0], naive, "(a) first mesh dimension"),
         (axs[1], aware, "(b) formulation passed"),
     ]
-    base = np.asarray(b["mesh"].nodes, dtype=float)[:, :2]
+    base = _beam_xy(b["mesh"], np.zeros((len(b["mesh"].nodes), 3)), 0.0)
     for ax, vec, lab in panels:
         ax.plot(base[:, 0], base[:, 1], color="0.65", lw=1.0, ls="--")
         xy = _beam_xy(b["mesh"], vec, scale)
@@ -149,7 +153,7 @@ def fig_mode(b, tmp):
     scale = 0.18 * span / peak if peak > 0 else 1.0
     picks = [0, 4, 8, 12]
     fig, axs = plt.subplots(1, 4, figsize=(7.4, 2.2), sharex=True, sharey=True)
-    base = np.asarray(b["mesh"].nodes, dtype=float)[:, :2]
+    base = _beam_xy(b["mesh"], np.zeros((len(b["mesh"].nodes), 3)), 0.0)
     last = None
     for ax, k, lab in zip(axs, picks, ["(a) frame 0", "(b) frame 4", "(c) frame 8", "(d) frame 12"]):
         ax.plot(base[:, 0], base[:, 1], color="0.75", lw=0.8, ls="--")
@@ -279,7 +283,8 @@ def probe(tmp):
     I = B * H**3 / 12.0
     eb = P * x**2 * (3.0 * L - x) / (6.0 * E * I)
     fig, axs = plt.subplots(1, 2, figsize=(7.4, 2.8), gridspec_kw={"width_ratios": [1.15, 1.0]})
-    axs[0].imshow(crop(shot))
+    panel = crop(shot)
+    axs[0].imshow(panel[28:] if panel.shape[0] > 40 else panel)
     axs[0].set_title("(a) loads and supports", fontsize=8, loc="left")
     axs[0].axis("off")
     axs[1].plot(x, 1e3 * uz, color="#2b6cb0", label="line sample")
