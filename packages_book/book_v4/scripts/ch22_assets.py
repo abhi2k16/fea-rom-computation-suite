@@ -32,6 +32,7 @@ from fea_engine import CohesiveLaw3D, DelaminationFE3D, ViscoplasticCell, fibre_
 from fea_engine import Material, UnitCell, engineering_constants
 from fea_engine.mesh import Mesh, extrude_mesh, rectangle_mesh_from_partitions
 from fea_engine.phase_field_specimens import RCurve, beam_onset
+import palette as pal                                                           # drawings; plots keep the colours below
 from ch17_assets import BLUE, CACHE, EDGE, FIG, GOLD, GREY, RED, RESIN, TAB
 import materials as mt
 
@@ -103,9 +104,9 @@ def part_ladder():
     fig, ax = plt.subplots(figsize=(9.6, 3.9), layout="constrained"); ax.axis("off"); ax.set(xlim=(0, 12), ylim=(0, 5.2))
     steps = [("fibre, resin, bond", "Case 3: four epoxies", 7.4), ("ply", "Case 4: T700/LY556", 5.8), ("bonded plies", "Cases 1 and 2: delamination", 4.2), ("joint, stiffener, panel", "Chapter 9: bolted joint", 3.1), ("whole structure", "not in this book", 2.1)]
     for i, (a, b, w) in enumerate(steps):
-        ax.add_patch(plt.Rectangle((3.9 - w / 2, 0.15 + i), w, 0.88, fc=(RESIN, "#a9cfdb")[i % 2], ec=EDGE)); ax.text(3.9, 0.59 + i, a, ha="center", va="center", fontsize=12)
+        ax.add_patch(plt.Rectangle((3.9 - w / 2, 0.15 + i), w, 0.88, fc=(pal.RESIN_C, pal.PLIES[90], pal.UPPER, pal.PLATE, pal.LEVER)[i], ec=pal.INK)); ax.text(3.9, 0.59 + i, a, ha="center", va="center", fontsize=12)
         ax.text(8.0, 0.59 + i, b, ha="left", va="center", fontsize=12, color=GREY if i == 4 else "k")
-    ax.annotate("", (0.05, 5.0), (0.05, 0.2), arrowprops=dict(arrowstyle="->", color=RED, lw=2)); ax.text(0.2, 4.55, "fewer tests,\nhigher cost", color=RED, fontsize=11.5, va="center")
+    ax.annotate("", (0.05, 5.0), (0.05, 0.2), arrowprops=dict(arrowstyle="-|>", color=pal.FRAME, lw=2.6)); ax.text(0.2, 4.55, "fewer tests,\nhigher cost", color=pal.FRAME, fontsize=11.5, va="center")
     save(fig, "ch22_ladder.pdf")
 
 
@@ -150,12 +151,12 @@ def part_peek():
     tail = [abs(peek_run(n, 0)["P"].max() / t["Pmax"] - 1) for n, t in mt.AS4_PEEK_TESTS.items()]; num("cexPeekTail", "%.1f" % (100 * np.mean(tail)))
     fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1, 1.15])
     a = ax[0]; a.axis("off"); a.set(xlim=(-0.6, 5.4), ylim=(-0.6, 3.3)); y = 1.0
-    a.add_patch(plt.Rectangle((0, y), 4.4, 0.2, fc=RESIN, ec=EDGE)); a.add_patch(plt.Rectangle((0, y + 0.2), 4.4, 0.2, fc="#a9cfdb", ec=EDGE)); a.plot([0, 1.7], [y + 0.2] * 2, color=RED, lw=3)
-    a.plot([0, 4.3], [2.05, 2.05], color="k", lw=4); a.plot([0, 0], [2.05, y + 0.4], color="k", lw=1.5); a.plot([2.2, 2.2], [2.05, y + 0.4], color="k", lw=1.5)
+    a.add_patch(plt.Rectangle((0, y), 4.4, 0.2, fc=pal.LOWER, ec=pal.INK)); a.add_patch(plt.Rectangle((0, y + 0.2), 4.4, 0.2, fc=pal.UPPER, ec=pal.INK)); a.plot([0, 1.7], [y + 0.2] * 2, color=pal.RED, lw=3)
+    a.plot([0, 0], [2.05, y + 0.4], color=pal.LEVER, lw=3.5); a.plot([2.2, 2.2], [2.05, y + 0.4], color=pal.LEVER, lw=3.5); a.plot([0, 4.3], [2.05, 2.05], color=pal.LEVER, lw=7)
     for q in (0, 4.4):
-        a.plot([q], [y - 0.12], "^", color="k", ms=10)
-    a.annotate("", (3.6, 2.1), (3.6, 3.0), arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=2)); a.text(3.72, 2.7, "$P$", color=BLUE, fontsize=14); a.annotate("", (2.2, 0.35), (3.6, 0.35), arrowprops=dict(arrowstyle="<->")); a.text(2.9, 0.05, "$c$", fontsize=13, ha="center"); a.annotate("", (0, 0.35), (2.2, 0.35), arrowprops=dict(arrowstyle="<->")); a.text(1.1, 0.05, "$L$", fontsize=13, ha="center")
-    a.text(0.85, 1.5, "crack", color=RED, fontsize=11.5, ha="center"); a.text(1.0, 2.25, "rigid lever", fontsize=11.5, ha="center"); a.set_title("Mixed-mode bending test")
+        a.plot([q], [y - 0.12], "^", color=pal.STEEL, ms=12)
+    a.annotate("", (3.6, 2.1), (3.6, 3.0), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.8)); a.text(3.72, 2.7, "$P$", color=pal.LOAD, fontsize=14); a.annotate("", (2.2, 0.35), (3.6, 0.35), arrowprops=dict(arrowstyle="<->")); a.text(2.9, 0.05, "$c$", fontsize=13, ha="center"); a.annotate("", (0, 0.35), (2.2, 0.35), arrowprops=dict(arrowstyle="<->")); a.text(1.1, 0.05, "$L$", fontsize=13, ha="center")
+    a.text(0.85, 1.5, "crack", color=pal.RED, fontsize=11.5, ha="center"); a.text(1.0, 2.25, "rigid lever", fontsize=11.5, ha="center"); a.set_title("Mixed-mode bending test")
     x = np.arange(5); a = ax[1]
     for j, (v, lab, col) in enumerate(((best, "inputs of the laboratory", BLUE), (code, "inputs of the 2002 report", RESIN), (nasa, "computed in 2002", GOLD))):
         a.bar(x + 0.27 * (j - 1), 100 * np.array(v), 0.26, color=col, edgecolor=EDGE, lw=0.6, label=lab)

@@ -27,6 +27,8 @@ from fea_engine import Material
 from fea_engine.homogenization import (UnitCell, engineering_constants, fibre_cell_mesh, hashin_shtrikman, laminate_stiffness, orthotropic_solid,
                                        voigt_reuss)
 
+import palette as pal                                                           # drawings; plots keep the colours below
+
 BOOK = Path(__file__).resolve().parents[1]
 FIG, TAB, CACHE = BOOK / "figures", BOOK / "tables", BOOK / "cache"
 VF = 0.59                                                                       # GPa everywhere
@@ -140,13 +142,13 @@ def turn(C, degrees):
 def part_scales():
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained")
     for i, a in enumerate((0, 90, 45, -45, 90, 0)):
-        ax[0].add_patch(plt.Rectangle((0, i), 9, 1, fc=(RESIN, CARBON)[i % 2], ec=EDGE)); ax[0].text(4.5, i + 0.5, r"$%d^\circ$" % a, ha="center", va="center", fontsize=12)
-    ax[0].add_patch(plt.Rectangle((7.5, 1.1), 0.9, 0.8, fc="none", ec=RED, lw=2)); ax[0].set(xlim=(-0.2, 9.2), ylim=(-0.2, 6.2), aspect="equal", title="Laminate: millimetres")
+        ax[0].add_patch(plt.Rectangle((0, i), 9, 1, fc=pal.PLIES[a], ec=pal.INK)); ax[0].text(4.5, i + 0.5, r"$%d^\circ$" % a, ha="center", va="center", fontsize=12)
+    ax[0].add_patch(plt.Rectangle((7.5, 1.1), 0.9, 0.8, fc="none", ec=pal.FRAME, lw=2.4)); ax[0].set(xlim=(-0.2, 9.2), ylim=(-0.2, 6.2), aspect="equal", title="Laminate: millimetres")
     m, phase = fibre_cell_mesh(VF, "random", n_fibres=30, seed=3, h=0.2)
-    ax[1].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([RESIN, EDGE]))
-    c = m.nodes.max(axis=0) / 2; ax[1].add_patch(plt.Rectangle(c - [1.25, 2.1], 2.5, 4.2, fc="none", ec=RED, lw=2)); ax[1].set(aspect="equal", title="Ply: 0.1 millimetre")
+    ax[1].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C]))
+    c = m.nodes.max(axis=0) / 2; ax[1].add_patch(plt.Rectangle(c - [1.25, 2.1], 2.5, 4.2, fc="none", ec=pal.FRAME, lw=2.4)); ax[1].set(aspect="equal", title="Ply: 0.1 millimetre")
     m, phase = fibre_cell_mesh(VF, "hexagonal", h=0.25)
-    ax[2].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([RESIN, EDGE]), edgecolors="w", lw=0.3)
+    ax[2].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C]), edgecolors=pal.INK, lw=0.3)
     ax[2].set(aspect="equal", title="Cell: 0.01 millimetre")
     for a in ax:
         a.axis("off")
@@ -178,8 +180,8 @@ def part_model():
     num("choStrainRes", "%.2f" % (vol[resin] @ eps[resin, 0] / vol[resin].sum() / q[0]))
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 4.6), layout="constrained")
     amp = 0.15 / q[0]; flat = cell.nodes
-    paint(ax[0], flat + amp * r["u"][:, :2], cell.elements, 1.0 * cell.phase, "Deformed cell", cmap=matplotlib.colors.ListedColormap([RESIN, EDGE]))
-    L = cell.size; ax[0].plot([0, L[0], L[0], 0, 0], [0, 0, L[1], L[1], 0], "--", color=RED, lw=1.2)
+    paint(ax[0], flat + amp * r["u"][:, :2], cell.elements, 1.0 * cell.phase, "Deformed cell", cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C]))
+    L = cell.size; ax[0].plot([0, L[0], L[0], 0, 0], [0, 0, L[1], L[1], 0], "--", color=pal.RED, lw=1.4)
     im = paint(ax[1], flat, cell.elements, s[:, 0], "Stress / mean stress", cmap="viridis"); plt.colorbar(im, ax=ax[1], shrink=0.8)
     im = paint(ax[2], flat, cell.elements, eps[:, 0] / q[0], "Strain / mean strain", cmap="magma_r"); plt.colorbar(im, ax=ax[2], shrink=0.8)
     save(fig, "ch17_model.pdf")
@@ -239,7 +241,7 @@ def part_conditions():
     x, el = mesh
     for a, bc, name in zip(ax, ("displacement", "periodic", "traction"), ("Displacements prescribed", "Periodic", "Uniform tractions")):
         G = c.solve(bc)[3, 3]; u = c.fields(strain=[0, 0, 0, 0.3, 0, 0])["u"][:, :2]
-        paint(a, x + u, el, 1.0 * phase, "%s\n$C_{44}=%.2f$ GPa" % (name, G), cmap=matplotlib.colors.ListedColormap([RESIN, EDGE])); a.axis("off")
+        paint(a, x + u, el, 1.0 * phase, "%s\n$C_{44}=%.2f$ GPa" % (name, G), cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C])); a.axis("off")
     save(fig, "ch17_conditions.pdf")
     n = [1, 2, 4, 8]; r = stored("window", run_window, n)                                      # (window, condition, constant)
     fig, ax = plt.subplots(1, 2, figsize=(9.4, 3.8), layout="constrained")

@@ -35,6 +35,7 @@ from fea_engine import GlassyPolymerMaterial, engineering_constants, fibre_cell_
 from fea_engine.elements.solids import Hex20Solid3D, Quad8PlaneStress
 from fea_engine.elements.base import gauss_product
 from fea_engine.mesh import rectangle_mesh
+import palette as pal                                                           # drawings; plots keep the colours below
 from ch17_assets import BLUE, CACHE, EDGE, FIG, GOLD, GREY, RED, RESIN, TAB, layup, paint, sci      # also sets the figure style
 
 NUM = {}
@@ -93,15 +94,15 @@ def ply(h=0.2):
 
 
 # ---------------------------------------------------------------- theory figures
-def spring(ax, a, b, y, k=6, amp=0.12):
+def spring(ax, a, b, y, k=6, amp=0.12, color=pal.UPPER):
     x = np.r_[a, np.linspace(a + 0.15 * (b - a), b - 0.15 * (b - a), 2 * k + 1), b]
-    ax.plot(x, y + amp * np.r_[0, 0, np.tile([1, -1], k)[:2 * k - 1], 0, 0], color="k", lw=1.3)
+    ax.plot(x, y + amp * np.r_[0, 0, np.tile([1, -1], k)[:2 * k - 1], 0, 0], color=color, lw=2.4)
 
 
-def damper(ax, a, b, y, amp=0.13):
+def damper(ax, a, b, y, amp=0.13, k=pal.DAMPER):
     m, w = 0.5 * (a + b), 0.16 * (b - a)
-    ax.plot([a, m], [y, y], "k", lw=1.3); ax.plot([m, m], [y - 0.7 * amp, y + 0.7 * amp], "k", lw=1.8)
-    ax.plot([m - w, m + w, m + w, m - w], [y + amp, y + amp, y - amp, y - amp], "k", lw=1.3); ax.plot([m + w, b], [y, y], "k", lw=1.3)
+    ax.fill([m - w, m + w, m + w, m - w], [y + amp, y + amp, y - amp, y - amp], color=k, alpha=0.3, lw=0); ax.plot([a, m], [y, y], color=k, lw=2.2); ax.plot([m, m], [y - 0.7 * amp, y + 0.7 * amp], color=k, lw=2.8)
+    ax.plot([m - w, m + w, m + w, m - w], [y + amp, y + amp, y - amp, y - amp], color=k, lw=2.2); ax.plot([m + w, b], [y, y], color=k, lw=2.2)
 
 
 def part_kinds():
@@ -125,11 +126,11 @@ def part_element():
     fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1, 1.35])
     a = ax[0]; a.axis("off"); a.set(xlim=(0, 4), ylim=(-0.25, 2.5))
     for x in (0.4, 3.6):
-        a.plot([x, x], [0.3, 2.0], "k", lw=1.6)
-    spring(a, 0.4, 3.6, 2.0); a.text(2, 2.22, r"$E_\infty$", ha="center", fontsize=13)
+        a.plot([x, x], [0.3, 2.0], color=pal.INK, lw=3)
+    spring(a, 0.4, 3.6, 2.0, color=pal.PLIES[90]); a.text(2, 2.22, r"$E_\infty$", ha="center", fontsize=13)
     spring(a, 0.4, 2.0, 1.15); damper(a, 2.0, 3.6, 1.15); a.text(1.2, 1.38, "$E_1$", ha="center", fontsize=13); a.text(2.8, 1.38, r"$\eta_1=E_1\tau_1$", ha="center", fontsize=13)
     spring(a, 0.4, 2.0, 0.3); damper(a, 2.0, 3.6, 0.3); a.text(1.2, 0.53, "$E_2$", ha="center", fontsize=13); a.text(2.8, 0.53, r"$\eta_2=E_2\tau_2$", ha="center", fontsize=13)
-    a.annotate("", (0.02, 1.15), (0.38, 1.15), arrowprops=dict(arrowstyle="->", color=RED, lw=2)); a.annotate("", (3.98, 1.15), (3.62, 1.15), arrowprops=dict(arrowstyle="->", color=RED, lw=2)); a.text(2, -0.15, r"same strain $\varepsilon$, stresses add up", ha="center", fontsize=12)
+    a.annotate("", (0.02, 1.15), (0.38, 1.15), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6)); a.annotate("", (3.98, 1.15), (3.62, 1.15), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6)); a.text(2, -0.15, r"same strain $\varepsilon$, stresses add up", ha="center", fontsize=12)
     t = np.linspace(0, 8, 300); g = 0.6; r = 1 - g + g * np.exp(-t); c = (1 - g * np.exp(-(1 - g) * t)) / (1 - g)
     ax[1].plot(t, r, color=RED, label=r"stress at constant strain, $E(t)/E_0$"); ax[1].plot(t, c, color=BLUE, label=r"strain at constant stress, $J(t)E_0$"); ax[1].plot(t, 1 / r, ":", color=GREY, label=r"$E_0/E(t)$")
     ax[1].set(xlabel=r"time / $\tau_1$", ylim=(0, 3.6), title=r"One branch, $E_1=0.6\,E_0$"); ax[1].legend(loc="upper left")

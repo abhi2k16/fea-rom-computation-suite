@@ -32,7 +32,8 @@ from fea_engine.mesh import Mesh, extrude_mesh, rectangle_mesh_from_partitions
 BOOK = Path(__file__).resolve().parents[1]
 ROOT = BOOK.parents[1]
 FIG, TAB, CACHE = BOOK / "figures", BOOK / "tables", BOOK / "cache"
-sys.path.insert(0, str(ROOT / "fea_engine" / "examples" / "delamination_3d"))
+sys.path[:0] = [str(BOOK / "scripts"), str(ROOT / "fea_engine" / "examples" / "delamination_3d")]
+import palette as pal                                                           # drawings; plots keep the colours below
 plt.rcParams.update({"font.size": 12.5, "axes.titlesize": 12.5, "axes.labelsize": 12.5, "xtick.labelsize": 11.5, "ytick.labelsize": 11.5, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
 BLUE, RED, GOLD, GREY = "#2a788e", "#d1495b", "#e8a33d", "0.45"
 E, H, L, GI, GII, ETA = 135e3, 1.5, 60.0, 0.28, 0.84, 2.0                                     # N, mm
@@ -250,30 +251,30 @@ def save(fig, name):
 # ------------------------------------------------------------------------------------------------ the parts of the chapter
 def part_places():
     """Sketches of the places where delamination starts, and the strain at which a delaminated layer buckles."""
-    ply, dark = ("#cfe3ea", "#a9cfdb"), "#5b7f8c"
+    ply, dark = [pal.PLIES[k] for k in (0, 45, 90, -45)], pal.INK
     fig, axs = plt.subplots(2, 3, figsize=(9.0, 4.8), layout="constrained")
     ax = axs.ravel()
 
     def band(a, x, lo, hi, n):
-        a.fill_between(x, lo, hi, color=ply[n % 2], ec=dark, lw=0.6)
+        a.fill_between(x, lo, hi, color=ply[n % 4], ec=dark, lw=0.6)
 
     def crack(a, x, y):
-        a.plot(x, y, color=RED, lw=2.2, solid_capstyle="round")
+        a.plot(x, y, color=pal.RED, lw=3, solid_capstyle="round")
 
-    def arrow(a, p, q, c="k"):
-        a.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color=c, lw=1.3))
+    def arrow(a, p, q, c=pal.LOAD):
+        a.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color=c, lw=2.2, mutation_scale=16))
 
     x = np.array([0.0, 8.0])
     for i in range(4):
         band(ax[0], x, i, i + 1, i)
     crack(ax[0], [6.0, 8.0], [2, 2]); ax[0].text(8.2, 1.7, "free edge", fontsize=10.5)
     for u in (1.5, 3.5):
-        ax[0].plot(u, 2.5 if u > 2 else 1.5, "o", mfc="w", mec="k", ms=8); ax[0].plot(u, 2.5 if u > 2 else 1.5, "k.", ms=3)
+        ax[0].plot(u, 2.5 if u > 2 else 1.5, "o", mfc="w", mec=pal.LOAD, mew=1.8, ms=9); ax[0].plot(u, 2.5 if u > 2 else 1.5, ".", color=pal.LOAD, ms=5)
     ax[0].set_title("(a) free edge or hole")
 
     x = np.linspace(0, 10, 200); s = np.clip((x - 4) / 2.2, 0, 1); drop = 1.2 * (1 - s)
     band(ax[1], x, 0, 1, 0); ax[1].fill_between(x[x <= 5.0], 1, 2.2, color=ply[1], ec=dark, lw=0.6); ax[1].fill_between(x, 1 + np.where(x <= 5, 1.2, 1.2 * np.clip((6.6 - x) / 1.6, 0, 1)), 2 + np.where(x <= 5, 1.2, 1.2 * np.clip((6.6 - x) / 1.6, 0, 1)), color=ply[0], ec=dark, lw=0.6)
-    ax[1].fill([5, 6.6, 5], [1, 1, 2.2], color="0.85", ec=dark, lw=0.6)
+    ax[1].fill([5, 6.6, 5], [1, 1, 2.2], color=pal.RESIN_C, ec=dark, lw=0.6)
     crack(ax[1], [2.6, 5.0], [2.2, 2.2]); crack(ax[1], [6.6, 8.2], [1, 1])
     arrow(ax[1], (-0.1, 1.6), (-1.5, 1.6)); arrow(ax[1], (10.1, 1.0), (11.5, 1.0)); ax[1].set_title("(b) ply that ends inside")
 
@@ -283,12 +284,12 @@ def part_places():
         X = lambda r: np.r_[-3, -r * np.sin(w[::-1]) * 0 - 0, 0]
         px = np.r_[-3.2, r0 * np.sin(w), r0, r1, r1 * np.sin(w[::-1]), -3.2]
         py = np.r_[r0, r0 * np.cos(w), -1.6, -1.6, r1 * np.cos(w[::-1]), r1]
-        ax[2].fill(px, py, color=ply[i % 2], ec=dark, lw=0.6)
+        ax[2].fill(px, py, color=ply[i % 4], ec=dark, lw=0.6)
     v = np.linspace(0.45, 1.12, 30); crack(ax[2], 3.6 * np.sin(v), 3.6 * np.cos(v))
     arrow(ax[2], (-3.0, 5.0), (-3.0, 6.3)); arrow(ax[2], (5.0, -1.4), (6.3, -1.4)); ax[2].set_title("(c) curved part, bent open")
 
     x = np.array([0.0, 10.0])
-    for i, (lo, hi) in enumerate(((0, 1), (1, 3), (3, 4))):
+    for i, (lo, hi) in zip((0, 2, 0), ((0, 1), (1, 3), (3, 4))):
         band(ax[3], x, lo, hi, i)
     ax[3].plot([5, 5], [1, 3], color="k", lw=1.6); crack(ax[3], [3.9, 6.1], [3, 3]); crack(ax[3], [3.9, 6.1], [1, 1])
     arrow(ax[3], (-0.1, 2), (-1.5, 2)); arrow(ax[3], (10.1, 2), (11.5, 2)); ax[3].text(5.2, 1.75, "ply crack", fontsize=10.5); ax[3].set_title("(d) crack inside a ply")
@@ -304,8 +305,8 @@ def part_places():
     for i in range(3):
         band(ax[5], x, i, i + 1, i)
     x = np.linspace(0, 10, 300); bump = np.where(abs(x - 5) < 2.6, 0.75 * (1 + np.cos(np.pi * (x - 5) / 2.6)), 0.0)
-    band(ax[5], x, 3 + bump, 3.7 + bump, 1); k = abs(x - 5) <= 2.6
-    ax[5].plot(x[k], 3 + 0 * x[k], color=RED, lw=1.8); ax[5].plot(x[k], 3 + bump[k], color=RED, lw=1.8)
+    band(ax[5], x, 3 + bump, 3.7 + bump, 3); k = abs(x - 5) <= 2.6
+    ax[5].plot(x[k], 3 + 0 * x[k], color=pal.RED, lw=2.6); ax[5].plot(x[k], 3 + bump[k], color=pal.RED, lw=2.6)
     arrow(ax[5], (-1.5, 1.8), (-0.1, 1.8)); arrow(ax[5], (11.5, 1.8), (10.1, 1.8)); ax[5].set_title("(f) consequence: buckling")
     for a in ax:
         a.axis("off"); a.title.set_fontsize(12); a.set_aspect("equal")
@@ -336,15 +337,15 @@ def part_model():
     front = b.x[:, 1] < 1e-9
     top = np.zeros(len(b.x), bool); top[b.f.plus.ravel()] = True
     upper = front & (top | (b.x[:, 2] > H + 1e-9)); lower = front & ~upper
-    for side in (lower, upper):
+    for side, tone in ((lower, pal.LOWER), (upper, pal.UPPER)):
         i = np.flatnonzero(side); lev = np.unique(b.x[i, 2].round(6))
         rim = [i[abs(b.x[i, 2] - z) < 1e-6] for z in (lev[0], lev[-1])]
         rim = [r[np.argsort(b.x[r, 0])] for r in rim]
         p = b.x[:, [0, 2]] + U[:, [0, 2]]
-        ax[0].fill(np.r_[p[rim[0], 0], p[rim[1][::-1], 0]], np.r_[p[rim[0], 1], p[rim[1][::-1], 1]], color="#cfe3ea", ec=BLUE, lw=0.8)
-    ax[0].axvline(tip, color=RED, lw=0.8); ax[0].text(tip + 0.6, 4.6, "crack tip", color=RED, fontsize=10.5)
+        ax[0].fill(np.r_[p[rim[0], 0], p[rim[1][::-1], 0]], np.r_[p[rim[0], 1], p[rim[1][::-1], 1]], color=tone, ec=pal.INK, lw=0.8)
+    ax[0].axvline(tip, color=pal.RED, lw=1.4); ax[0].text(tip + 0.6, 4.6, "crack tip", color=pal.RED, fontsize=10.5)
     ax[0].plot([25, 25], [-1.3, -0.6], color=GREY, lw=0.8); ax[0].text(24, -2.0, "tip at the start", color=GREY, fontsize=10.5, ha="right")
-    ax[0].set(title="Beam at an opening of 2 mm", xlabel="mm", ylabel="mm", ylim=(-2.4, 5.4), xlim=(-2, 62)); ax[0].grid(False); ax[0].axvspan(60, 62, color="0.7")
+    ax[0].set(title="Beam at an opening of 2 mm", xlabel="mm", ylabel="mm", ylim=(-2.4, 5.4), xlim=(-2, 62)); ax[0].grid(False); ax[0].axvspan(60, 62, color=pal.STEEL)
     ax[1].axvspan(20, tip, color="0.93"); ax[1].axvspan(tip, end, color="#fbe9d0")
     ax[1].plot(x[k], t[k], "o-", ms=2.5, color=BLUE)
     for a, lab in ((tip - 2.6, "broken"), ((tip + end) / 2, "breaking"), (end + 3.4, "intact")):
@@ -413,13 +414,13 @@ def part_law():
 def part_theory():
     """Figures of the theory sections: the beam cut at the crack and the stability of the tests; an elastic body that pulls a softening point."""
     fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.7), layout="constrained", width_ratios=(1.25, 1))
-    x = ax[0]; skin, dark = "#cfe3ea", "#5b7f8c"
-    x.fill([0, 4.2, 4.2, 0], [1.05, 1.05, 2.05, 2.05], color=skin, ec=dark); x.fill([0, 4.2, 4.2, 0], [-0.05, -0.05, 0.95, 0.95], color=skin, ec=dark)
-    x.fill([4.2, 8.4, 8.4, 4.2], [-0.05, -0.05, 2.05, 2.05], color=skin, ec=dark); x.plot([4.2, 8.4], [1, 1], ":", color=dark); x.plot([0, 4.2], [1, 1], color=RED, lw=2)
-    x.fill([4.2, 5.2, 5.2, 4.2], [-0.05, -0.05, 2.05, 2.05], color="#f3d3a2", ec=dark, lw=0.6); x.text(4.7, 2.2, r"$\mathrm{d}a$", ha="center", fontsize=12)
+    x = ax[0]; dark = pal.INK
+    x.fill([0, 4.2, 4.2, 0], [1.05, 1.05, 2.05, 2.05], color=pal.UPPER, ec=dark); x.fill([0, 4.2, 4.2, 0], [-0.05, -0.05, 0.95, 0.95], color=pal.LOWER, ec=dark)
+    x.fill([4.2, 8.4, 8.4, 4.2], [1, 1, 2.05, 2.05], color=pal.UPPER, ec=dark); x.fill([4.2, 8.4, 8.4, 4.2], [-0.05, -0.05, 1, 1], color=pal.LOWER, ec=dark); x.plot([4.2, 8.4], [1, 1], ":", color=dark); x.plot([0, 4.2], [1, 1], color=pal.RED, lw=3)
+    x.fill([4.2, 5.2, 5.2, 4.2], [-0.05, -0.05, 2.05, 2.05], color=pal.PLIES[90], ec=dark, lw=0.6); x.text(4.7, 2.2, r"$\mathrm{d}a$", ha="center", fontsize=12)
     for y0, lab in ((1.55, "$M_1$"), (0.45, "$M_2$")):
-        x.annotate("", xy=(-0.25, y0 + 0.42), xytext=(-0.25, y0 - 0.42), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(-1.0, y0, lab, ha="right", va="center", fontsize=12)
-    x.annotate("", xy=(8.65, 0.45), xytext=(8.65, 1.55), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=1.4)); x.text(9.75, 1, "$M_1+M_2$", va="center", fontsize=12)
+        x.annotate("", xy=(-0.25, y0 + 0.42), xytext=(-0.25, y0 - 0.42), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=2.2, color=pal.LOAD)); x.text(-1.0, y0, lab, ha="right", va="center", fontsize=12)
+    x.annotate("", xy=(8.65, 0.45), xytext=(8.65, 1.55), arrowprops=dict(arrowstyle="-|>", connectionstyle="arc3,rad=-0.6", lw=2.2, color=pal.LOAD)); x.text(9.75, 1, "$M_1+M_2$", va="center", fontsize=12)
     x.text(2.1, -0.55, "two arms, $I$ each", ha="center", fontsize=11); x.text(6.8, -0.55, "one beam, $8I$", ha="center", fontsize=11)
     x.set(xlim=(-2.0, 12.8), ylim=(-1.0, 2.7), title="The beam near the crack tip"); x.axis("off")
     a = np.linspace(0.05, 1, 300)
@@ -537,8 +538,12 @@ def part_modes():
         for lev in np.unique(b.x[front, 2].round(6)):
             for side in ((b.lo, b.f.plus) if abs(lev - H) < 1e-9 else (None,)):
                 k = np.flatnonzero(abs(b.x[front, 2] - lev) < 1e-6) if side is None else np.flatnonzero(np.isin(front, side) | ((abs(b.x[front, 2] - lev) < 1e-6) & False))
-                k = k[np.argsort(p[k, 0])]; x.plot(*p[k].T, color=BLUE, lw=1.2 if lev in (0, H, 2 * H) else 0.4)
-        x.set(title=ttl, aspect="equal", xlabel="mm", xlim=(-3, 63), yticks=[]); x.grid(False); x.axvspan(60, 63, color="0.7")
+                k = k[np.argsort(p[k, 0])]; x.plot(*p[k].T, color=pal.INK, lw=1.2 if lev in (0, H, 2 * H) else 0.4)
+        lev = np.unique(b.x[front, 2].round(6)); up = np.isin(front, b.f.plus)
+        row = lambda z, k=slice(None): (lambda i: p[i[np.argsort(p[i, 0])]])(np.flatnonzero((abs(b.x[front, 2] - z) < 1e-6) & k))
+        for lo, hi, tone in ((row(lev[0]), row(H, ~up), pal.LOWER), (row(H, up), row(lev[-1]), pal.UPPER)):
+            x.fill(*np.r_[lo, hi[::-1]].T, color=tone, lw=0, zorder=0)
+        x.set(title=ttl, aspect="equal", xlabel="mm", xlim=(-3, 63), yticks=[]); x.grid(False); x.axvspan(60, 63, color=pal.STEEL)
     save(fig, "ch19_tests.pdf")
     rows = []
     for n, lab, b in (("mesh_30_0.25", "opening", 0), ("mixed", "mixed", 3 / 7), ("shear", "sliding", 1), ("same", "mixed, equal toughnesses", 3 / 7)):
