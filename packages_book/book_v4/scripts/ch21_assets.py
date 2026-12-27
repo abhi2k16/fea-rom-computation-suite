@@ -171,8 +171,8 @@ def part_pod():
     r = np.array(half["rows"]); num("crdPodBefore", "%.2f" % (100 * np.abs(r[:half["training"], 1] / ref[:half["training"], 1] - 1).max())); num("crdSingFive", sci(s[4] / s[0])); num("crdSingTen", sci(s[9] / s[0]))
     rows = []
     for e in (1, 2, 4):
-        q = ex.adaptive(e); m = ex.error(q["rows"], ref); rows.append(["%d" % e, "%d of 45" % sum(v[3] for v in q["rows"]), "%.0f" % (q["full"] + q["reduced"] + q["build"]), "%.0f" % m[0], "%.1f" % m[1], "%.2g" % m[2]])
-    table("ch21_adaptive.tex", "@{}rrrrrr@{}", r"\shortstack[r]{reduced steps\\between full ones} & full steps & time (s) & \shortstack[r]{largest\\error (\%)} & \shortstack[r]{median\\error (\%)} & \shortstack[r]{error at\\the end (\%)}", rows)
+        q = ex.adaptive(e); m = ex.error(q["rows"], ref); top = 100 * (max(float(v[1]) for v in q["rows"]) / ref[:, 1].max() - 1); num("crdAdPeak" + {1: "A", 2: "B", 4: "D"}[e], "%.0f" % top); num("crdAdWorst" + {1: "A", 2: "B", 4: "D"}[e], "%.0f" % m[0]); rows.append(["%d" % e, "%d of 45" % sum(v[3] for v in q["rows"]), "%.0f" % (q["full"] + q["reduced"] + q["build"]), "%.0f" % m[0], "%.0f" % top, "%.1f" % m[1], "%.2g" % m[2]])
+    table("ch21_adaptive.tex", "@{}rrrrrrr@{}", r"\shortstack[r]{reduced steps\\between full ones} & full steps & time (s) & \shortstack[r]{largest\\error (\%)} & \shortstack[r]{error of the\\largest load (\%)} & \shortstack[r]{median\\error (\%)} & \shortstack[r]{error at\\the end (\%)}", rows)
 
 
 CASES = (("beam, 0.75 mm", "beam", dict(size=0.75, layers=2)), ("beam, 0.5 mm", "beam", dict(size=0.5, layers=2)), ("beam, 0.5 mm, 4 layers", "beam", dict(size=0.5, layers=4)), ("beam, 0.375 mm", "beam", dict(size=0.375, layers=2)), ("plate, 1 mm", "plate", {}))

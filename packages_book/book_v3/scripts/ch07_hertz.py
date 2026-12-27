@@ -8,7 +8,7 @@ The indent is prescribed. The line load is read from the contact reactions, and
 the half-width and the pressure are compared with the closed form at that load.
 
 The geometry is not the gallery default: radius 20 mm, indent 0.012 mm, wedge
-face 3.5 degrees, E = 2.00e5 N/mm^2, nu = 0.29.
+face 3.5 degrees and indent 0.040 mm, E = 2.00e5 N/mm^2, nu = 0.29.
 
 Writes:
   figures/ch07_hertz_block.pdf
@@ -69,16 +69,18 @@ R = 20.0
 DELTA = 0.012
 W = 10.0
 H = 7.0
-NX = 44
-NY = 22
+NX = 64
+NY = 32
+NX_COARSE = 32
+NY_COARSE = 16
 THETA_DEG = 3.5
 THETA = np.deg2rad(THETA_DEG)
-WDELTA = 0.022
+WDELTA = 0.040
 WW = 7.0
 WH = 6.0
-WNX = 40
-WNY = 20
-MAG = 25.0
+WNX = 64
+WNY = 32
+MAG = 40.0
 
 
 def num(key, value):
@@ -112,13 +114,16 @@ def band_error(x, p_fe, p_th, a, p_scale, lo, hi):
 def contact_checks(res):
     gap = np.asarray(res.gap, float)
     lam = np.asarray(res.lam, float)
+    thresh = 1e-8 * max(float(lam.max()), 1.0)
+    active = lam > thresh
+    opened = ~active
     return {
         "gap_min": float(gap.min()) if gap.size else float("nan"),
         "lam_min": float(lam.min()) if lam.size else float("nan"),
         "comp": float(np.max(np.abs(lam * gap))) if gap.size else float("nan"),
-        "open_gap": float(gap[lam <= 1e-8 * max(float(lam.max()), 1.0)].min())
-        if np.any(lam <= 1e-8 * max(float(lam.max()), 1.0))
-        else float("nan"),
+        "open_gap": float(gap[opened].min()) if np.any(opened) else float("nan"),
+        "last_active": float(res.x[active].max()) if np.any(active) else float("nan"),
+        "first_open": float(res.x[opened].min()) if np.any(opened) else float("nan"),
     }
 
 
@@ -186,50 +191,73 @@ def run_wedge(nx, ny, method="active_set"):
     }
 
 
-def plot_block(cyl):
-    res = cyl["res"]
-    mesh, U = res.mesh, res.U
-    fig, ax = plt.subplots(figsize=(4.6, 3.4))
+def _draw_block(ax, res, xlim, ylim, title, show_legend):
+    mesh, U = res.mesh, np.asarray(res.U, float).reshape(-1, 2)
     undeformed = mesh.nodes[mesh.elements]
     ax.add_collection(
         LineCollection(
             [np.vstack([q, q[0]]) for q in undeformed],
-            colors="0.75",
+            colors="0.78",
             linewidths=0.25,
             linestyles="dashed",
         )
     )
-    disp = np.asarray(U, float).reshape(-1, 2)
-    quads = (mesh.nodes + MAG * disp)[mesh.elements]
+    quads = (mesh.nodes + MAG * U)[mesh.elements]
     ax.add_collection(
-        PolyCollection(quads, facecolor="#d6e4f0", edgecolors="0.35", linewidths=0.2)
+        PolyCollection(quads, facecolor="#d6e4f0", edgecolors="0.40", linewidths=0.2)
     )
     top_y = float(np.max(mesh.nodes[:, 1]))
-    xs = np.linspace(0.0, float(np.max(mesh.nodes[:, 0])), 300)
+    xs = np.linspace(xlim[0], xlim[1], 400)
+    xs = xs[xs >= 0.0]
     punch = top_y - res.delta + xs ** 2 / (2.0 * R)
-    # The punch is drawn at the same magnification as the block, relative to the
-    # undeformed top, so the contact gap stays readable.
-    punch_drawn = top_y + MAG * (punch - top_y)
-    ax.plot(xs, punch_drawn, color="k", lw=1.1, label="rigid cylinder")
+    ax.plot(xs, top_y + MAG * (punch - top_y), color="k", lw=1.15, label="rigid cylinder")
     active = res.lam > 1e-8 * max(float(res.lam.max()), 1.0)
-    top = mesh.nodes_on_line(1, top_y)
-    order = np.argsort(mesh.nodes[top, 0])
-    top = np.asarray(top)[order]
-    # indent_profile may drop a fixed top node; match by x.
-    node_of = {float(mesh.nodes[n, 0]): int(n) for n in top}
-    xa = res.x[active]
-    ya = []
-    for x in xa:
-        n = node_of[float(x)]
-        ya.append(mesh.nodes[n, 1] + MAG * disp[n, 1])
-    ax.plot(xa, ya, "o", ms=2.4, color=RED, label="active nodes")
+    top = np.asarray(mesh.nodes_on_line(1, top_y))
+    node_of = {round(float(mesh.nodes[n, 0]), 12): int(n) for n in top}
+    for flag, color, label, marker in (
+        (active, RED, "closed nodes", "o"),
+        (~active, GREY, "open nodes", "s"),
+    ):
+        xs_n = res.x[flag]
+        ys_n = []
+        keep_x = []
+        for x in xs_n:
+            if not (xlim[0] <= x <= xlim[1]):
+                continue
+            n = node_of[round(float(x), 12)]
+            keep_x.append(x)
+            ys_n.append(mesh.nodes[n, 1] + MAG * U[n, 1])
+        if keep_x:
+            ax.plot(keep_x, ys_n, marker, ms=3.0, color=color, label=label, linestyle="none")
     ax.set_aspect("equal")
-    ax.set_xlim(-0.3, W + 0.3)
-    ax.set_ylim(-0.4, H + 0.8)
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
     ax.set_xlabel("x (mm)")
     ax.set_ylabel("y (mm)")
-    ax.legend(fontsize=7, loc="lower right", frameon=False)
-    ax.set_title(f"half-block, displacement $\\times${MAG:.0f}")
+    ax.set_title(title)
+    if show_legend:
+        ax.legend(fontsize=6.5, loc="lower right", frameon=False)
+
+
+def plot_block(cyl):
+    res = cyl["res"]
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.15))
+    _draw_block(
+        axes[0],
+        res,
+        (-0.25, W + 0.25),
+        (-0.35, H + 0.85),
+        f"half-block, displacement $\\times${MAG:.0f}",
+        False,
+    )
+    _draw_block(
+        axes[1],
+        res,
+        (-0.04, 1.15),
+        (H - 0.85, H + 0.55),
+        "contact patch, same magnification",
+        True,
+    )
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "ch07_hertz_block.pdf"))
     plt.close(fig)
@@ -252,14 +280,16 @@ def plot_pressure(cyl, wed):
     wres = wed["res"]
     aw = wed["a"]
     xw = np.linspace(max(wed["x1"], 1e-4), 1.35 * aw, 400)
+    off = wres.x > 0.0
     axes[1].plot(xw, wedge_pressure(xw, aw, THETA, e_star(E, NU)), color="k", lw=1.1, label="wedge")
-    axes[1].plot(wres.x, wres.pressure, "o", ms=2.6, color=ORANGE, label="nodes")
+    axes[1].plot(wres.x[off], wres.pressure[off], "o", ms=2.6, color=ORANGE, label="nodes, $x>0$")
     axes[1].axvline(aw, color=GREY, lw=0.7, ls=":")
     axes[1].set_xlim(0.0, 1.35 * aw)
-    axes[1].set_ylim(0.0, 1.15 * max(float(wres.pressure.max()), wed["p_th_x1"]))
+    ymax = max(float(np.max(wres.pressure[off])), float(wed["p_th_x1"]))
+    axes[1].set_ylim(0.0, 1.18 * ymax)
     axes[1].set_xlabel("x (mm)")
     axes[1].set_ylabel("pressure (N/mm$^2$)")
-    axes[1].set_title("wedge")
+    axes[1].set_title("wedge, apex omitted")
     axes[1].legend(fontsize=7, frameon=False)
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "ch07_hertz_pressure.pdf"))
@@ -271,7 +301,7 @@ def main():
     u = np.linspace(1e-10, 1.0, 20001)
     wedge_I = float(np.trapz(np.arccosh(1.0 / u), u))
 
-    coarse = run_cylinder(22, 11)
+    coarse = run_cylinder(NX_COARSE, NY_COARSE)
     fine = run_cylinder(NX, NY)
     wed = run_wedge(WNX, WNY)
     sparse = indent_hertz_cylinder(R, DELTA, W=W, H=H, E=E, nu=NU, nx=NX, ny=NY, method="pdas")
@@ -296,20 +326,23 @@ def main():
     with open(os.path.join(TAB, "ch07_hertz.tex"), "w", encoding="utf-8") as fh:
         fh.write(
             "\\begin{tabular}{lrrrr}\n\\toprule\n"
-            "case & nodes & $a$ (mm) & $a_{\\mathrm{FE}}$ (mm) & "
+            "case & nodes & $a$ (mm) & last closed (mm) & first open (mm) & "
             "pressure error \\\\\n\\midrule\n"
         )
         fh.write(
             f"cylinder, coarse & {coarse['nodes']} & {coarse['a']:.4f} & "
-            f"{coarse['res'].a_fe:.4f} & {pct(coarse['inner'])}\\,\\% \\\\\n"
+            f"{coarse['chk']['last_active']:.4f} & {coarse['chk']['first_open']:.4f} & "
+            f"{pct(coarse['inner'])}\\,\\% \\\\\n"
         )
         fh.write(
             f"cylinder & {fine['nodes']} & {fine['a']:.4f} & "
-            f"{fine['res'].a_fe:.4f} & {pct(fine['inner'])}\\,\\% \\\\\n"
+            f"{fine['chk']['last_active']:.4f} & {fine['chk']['first_open']:.4f} & "
+            f"{pct(fine['inner'])}\\,\\% \\\\\n"
         )
         fh.write(
             f"wedge & {wed['nodes']} & {wed['a']:.4f} & "
-            f"{wed['res'].a_fe:.4f} & {pct(wed['inner'])}\\,\\% \\\\\n"
+            f"{wed['chk']['last_active']:.4f} & {wed['chk']['first_open']:.4f} & "
+            f"{pct(wed['inner'])}\\,\\% \\\\\n"
         )
         fh.write("\\bottomrule\n\\end{tabular}\n")
 
@@ -317,13 +350,15 @@ def main():
         f"E* = {estar:.6g}",
         f"cylinder P = {res.P:.6g}",
         f"cylinder a = {fine['a']:.6g}",
-        f"cylinder a_FE = {res.a_fe:.6g}",
+        f"cylinder last closed = {fine['chk']['last_active']:.6g}",
+        f"cylinder first open = {fine['chk']['first_open']:.6g}",
         f"cylinder p0 = {fine['p0']:.6g}",
         f"cylinder p0_FE = {fine['p0_fe']:.6g}",
         f"cylinder active = {res.n_active}",
         f"wedge P = {wed['res'].P:.6g}",
         f"wedge a = {wed['a']:.6g}",
-        f"wedge a_FE = {wed['res'].a_fe:.6g}",
+        f"wedge last closed = {wed['chk']['last_active']:.6g}",
+        f"wedge first open = {wed['chk']['first_open']:.6g}",
         f"wedge active = {wed['res'].n_active}",
     ]
     with open(os.path.join(TAB, "ch07_hertz_out.txt"), "w", encoding="utf-8") as fh:
@@ -342,8 +377,10 @@ def main():
     num("ctcHzMag", f"{MAG:.0f}")
     num("ctcHzP", f"{res.P:.1f}")
     num("ctcHzA", f"{fine['a']:.3f}")
-    num("ctcHzAfe", f"{res.a_fe:.3f}")
+    num("ctcHzAfe", f"{fine['chk']['last_active']:.3f}")
+    num("ctcHzAopen", f"{fine['chk']['first_open']:.3f}")
     num("ctcHzAerr", pct(fine["a_err"]))
+    num("ctcHzBracket", "yes" if fine["chk"]["last_active"] <= fine["a"] <= fine["chk"]["first_open"] else "no")
     num("ctcHzP0", f"{fine['p0']:.1f}")
     num("ctcHzP0fe", f"{fine['p0_fe']:.1f}")
     num("ctcHzP0err", pct(fine["p0_err"]))
@@ -362,7 +399,11 @@ def main():
     num("ctcHzCoarseP0err", pct(coarse["p0_err"]))
     num("ctcHzCoarseInner", pct(coarse["inner"]))
     num("ctcHzCoarseA", f"{coarse['a']:.3f}")
-    num("ctcHzCoarseAfe", f"{coarse['res'].a_fe:.3f}")
+    num("ctcHzCoarseAfe", f"{coarse['chk']['last_active']:.3f}")
+    num("ctcHzCoarseOpen", f"{coarse['chk']['first_open']:.3f}")
+    num("ctcHzCoarseNodes", str(coarse["nodes"]))
+    num("ctcHzCoarseNx", str(NX_COARSE))
+    num("ctcHzCoarseNy", str(NY_COARSE))
     num("ctcHzSparseDiff", sci(p_diff / p_scale))
     num("ctcHzSparseP", f"{sparse.P:.1f}")
     num("ctcHzIntErr", sci(int_err))
@@ -378,8 +419,10 @@ def main():
     num("ctcHzWnodes", str(wed["nodes"]))
     num("ctcHzWp", f"{wed['res'].P:.1f}")
     num("ctcHzWa", f"{wed['a']:.3f}")
-    num("ctcHzWafe", f"{wed['res'].a_fe:.3f}")
+    num("ctcHzWafe", f"{wed['chk']['last_active']:.3f}")
+    num("ctcHzWaopen", f"{wed['chk']['first_open']:.3f}")
     num("ctcHzWaerr", pct(wed["a_err"]))
+    num("ctcHzWbracket", "yes" if wed["chk"]["last_active"] <= wed["a"] <= wed["chk"]["first_open"] else "no")
     num("ctcHzWinner", pct(wed["inner"]))
     num("ctcHzWinnerN", str(wed["n_inner"]))
     num("ctcHzWactive", str(wed["res"].n_active))
@@ -401,9 +444,9 @@ def main():
             fh.write(f"\\newcommand{{\\{key}}}{{{value}\\xspace}}\n")
 
     print("E*", estar)
-    print("cylinder", res.P, fine["a"], res.a_fe, fine["p0"], fine["p0_fe"], fine["a_err"], fine["p0_err"], fine["inner"], fine["time"])
-    print("coarse", coarse["a"], coarse["res"].a_fe, coarse["a_err"], coarse["p0_err"], coarse["inner"])
-    print("wedge", wed["res"].P, wed["a"], wed["res"].a_fe, wed["a_err"], wed["inner"], wed["p_apex"], wed["p_x1"], wed["p_th_x1"], wed["time"])
+    print("cylinder", res.P, fine["a"], fine["chk"]["last_active"], fine["chk"]["first_open"], fine["p0"], fine["p0_fe"], fine["p0_err"], fine["inner"], fine["time"], fine["n_inner"])
+    print("coarse", coarse["a"], coarse["chk"]["last_active"], coarse["chk"]["first_open"], coarse["p0_err"], coarse["inner"], coarse["nodes"])
+    print("wedge", wed["res"].P, wed["a"], wed["chk"]["last_active"], wed["chk"]["first_open"], wed["inner"], wed["n_inner"], wed["p_apex"], wed["p_x1"], wed["p_th_x1"], wed["time"], wed["nodes"])
     print("sparse", sparse.P, p_diff / p_scale)
     print("checks", fine["chk"], wed["chk"])
     print("integrals", int_err, wedge_I, load_err)
