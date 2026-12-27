@@ -164,7 +164,7 @@ def part_pod():
     s = np.array(ex.pod(40, "all")["singular"]); h = np.array(ex.pod(40, "half")["singular"]); ax[1].semilogy(np.arange(1, 41), s[:40] / s[0], color=GOLD, label="all"); ax[1].semilogy(np.arange(1, 27), h[:26] / h[0], color=RED, label="half"); ax[1].set(xlabel="mode", ylabel="singular value / first", title="What the training shows"); ax[1].legend()
     rows = []
     for lab, t, G, rf, ms, col in (("the training run itself", "all", 0.28, ref, (5, 10, 20, 40), GOLD), ("another toughness", "all", 0.4, other, (10, 20, 40), BLUE), ("trained on half of the growth", "half", 0.28, ref, (5, 10, 20, 40), RED)):
-        e = [ex.error(ex.pod(m, t, G)["rows"], rf)[0] for m in ms]; ax[2].semilogy(ms, e, "o-", color=col, label=lab.replace("the training run itself", "training run").replace("trained on half of the growth", "beyond training")); rows.append([lab] + [""] * (4 - len(e)) + [("%.1f" % v if v < 10 else "%.0f" % v) for v in e])
+        e = [ex.error(ex.pod(m, t, G)["rows"], rf)[0] for m in ms]; ax[2].semilogy(ms, e, "o-", color=col, label=lab.replace("the training run itself", "training run").replace("trained on half of the growth", "beyond training")); rows.append([lab] + ["--"] * (4 - len(e)) + [("%.1f" % v if v < 10 else "%.0f" % v) for v in e])
         num("crdPod" + {"t": "Self", "a": "Other"}[lab[0]] if t == "all" else "crdPodPast", "%.1f" % e[-2] if t == "all" else "%.0f" % e[-1])
     ax[2].set(xlabel="modes", ylabel="largest error (%)", title="Error of the load", ylim=(0.1, 9000)); ax[2].legend(loc="upper right", fontsize=9.5); save(fig, "ch21_pod.pdf")
     table("ch21_pod.tex", "@{}lrrrr@{}", r"Used for & 5 modes & 10 & 20 & 40", rows); num("crdPodSteps", half["training"]); num("crdPodTime", "%.0f" % (ex.pod(20, "all")["online"] + ex.pod(20, "all")["offline"])); num("crdPodHalfModes", ex.pod(40, "half")["modes"]); num("crdPodCut", "%.1f" % cut)
@@ -199,7 +199,7 @@ def part_study():
         z = r[r[:, 1] == t]; ax[0].plot(z[:, 0], z[:, 2], "o-", color=col, label="%.0f MPa" % t); ax[1].plot(z[:, 0], z[:, 2] / z[:, 0] ** 0.5, "o-", color=col)
     ax[0].set(xlabel="toughness (N/mm)", ylabel="largest load (N)", title="24 interfaces, arms reduced once"); ax[0].legend(title="strength"); ax[1].set(xlabel="toughness (N/mm)", ylabel=r"largest load / $\sqrt{G_c}$", title="Departure from the square root"); save(fig, "ch21_study.pdf")
     num("crdStudy", "%.0f" % r[:, 4].sum()); num("crdStudyOff", "%.0f" % s["offline"]); num("crdStudyOne", "%.0f" % r[:, 4].mean()); num("crdStudyFull", "%.1f" % (24 * 0.5 * (ex.full("beam", True, size=0.5, layers=2)["rows"][:, 3].sum() + ex.full("beam", size=0.5, layers=2, G=0.4)["rows"][:, 3].sum()) / 3600))
-    z = r[r[:, 1] == 30]; q = z[:, 2] / np.sqrt(z[:, 0]); num("crdStudyDrop", "%.0f" % (100 * (1 - q[-1] / q[0]))); num("crdStudyCheck", "%.2f" % (100 * abs(z[z[:, 0] == 0.4][0, 2] / ex.full("beam", size=0.5, layers=2, G=0.4)["rows"][:, 1].max() - 1)))
+    z = r[r[:, 1] == 30]; q = z[:, 2] / np.sqrt(z[:, 0]); num("crdStudyDrop", "%.0f" % (100 * (1 - q[-1] / q[0]))); num("crdStudyCheck", "%.4f" % (100 * abs(z[z[:, 0] == 0.4][0, 2] / ex.full("beam", size=0.5, layers=2, G=0.4)["rows"][:, 1].max() - 1)))
 
 
 # ---------------------------------------------------------------- damage in the volume of a unit cell
@@ -246,7 +246,7 @@ def part_cell():
     i = int(np.argmax(r[ne]["s"])) + 2; im = ax[2].tripcolor(*mesh.nodes.T, mesh.elements[:, :3], facecolors=np.array(r[ne]["d"][i]), cmap="magma_r", vmin=0, vmax=1); ax[2].set(aspect="equal", title="Damage, every element"); ax[2].axis("off"); plt.colorbar(im, ax=ax[2], shrink=0.75); save(fig, "ch21_cell.pdf")
     rows = []
     for n in sorted(r):
-        s = 1e3 * np.array(r[n]["s"]); done = len(s) == len(STRAIN); rows.append(["%d" % n if n < ne else "%d (every element)" % n, "%d" % (6 * (n + 1)), "%.0f" % s.max(), "$%+.0f$" % (100 * (s.max() / peak - 1)) if n < ne else "", ("%.0f" % s[-1]) if done else "stopped at %.1f\\,\\%%" % (100 * STRAIN[len(s) - 1]), "%.1f" % r[n]["run"] if done else ""])
+        s = 1e3 * np.array(r[n]["s"]); done = len(s) == len(STRAIN); rows.append(["%d" % n if n < ne else "%d (every element)" % n, "%d" % (6 * (n + 1)), "%.0f" % s.max(), "$%+.1f$" % (100 * (s.max() / peak - 1)) if n < ne else "", ("%.0f" % s[-1]) if done else "stopped at %.1f\\,\\%%" % (100 * STRAIN[len(s) - 1]), "%.1f" % r[n]["run"] if done else ""])
     table("ch21_cell.tex", "@{}lrrrrr@{}", r"Patches of epoxy & unknowns & \shortstack[r]{largest\\stress (MPa)} & \shortstack[r]{difference\\(\%)} & \shortstack[r]{stress at $4\,\%$\\strain (MPa)} & time (s)", rows)
     num("crdCellEl", ne); num("crdCellPeak", "%.0f" % peak); num("crdCellOne", "%.0f" % (1e3 * max(r[1]["s"]))); num("crdCellFour", "%.0f" % (1e3 * max(r[4]["s"]))); num("crdCellRatio", "%.1f" % (1e3 * max(r[1]["s"]) / peak)); num("crdCellEight", "%.0f" % (100 * (1e3 * max(r[8]["s"]) / peak - 1))); num("crdCellSixteen", "%.1f" % (100 * (1e3 * max(r[16]["s"]) / peak - 1))); num("crdCellTime", "%.0f" % r[ne]["run"]); num("crdCellTimeS", "%.0f" % r[16]["run"]); num("crdCellFast", "%.0f" % (r[ne]["run"] / r[16]["run"]))
 

@@ -191,7 +191,7 @@ def run_wedge(nx, ny, method="active_set"):
     }
 
 
-def _draw_block(ax, res, xlim, ylim, title, show_legend):
+def _draw_block(ax, res, xlim, ylim, title, show_legend, show_open=True):
     mesh, U = res.mesh, np.asarray(res.U, float).reshape(-1, 2)
     undeformed = mesh.nodes[mesh.elements]
     ax.add_collection(
@@ -214,10 +214,10 @@ def _draw_block(ax, res, xlim, ylim, title, show_legend):
     active = res.lam > 1e-8 * max(float(res.lam.max()), 1.0)
     top = np.asarray(mesh.nodes_on_line(1, top_y))
     node_of = {round(float(mesh.nodes[n, 0]), 12): int(n) for n in top}
-    for flag, color, label, marker in (
-        (active, RED, "closed nodes", "o"),
-        (~active, GREY, "open nodes", "s"),
-    ):
+    marks = [(active, RED, "closed nodes", "o")]
+    if show_open:
+        marks.append((~active, GREY, "open nodes", "s"))
+    for flag, color, label, marker in marks:
         xs_n = res.x[flag]
         ys_n = []
         keep_x = []
@@ -236,7 +236,7 @@ def _draw_block(ax, res, xlim, ylim, title, show_legend):
     ax.set_ylabel("y (mm)")
     ax.set_title(title)
     if show_legend:
-        ax.legend(fontsize=6.5, loc="lower right", frameon=False)
+        ax.legend(fontsize=6.5, loc="upper left", frameon=False)
 
 
 def plot_block(cyl):
@@ -249,6 +249,7 @@ def plot_block(cyl):
         (-0.35, H + 0.85),
         f"half-block, displacement $\\times${MAG:.0f}",
         False,
+        show_open=False,
     )
     _draw_block(
         axes[1],
@@ -325,7 +326,7 @@ def main():
     res = fine["res"]
     with open(os.path.join(TAB, "ch07_hertz.tex"), "w", encoding="utf-8") as fh:
         fh.write(
-            "\\begin{tabular}{lrrrr}\n\\toprule\n"
+            "\\begin{tabular}{lrrrrr}\n\\toprule\n"
             "case & nodes & $a$ (mm) & last closed (mm) & first open (mm) & "
             "pressure error \\\\\n\\midrule\n"
         )
