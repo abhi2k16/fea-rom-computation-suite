@@ -172,16 +172,25 @@ def run_pulse():
 
 
 def _one(job):
-    seed, rms = job; p = panel(); t = time.perf_counter(); w = p.motion(pressure(seed, rms), DT) / H; return w.astype(np.float32), time.perf_counter() - t
+    """One record of the full model, 1,000 steps at a time; the state is kept in the temporary folder, so the run can be continued."""
+    seed, rms, until = job; import tempfile; f = Path(tempfile.gettempdir()) / ("ch12_%d_%d.npz" % (rms, seed)); p = panel(); P = pressure(seed, rms); w, state, used = np.zeros(1), None, 0.0
+    if f.exists():
+        d = np.load(f); w, state, used = d["w"], tuple(d["s"]), float(d["t"])
+    while len(w) < NSTEP and time.time() < until:
+        t = time.perf_counter(); k = len(w) - 1; w = np.r_[w, p.motion(P[k:k + 1001], DT, state=state)[1:]]; state = p.state; used += time.perf_counter() - t; np.savez(f, w=w, s=np.array(state), t=used)
+    return (w / H).astype(np.float32), used
 
 
-def full_random(rms, runs):
-    """Centre deflection of the full model under random pressure, (steps, runs); each run is stored on its own."""
-    name = lambda s: CACHE / ("ch12_random_%d_%d.npz" % (rms, s)); todo = [s for s in runs if not name(s).exists()]
+def full_random(rms, runs, seconds=1e9):
+    """Centre deflection of the full model under random pressure, (steps, runs); finished runs are stored."""
+    name = lambda s: CACHE / ("ch12_random_%d_%d.npz" % (rms, s)); todo = [s for s in runs if not name(s).exists()]; until = time.time() + seconds
     with ProcessPoolExecutor(4) as pool:
-        for s, (w, t) in zip(todo, pool.map(_one, [(s, rms) for s in todo])):
-            np.savez_compressed(name(s), w=w[::2], t=t); print(rms, s, w[2000:].std(), t, flush=True)
-    d = [np.load(name(s)) for s in runs]; return np.array([q["w"] for q in d]).T, float(np.mean([q["t"] for q in d]))
+        for s, (w, t) in zip(todo, pool.map(_one, [(s, rms, until) for s in todo])):
+            print(rms, s, len(w), "%.0f s" % t, w[1000:].std(), flush=True)
+            if len(w) >= NSTEP:
+                np.savez_compressed(name(s), w=w[:NSTEP:2], t=t)
+    if all(name(s).exists() for s in runs):
+        d = [np.load(name(s)) for s in runs]; return np.array([q["w"] for q in d]).T, float(np.mean([q["t"] for q in d]))
 
 
 def main():

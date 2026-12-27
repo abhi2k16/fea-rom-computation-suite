@@ -59,9 +59,10 @@ class Panel:
                 raise RuntimeError("no convergence")
         return u
 
-    def motion(self, p, dt, u0=None, damped=True, keep=None):
-        """Implicit Newmark (average acceleration) under the uniform pressure history p; displacement of the centre, or of all DOFs with keep="all"."""
-        n, c = self.n, self.c if damped else 0.0; u = np.zeros(n) if u0 is None else u0.copy(); v = np.zeros(n); a = sl.spsolve(self.M.tocsc(), p[0] * self.pressure - self.force(u)) if u0 is not None else np.zeros(n); out = [u[self.mid] if keep is None else u.copy()]; b = 4 / dt ** 2 + 2 * c / dt; self.solves = 0; lu = None
+    def motion(self, p, dt, u0=None, damped=True, keep=None, state=None):
+        """Implicit Newmark (average acceleration) under the uniform pressure history p; displacement of the centre, or of all DOFs with keep="all".
+        ``state`` = (u, v, a) continues a run whose last pressure is p[0]; the state at the end is left in ``self.state``."""
+        n, c = self.n, self.c if damped else 0.0; u = np.zeros(n) if u0 is None else u0.copy(); v = np.zeros(n); a = sl.spsolve(self.M.tocsc(), p[0] * self.pressure - self.force(u)) if u0 is not None else np.zeros(n); u, v, a = (u, v, a) if state is None else state; out = [u[self.mid] if keep is None else u.copy()]; b = 4 / dt ** 2 + 2 * c / dt; self.solves = 0; lu = None
         for q in p[1:]:
             up, vp = u + dt * v + dt * dt / 4 * a, v + dt / 2 * a; x = up.copy(); F = q * self.pressure; old = None; size = np.linalg.norm(F) + np.linalg.norm(self.M @ up) * 4 / dt ** 2 * 1e-3 + 1e-9
             for it in range(60):
@@ -74,7 +75,7 @@ class Panel:
             else:
                 raise RuntimeError("no convergence in time: step %d, residual %.1e, size %.1e, deflection %.2f" % (len(out), e, size, u[self.mid] / H))
             u, a = x, (x - up) * 4 / dt ** 2; v = vp + dt / 2 * a; out.append(u[self.mid] if keep is None else u.copy())
-        return np.array(out)
+        self.state = (u, v, a); return np.array(out)
 
     def strain(self, u, x, y):
         """Strain e_xx at the upper and lower surface, mean of the elements at (x, y)."""
