@@ -190,8 +190,19 @@ def q3(v):
     return float(np.min(v)), float(np.median(v)), float(np.max(v))
 
 
+def run_refine():
+    """Change of the full solutions at 110 and 130 Hz by three steps of iterative refinement, relative, energy norm."""
+    p = panel(); X = reference(); out = []; n = lambda v: float(np.sqrt((v.conj() @ (p.K0 @ v)).real))
+    for q in (110.0, 130.0):
+        w = 2 * np.pi * q; A = p.matrix(w); x = X[int(np.argmin(abs(FREQ - q))), :, 0]; lu = cp.sparse_factor(A); y = x
+        for _ in range(3):
+            y = y + lu.solve(p.shake - A @ y)
+        out.append(n(y - x) / n(x))
+    return out
+
+
 def exp_panel():
-    o = stored("panel", run_panel); f = np.array(FREQ); W = {3: "Three", 5: "Five", 7: "Seven", 9: "Nine", 11: "Eleven"}
+    r = stored("refine", run_refine); num("cfdRefA", sci(r[0])); num("cfdRefB", sci(r[1])); o = stored("panel", run_panel); f = np.array(FREQ); W = {3: "Three", 5: "Five", 7: "Seven", 9: "Nine", 11: "Eleven"}
     for k, v in dict(N=count(o["n"]), Nf=len(FREQ), ModesIn=sum(m < cp.F_HI for m in o["modes"]), Mk=MODES, Next=count(round(o["modes"][MODES], -1)), T="%.1f" % stored("sweep_time", dict), Ton="%.2f" % (1e3 * o["t_solve"]), Tbound="%.0f" % (1e3 * o["t_bound"]), Toff="%.0f" % o["t_off"], Tmodes="%.0f" % o["t_modes"], ColsN=o["residual_9"]["cols"], ColsB=o["cols9"], FirstHz="%.0f" % o["modes"][0]).items():
         num("cfd" + k, v)
     num("cfdSweep", "%.0f" % (len(FREQ) * stored("sweep_time", dict) / 60)); num("cfdElo", "%.1f" % cp.modulus(2 * np.pi * cp.F_LO).real); num("cfdEhi", "%.0f" % cp.modulus(2 * np.pi * cp.F_HI).real); lo, hi = (cp.modulus(2 * np.pi * v) for v in (cp.F_LO, cp.F_HI)); num("cfdLlo", "%.1f" % (lo.imag / lo.real)); num("cfdLhi", "%.1f" % (hi.imag / hi.real)); num("cfdEtaLo", "%.0f" % (100 * min(o["mse"]["eta"]))); num("cfdEtaHi", "%.0f" % (100 * max(o["mse"]["eta"])))
