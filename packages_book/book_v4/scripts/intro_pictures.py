@@ -13,6 +13,7 @@ ch13_opening.pdf   contribution of every element of the plate to the reduced for
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
 ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
+ch14_opening.pdf, ch14_tests.pdf, ch14_panel.pdf   sheet with a hole, correct and faulty program; test problems; skin panel
 ch12_opening.pdf, ch12_modes.pdf   panel under a pressure pulse, mesh and modes
 ch11_opening.pdf, ch11_meshes.pdf, ch11_shapes.pdf   wing, pylon and engine: a mode and its contributions, parts, shapes of the wing
 ch10_opening.pdf, ch10_meshes.pdf   panel without and with a damping layer; its layers and mesh
@@ -361,6 +362,38 @@ def ch12():
     [a.title.set_fontsize(13) for a in ax]; save(fig, "ch12_modes.pdf")
 
 
+def ch14():
+    """Sheet with a hole, correct program and planted fault: fields and convergence; test problems of the small program; skin panel."""
+    import ch14_assets as c
+    from mesh_pictures import arrow, measure
+    cp = c.cp; o = c.stored("opening", c.run_opening); p = c.panel(16); X, E = p.mesh.nodes, p.mesh.elements; fig = plt.figure(figsize=(9.8, 3.7), layout="constrained"); g = fig.add_gridspec(1, 3, width_ratios=[1, 1, 1.25]); fig.get_layout_engine().set(wspace=0.06); turbo = "turbo"
+    whole = lambda Z: (np.vstack([Z * k for k in ((1, 1), (-1, 1), (-1, -1), (1, -1))]), np.vstack([E + q * len(Z) if q in (0, 2) else E[:, ::-1] + q * len(Z) for q in range(4)]))
+    for i, (k, t) in enumerate((("none", "Correct program"), ("shear", "Program with a fault"))):
+        a = fig.add_subplot(g[i]); s = np.load(c.CACHE / ("ch14_field_%s.npz" % k))["s"][:, 0]; Y, Q = whole(X); pic = Picture((1100, 1100)); m = viz.to_pyvista(Mesh(Y, Q, 2)); m.point_data["s"] = np.tile(s, 4); pic.pl.add_mesh(m, scalars="s", clim=(0, 3), cmap=turbo, show_scalar_bar=False, lighting=False); flat_view(pic, (0, 0), 64); show(a, pic, t, True, (4, 4, 4, 4))
+        for sg in (-1, 1):
+            for y in (-40, 0, 40):
+                a.annotate("", pic.at((sg * 74, y, 0)), pic.at((sg * 62, y, 0)), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=1.8, mutation_scale=11, shrinkA=0, shrinkB=0), annotation_clip=False)
+        a.set_xlim(pic.at((-76, 0, 0))[0], pic.at((76, 0, 0))[0])
+    fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 3), turbo), ax=fig.axes, location="bottom", shrink=0.6, aspect=30, label="stress in the direction of the pull / applied stress")
+    a = fig.add_subplot(g[2]); n = [4, 8, 16, 32, 64]; a.semilogx(n, o["none"], "o-", color=BLUE, ms=8, lw=2, label="correct program"); a.semilogx(n, o["shear"], "s-", color=RED, ms=8, lw=2, label="with the fault"); a.axhline(3, color=GREY, lw=1.2, ls="--"); a.text(64, 3.075, "exact", ha="right", fontsize=11.5, color="0.35"); a.set(xlabel="elements over half the width of the hole", ylabel="largest stress / applied stress", ylim=(2.3, 3.4), title="Both settle down"); a.set_xticks(n, [str(v) for v in n]); a.minorticks_off(); a.legend(loc="upper left", fontsize=11.5); save(fig, "ch14_opening.pdf")
+    # test problems
+    fig, ax = plt.subplots(1, 4, figsize=(9.8, 2.7), layout="constrained", width_ratios=[1, 1.45, 1, 1.9])
+    def picture(a, Y, Q, col, size, title, more=lambda pic: None):
+        pic = Picture(size); coloured(pic, Mesh(Y, Q, 2), np.zeros(len(Q)), (col, col)); flat_view(pic, (Y.min(axis=0) + Y.max(axis=0)) / 2, 0.62 * max(np.ptp(Y[:, 1]), np.ptp(Y[:, 0]) * size[1] / size[0])); show(a, pic, title, True, (18, 28, 14, 18)); a.title.set_fontsize(12.5); more(a, pic) if more.__code__.co_argcount == 2 else None; return pic
+    go = lambda a, pic, x, d: a.annotate("", pic.at((*(np.array(x) + d), 0)), pic.at((*x, 0)), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=1.8, mutation_scale=11, shrinkA=0, shrinkB=0), annotation_clip=False)
+    Y, Q = cp.grid(4, 0.25); d = np.c_[Y[:, 0] + 0.5 * Y[:, 1], Y[:, 1] + 0.5 * Y[:, 0]]; b = np.flatnonzero((Y < 1e-9).any(axis=1) | (Y > 1 - 1e-9).any(axis=1)); picture(ax[0], Y, Q, pal.UPPER, (420, 420), "Patch test\n", lambda a, pic: [go(a, pic, Y[i], 0.13 * d[i]) for i in b if np.linalg.norm(d[i]) > 0.1] and None)
+    Y2, Q2 = cp.grid(8, 0.25, 2.0); picture(ax[1], Y2, Q2, pal.LOWER, (600, 420), "Bar in tension", lambda a, pic: ([go(a, pic, (2.0, y), (0.22, 0)) for y in np.linspace(0.05, 0.95, 5)], a.plot(*np.array([pic.at((0, y, 0)) for y in (0, 1)]).T, color=pal.STEEL, lw=6)) and None)
+    Y3, Q3 = cp.grid(8, 0.2); picture(ax[2], Y3, Q3, pal.PLATE, (420, 420), "Chosen solution", lambda a, pic: a.plot(*np.array([pic.at((*z, 0)) for z in ((0, 0), (1, 0), (1, 1), (0, 1), (0, 0))]).T, color=pal.STEEL, lw=5) and None)
+    Y4, Q4 = cp.grid(8, 0.0, 8.0); picture(ax[3], Y4, Q4, pal.LEVER, (800, 330), "Beam", lambda a, pic: (a.plot(*np.array([pic.at((0, y, 0)) for y in (-0.2, 1.2)]).T, color=pal.STEEL, lw=6), go(a, pic, (8.0, 0.5), (0, 1.4))) and None); save(fig, "ch14_tests.pdf")
+    # skin panel
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained"); Y, Q = whole(X); ring = np.tile(p.ring, 4).astype(float); pic = Picture((1100, 1100)); m = Mesh(Y, Q, 2); coloured(pic, m, ring, (pal.UPPER, pal.LOWER), edges=False); flat_view(pic, (0, 0), 78); a = ax[0]; show(a, pic, "Panel", True, (90, 90, 90, 90))
+    for y in (-45, -15, 15, 45):
+        for q in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            z = np.array([61 * q[0] + y * abs(q[1]), 61 * q[1] + y * abs(q[0])]); go(a, pic, z, np.array(q) * (13 if q[0] else 7))
+    a.text(*pic.at((0, 0, 0)), "24 mm", ha="center", va="center", fontsize=11.5); a.text(*pic.at((0, -27, 0)), "ring", ha="center", va="center", fontsize=11.5); a.text(*pic.at((0, 44, 0)), "120 mm x 120 mm", ha="center", va="center", fontsize=11.5)
+    pic = Picture((620, 620)); coloured(pic, p.mesh, p.ring.astype(float), (pal.UPPER, pal.LOWER)); flat_view(pic, (30, 30), 32); show(ax[1], pic, "Quarter that is computed", True, (10, 10, 10, 10)); u = p.solve(c.DESIGN[0], p.F[0] + c.DESIGN[1] * p.F[1]); s = c.von_mises_plane_stress(np.asarray(c.stress(p.fe, p.full(u), D=cp.DMAT)).reshape(-1, 3)); pic = Picture((1100, 1100)); m = viz.to_pyvista(p.mesh); m.point_data["s"] = s; pic.pl.add_mesh(m, scalars="s", clim=(0, 2), cmap="turbo", show_scalar_bar=False, lighting=False); flat_view(pic, (30, 30), 32); show(ax[2], pic, "Von Mises stress of the skin", True, (10, 10, 10, 10)); fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 2), "turbo"), ax=ax[2], shrink=0.75, label="stress / applied stress"); save(fig, "ch14_panel.pdf")
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12", "ch14"):
         globals()[name](); print(name, flush=True)

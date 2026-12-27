@@ -1,0 +1,2 @@
+correct: centre from three meshes 1.0000, order 2.01; order towards the chosen solution 1.96
+faulty: centre from three meshes 0.8079, order 2.02; order towards the chosen solution -0.05

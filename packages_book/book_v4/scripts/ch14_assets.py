@@ -35,7 +35,7 @@ from rom_engine import StoredOutputs, energy_orthonormal, von_mises_plane_stress
 
 NUM = {}
 NQ, S_RANGE, L_RANGE, DESIGN = 64, (1.0, 4.0), (0.0, 1.0), (2.0, 0.5)            # mesh of the study; stiffness factor, load ratio; design case
-NAMES = {"shear": "shear stiffness twice as large", "plane strain": "plane strain instead of plane stress", "nu sign": "sign of Poisson's ratio", "weight": "integration weights $2\\,\\%$ too small", "jacobian": "Jacobian of the centre at all points", "one point": "one integration point", "body force": "body force $10\\,\\%$ too large", "edge load": "edge load wrong at the corners", "mass": "mass halved", "rom load": "reduced load $10\\,\\%$ too small"}
+NAMES = {"shear": "shear stiffness doubled", "plane strain": "plane strain for plane stress", "nu sign": "sign of Poisson's ratio", "weight": "weights $2\\,\\%$ too small", "jacobian": "Jacobian of the centre only", "one point": "one integration point", "body force": "body force $10\\,\\%$ too large", "edge load": "edge load wrong at corners", "mass": "mass halved", "rom load": "reduced load $10\\,\\%$ too small"}
 CHECKS = ("zero", "patch_u", "patch_s", "tension", "mms", "three", "tip", "freq", "rom")
 
 
@@ -110,15 +110,16 @@ def seen(k, r, ok):
 
 def exp_faults():
     o = stored("faults", run_faults); ok = o["none"]; assert not any(seen(k, ok, ok) for k in CHECKS); M = {f: {k: seen(k, o[f], ok) for k in CHECKS} for f in cp.FAULTS[1:]}; word = lambda f, k: {"zero": lambda r: "%d" % r["zero"], "patch_u": lambda r: pc(r["patch_u"]), "patch_s": lambda r: pc(r["patch_s"], 0 if r["patch_s"] > 0.01 else 1), "tension": lambda r: pc(r["tension"], 0 if r["tension"] > 0.01 else 1), "mms": lambda r: "%.1f" % (r["orders"][-1] + 0.0 if abs(r["orders"][-1]) > 0.05 else 0), "three": lambda r: "%.1f" % r["three"], "tip": lambda r: "$%+.0f\\,\\%%$" % (100 * r["tip"]), "freq": lambda r: "$%+.0f\\,\\%%$" % (100 * r["freq"]), "rom": lambda r: pc(r["rom"], 0)}[k](o[f])
-    cell = lambda f, k: "\\cellcolor{%s}%s" % ("vfyes", word(f, k)) if M[f][k] else "\\textcolor{black!45}{--}"; rows = [" & ".join([NAMES[f]] + [cell(f, k) for k in CHECKS]) for f in cp.FAULTS[1:]]; rows.append("\\midrule\nfound, of ten & " + " & ".join("%d" % sum(M[f][k] for f in M) for k in CHECKS)); (TAB / "ch14_faults_v4.tex").write_text("\\begin{tabular}{@{}l" + "c" * 9 + "@{}}\n\\toprule\n & free & \\multicolumn{2}{c}{patch test} & bar in & \\multicolumn{2}{c}{order} & \\multicolumn{2}{c}{beam formula} & reduced \\\\\n\\cmidrule(lr){3-4}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}\nplanted fault & motions & displ. & stress & tension & chosen & three & deflection & fre- & against \\\\\n & (3) & & & & solution (2) & meshes (2) & & quency & full \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(rows).replace("\\\\\n\\midrule", "\\\\\n\\midrule"))
+    cell = lambda f, k: "\\cellcolor{%s}%s" % ("vfyes", word(f, k)) if M[f][k] else "\\textcolor{black!45}{--}"; rows = [" & ".join([NAMES[f]] + [cell(f, k) for k in CHECKS]) for f in cp.FAULTS[1:]]; rows.append("\\midrule\nfound, of ten & " + " & ".join("%d" % sum(M[f][k] for f in M) for k in CHECKS)); (TAB / "ch14_faults_v4.tex").write_text("\\begin{tabular}{@{}l" + "c" * 9 + "@{}}\n\\toprule\n & free mo- & \\multicolumn{2}{c}{patch test} & bar in & \\multicolumn{2}{c}{order} & \\multicolumn{2}{c}{beam formula} & reduced \\\\\n\\cmidrule(lr){3-4}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}\nplanted fault & tions (3) & displ. & stress & tension & chosen & 3 meshes & deflec- & fre- & against \\\\\n & & & & & (2) & (2) & tion & quency & full \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(rows).replace("\\\\\n\\midrule", "\\\\\n\\midrule"))
     best = next(c for m in range(1, 10) for c in itertools.combinations(CHECKS, m) if all(any(M[f][k] for k in c) for f in M)); allbest = [c for c in itertools.combinations(CHECKS, len(best)) if all(any(M[f][k] for k in c) for f in M)]; print("smallest sets", allbest)
-    num("Cover", {4: "four", 5: "five", 6: "six"}[len(best)]); num("CoverSets", len(allbest)); num("OkOrder", "%.2f" % ok["orders"][-1]); num("OkThree", "%.1f" % ok["three"]); num("OkTip", pc(abs(ok["tip"]))); num("OkFreq", pc(abs(ok["freq"]))); num("NuTip", pc(abs(o["nu sign"]["tip"]))); num("ShearTip", pc(abs(o["shear"]["tip"]))); num("ShearFreq", pc(abs(o["shear"]["freq"]), 2)); [num("Found" + n, sum(M[f][k] for f in M)) for n, k in (("Mms", "mms"), ("Three", "three"), ("Rom", "rom"), ("Patchu", "patch_u"), ("Patchs", "patch_s"), ("Tip", "tip"))]; num("OneOrders", ", ".join("%.1f" % v for v in o["one point"]["orders"])); num("OneRom", sci(o["one point"]["rom"])); num("EdgeThree", "%.1f" % o["edge load"]["three"])
+    assert allbest == [("tension", "mms", "freq", "rom")];                       # said in the text
+    num("OkOrder", "%.2f" % ok["orders"][-1]); num("OkThree", "%.1f" % ok["three"]); num("OkTip", pc(abs(ok["tip"]))); num("OkFreq", pc(abs(ok["freq"]))); num("NuTip", pc(abs(o["nu sign"]["tip"]))); num("ShearTip", pc(abs(o["shear"]["tip"]))); num("ShearFreq", pc(abs(o["shear"]["freq"]), 2)); [num("Found" + n, sum(M[f][k] for f in M)) for n, k in (("Mms", "mms"), ("Three", "three"), ("Rom", "rom"), ("Patchu", "patch_u"), ("Patchs", "patch_s"), ("Tip", "tip"))]; num("OneOrders", ", ".join("%.1f" % v for v in o["one point"]["orders"])); num("OneRom", sci(o["one point"]["rom"])); num("EdgeThree", "%.1f" % o["edge load"]["three"])
     same = [f for f in M if abs(o[f]["three"] - ok["three"]) < 0.15]; num("SameThree", len(same)); print("same order", same); num("Yes", 1)
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.1), layout="constrained", width_ratios=[1, 1.1]); a = ax[0]; X, el = cp.grid(8, 0.2); u = cp.chosen(X); f = cp.chosen_force(X); from matplotlib.collections import PolyCollection
     Y = X + 0.12 * u; a.add_collection(PolyCollection(Y[el], array=np.linalg.norm(u[el].mean(axis=1), axis=1), cmap=matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#eef6fb", pal.UPPER]), edgecolors=pal.INK, linewidths=0.8)); a.quiver(*Y.T, *f.T, color=pal.LOAD, width=0.006, zorder=4); a.set(xlim=(-0.06, 1.12), ylim=(-0.06, 1.1), aspect="equal", title="Chosen displacement and its force"); a.axis("off"); a = ax[1]; h = 1 / np.array([8, 16, 32, 64])
     for k, c, m, t in (("none", BLUE, "o", "no fault"), ("weight", GREY, "x", "weights 2 % too small"), ("one point", GOLD, "^", "one integration point"), ("body force", RED, "s", "body force 10 % too large"), ("shear", "k", "d", "shear stiffness doubled")):
         a.loglog(h, o[k]["mms"], m + "-", color=c, ms=8 if k != "weight" else 11, lw=1.8, label=t)
-    a.loglog(h, 0.35 * h ** 2, ":", color="k", lw=1.2); a.text(h[-1] * 1.05, 0.23 * h[-1] ** 2, "order 2", fontsize=11.5); a.set(xlabel="element size", ylabel="error of the displacement", title="Only a correct program reaches order 2", ylim=(4e-5, 3)); a.set_xticks(h, ["1/%d" % round(1 / v) for v in h]); a.minorticks_off(); a.legend(fontsize=10.5, loc="upper left", ncols=2); save(fig, "ch14_chosen.pdf")
+    a.loglog(h, 0.35 * h ** 2, ":", color="k", lw=1.2); a.text(h[2] * 1.05, 0.13 * h[2] ** 2, "order 2", fontsize=11.5); a.set(xlabel="element size", ylabel="error of the displacement", title="Only a correct program reaches order 2", ylim=(4e-5, 90)); a.set_xticks(h, ["1/%d" % round(1 / v) for v in h]); a.minorticks_off(); a.legend(fontsize=11, loc="upper left"); save(fig, "ch14_chosen.pdf")
 
 
 # ------------------------------------------------------------------------------------------------------------ the panel
@@ -129,7 +130,7 @@ def cut_traction(x, m):
 def run_mesh():
     """Peak stress factor at the hole on a sequence of meshes: piece of an infinite sheet (exact 3) and the design case."""
     out = []
-    for quad, sizes in ((False, (8, 16, 32, 64)), (True, (4, 8, 16, 32))):
+    for quad, sizes in ((False, (4, 8, 16, 32, 64)), (True, (2, 4, 8, 16, 32))):
         for n in sizes:
             p = panel(n, quad); a = p.solve(1.0, p.traction(cut_traction)); b = p.solve(DESIGN[0], p.F[0] + DESIGN[1] * p.F[1]); c = p.solve(1.0, p.F[0]); out.append(dict(quad=quad, n=n, dofs=p.n, sheet=float((p.top @ a)[0]), design=float((p.top @ b)[0]), plain=float((p.top @ c)[0])))
     return out
@@ -144,29 +145,30 @@ def run_rom():
     for s in np.linspace(*S_RANGE, 6):
         lu = sl.splu(p.K(s)); S += [lu.solve(f) for f in p.F]
     t_snap = time.perf_counter() - t; S = np.array(S).T; t = time.perf_counter(); w, Q = np.linalg.eigh(S.T @ (K0 @ S)); o = np.argsort(-w); V = energy_orthonormal(S @ Q[:, o], K0, tol=1e-13); r = V.shape[1]; k1 = V.T @ (K1 @ V); f = V.T @ p.F.T
-    Y = np.column_stack([p.F.T, K0 @ V, K1 @ V]); Z = lu0.solve(Y); C = Y.T @ Z                                     # inner products of the residual's parts
+    Y = np.column_stack([p.F.T, K0 @ V, K1 @ V]); Q = energy_orthonormal(np.linalg.qr(lu0.solve(Y))[0], K0, tol=1e-13); C = Q.T @ Y                    # residual's parts in K-orthonormal coordinates
     g = p.top[0]; G = float(np.sqrt(g @ lu0.solve(g))); t_basis = time.perf_counter() - t; rng = np.random.default_rng(3); mu = np.c_[rng.uniform(*S_RANGE, 40), rng.uniform(*L_RANGE, 40)]; res = {}; U = []
     for s, l in mu:
         U.append(p.solve(s, p.F[0] + l * p.F[1]))
     for m in range(1, min(r, 12) + 1):
         e = []
         for (s, l), u in zip(mu, U):
-            q = np.linalg.solve(np.eye(m) + (s - 1) * k1[:m, :m], f[:m] @ [1, l]); d = u - V[:, :m] @ q; c = np.zeros(2 + 2 * r); c[:2] = 1, l; c[2:2 + m] = -q; c[2 + r:2 + r + m] = -(s - 1) * q; b = np.sqrt(max(c @ C @ c, 0)); x = np.sqrt(d @ (K0 @ d)); e.append([x / np.sqrt(u @ (K0 @ u)), b / x, abs(g @ d) / abs(g @ u), G * b / abs(g @ u)])
+            q = np.linalg.solve(np.eye(m) + (s - 1) * k1[:m, :m], f[:m] @ [1, l]); d = u - V[:, :m] @ q; c = np.zeros(2 + 2 * r); c[:2] = 1, l; c[2:2 + m] = -q; c[2 + r:2 + r + m] = -(s - 1) * q; b = np.linalg.norm(C @ c); x = np.sqrt(d @ (K0 @ d)); e.append([x / np.sqrt(u @ (K0 @ u)), b / x, abs(g @ d) / abs(g @ u), G * b / abs(g @ u)])
         e = np.array(e); res[m] = dict(energy=e[:, 0].max(), eff=[e[:, 1].min(), float(np.median(e[:, 1])), e[:, 1].max()], peak=e[:, 2].max(), sbound=float(np.median(e[:, 3] / e[:, 2]))); print(m, res[m], flush=True)
     np.savez(CACHE / "ch14_rom.npz", V=V, k1=k1, f=f); m = 4
     # a load that was not trained
-    fn = p.traction(lambda x, n: np.outer(1 - (x[:, 1] / cp.W) ** 2, [1.0, 0.0]) * (n[0] > 0.5)); new = {}
+    fn = p.traction(lambda x, n: np.outer(1 - (x[:, 1] / cp.W) ** 2, [1.0, 0.0]) * (n[0] > 0.5)); new = {}; edge = p.at(0.0, cp.W)[0]; size = lambda x: np.sqrt(x @ (K0 @ x))
     for name, B in (("old", V), ("added", np.column_stack([V, energy_orthonormal(np.array([p.solve(s, fn) for s in (1.0, 2.0, 4.0)]).T, K0, against=V)]))):
         kk, ff = B.T @ (K1 @ B), B.T @ fn; e = []
         for s in mu[:, 0]:
-            u = p.solve(s, fn); d = u - B @ np.linalg.solve(np.eye(B.shape[1]) + (s - 1) * kk, ff); e.append([np.sqrt(d @ (K0 @ d) / (u @ (K0 @ u))), abs(g @ d) / abs(g @ u)])
+            u = p.solve(s, fn); v = B @ np.linalg.solve(np.eye(B.shape[1]) + (s - 1) * kk, ff); d = u - v; res_ = fn - p.K(s) @ v; e.append([size(d) / size(u), abs(g @ d) / abs(g @ u), abs(edge @ d) / abs(edge @ u), np.sqrt(res_ @ lu0.solve(res_)) / size(u)])
         new[name] = np.max(e, axis=0).tolist() + [B.shape[1]]
+    z = p.solve(2.0, g); new["influence"] = size(z - V @ (V.T @ (K0 @ z))) / size(z)
     return dict(n=p.n, r=r, sizes=res, new=new, t_snap=t_snap, t_basis=t_basis)
 
 
 def run_cost(m=6):
     """One query: displacement, stress of the skin at all nodes, reaction at the plane of symmetry; medians."""
-    p = panel(); d = np.load(CACHE / "ch14_rom.npz"); V, k1, f = d["V"][:, :m], d["k1"][:m, :m], d["f"][:m]; s, l = DESIGN; field = lambda u: np.asarray(stress(p.fe, p.full(u), D=cp.DMAT)); left = 2 * np.flatnonzero(p.mesh.nodes[:, 0] < 1e-7); Ka, Kr = (K[left] for K in p.K_all); one = lambda A: (lambda u: np.array([(A @ p.full(u)).sum()]))
+    p = panel(); d = np.load(CACHE / "ch14_rom.npz"); V, k1, f = d["V"][:, :m], d["k1"][:m, :m], d["f"][:m]; s, l = DESIGN; field = lambda u: np.asarray(stress(p.fe, p.full(u), D=cp.DMAT)).reshape(-1, 3); left = 2 * np.flatnonzero(p.mesh.nodes[:, 0] < 1e-7); Ka, Kr = (K[left] for K in p.K_all); one = lambda A: (lambda u: np.array([(A @ p.full(u)).sum()]))
     t = time.perf_counter(); sig = StoredOutputs(V, [field]); rea = StoredOutputs(V, [one(Ka), one(Kr)], lambda mu: (1.0, mu[0] - 1)); off = time.perf_counter() - t
     def med(fn, n):
         a = []
@@ -180,13 +182,29 @@ def run_cost(m=6):
         u = V @ small(); return von_mises_plane_stress(field(u)).max(), one(Ka)(u)[0] + (s - 1) * one(Kr)(u)[0]
     def fast():
         q = small(); return von_mises_plane_stress(sig((s, l), q)).max(), rea((s, l), q)[0]
-    a, b, c = full(), slow(), fast(); return dict(m=m, full=a, slow=b, fast=c, t_full=med(full, 9), t_slow=med(slow, 9), t_fast=med(fast, 200), t_small=med(small, 1000), t_solve=med(lambda: p.solve(s, load), 9), off=off, applied=cp.W)
+    small_mesh = panel(8, True); a, b, c = full(), slow(), fast(); return dict(t_eight=med(lambda: small_mesh.solve(s, small_mesh.F[0] + l * small_mesh.F[1]), 30), m=m, full=a, slow=b, fast=c, t_full=med(full, 9), t_slow=med(slow, 9), t_fast=med(fast, 200), t_small=med(small, 1000), t_solve=med(lambda: p.solve(s, load), 9), off=off, applied=cp.W)
 
 
 def run_input(m=6):
     """Peak stress factor for uncertain ring stiffness, load ratio and load."""
     p = panel(); d = np.load(CACHE / "ch14_rom.npz"); V, k1, f = d["V"][:, :m], d["k1"][:m, :m], d["f"][:m]; g = p.top[0] @ V; r = np.random.default_rng(0); N = 20000; go = lambda s, l, t: np.array([w * (g @ np.linalg.solve(np.eye(m) + (a - 1) * k1, f @ [1, b])) for a, b, w in zip(s, l, t)]); s, l, t = r.normal(DESIGN[0], 0.05 * DESIGN[0], N), r.normal(DESIGN[1], 0.05, N), r.normal(1, 0.03, N); o = np.ones(N); t0 = time.perf_counter(); z = go(s, l, t); dt = time.perf_counter() - t0; mean = float(go([DESIGN[0]], [DESIGN[1]], [1])[0])
     return dict(nominal=mean, all=float(z.std()), s=float(go(s, DESIGN[1] * o, o).std()), l=float(go(DESIGN[0] * o, l, o).std()), t=float(go(DESIGN[0] * o, DESIGN[1] * o, t).std()), hi=float(np.quantile(z, 0.95)), time=dt, N=N)
+
+
+def run_opening():
+    """The sheet of known answer with the small program, without and with the shear fault: peak stress factor on five meshes, and the fields."""
+    out = {}
+    for f in ("", "shear"):
+        out[f or "none"] = []
+        for n in (4, 8, 16, 32, 64):
+            p = panel(n); X, el = p.mesh.nodes, p.mesh.elements; K = cp.system(X, el, f)[0][p.free][:, p.free].tocsc(); u = p.full(sl.spsolve(K, p.traction(cut_traction))); D = cp.elastic(cp.NU); D[2, 2] *= 2 if f else 1; out[f or "none"].append(float((p.top[0] @ u[p.free]) / cp.EMOD))
+            if n == 16:
+                np.savez(CACHE / ("ch14_field_%s.npz" % (f or "none")), s=np.asarray(stress(p.fe, u, D=D)).reshape(-1, 3))
+    return out
+
+
+def exp_opening():
+    o = stored("opening", run_opening); lim = [cv.richardson(1 / 32, o[k][-2], 1 / 64, o[k][-1], 1) for k in ("none", "shear")]; print(o, lim); num("OpenRight", "%.2f" % lim[0]); num("OpenWrong", "%.2f" % lim[1]); num("OpenTheory", "%.2f" % (1 + np.sqrt(2 * (1 - cp.NU) + 1 + cp.NU))); num("OpenLow", pc(1 - lim[1] / 3, 0))
 
 
 def exp_panel():
@@ -198,11 +216,11 @@ def exp_panel():
     ref = cv.richardson(1 / Q8[-2]["n"], Q8[-2]["design"], 1 / Q8[-1]["n"], Q8[-1]["design"], 2); num("Ref", "%.3f" % ref); print(est, ref); rows = []
     for a, b in zip(Q4, Q8):
         rows.append(" & ".join([count(a["dofs"]), "%.3f" % a["sheet"], pc(abs(a["sheet"] / 3 - 1), 2), "%.3f" % a["design"], count(b["dofs"]), "%.3f" % b["sheet"], pc(abs(b["sheet"] / 3 - 1), 2), "%.3f" % b["design"]]))
-    (TAB / "ch14_mesh_v4.tex").write_text("\\begin{tabular}{@{}rrrrrrrr@{}}\n\\toprule\n\\multicolumn{4}{c}{4-node elements} & \\multicolumn{4}{c}{8-node elements} \\\\\n\\cmidrule(r){1-4}\\cmidrule(l){5-8}\nunknowns & large sheet & error & panel & unknowns & large sheet & error & panel \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(rows)); mesh = abs(Q4[-1]["design"] / ref - 1); num("MeshErr", pc(mesh, 2)); num("MeshSheet", pc(abs(Q4[-1]["sheet"] / 3 - 1), 2)); num("Plain", "%.2f" % Q8[-1]["plain"]); num("Dofs", count(Q4[-1]["dofs"])); num("DofsEight", count(Q8[1]["dofs"])); num("EightErr", pc(abs(Q8[1]["design"] / ref - 1), 2)); num("Design", "%.3f" % Q4[-1]["design"])
+    (TAB / "ch14_mesh_v4.tex").write_text("\\begin{tabular}{@{}rrrrrrrr@{}}\n\\toprule\n\\multicolumn{4}{c}{4-node elements} & \\multicolumn{4}{c}{8-node elements} \\\\\n\\cmidrule(r){1-4}\\cmidrule(l){5-8}\nunknowns & large sheet & error & panel & unknowns & large sheet & error & panel \\\\\n\\midrule\n%s \\\\\n\\bottomrule\n\\end{tabular}\n" % " \\\\\n".join(rows)); mesh = abs(Q4[-1]["design"] / ref - 1); num("MeshErr", pc(mesh, 2)); num("MeshSheet", pc(abs(Q4[-1]["sheet"] / 3 - 1), 2)); num("Plain", "%.2f" % Q8[-1]["plain"]); num("Dofs", count(Q4[-1]["dofs"])); num("DofsEight", count(Q8[2]["dofs"])); num("EightErr", pc(abs(Q8[2]["design"] / ref - 1), 2)); num("Design", "%.3f" % Q4[-1]["design"])
     c = np.array(stored("corner", run_corner)); d = np.diff(c[:, 1]); num("CornerLo", "%.1f" % c[0, 1]); num("CornerHi", "%.1f" % c[-1, 1]); num("CornerStep", "%.2f" % (d[-1] / d[-2])); num("CornerTheory", "%.2f" % 2 ** 0.4555); num("CornerEnd", pc(abs(c[-1, 2] / c[-2, 2] - 1), 2)); print("corner", c, d[1:] / d[:-1])
-    R = stored("rom", run_rom); s = {int(k): v for k, v in R["sizes"].items()}; print(R["new"], R["r"]); m = 6; num("RomN", m); num("RomErr", pc(s[m]["peak"], 3)); num("RomEn", sci(s[m]["energy"])); num("EffLo", "%.2f" % min(v["eff"][0] for v in s.values())); num("EffHi", "%.1f" % max(v["eff"][2] for k, v in s.items() if v["energy"] > 1e-7)); num("SBound", "%.0f" % s[m]["sbound"]); num("NewOld", pc(R["new"]["old"][1], 1)); num("NewOldEn", pc(R["new"]["old"][0], 1)); num("NewAdd", sci(R["new"]["added"][1])); num("NewAddEn", sci(R["new"]["added"][0])); num("Snaps", 12)
-    k = stored("cost", run_cost); print(k); num("Tfull", "%.0f" % (1e3 * k["t_full"])); num("Tsolve", "%.0f" % (1e3 * k["t_solve"])); num("Tslow", "%.0f" % (1e3 * k["t_slow"])); num("Tfast", "%.2f" % (1e3 * k["t_fast"])); num("Tsmall", "%.3f" % (1e3 * k["t_small"])); num("GainSmall", count(float("%.1g" % (k["t_solve"] / k["t_small"])))); num("GainSlow", "%.1f" % (k["t_full"] / k["t_slow"])); num("GainFast", count(float("%.2g" % (k["t_full"] / k["t_fast"])))); num("Off", "%.1f" % (R["t_snap"] + R["t_basis"] + k["off"])); num("OffOut", "%.1f" % k["off"]); num("Pay", "%.0f" % np.ceil((R["t_snap"] + R["t_basis"] + k["off"]) / (k["t_full"] - k["t_fast"]))); num("SameVm", sci(abs(k["fast"][0] / k["slow"][0] - 1))); num("Reaction", "%.4f" % abs(k["fast"][1])); num("Applied", "%.0f" % k["applied"]); num("ReacErr", sci(abs(abs(k["fast"][1]) / k["applied"] - 1)))
-    i = stored("input", run_input); print(i); rel = {q: i[q] / i["nominal"] for q in ("all", "s", "l", "t")}; num("InAll", pc(rel["all"], 1)); num("InS", pc(rel["s"], 1)); num("InL", pc(rel["l"], 1)); num("InT", pc(rel["t"], 1)); num("InN", count(i["N"])); num("InTime", "%.1f" % i["time"]); num("InHours", "%.1f" % (i["N"] * k["t_solve"] / 3600)); num("InHi", "%.2f" % i["hi"]); num("InSum", pc(np.sqrt(rel["s"] ** 2 + rel["l"] ** 2 + rel["t"] ** 2), 1)); tot = np.sqrt(rel["all"] ** 2 + mesh ** 2); num("Tot", pc(tot, 1)); num("TotNoMesh", pc(rel["all"], 1))
+    R = stored("rom", run_rom); s = {int(k): v for k, v in R["sizes"].items()}; print(R["new"], R["r"]); m = 6; num("RomN", m); num("RomErr", pc(s[m]["peak"], 3)); num("RomEn", sci(s[m]["energy"])); num("EffLo", "%.2f" % min(v["eff"][0] for v in s.values() if v["energy"] > 1e-9)); num("EffHi", "%.1f" % max(v["eff"][2] for k, v in s.items() if v["energy"] > 1e-9)); num("SBound", "%.0f" % s[m]["sbound"]); [num("New" + a + b, sci(v) if v < 1e-3 else pc(v, 0)) for a, k in (("Old", "old"), ("Add", "added")) for b, v in zip(("En", "Peak", "Edge", "Bound"), R["new"][k])]; num("NewInf", pc(R["new"]["influence"], 0)); num("Snaps", 12)
+    k = stored("cost", run_cost); print(k); num("Tfull", "%.0f" % (1e3 * k["t_full"])); num("Tsolve", "%.0f" % (1e3 * k["t_solve"])); num("Teight", "%.0f" % (1e3 * k["t_eight"])); num("Tslow", "%.0f" % (1e3 * k["t_slow"])); num("Tfast", "%.2f" % (1e3 * k["t_fast"])); num("Tsmall", "%.3f" % (1e3 * k["t_small"])); num("GainSmall", count(float("%.1g" % (k["t_solve"] / k["t_small"])))); num("GainSlow", "%.1f" % (k["t_full"] / k["t_slow"])); num("GainFast", count(float("%.2g" % (k["t_full"] / k["t_fast"])))); num("Off", "%.1f" % (R["t_snap"] + R["t_basis"] + k["off"])); num("OffOut", "%.1f" % k["off"]); num("Pay", "%.0f" % np.ceil((R["t_snap"] + R["t_basis"] + k["off"]) / (k["t_full"] - k["t_fast"]))); num("SameVm", sci(abs(k["fast"][0] / k["slow"][0] - 1))); num("Reaction", "%.4f" % abs(k["fast"][1])); num("Applied", "%.0f" % k["applied"]); num("ReacErr", sci(abs(abs(k["fast"][1]) / k["applied"] - 1)))
+    i = stored("input", run_input); print(i); rel = {q: i[q] / i["nominal"] for q in ("all", "s", "l", "t")}; num("InAll", pc(rel["all"], 1)); num("InS", pc(rel["s"], 1)); num("InL", pc(rel["l"], 1)); num("InT", pc(rel["t"], 1)); num("InN", count(i["N"])); num("InTime", "%.1f" % i["time"]); num("InHours", "%.1f" % (i["N"] * k["t_solve"] / 3600)); num("InHi", "%.2f" % i["hi"]); num("InSum", pc(np.sqrt(rel["s"] ** 2 + rel["l"] ** 2 + rel["t"] ** 2), 1)); tot = np.sqrt(rel["all"] ** 2 + mesh ** 2); num("Tot", pc(tot, 1)); num("MeshBasis", "%.0f" % float("%.1g" % (mesh / s[m]["peak"]))); num("InRoot", "\\sqrt{%s}" % "+".join("%.1f^2" % (100 * rel[z]) for z in ("s", "t", "l"))); num("RefShort", "%.2f" % ref); num("TotNoMesh", pc(rel["all"], 1))
     # figures
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained"); a = ax[0]
     for L, c_, m_, t in ((Q4, BLUE, "o", "4 nodes"), (Q8, RED, "s", "8 nodes")):
@@ -220,7 +238,7 @@ def listing():
 
 
 def main():
-    todo = sys.argv[1:] or ["exp_hand", "exp_faults", "exp_panel", "listing"]
+    todo = sys.argv[1:] or ["exp_hand", "exp_opening", "exp_faults", "exp_panel", "listing"]
     for f in todo:
         globals()[f](); print(f, flush=True)
     if not sys.argv[1:]:
