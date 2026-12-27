@@ -66,11 +66,11 @@ def test_soar_basis_does_not_depend_on_units(force):
 
 def test_undamped_basis_is_better_for_light_rayleigh_damping_and_passive():
     M, C, K, b, w1 = _chain()
-    om = np.linspace(0.05, 6, 200) * w1
+    om = np.linspace(0.05, 3, 200) * w1
     H = _full(M, C, K, b, om)
-    err = {q: np.max(abs(SOARROM.from_MCK(M, K, b, b, C=C, k=5, basis=q).frequency_response(om) - H)) for q in ("soar", "undamped")}
-    assert err["undamped"] < 0.1 * err["soar"]
-    rom = SOARROM.from_MCK(M, K, b, b, C=C, k=5, basis="undamped")
+    err = {q: np.max(abs(SOARROM.from_MCK(M, K, b, b, C=C, k=6, basis=q).frequency_response(om) - H)) for q in ("soar", "undamped")}
+    assert err["undamped"] < 1e-3 * err["soar"]
+    rom = SOARROM.from_MCK(M, K, b, b, C=C, k=6, basis="undamped")
     assert np.linalg.eigvalsh(rom.C_r).min() > 0 and np.min((1j * om * rom.frequency_response(om)).real) > 0
 
 
