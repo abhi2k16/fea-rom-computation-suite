@@ -150,11 +150,11 @@ def ch20():
         q = c.case(name); el = q["el"]; w = box[1] - box[0]; a.tripcolor(q["x"][:, 0], q["x"][:, 1], np.vstack([el[:, [0, 1, 2]], el[:, [0, 2, 3]]]), np.clip(q["d"][-1], 0, 1), cmap=cm, vmin=0, vmax=1, shading="gouraud", rasterized=True); n = (box[0], 0.5 * (box[0] + box[1])); y = 0.5 * (box[2] + box[3]); a.plot(n, [y, y], color="w", lw=3.5)
         if "fibre" in name:
             r = np.radians(60); [a.plot([u - np.cos(r), u + np.cos(r)], [-np.sin(r), np.sin(r)], color="w", lw=0.6, alpha=0.7) for u in np.arange(-0.9, 0.91, 0.1)]
-        a.add_patch(plt.Rectangle((box[0], box[2]), w, w, fc="none", ec=pal.INK, lw=1.2)); top = box[3]
+        frame = plt.Rectangle((box[0], box[2]), w, w, fc="none", ec=pal.INK, lw=1.2); a.add_patch(frame); [o.set_clip_path(frame) for o in list(a.collections) + list(a.lines)]; top = box[3]
         for u in (0.2, 0.5, 0.8):
             x = box[0] + u * w; a.annotate("", (x + 0.13 * w * way[0], top + (0.06 + 0.13 * way[1]) * w), (x - 0.13 * w * way[0], top + 0.06 * w), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.2, mutation_scale=13, shrinkA=0, shrinkB=0))
         a.set(xlim=(box[0] - 0.05 * w, box[1] + 0.05 * w), ylim=(box[2] - 0.05 * w, top + 0.24 * w), aspect="equal", title=t); a.axis("off")
-    p = cc.twist(30.0, 0.07, 1.2 / 34)()[0]; mt = Mesh(np.asarray(p.nodes), np.asarray(p.elems), 3); z = np.load(cc.CACHE / "twist_30_0.07_end.npz"); pic = Picture((1100, 1200)); pic.pl.add_mesh(viz.contour_field(mt, np.asarray(z["d"], float), [0.9]), color=pal.RED, smooth_shading=True); pic.pl.add_mesh(pv.Box((0, 0.3, -0.008, 0.008, -0.5, 0.5)), color="#5a0714"); pic.pl.add_mesh(pv.Box((0, 1.2, -0.6, 0.6, -0.6, 0.6)), color=pal.UPPER, opacity=0.25); pic.pl.add_mesh(pv.Box((0, 1.2, -0.6, 0.6, -0.6, 0.6)), color=pal.INK, style="wireframe", line_width=3); pic.view((-0.8, 0.5, 1.0)); show(ax[3], pic, "pulled and twisted, in 3-D"); save(fig, "ch20_opening.pdf")
+    p = cc.twist(30.0, 0.07, 1.2 / 34)()[0]; mt = Mesh(np.asarray(p.nodes), np.asarray(p.elems), 3); z = np.load(cc.CACHE / "twist_30_0.07_end.npz"); pic = Picture((1100, 1200)); pic.pl.add_mesh(viz.contour_field(mt, np.asarray(z["d"], float), [0.9]), color=pal.RED, smooth_shading=True); pic.pl.add_mesh(pv.Box((0, 0.3, -0.008, 0.008, -0.5, 0.5)), color="#5a0714"); pic.pl.add_mesh(pv.Box((0, 1.2, -0.6, 0.6, -0.6, 0.6)), color=pal.UPPER, opacity=0.25); pic.pl.add_mesh(pv.Box((0, 1.2, -0.6, 0.6, -0.6, 0.6)), color=pal.INK, style="wireframe", line_width=3); pic.view((-0.8, 0.5, 1.0)); show(ax[3], pic, "pulled and torn, in 3-D"); save(fig, "ch20_opening.pdf")
 
 
 def ch21():
@@ -170,14 +170,13 @@ def ch21():
     U = np.load(cache)["U"]; X, E = f.nodes, f.solid.elems; mu, lam = ex.cf.E / 2 / (1 + ex.cf.NU), ex.cf.E * ex.cf.NU / (1 + ex.cf.NU) / (1 - 2 * ex.cf.NU); C = X[E]; g = np.array([[-1, 1, 1, -1, -1, 1, 1, -1], [-1, -1, 1, 1, -1, -1, 1, 1], [-1, -1, -1, -1, 1, 1, 1, 1]]) / 8; J = np.einsum("ai,eib->eab", g, C); dN = np.linalg.solve(J, np.broadcast_to(g, (len(E),) + g.shape)); front = np.isclose(C[:, :, 1].min(axis=1), 0); face = E[front][:, [0, 1, 5, 4]]; order = X[face][:, :, 1].max(); print("face y", order)
     def szz(u):
         G = np.einsum("eai,eib->eab", dN, u.reshape(-1, 3)[E]); return (lam * np.trace(G, axis1=1, axis2=2) + 2 * mu * G[:, 2, 2])[front]
-    rows = full["rows"]; pr = np.array(ex.pod(20, "half")["rows"]); fig, ax = plt.subplots(3, 2, figsize=(9.8, 5.6), layout="constrained"); top = 25.0
+    rows = full["rows"]; pr = np.array(ex.pod(20, "half")["rows"]); fig, ax = plt.subplots(3, 2, figsize=(9.8, 5.0), layout="constrained"); top = 25.0
     for i, s in enumerate((12, k - 1, len(ex.OPEN) - 1)):
         for j, (u, load) in enumerate(((S[:, s], rows[s, 1]), (U[:, s], pr[s, 1]))):
-            a = ax[i, j]; Y = (X + u.reshape(-1, 3))[:, [0, 2]]; pc = PolyCollection(Y[face], array=szz(u), cmap="coolwarm", clim=(-top, top), edgecolors="face", linewidths=0.2); a.add_collection(pc); a.add_patch(plt.Rectangle((55, -1.2), 1.6, 5.4, fc=pal.STEEL, ec=pal.INK)); a.set(xlim=(-2.5, 57.5), ylim=(-3.6, 6.4), aspect="equal", title="opening %.1f mm, load %.0f N" % (ex.OPEN[s], load)); a.axis("off")
+            a = ax[i, j]; Y = (X + u.reshape(-1, 3))[:, [0, 2]]; pc = PolyCollection(Y[face], array=szz(u), cmap=matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#cfe6f3", pal.LOWER, pal.RED]), clim=(-top, top), edgecolors=pal.INK, linewidths=0.12); a.add_collection(pc); a.add_patch(plt.Rectangle((55, -1.2), 1.6, 5.4, fc=pal.STEEL, ec=pal.INK)); a.set(xlim=(-2.5, 57.5), ylim=(-3.4, 6.4), aspect=1.9, title="opening %.1f mm, load %.0f N" % (ex.OPEN[s], load)); a.axis("off")
             for y, d in ((Y[:, 1].max(), 1), (Y[:, 1].min(), -1)):
                 a.annotate("", (-1.2, y + 1.4 * d), (-1.2, y - 0.6 * d), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2, mutation_scale=12, shrinkA=0, shrinkB=0))
-            tip = rows[s, 2]; a.plot([X[face][:, :, 0].min()] * 0, [], "")
-    fig.colorbar(pc, ax=ax, shrink=0.6, label="stress across the interface (MPa)"); fig.text(0.24, 1.01, "Full model", ha="center", fontsize=13.5, weight="bold"); fig.text(0.68, 1.01, "Basis trained up to %.1f mm" % ex.OPEN[k - 1], ha="center", fontsize=13.5, weight="bold"); save(fig, "ch21_opening.pdf"); print("rows", rows[[12, k - 1, -1], :3], pr[[12, k - 1, -1], :2])
+    fig.colorbar(pc, ax=ax, shrink=0.6, label="stress across the interface (MPa)"); fig.text(0.24, 1.02, "Full model", ha="center", fontsize=13.5, weight="bold"); fig.text(0.67, 1.02, "Basis trained up to %.1f mm" % ex.OPEN[k - 1], ha="center", fontsize=13.5, weight="bold"); save(fig, "ch21_opening.pdf"); print("rows", rows[[12, k - 1, -1], :3], pr[[12, k - 1, -1], :2])
 
 
 if __name__ == "__main__":

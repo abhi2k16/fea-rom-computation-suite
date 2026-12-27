@@ -310,19 +310,12 @@ def fig_signorini():
 
 
 def fig_zones():
-    """Linear body condensed on the interface to the zone near the contact."""
-    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.0), layout="constrained")
-    for a, full in zip(ax, (True, False)):
-        for i in range(16):
-            for j in range(6):
-                near = 5 <= i <= 10 and j >= 4
-                if full or near:
-                    a.add_patch(plt.Rectangle((i, j), 1, 1, fc=pal.LOWER if near else pal.UPPER, ec=pal.INK, lw=0.8))
-        a.add_patch(plt.Circle((8, 8.35), 2.5, fc=pal.STEEL, ec=pal.INK)); nodes = [(5, y) for y in (4, 5)] + [(x, 4) for x in range(6, 11)] + [(11, y) for y in (4, 5)]
-        if not full:
-            a.plot(*np.array(nodes).T, "o", color=pal.FRAME, ms=9); a.text(8, 2.7, "stiffness $\\mathbf{K}^*$ of the rest", ha="center", color=pal.FRAME); [a.plot([x, x], [3.4, 3.9], color=pal.FRAME, lw=2) for x, _ in nodes[1:-1]]
-        a.set(xlim=(-0.3, 16.3), ylim=(-0.2, 11), aspect="equal", title="Linear body, nonlinear zone" if full else "The problem that is left"); a.axis("off")
-    save(fig, "ch13b_zones.pdf")
+    """Where the pad with large displacements is really nonlinear: deviation of the element forces from the linear ones, and the zone that would be kept."""
+    from matplotlib.collections import PolyCollection
+    s = padtl(); P, q = s["P"], TEST_TL[1]; u = P.lift(s["d"][q][0]); E = P.mesh.elements; e = np.arange(len(E)); ue = u[P.dofs]; K0 = P.et(e, 0 * ue); lin = np.einsum("eij,ej->ei", K0, ue); k = np.linalg.norm(P.ef(e, ue) - lin, axis=1) / np.linalg.norm(lin, axis=1); mid = P.mesh.nodes[E].mean(axis=1); Y = P.mesh.nodes + u.reshape(-1, 2); near = (np.abs(mid[:, 0] - q[0]) < 21) & (mid[:, 1] > 12); fig, ax = plt.subplots(1, 2, figsize=(9.8, 2.9), layout="constrained"); x = np.linspace(-20, 20, 200); a = ax[0]; pc = PolyCollection(Y[E], array=100 * k, cmap="turbo", norm=matplotlib.colors.LogNorm(1, 100), edgecolors="face", linewidths=0.2, rasterized=True); a.add_collection(pc); fig.colorbar(pc, ax=ax[0], orientation="horizontal", shrink=0.8, label="deviation from the linear force (%)"); a.set_title("Deviation of each element"); a = ax[1]; a.add_collection(PolyCollection(Y[E[near]], facecolors=pal.LOWER, edgecolors=pal.INK, linewidths=0.2)); n = np.intersect1d(E[near], E[~near]); a.add_collection(PolyCollection(Y[E[~near]], facecolors=pal.UPPER, edgecolors="face", alpha=0.18)); a.plot(*Y[n].T, "o", ms=4.5, color=pal.FRAME); a.set_title("Zone and interface")
+    for a in ax:
+        a.fill_between(q[0] + x, 30 - q[1] + x ** 2 / 40, 40, color=pal.STEEL, lw=0); a.add_patch(plt.Rectangle((-3, -4), 126, 4, fc=pal.STEEL, ec=pal.INK)); a.set(xlim=(-4, 124), ylim=(-5, 40), aspect="equal"); a.axis("off")
+    save(fig, "ch13b_zones.pdf"); out = k[~near]; num("croZoneEl", int(near.sum())); num("croZoneDof", count(2 * len(np.unique(E[near])))); num("croZoneIface", len(n)); num("croZoneMax", f"{100 * k.max():.0f}"); num("croZoneMean", f"{100 * np.median(k[near]):.0f}"); num("croZoneOut", f"{100 * np.median(out):.0f}"); f = lin[~near]; print("zone", near.sum(), len(n), "kappa max %.2f, in median %.3f, out median %.3f max %.3f" % (k.max(), np.median(k[near]), np.median(out), out.max()), "energy share", (np.einsum("ei,ei->e", lin, ue)[near].sum() / np.einsum("ei,ei->e", lin, ue).sum()))
 
 
 def listing():
