@@ -14,7 +14,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as sl
 
 from fea_engine import D_plane_strain, FESystem, Material, elements as el
-from fea_engine.contact_solvers import solve_contact_static_sparse
+from fea_engine.contact_solvers import solve_contact_newton, solve_contact_static_sparse
 from fea_engine.material import D_solid3d
 from fea_engine.mesh import box_mesh, rectangle_mesh
 
@@ -55,3 +55,33 @@ class Block(_Contact):
 
     def c(self, x0, y0, d):
         return np.maximum(d - ((self.xy - (x0, y0)) ** 2).sum(axis=1) / (2 * RAD), -5.0)
+
+
+class PadTL(Pad):
+    """The same pad with large displacements (total-Lagrangian elements, linear law between Green strain and second Piola-Kirchhoff stress)."""
+
+    def __init__(self, nx=120, ny=30):
+        super().__init__(nx, ny); self.g = FESystem(self.mesh, el.Quad4PlaneStressTL(), thickness=1.0, sparse=True); self.g.batched = True; self.N = 2 * len(self.mesh.nodes); self.dofs = np.stack([2 * self.mesh.elements, 2 * self.mesh.elements + 1], -1).reshape(-1, 8)
+
+    def lift(self, u):
+        z = np.zeros((self.N,) + np.shape(u)[1:]); z[self.free] = u; return z
+
+    def force(self, u):
+        return np.asarray(self.g.assemble_internal_force(self.lift(u), self.D, thickness=1.0))[self.free]
+
+    def tangent(self, u):
+        return sp.csc_matrix(sp.csr_matrix(self.g.assemble_tangent_stiffness(self.lift(u), self.D, sparse=True, thickness=1.0))[self.free][:, self.free])
+
+    def ef(self, e, u):
+        return self.g.element_forces_local(e, u, self.D, vectorized=True, thickness=1.0)
+
+    def et(self, e, u):
+        return self.g.element_tangents_local(e, u, self.D, vectorized=True, thickness=1.0)
+
+    def solve_tl(self, x0, d, steps=(0.34, 0.67, 1.0)):
+        u, t = np.zeros(self.n), time.perf_counter()
+        for s in steps:
+            r = solve_contact_newton(self.force, self.tangent, self.B, self.c(x0, d * s), u, tol=1e-9); u = r.u
+            if not r.converged:
+                raise RuntimeError("no convergence at %s" % ((x0, d, s),))
+        self.t = time.perf_counter() - t; return u, r.lam
