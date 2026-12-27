@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-materials_meshes.py -- geometry and meshes of the problems in Chapters 8 to 11 (ch17 to ch20), drawn with fea_engine.visualization.
+materials_meshes.py -- geometry and meshes of the problems in Chapters 8 to 11 (ch17 to ch20) and 19 (ch21), drawn with fea_engine.visualization.
 
-The meshes are those of the computations.  Writes figures/ch17_meshes.pdf ... ch20_meshes.pdf and tables/numbers_ch17_meshes.tex ... .
+The meshes are those of the computations.  Writes figures/ch17_meshes.pdf ... ch21_meshes.pdf and tables/numbers_ch17_meshes.tex ... .
 Run from the repository root (PyVista needs a display; without one use xvfb-run); arguments select chapters:
-    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch17 ch18 ch19 ch20]
+    PYTHONPATH=fea_engine/src xvfb-run -a python packages_book/book_v4/scripts/materials_meshes.py [ch17 ch18 ch19 ch20 ch21]
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys
@@ -171,8 +171,43 @@ def ch20():
     save(fig, "ch20_meshes.pdf")
 
 
+# ---------------------------------------------------------------- Chapter 19
+def ch21():
+    """Beam and plate of the reduced delaminations; the node pairs of the interface in the groups of the reduced model."""
+    import ch21_assets as c21
+    fig, ax = plt.subplots(2, 3, figsize=(9.8, 5.6), layout="constrained"); up = lambda x: x[:, [0, 2, 1]] * [1, 1, -1]; H = 1.5
+
+    def groups(g, pic, lower, lift):
+        """Lower arm and, on its upper face, the faces of the interface in the colour of their group."""
+        x, el = up(g["x"] + lift * g["u"].reshape(-1, 3)), g["el"]; mean = g["x"][el].mean(axis=1)[:, 2]; low = mean < H
+        coloured(pic, Mesh(x, el[low], 3), np.zeros(low.sum()), (lower, lower))
+        kind = np.full(len(x), -1); kind[g["pair"][:, 0]] = g["kind"]; k = kind[g["minus"]]; face = np.where((k == 2).any(axis=1), 2, np.where((k == 1).all(axis=1), 1, np.where((k <= 1).any(axis=1), 0, 3)))
+        for j in range(4):
+            if (face == j).any():
+                f = g["minus"][face == j]; m = pv.PolyData(x + [0, 0.03, 0], np.c_[np.full(len(f), 4), f].ravel()); pic.pl.add_mesh(m, color=c21.TONE[j], show_edges=True, edge_color=INK)
+        return x, el, low
+    # beam
+    pic = Picture((1300, 1000)); pic.pl.add_mesh(pv.Box((0, 55, H, 2 * H, -20, 0)), color=UPPER); pic.pl.add_mesh(pv.Box((0, 55, 0, H, -20, 0)), color=LOWER); pic.pl.add_mesh(pv.Box((0, 25, H - 0.06, H + 0.06, -20.02, 0.02)), color=RED); pic.pl.add_mesh(pv.Box((55, 57, -3, 2 * H + 3, -22, 2)), color=STEEL)
+    for z in (-3, -10, -17):
+        arrow(pic, (0.5, 2 * H + 9, z), (0, 1, 0), 8)
+    arrow(pic, (0.5, -9, -0.5), (0, -1, 0), 8); pic.view((-0.55, 0.6, 1.0)); show(ax[0, 0], pic, "Beam", pad=(60, 20, 20, 20)); measure(ax[0, 0], pic, (-3, 0, 0), (-3, 0, -20), "20 mm", (-60, 25))
+    g = c21.snapshot("beam", 2.6); num("crdMeshBeam", count(len(g["el"])))
+    pic = Picture((1300, 1000)); by_size(pic, Mesh(up(g["x"]), g["el"], 3)); pic.view((-0.55, 0.7, 1.0)); show(ax[0, 1], pic, "Mesh, half of the width")
+    pic = Picture((1300, 1000)); x, el, low = groups(g, pic, LOWER, 1.0); pic.view((-0.4, 1.1, 1.0)); show(ax[0, 2], pic, "Upper arm removed, 2.6 mm")
+    # plate
+    pic = Picture((1300, 1000)); pic.pl.add_mesh(pv.Box((-40, 40, 0, 3, -40, 0)), color=UPPER)
+    for s in (-1, 1):
+        pic.pl.add_mesh(pv.Box((s * 40 - 1.5, s * 40 + 1.5, -2, 5, -40, 1.5)), color=STEEL)
+    pic.pl.add_mesh(pv.Box((-40, 40, -2, 5, -41.5, -38.5)), color=STEEL); pic.pl.add_mesh(pv.Box((-12, 12, 1.4, 1.6, -0.02, 0.05)), color=RED); arrow(pic, (0, 3.2, 0), (0, -1, 0), 14); pic.view((0.35, 0.75, 1.0)); show(ax[1, 0], pic, "Plate, front half removed", pad=(20, 20, 20, 60)); pointer(ax[1, 0], pic, (9, 1.5, 0), (18, -9, 0), "delamination")
+    g = c21.snapshot("plate", 1.2); num("crdMeshPlate", count(len(g["el"]))); num("crdPlateOpen", int((g["kind"] == 0).sum())); num("crdPlateClosed", int((g["kind"] == 1).sum())); num("crdPlateWin", int((g["kind"] == 2).sum())); num("crdPlateFar", int((g["kind"] == 3).sum()))
+    pic = Picture((1300, 1000)); by_size(pic, Mesh(up(g["x"]), g["el"], 3)); pic.view((-0.5, 1.1, 1.0)); show(ax[1, 1], pic, "Mesh, a quarter")
+    pic = Picture((1300, 1000)); groups(g, pic, LOWER, 1.0); pic.view((-0.5, 1.1, 1.0)); show(ax[1, 2], pic, "Upper half removed, 1.2 mm")
+    fig.legend(handles=[plt.Rectangle((0, 0), 1, 1, fc=c, ec=INK, lw=0.6, label=l) for c, l in zip(c21.TONE, c21.KIND)], loc="outside lower right", ncols=4, frameon=False, fontsize=12)
+    save(fig, "ch21_meshes.pdf")
+
+
 def main():
-    pick = sys.argv[1:] or ["ch17", "ch18", "ch19", "ch20"]
+    pick = sys.argv[1:] or ["ch17", "ch18", "ch19", "ch20", "ch21"]
     for name in pick:
         NUM.clear(); globals()[name](); (BOOK / "tables" / ("numbers_%s_meshes.tex" % name)).write_text("".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print(name, NUM, flush=True)
 

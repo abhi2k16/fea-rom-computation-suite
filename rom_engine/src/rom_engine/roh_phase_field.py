@@ -25,7 +25,7 @@ Component order: ``xx, yy, zz, xy, yz, zx`` (or ``xx, yy, xy`` in plane stress),
 References (methods in this module are adopted from)
 ----------------------------------------------------
 - Fish, Filonova & Yuan (2013) Int. J. Numer. Meth. Engng 93:575 (eigendeformation-based ROH).
-- Liu & Yuan (2023) Comput. Mater. Sci. 228:112330 (phase field on the matrix of a fibrous cell).
+- Liu & Yuan (2023) Int. J. Solids Struct. 285:112530 (phase field on the matrix of a fibrous cell).
 - Bourdin, Francfort & Marigo (2000); Pham, Amor, Marigo & Maurini (2011) (AT2 / AT1).
 - Amor, Marigo & Maurini (2009) (volumetric-deviatoric split, optional).
 """

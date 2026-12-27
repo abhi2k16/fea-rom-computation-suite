@@ -1,0 +1,5 @@
+full           [ 5 17 30 42 51 61]
+8 modes, all   [ 8 24 39 51 61 61]
+8 modes, half  [ 6 21 30 31 31 31]
+condensed      [ 5 17 30 42 51 61]
+largest difference of the openings 7e-15

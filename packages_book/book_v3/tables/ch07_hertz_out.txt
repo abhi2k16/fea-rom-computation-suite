@@ -1,0 +1,11 @@
+E* = 218364
+cylinder P = 1127.54
+cylinder a = 0.362615
+cylinder a_FE = 0.330579
+cylinder p0 = 1979.55
+cylinder p0_FE = 1994.49
+cylinder active = 9
+wedge P = 1356.37
+wedge a = 0.101539
+wedge a_FE = 0.109375
+wedge active = 6
