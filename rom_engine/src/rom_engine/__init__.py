@@ -347,7 +347,8 @@ from .attractor import (
 # import them directly from their own module when torch is installed.
 
 from .cms import (guyan, craig_bampton, couple, GuyanModel, CraigBamptonModel, CoupledModel,
-                  free_interface_cms, reduce_interface, FreeInterfaceModel, InterfaceReducedModel)
+                  free_interface_cms, reduce_interface, FreeInterfaceModel, InterfaceReducedModel, reduced_frequencies,
+                  ReducedCoupledModel)
 from .cubature import EmpiricalCubature, cubature_weights
 from .hyper_reduction import (
     deim_indices, qdeim_indices, DEIM, gappy_reconstruct, ecsw_weights,
@@ -474,7 +475,7 @@ __all__ = [
     "validate_rom", "convergence_study", "select_basis_size", "ValidationReport",
     "effective_speedup", "break_even_queries", "compare_bases",
     "apriori_projection_error", "time_integrated_error", "hyper_reduction_curve", "plateau_size", "design_abacus",
-    "free_interface_cms", "reduce_interface", "FreeInterfaceModel", "InterfaceReducedModel",
+    "free_interface_cms", "reduce_interface", "FreeInterfaceModel", "InterfaceReducedModel", "reduced_frequencies", "ReducedCoupledModel",
     "directional_stiffness_derivative", "ModalDerivatives", "static_modal_derivatives",
     "dynamic_modal_derivatives", "modal_coordinates", "modal_interaction_weights", "select_modal_derivatives",
     "augment_with_derivatives", "dual_modes", "amplitude_to_load_factor",

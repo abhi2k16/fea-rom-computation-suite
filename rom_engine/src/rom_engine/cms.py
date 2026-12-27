@@ -22,7 +22,9 @@ METHODS.
                                      eigenvalues) and M_r has identity there (mass-normalised modes).
   * `couple(subs, interface_maps)`  joins several Craig-Bampton substructures by identifying their
                                      interface DOFs (displacement compatibility), giving one reduced
-                                     model with `solve_modal()`.
+                                     model with `solve_modal()`; its interface can be reduced afterwards.
+  * `free_interface_cms(...)`       Rubin and MacNeal: modes of the part with the interface free, plus the flexibility of
+                                     the modes left out; with interface coordinates they can be joined by `couple`.
 
 Everything works on plain arrays; the package's usual rule (never imports fea_engine). Interface DOFs
 must be listed in the same physical order in every substructure that shares them (the
@@ -43,11 +45,40 @@ References (methods in this module are adopted from):
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from dataclasses import dataclass
 import numpy as np
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 from scipy.linalg import eigh
 
 
 def _arr(x):
     return np.asarray(x, dtype=float)
+
+
+def _mat(A):
+    """Dense float array, or CSR if the matrix is scipy sparse."""
+    return A.tocsr().astype(float) if sp.issparse(A) else _arr(A)
+
+
+def _factor(A):
+    return spla.splu(sp.csc_matrix(A), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+
+
+def _dense(A):
+    return A.toarray() if sp.issparse(A) else A
+
+
+def reduced_frequencies(K, M, n=None):
+    """Lowest n angular frequencies and shapes of K x = w^2 M x for dense reduced matrices.  M may be singular (coordinates without mass, as
+    in MacNeal's method); their infinite frequencies are left out.  K may have rigid-body motions."""
+    K, M = _arr(K), _arr(M)
+    try:
+        w2, X = eigh(K, M)
+    except np.linalg.LinAlgError:
+        s = 1e-9 * np.trace(K) / max(np.trace(M), 1e-300)
+        mu, X = eigh(M, K + s * M)
+        keep = np.flatnonzero(mu > 1e-13 * mu[-1])[::-1]
+        w2, X = 1.0 / mu[keep] - s, X[:, keep] / np.sqrt(mu[keep])
+    return np.sqrt(np.clip(w2[:n], 0.0, None)), X[:, :n]
 
 
 def _split(n, keep):
@@ -74,16 +105,17 @@ class GuyanModel:
 def guyan(K, M, master):
     """Static (Guyan-Irons) condensation onto the `master` DOFs.
 
-    u = T u_m with T = [I; -K_ss^-1 K_sm] (rows ordered like the original DOFs)."""
-    K, M = _arr(K), _arr(M)
+    u = T u_m with T = [I; -K_ss^-1 K_sm] (rows ordered like the original DOFs).  Dense or scipy sparse matrices."""
+    K, M = _mat(K), _mat(M)
     n = K.shape[0]
     master, slave = _split(n, master)
     Ksm = K[np.ix_(slave, master)]
-    Psi = -np.linalg.solve(K[np.ix_(slave, slave)], Ksm)
+    Kss = K[np.ix_(slave, slave)]
+    Psi = -(_factor(Kss).solve(_dense(Ksm)) if sp.issparse(K) else np.linalg.solve(Kss, Ksm))
     T = np.zeros((n, len(master)))
     T[master, :] = np.eye(len(master))
     T[slave, :] = Psi
-    return GuyanModel(T, T.T @ K @ T, T.T @ M @ T, master, slave)
+    return GuyanModel(T, T.T @ (K @ T), T.T @ (M @ T), master, slave)
 
 
 # ----------------------------------------------------------------------------- Craig-Bampton
@@ -116,26 +148,36 @@ def craig_bampton(K, M, interface, n_modes=None):
     K, M : (n, n) full-order stiffness and mass (symmetric; K may be singular only through the
         interface, i.e. K_ii must be positive definite).
     interface : indices of boundary (interface) DOFs kept physical.
-    n_modes : number of fixed-interface normal modes to keep (default: all).
+    n_modes : number of fixed-interface normal modes to keep (default: all; needed for scipy sparse matrices, which are
+        factorised once and never made dense).
     """
-    K, M = _arr(K), _arr(M)
+    K, M = _mat(K), _mat(M)
     n = K.shape[0]
     b, i = _split(n, interface)
     Kii, Kib = K[np.ix_(i, i)], K[np.ix_(i, b)]
     Mii = M[np.ix_(i, i)]
     nm = len(i) if n_modes is None else int(min(n_modes, len(i)))
-    w2, Phi = eigh(Kii, Mii)
-    if w2[0] <= 0:
+    if sp.issparse(K):
+        if n_modes is None or nm > len(i) - 2:
+            raise ValueError("give n_modes, smaller than the number of internal DOFs, for sparse matrices")
+        lu = _factor(Kii)
+        w2, Phi = (np.zeros(0), np.zeros((len(i), 0))) if nm == 0 else spla.eigsh(
+            Kii, nm, Mii, sigma=0, OPinv=spla.LinearOperator(Kii.shape, lu.solve))
+        o = np.argsort(w2)
+        w2, Phi = w2[o], Phi[:, o]
+    else:
+        w2, Phi = eigh(Kii, Mii)
+    if len(w2) and w2[0] <= 0:
         raise ValueError("K_ii is not positive definite: the internal DOFs are not constrained by the "
                          "interface (rigid-body motion left over)")
     Phi = Phi[:, :nm]                         # mass-normalised: Phi^T M_ii Phi = I
-    Psi = -np.linalg.solve(Kii, Kib)          # constraint modes
+    Psi = -(lu.solve(_dense(Kib)) if sp.issparse(K) else np.linalg.solve(Kii, Kib))          # constraint modes
     T = np.zeros((n, len(b) + nm))
     T[b, :len(b)] = np.eye(len(b))
     T[i, :len(b)] = Psi
     T[i, len(b):] = Phi
-    Kr = T.T @ K @ T
-    Mr = T.T @ M @ T
+    Kr = T.T @ (K @ T)
+    Mr = T.T @ (M @ T)
     # these blocks are known analytically; set them exactly instead of keeping round-off noise
     nb = len(b)
     Kr[:nb, nb:] = 0.0
@@ -147,7 +189,8 @@ def craig_bampton(K, M, interface, n_modes=None):
 
 # ----------------------------------------------------------------------------- coupling
 class CoupledModel:
-    """Several Craig-Bampton substructures joined at shared interface DOFs.
+    """Several substructures joined at shared interface DOFs: Craig-Bampton models, or free-interface models with
+    coordinates "interface", in any combination.
 
     Global coordinates: [global interface DOFs (n_g); modes of substructure 0; modes of 1; ...].
     """
@@ -178,10 +221,20 @@ class CoupledModel:
 
     def solve_modal(self, n_modes=6):
         """Lowest natural frequencies [Hz] and shapes in reduced coordinates."""
-        w2, X = eigh(self.K, self.M)
-        w2 = np.clip(w2, 0.0, None)
-        k = min(n_modes, len(w2))
-        return np.sqrt(w2[:k]) / (2 * np.pi), X[:, :k]
+        w, X = reduced_frequencies(self.K, self.M, n_modes)
+        return w / (2 * np.pi), X
+
+    def reduce_interface(self, n_keep=None, shapes=None):
+        """Replace the interface DOFs of the whole assembly by a few shapes; returns a `ReducedCoupledModel`.
+
+        n_keep : keep the lowest modes of the interface block of the assembled matrices (characteristic constraint modes,
+            Castanier et al. 2001; Guyan condensation of the assembly onto its interfaces).
+        shapes : or give the shapes, (n_g, k), for example the rigid motions of each interface."""
+        if (n_keep is None) == (shapes is None):
+            raise ValueError("give either n_keep or shapes")
+        g = self.n_g
+        S = reduced_frequencies(self.K[:g, :g], self.M[:g, :g], n_keep)[1] if shapes is None else _arr(shapes)
+        return ReducedCoupledModel(self, S)
 
     def local_coords(self, k, x):
         """Reduced coordinates of substructure k extracted from a global reduced vector x."""
@@ -194,8 +247,32 @@ class CoupledModel:
         return self.subs[k].expand(self.local_coords(k, x))
 
 
+class ReducedCoupledModel:
+    """`CoupledModel` with interface shapes.  Coordinates: [amplitudes of the shapes; modes of the parts]."""
+
+    def __init__(self, parent, S):
+        self.parent, self.S = parent, S
+        g, k = parent.n_g, S.shape[1]
+        self.K, self.M = (np.block([[S.T @ A[:g, :g] @ S, S.T @ A[:g, g:]], [A[g:, :g] @ S, A[g:, g:]]])
+                          for A in (parent.K, parent.M))
+        self.n_shapes = k
+
+    @property
+    def n(self):
+        return self.K.shape[0]
+
+    def solve_modal(self, n_modes=6):
+        """Lowest natural frequencies [Hz] and shapes in reduced coordinates."""
+        w, X = reduced_frequencies(self.K, self.M, n_modes)
+        return w / (2 * np.pi), X
+
+    def expand(self, k, x):
+        """Full-order displacement of substructure k."""
+        return self.parent.expand(k, np.concatenate([self.S @ x[:self.n_shapes], x[self.n_shapes:]]))
+
+
 def couple(subs, interface_maps):
-    """Join Craig-Bampton substructures; see `CoupledModel`."""
+    """Join reduced substructures (Craig-Bampton, or free-interface with interface coordinates); see `CoupledModel`."""
     return CoupledModel(subs, interface_maps)
 
 
@@ -204,58 +281,108 @@ def couple(subs, interface_maps):
 # Rubin 1975; MacNeal 1971; Castanier, Tan and Pierre 2001 for characteristic constraint modes).
 @dataclass
 class FreeInterfaceModel:
-    """Free-interface reduction of one substructure. Coordinates: [modal amplitudes (n_modes); residual-
-    flexibility amplitudes (n_interface)] for method 'rubin', modal amplitudes only for 'macneal' (residual
-    inertia neglected and the residual coordinates condensed out)."""
+    """Free-interface reduction of one substructure.
+
+    coordinates "interface": [u_interface (n_b); modal amplitudes (n_modes)], ready for `couple`, like a Craig-Bampton
+    model.  coordinates "residual" (method 'rubin' only): [modal amplitudes; residual-flexibility amplitudes]."""
     T: np.ndarray
     K: np.ndarray
     M: np.ndarray
     method: str
-    omega_free: np.ndarray       # free-interface frequencies [rad/s] kept
+    omega_free: np.ndarray       # free-interface frequencies [rad/s] kept (zero for rigid motions)
     interface: np.ndarray
     n_modes: int
+    coordinates: str = "residual"
+
+    @property
+    def n_interface(self):
+        if self.coordinates != "interface":
+            raise ValueError("this model has no physical interface coordinates; build it with coordinates='interface'")
+        return len(self.interface)
 
     def expand(self, coords):
         return self.T @ _arr(coords)
 
 
-def free_interface_cms(K, M, interface, n_modes, method="rubin"):
+def _free_modes_and_flexibility(K, M, b, nm):
+    """The `nm` lowest free-interface modes (rigid motions first), their eigenvalues, and the flexibility that the other
+    modes give the interface: columns b of the sum of phi phi^T / lambda over the modes that were left out."""
+    n = K.shape[0]
+    if sp.issparse(K):
+        s = 1e-9 * K.diagonal().mean() / M.diagonal().mean()                    # small shift: K alone may be singular
+        lu = _factor(K + s * M)
+        lam, Phi = spla.eigsh(K, nm, M, sigma=-s, OPinv=spla.LinearOperator(K.shape, lu.solve))
+        o = np.argsort(lam)
+        lam, Phi = lam[o], Phi[:, o]
+        E = np.zeros((n, len(b)))
+        E[b, np.arange(len(b))] = 1.0
+        E -= (M @ Phi) @ Phi[b].T                                              # forces without the kept modes
+        G = lu.solve(E)
+        for _ in range(4):                                                     # removes the effect of the shift
+            G = lu.solve(E + s * (M @ G))
+            G -= Phi @ (Phi.T @ (M @ G))
+        scale = K.diagonal().max() / M.diagonal().min()
+    else:
+        w, P = eigh(K, M)
+        lam, Phi, scale = w[:nm], P[:, :nm], w[-1]
+        rigid = w <= 1e-11 * scale
+        if rigid[nm:].any():
+            raise ValueError(f"the part has {int(rigid.sum())} rigid-body motions: keep at least as many modes")
+        G = (P[:, nm:] / w[nm:]) @ P[b, nm:].T
+    return np.where(lam <= 1e-11 * scale, 0.0, lam), Phi, G
+
+
+def free_interface_cms(K, M, interface, n_modes, method="rubin", coordinates=None):
     """Free-interface component mode synthesis with residual flexibility.
 
-    The retained free-interface modes Phi_k (M-orthonormal) are enriched by the RESIDUAL ATTACHMENT modes of the
-    interface: columns of  G_r = K^-1 - Phi_k diag(1/omega^2) Phi_k^T  at the interface DOFs, which carry the static
-    flexibility of the truncated modes. 'rubin' (Rubin 1975) keeps the residual modes' inertia; 'macneal' (MacNeal
-    1971) neglects it and condenses the residual coordinates statically.
+    The retained free-interface modes Phi (M-orthonormal) are enriched by the RESIDUAL ATTACHMENT modes of the
+    interface: the columns G_b, at the interface DOFs, of the flexibility of all modes that were left out.
 
-    Requires a non-singular K (the substructure must be restrained; free rigid-body motion is not handled here).
-    """
-    K, M = _arr(K), _arr(M)
+    method "rubin" (Rubin 1975) keeps the inertia of the residual modes; "macneal" (MacNeal 1971) neglects it, so its mass
+    matrix is zero for the interface (use `reduced_frequencies` or `CoupledModel.solve_modal`, which allow this).
+
+    coordinates "interface": the amplitudes of the residual modes are exchanged for the interface displacements,
+    zeta = G_bb^-1 (u_b - Phi_b eta).  The model can then be joined with `couple`, also with Craig-Bampton models.
+    "residual" (default for "rubin"): coordinates [eta; zeta].  "macneal" always has interface coordinates: without the
+    interface forces, which act through them, the model would be plain modal truncation.
+
+    The part may float (singular K); n_modes must then include all rigid-body motions.  Dense or scipy sparse matrices."""
+    if method not in ("rubin", "macneal"):
+        raise ValueError("method must be 'rubin' or 'macneal'")
+    if coordinates is None:
+        coordinates = "residual" if method == "rubin" else "interface"
+    if coordinates not in ("residual", "interface") or (method == "macneal" and coordinates == "residual"):
+        raise ValueError("coordinates must be 'interface', or 'residual' with method 'rubin'")
+    K, M = _mat(K), _mat(M)
     n = K.shape[0]
     b, _ = _split(n, interface)
-    w2, Phi = eigh(K, M)
-    if w2[0] <= 1e-12 * w2[-1]:
-        raise ValueError("K is singular (rigid-body modes): restrain the substructure first")
     nm = int(min(n_modes, n))
-    Pk, wk2 = Phi[:, :nm], w2[:nm]
-    G = np.linalg.inv(K) - (Pk / wk2) @ Pk.T
-    R = G[:, b]
-    # residual flexibility vanishes when all modes are kept: drop (numerically) null residual directions
-    U, sv, _ = np.linalg.svd(R, full_matrices=False)
-    keep = sv > 1e-9 * max(float(np.linalg.norm(np.linalg.inv(K), 2)), 1e-300)
-    R = U[:, keep] * sv[keep]
-    T = np.hstack([Pk, R])
-    Kr, Mr = T.T @ K @ T, T.T @ M @ T
-    omega = np.sqrt(wk2)
-    if method == "rubin":
-        return FreeInterfaceModel(T, 0.5 * (Kr + Kr.T), 0.5 * (Mr + Mr.T), "rubin", omega, b, nm)
-    if method == "macneal":
-        k, r = slice(0, nm), slice(nm, None)
-        Kc = Kr[k, k] - Kr[k, r] @ np.linalg.solve(Kr[r, r], Kr[r, k])
-        X = np.vstack([np.eye(nm), -np.linalg.solve(Kr[r, r], Kr[r, k])])      # static elimination of residuals
-        Mc = X.T @ np.block([[Mr[k, k], np.zeros((nm, R.shape[1]))],
-                             [np.zeros((R.shape[1], nm)), np.zeros((R.shape[1],) * 2)]]) @ X
-        return FreeInterfaceModel(T @ X, 0.5 * (Kc + Kc.T), 0.5 * (Mc + Mc.T), "macneal", omega, b, nm)
-    raise ValueError("method must be 'rubin' or 'macneal'")
+    lam, Phi, G = _free_modes_and_flexibility(K, M, b, nm)
+    omega, nb = np.sqrt(np.clip(lam, 0.0, None)), len(b)
+    if coordinates == "residual":
+        U, sv, _ = np.linalg.svd(G, full_matrices=False)                       # all modes kept: nothing is left over
+        size = max(float(np.linalg.norm((Phi[b][:, lam > 0] / lam[lam > 0]) @ Phi[b][:, lam > 0].T, 2)) if (lam > 0).any() else 0.0,
+                   float(sv.max(initial=0.0)), 1e-300)
+        keep = sv > 1e-9 * size
+        T = np.hstack([Phi, U[:, keep] * sv[keep]])
+        Kr, Mr = T.T @ (K @ T), T.T @ (M @ T)
+    else:
+        Gbb = 0.5 * (G[b] + G[b].T)
+        ev = np.linalg.eigvalsh(Gbb)
+        if ev[0] <= 1e-13 * ev[-1]:
+            raise ValueError("the modes that are left out give no flexibility to some interface DOFs: keep fewer modes or "
+                             "use craig_bampton")
+        S = np.linalg.inv(Gbb)
+        Pb = Phi[b]
+        T = np.hstack([G @ S, Phi - G @ (S @ Pb)])
+        T[b] = np.hstack([np.eye(nb), np.zeros((nb, nm))])
+        Kr = np.block([[S, -S @ Pb], [-Pb.T @ S, np.diag(lam) + Pb.T @ S @ Pb]])
+        if method == "rubin":
+            Mr = T.T @ (M @ T)
+        else:
+            Mr = np.zeros_like(Kr)
+            Mr[nb:, nb:] = np.eye(nm)
+    return FreeInterfaceModel(T, 0.5 * (Kr + Kr.T), 0.5 * (Mr + Mr.T), method, omega, b, nm, coordinates)
 
 
 @dataclass

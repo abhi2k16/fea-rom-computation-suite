@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(not tsb._HAS_TORCH, reason="PyTorch not installe
 if tsb._HAS_TORCH:
     import torch
 
-from rom_engine.cms import craig_bampton, free_interface_cms, reduce_interface
+from rom_engine.cms import craig_bampton, free_interface_cms, reduce_interface, reduced_frequencies
 from rom_engine.dual_modes import dual_modes
 from rom_engine.modal_derivatives import (augment_with_derivatives, modal_interaction_weights,
                                           static_modal_derivatives)
@@ -187,8 +187,8 @@ def test_free_interface_cms_and_interface_reduction_match_numpy():
     for method in ("rubin", "macneal"):
         ref = free_interface_cms(K, M, [29, 15], 5, method)
         out = tsb.torch_free_interface_cms(K, M, [29, 15], 5, method)
-        f_ref = np.sqrt(eigh(ref.K, ref.M, eigvals_only=True)[:3])
-        f = np.sqrt(eigh(npy(out["K"]), npy(out["M"]), eigvals_only=True)[:3])
+        f_ref = reduced_frequencies(ref.K, ref.M, 3)[0]
+        f = reduced_frequencies(npy(out["K"]), npy(out["M"]), 3)[0]
         assert np.allclose(f, f_ref, rtol=1e-8)
     with pytest.raises(ValueError):
         tsb.torch_free_interface_cms(K, M, [29], 5, "bogus")

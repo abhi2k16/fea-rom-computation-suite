@@ -365,14 +365,15 @@ def torch_free_interface_cms(K, M, interface, n_modes, method="rubin", device="c
     omega = torch.sqrt(wk2)
     if method == "rubin":
         return dict(T=T, K=0.5 * (Kr + Kr.T), M=0.5 * (Mr + Mr.T), method="rubin", omega_free=omega)
-    if method == "macneal":
-        nr = R.shape[1]
-        Krr_inv_Krk = torch.linalg.solve(Kr[nm:, nm:], Kr[nm:, :nm])
-        X = torch.cat([torch.eye(nm, dtype=Kr.dtype, device=Kr.device), -Krr_inv_Krk], dim=0)
-        Mfull = torch.zeros_like(Mr)
-        Mfull[:nm, :nm] = Mr[:nm, :nm]
-        Kc, Mc = X.T @ Kr @ X, X.T @ Mfull @ X
-        return dict(T=T @ X, K=0.5 * (Kc + Kc.T), M=0.5 * (Mc + Mc.T), method="macneal", omega_free=omega)
+    if method == "macneal":                                                     # interface coordinates, see cms.py
+        S = torch.linalg.inv(0.5 * (G[b][:, b] + G[b][:, b].T))
+        nb, Pb = len(b), Pk[b]
+        Kc = torch.cat([torch.cat([S, -S @ Pb], dim=1),
+                        torch.cat([-Pb.T @ S, torch.diag(wk2) + Pb.T @ S @ Pb], dim=1)], dim=0)
+        Mc = torch.zeros_like(Kc)
+        Mc[nb:, nb:] = torch.eye(nm, dtype=Kc.dtype, device=Kc.device)
+        T = torch.cat([G[:, b] @ S, Pk - G[:, b] @ (S @ Pb)], dim=1)
+        return dict(T=T, K=0.5 * (Kc + Kc.T), M=Mc, method="macneal", omega_free=omega)
     raise ValueError("method must be 'rubin' or 'macneal'")
 
 
