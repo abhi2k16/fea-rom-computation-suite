@@ -896,7 +896,7 @@ def references_html(entries: list[BibEntry]) -> str:
 SKIP_CMDS = {
     "centering", "noindent", "hfill", "vfill", "par", "relax", "xspace",
     "smallskip", "medskip", "bigskip", "newline", "clearpage", "newpage",
-    "FloatBarrier", "raggedbottom", "raggedright", "arraybackslash",
+    "FloatBarrier", "Needspace", "raggedbottom", "raggedright", "arraybackslash",
     "sffamily", "rmfamily", "ttfamily", "normalfont", "itshape", "bfseries",
     "small", "footnotesize", "scriptsize", "normalsize", "large", "Large",
     "huge", "Huge", "em", "sloppy", "fussy", "protect", "leavevmode",
@@ -1240,7 +1240,7 @@ class Converter:
                     elif name in ("markboth",):
                         _, j = parse_group(s, j)
                         _, j = parse_group(s, j)
-                    elif name in ("vspace", "hspace", "vskip", "hskip"):
+                    elif name in ("vspace", "hspace", "vskip", "hskip", "Needspace"):
                         opt, j = parse_optional(s, j)
                         _, j = parse_group(s, j) if j < len(s) and skip_space(s, j) < len(s) and s[skip_space(s, j)] == "{" else ("", j)
                     i = j
@@ -1370,6 +1370,8 @@ class Converter:
             return self.handle_tikzpicture(opt, inner), nxt
         if name in ("center", "minipage", "adjustbox", "small", "footnotesize",
                     "large", "Large", "quote", "quotation", "mdframed"):
+            if name == "center" and re.search(r"\\captionof\{figure\}", inner):
+                return self.handle_figure(inner), nxt
             html, _ = self.flow(inner, 0, len(inner))
             if name == "center":
                 return f'<div style="text-align:center">{html}</div>\n', nxt
@@ -1717,6 +1719,8 @@ class Converter:
         self.fig_no += 1
         cap, lab = "", None
         m = re.search(r"\\caption\{", inner)
+        if not m:
+            m = re.search(r"\\captionof\{figure\}\{", inner)
         if m:
             end = _matching_brace(inner, m.end() - 1)
             cap = self.inline(inner[m.end() : end])
