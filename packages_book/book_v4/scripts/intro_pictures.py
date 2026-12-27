@@ -12,7 +12,7 @@ ch09_response.pdf  frequency response of the arm with the shape of the arm at ea
 ch13_opening.pdf   contribution of every element of the plate to the reduced force, and the elements that replace the sum
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
-ch22_ladder.pdf    levels of testing with the model used at each level
+ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
 Run from the repository root:
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src xvfb-run -a python packages_book/book_v4/scripts/intro_pictures.py [ch08 ch09]
 """
@@ -222,7 +222,7 @@ def ch22():
     from fea_engine import Material, UnitCell
     from fea_engine.mesh import extrude_mesh, rectangle_mesh_from_partitions
     from mesh_pictures import arrow
-    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#bfe3f2", pal.LOWER, pal.RED]); view = dict(cmap=cmap, show_scalar_bar=False, smooth_shading=False)
+    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("s", ["#7a1fa2", pal.UPPER, "#bfe3f2", pal.LOWER, pal.RED]); one = matplotlib.colors.LinearSegmentedColormap.from_list("p", ["#d5ebf5", "#8fd0ea", pal.LOWER, pal.RED]); view = dict(cmap=cmap, show_scalar_bar=False, smooth_shading=False)
 
     def points(mesh, elems, values):
         """Element values averaged at the nodes."""
@@ -234,7 +234,7 @@ def ch22():
     # ply: pressed across the fibres, stress in the loading direction
     mesh, phase = m.cell_mesh(0, 12); cell = UnitCell(mesh, [Material(gv.FITTED["LY556"][0], 0.35), ly.T700], phase); cell.solve(); f = cell.fields(stress=[-1.0, 0, 0, 0, 0, 0]); f = f[-1] if isinstance(f, (tuple, list)) else f["stress"] if isinstance(f, dict) else f
     sx = -np.asarray(f).reshape(len(mesh.elements), -1, 6)[:, :, 0].mean(axis=1); size = np.ptp(mesh.nodes, axis=0); L = size[0]; g = viz.to_pyvista(mesh); g.point_data["s"] = points(mesh.nodes, mesh.elements, sx); lim = np.percentile(sx, [2, 98]); print("stress in the cell", lim, size)
-    pic = Picture((1000, 850)); solid = g.extract_surface(algorithm="dataset_surface").triangulate().extrude((0, 0, -0.7 * L), capping=True); pic.pl.add_mesh(solid, scalars="s", clim=lim, **view)
+    pic = Picture((1000, 850)); solid = g.extract_surface(algorithm="dataset_surface").triangulate().extrude((0, 0, -0.7 * L), capping=True); pic.pl.add_mesh(solid, scalars="s", clim=lim, **{**view, "cmap": one})
     ring = viz.to_pyvista(Mesh(mesh.nodes, mesh.elements[phase == 1], 2)).extract_surface(algorithm="dataset_surface").extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False); pic.pl.add_mesh(ring.translate((0, 0, 0.002 * L), inplace=False), color=pal.INK, line_width=3)
     x0 = mesh.nodes[:, 0].min(); y0 = mesh.nodes[:, 1].min() + size[1] / 2; arrow(pic, (x0 + L + 0.03 * L, y0, -0.35 * L), (-1, 0, 0), 0.38 * L); arrow(pic, (x0 - 0.03 * L, y0, -0.1 * L), (1, 0, 0), 0.38 * L); pic.view((0.5, 0.4, 1.0)); pics.append(cut(pic))
     # bonded plies: the cohesive model at the largest opening
@@ -249,7 +249,7 @@ def ch22():
     q = np.load(cache); X, E, U = q["x"], q["el"], q["U"]; C = X[E]; dN = np.array([-1, 1, 1, -1, -1, 1, 1, -1]) / 4; sx = b.PEEK["E11"] * (U[E][:, :, 0] @ dN) / np.ptp(C[:, :, 0], axis=1); W = b.PEEK["width"]; Y = (X + U) * [1, W, 1]; Y = np.c_[Y[:, 0], Y[:, 2], -Y[:, 1]]
     pic = Picture((1500, 800)); up = C[:, :, 2].mean(axis=1) > b.PEEK["arm_thickness"]; print("arm stress", np.abs(sx).max())
     for part in (up, ~up):
-        g = viz.to_pyvista(Mesh(Y, E[part], 3)).extract_surface(algorithm="dataset_surface", pass_pointid=False) if False else viz.to_pyvista(Mesh(Y, E[part], 3)); g.cell_data["s"] = sx[part]; pic.pl.add_mesh(g, scalars="s", clim=(-600, 600), **view)
+        g = viz.to_pyvista(Mesh(Y, E[part], 3)); g.cell_data["s"] = sx[part]; pic.pl.add_mesh(g, scalars="s", clim=(-400, 400), **view)
     top, low = Y[X[:, 0] < 1e-9][:, 1].max(), Y[X[:, 0] < 1e-9][:, 1].min(); pic.pl.add_mesh(pv.Box((102, 106, -6, 9, -W - 3, 3)), color=pal.STEEL); arrow(pic, (0.5, top + 14, -W / 2), (0, 1, 0), 13.0); arrow(pic, (0.5, low - 14, -W / 2), (0, -1, 0), 13.0); pic.view((-0.45, 0.45, 1.0)); pics.append(cut(pic))
     # joint: pressure through the thickness
     jm = c18.joint_mesh(); _, s = c18.clamp_force(c18.laminate(c18.ply().cell.solve()), jm); x, el, ph = jm[:3]; sz = -s.element_stress()[:, 2]; P = x[:, [0, 2, 1]] * [1, 1, -1]; pic = Picture((1300, 850)); top = np.percentile(sz[ph == 1], 98); used = el[ph == 1]; val = points(P, used, sz[ph == 1])
@@ -258,9 +258,9 @@ def ch22():
         for turn in (90, 180, 270):
             for sign in (1, -1):
                 r = g.rotate_y(turn, inplace=False); r = r if sign > 0 else r.scale((1, -1, 1), inplace=False)
-                pic.pl.add_mesh(r, **(dict(color=pal.STEEL) if part == 0 else dict(scalars="s", clim=(0, top), **view)))
+                pic.pl.add_mesh(r, **(dict(color=pal.STEEL) if part == 0 else dict(scalars="s", clim=(0, top), **{**view, "cmap": one})))
     pic.view((0.9, 0.75, 1.0)); pics.append(cut(pic))
-    fig = plt.figure(figsize=(9.8, 5.6)); names = ("Resin", "Ply", "Bonded plies", "Joint"); sizes = ("a point", "cell of 0.03 mm", "beam of 102 mm", "disc of 51 mm"); w = 0.183; left = [0.062 + 0.246 * i for i in range(4)]
+    fig = plt.figure(figsize=(9.8, 5.6)); names = ("Resin", "Ply", "Bonded plies", "Joint"); sizes = ("small bar", "cell of 0.03 mm", "beam of 102 mm", "disc of 51 mm"); w = 0.183; left = [0.062 + 0.246 * i for i in range(4)]
     for i, im in enumerate(pics):
         a = fig.add_axes([left[i] - 0.035, 0.52, w + 0.05, 0.36]); a.imshow(im, interpolation="lanczos"); a.axis("off"); xc = left[i] - 0.035 + (w + 0.05) / 2
         fig.text(xc, 0.965, names[i], ha="center", fontsize=14.5, weight="bold", color=pal.INK); fig.text(xc, 0.915, sizes[i], ha="center", fontsize=11.5, color="0.35")
