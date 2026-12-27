@@ -104,6 +104,12 @@ def run_model():
     return dict(rows=r[0], d=r[1], x=m.nodes, el=m.elems)
 
 
+def run_pull():
+    m, held, unit = plate(h=0.015, ell=0.045, tension=True)
+    r = drive(m, held, unit, np.r_[1:4, np.arange(4, 7.1, 0.25)] * 1e-3, stop=lambda m, _: m.nodes[m.d > 0.95, 0].max(initial=0) > 0.98)
+    return dict(rows=r[0], d=r[1][-1:], x=m.nodes, el=m.elems)
+
+
 def run_split(split):
     m, held, unit = plate(h=0.015, split=split, ell=0.045)
     r = drive(m, held, unit, FEW)
@@ -217,7 +223,7 @@ def run_fibre(angle, ratio):
     return dict(rows=np.array([[r[0], r[1], r[2], r[3]]]), d=np.asarray(r[4])[None], x=f.mesh(0.01)[0], el=f.mesh(0.01)[1])
 
 
-CASES = dict(model=(run_model,), split_none=(run_split, "none"), split_amor=(run_split, "amor"), split_spectral=(run_split, "spectral"),
+CASES = dict(model=(run_model,), pull=(run_pull,), split_none=(run_split, "none"), split_amor=(run_split, "amor"), split_spectral=(run_split, "spectral"),
              alternate=(run_solver, "staggered"), coupled=(run_solver, "monolithic"),
              mesh_a=(run_mesh, 0.02, 0.06), mesh_b=(run_mesh, 0.01, 0.06))
 CASES.update({"surf_%s_%d" % (q, n): (run_surf, q, n) for q in ("AT1", "AT2") for n in (2, 3, 4)})
