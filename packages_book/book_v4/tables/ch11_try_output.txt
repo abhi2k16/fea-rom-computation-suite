@@ -1,0 +1,3 @@
+modes (3, 5, 3): 15 unknowns, Craig-Bampton 2e-04, Rubin 1e-05
+modes (4, 7, 4): 19 unknowns, Craig-Bampton 4e-05, Rubin 4e-07
+modes (6, 10, 6): 26 unknowns, Craig-Bampton 1e-05, Rubin 3e-08

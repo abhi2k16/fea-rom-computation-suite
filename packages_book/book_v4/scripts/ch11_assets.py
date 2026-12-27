@@ -191,6 +191,17 @@ def halves(floating):
     K, M = beam(1.0, 40, [0] if floating else [0, 40]); A, B = beam(0.5, 20, [0]), beam(0.5, 20, [] if floating else [20]); n = len(A[0]); return (K, M), (*A, [n - 2, n - 1]), (*B, [0, 1])
 
 
+def run_cause():
+    """Shapes found for each interface alone, with and without the six rigid motions of the pylon that move both of its ends."""
+    a = wing(); f = reference()[0]; n = json.loads((CACHE / "ch11_wing.json").read_text())["n3"]; m = a.join([cw.truncate(part(p, "cb")[0], k) for p, k in enumerate(n)]); S = np.zeros((a.nb, 12))
+    for q, g in enumerate((a.maps[0], a.maps[2])):
+        S[g, 6 * q:6 * q + 6] = la.eigh(m.K[np.ix_(g, g)], m.M[np.ix_(g, g)])[1][:, :6]
+    x = a.X[a.gamma // 3] - a.X[a.gamma // 3].mean(axis=0); R = np.zeros((a.nb, 6)); d = a.gamma % 3
+    for k in range(3):
+        e = np.eye(3)[k]; R[:, k] = d == k; R[:, 3 + k] = np.cross(e, x)[np.arange(a.nb), d]
+    err = lambda S: float(np.max(np.abs(m.reduce_interface(shapes=S).solve_modal(NF)[0] / f[:NF] - 1))); u = lambda A: np.linalg.qr(A)[0]; return dict(alone=err(u(S)), together=err(u(np.c_[R, S])), only=err(u(R)))
+
+
 def run_beam():
     out = {}
     for name, fl in (("clamped", False), ("floating", True)):
@@ -231,6 +242,7 @@ def exp_wing():
     for k, v in m["engine"].items():
         print(k, np.array(v).round(5))
     F = np.array(e["f"]); num("ccwTe", "%.0f" % e["t"]); num("ccwFthreeLo", "%.0f" % F[0, 2]); num("ccwFthreeHi", "%.0f" % F[-1, 2]); num("ccwEngLight", sci(big(m["engine"]["0.4_12_2"]))); v = m["engine"]["2_12_2"]; num("ccwEngHeavy", sci(big(v[:9]))); num("ccwEngHeavyTen", pct(big(v))); num("ccwEngMore", sci(big(m["engine"]["2_20_8"]))); print({k: v for k, v in NUM.items()})
+    q = stored("cause", run_cause); print(q); num("ccwCause", pct(q["together"])); num("ccwCauseSix", pct(q["only"]))
     # figures
     beam = stored("beam", run_beam)["floating"]; fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained"); tot = [sum(int(v) for v in re.findall(r"\d+", k)) for k in w["same"]]
     for i, (lab, c, mk) in enumerate((("Craig-Bampton", BLUE, "o"), ("Rubin", RED, "s"), ("MacNeal", GOLD, "^"))):
