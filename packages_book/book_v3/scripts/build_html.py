@@ -950,6 +950,7 @@ class Converter:
         self.alg_no = 0
         self.tikz_i = 0
         self.headings: list[tuple[str, str, int]] = []
+        self.used_ids: set[str] = set()
         self.figures: list[FigureRec] = []
         self.labels: dict[str, str] = {}
         self.label_meta: dict[str, dict] = {}
@@ -1047,6 +1048,16 @@ class Converter:
         tex = expand_zero_arg_macros(tex, self.macros)
         html, _ = self.flow(tex, 0, len(tex))
         return html
+
+    def unique_hid(self, hid: str) -> str:
+        base = hid or "section"
+        cand = base
+        n = 2
+        while cand in self.used_ids:
+            cand = f"{base}-{n}"
+            n += 1
+        self.used_ids.add(cand)
+        return cand
 
     def record_label(self, lab: str, html_id: str) -> None:
         lab = lab.strip()
@@ -1215,8 +1226,9 @@ class Converter:
                     flush()
                     html = references_html(self.bib)
                     if html:
-                        self.headings.append(("references", "References", 2))
-                        out.append(html)
+                        hid = self.unique_hid("references")
+                        self.headings.append((hid, "References", 2))
+                        out.append(html.replace('id="references"', f'id="{hid}"', 1))
                     i = j
                     continue
                 if name in SKIP_CMDS:
@@ -1267,12 +1279,13 @@ class Converter:
             self.title = title_plain or self.page.title
             if hid is None:
                 hid = self.page.slug
+            hid = self.unique_hid(hid)
             self.sec_no = self.sub_no = self.subsub_no = 0
             self.sec_num = ""
-            self.headings.append((hid, title_plain, 1))
+            num = f"Chapter {self.chapter_no}. " if (self.chapter_no and not star) else ""
+            self.headings.append((hid, f"{num}{title_plain}".strip(), 1))
             if label:
                 self.record_label(label, hid)
-            num = f"Chapter {self.chapter_no}. " if (self.chapter_no and not star) else ""
             return f'<h1 id="{hid}">{num}{title_html}</h1>\n', j
         level = {"section": 2, "subsection": 3, "subsubsection": 4, "paragraph": 4}[name]
         num_prefix = ""
@@ -1299,7 +1312,8 @@ class Converter:
             self.sec_num = title_plain
         if hid is None:
             hid = slugify_label(title_plain.lower()[:40] or f"h-{len(self.headings)}")
-        self.headings.append((hid, title_plain, level))
+        hid = self.unique_hid(hid)
+        self.headings.append((hid, f"{num_prefix}{title_plain}".strip(), level))
         if label:
             self.record_label(label, hid)
         shown = f"{num_prefix}{title_html}"
@@ -2294,21 +2308,96 @@ window.MathJax = {
 PYGMENTS_CSS = HtmlFormatter(style="monokai").get_style_defs(".highlight") if highlight else ""
 
 
-def sidebar_html(current: str, prefix: str) -> str:
+def nested_toc_html(
+    headings: list[tuple[str, str, int]],
+    href_for,
+    *,
+    max_level: int = 3,
+) -> str:
+    """Nested list of section links, in the order of the headings."""
+    items = [(hid, text, level) for hid, text, level in headings if 2 <= level <= max_level]
+    if not items:
+        return ""
+
+    def render(chunk: list[tuple[str, str, int]]) -> str:
+        parts = ["<ul>"]
+        i = 0
+        while i < len(chunk):
+            hid, text, level = chunk[i]
+            j = i + 1
+            while j < len(chunk) and chunk[j][2] > level:
+                j += 1
+            child = render(chunk[i + 1 : j])
+            parts.append(
+                f'<li><a href="{htmlmod.escape(href_for(hid), quote=True)}">'
+                f"{htmlmod.escape(text)}</a>{child}</li>"
+            )
+            i = j
+        parts.append("</ul>")
+        return "".join(parts)
+
+    return render(items)
+
+
+def page_toc_html(headings: list[tuple[str, str, int]], title: str) -> str:
+    body = nested_toc_html(headings, lambda hid: f"#{hid}")
+    if not body:
+        return ""
+    root = next((h for h in headings if h[2] == 1), None)
+    root_id = root[0] if root else ""
+    root_text = root[1] if root else title
+    root_link = (
+        f'<p class="toc-page"><a href="#{htmlmod.escape(root_id, quote=True)}">'
+        f"{htmlmod.escape(root_text)}</a></p>"
+        if root_id
+        else f'<p class="toc-page">{htmlmod.escape(root_text)}</p>'
+    )
+    return (
+        '<nav class="page-toc" aria-label="Table of contents">\n'
+        '<p class="toc-heading">Table of Contents</p>\n'
+        f"{root_link}\n{body}\n</nav>\n"
+    )
+
+
+def insert_page_toc(body: str, headings: list[tuple[str, str, int]], title: str) -> str:
+    toc = page_toc_html(headings, title)
+    if not toc:
+        return body
+    match = re.search(r"</h1>\s*", body)
+    if not match:
+        return toc + body
+    return body[: match.end()] + toc + body[match.end() :]
+
+
+def sidebar_html(
+    current: str,
+    prefix: str,
+    headings: list[tuple[str, str, int]] | None = None,
+) -> str:
     parts: dict[str, list[Page]] = {}
     for p in PAGES:
         parts.setdefault(p.part or "Book", []).append(p)
-    gal_cur = ' class="current"' if current == "gallery" else ""
-    idx_cur = ' class="current"' if current == "index" else ""
+    gal_cur = ' class="current" aria-current="page"' if current == "gallery" else ""
+    idx_cur = ' class="current" aria-current="page"' if current == "index" else ""
     blocks = [
         f'<a href="{prefix}index.html"{idx_cur}>Overview</a>',
+        f'<a href="{prefix}index.html#table-of-contents">Table of contents</a>',
         f'<a href="{prefix}gallery/index.html"{gal_cur}>Examples gallery</a>',
     ]
     for part, pages in parts.items():
         blocks.append(f'<p class="caption">{htmlmod.escape(part)}</p>')
         for p in pages:
-            cls = ' class="current"' if p.slug == current else ""
+            cls = ' class="current" aria-current="page"' if p.slug == current else ""
             blocks.append(f'<a href="{prefix}{p.slug}.html"{cls}>{htmlmod.escape(p.title)}</a>')
+            if p.slug == current and headings:
+                for hid, text, level in headings:
+                    if level < 2 or level > 3:
+                        continue
+                    kind = "toc-h2" if level == 2 else "toc-h3"
+                    blocks.append(
+                        f'<a class="{kind}" href="#{htmlmod.escape(hid, quote=True)}">'
+                        f"{htmlmod.escape(text)}</a>"
+                    )
     return "\n".join(blocks)
 
 
@@ -2322,6 +2411,7 @@ def wrap_page(
     prev: Page | None = None,
     nxt: Page | None = None,
     breadcrumbs: str = "",
+    headings: list[tuple[str, str, int]] | None = None,
 ) -> str:
     search_js = prefix + "search.js"
     wide_cls = " wide" if wide else ""
@@ -2349,14 +2439,16 @@ def wrap_page(
         "</style>\n",
         MATHJAX,
         "\n</head>\n<body>\n",
-        """<button class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')">☰</button>\n""",
-        '<nav class="wy-nav-side">\n  <div class="wy-side-nav-search">\n',
+        """<a class="skip-link" href="#content">Skip to content</a>\n"""
+        """<button class="menu-toggle" type="button" aria-label="Open contents" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')">☰</button>\n""",
+        '<nav class="wy-nav-side" aria-label="Book contents">\n  <div class="wy-side-nav-search">\n',
         f'    <a class="brand" href="{prefix}index.html">Implementing Reduced-Order<br>Modeling In Computational Mechanics</a>\n',
         '    <div class="subtitle">Companion to fea_engine 1.0.1 and rom_engine 0.2.0</div>\n',
+        '    <label class="visually-hidden" for="q">Search the book</label>\n',
         '    <input id="q" type="search" placeholder="Search docs" autocomplete="off">\n',
-        '    <div id="search-results"></div>\n  </div>\n',
-        f'  <div class="wy-menu">{sidebar_html(slug, prefix)}</div>\n</nav>\n',
-        '<div class="wy-nav-content-wrap">\n',
+        '    <div id="search-results" role="listbox" aria-live="polite"></div>\n  </div>\n',
+        f'  <div class="wy-menu">{sidebar_html(slug, prefix, headings)}</div>\n</nav>\n',
+        '<div class="wy-nav-content-wrap" id="content">\n',
         f'  <div class="wy-nav-content{wide_cls}">\n    <div class="rst-content">\n',
         f'      <div class="breadcrumbs">{crumbs}</div>\n',
         body,
@@ -2494,7 +2586,48 @@ def gallery_body(figures: list[FigureRec], prefix: str = "../") -> str:
     return "\n".join(chunks)
 
 
-def index_body(figures: list[FigureRec]) -> str:
+def book_toc_html(results: dict[str, ConvertResult]) -> str:
+    """Full book contents: parts, chapters, and the sections inside each page."""
+    parts: list[str] = [
+        '<nav class="book-toc" id="table-of-contents" aria-labelledby="toc-title">',
+        '<h2 id="toc-title">Table of Contents</h2>',
+        "<ul>",
+    ]
+    current_part = None
+    chapter_counter = 0
+    appendix_counter = 0
+    for page in PAGES:
+        if page.part != current_part:
+            if current_part is not None:
+                parts.append("</ul></li>")
+            current_part = page.part
+            parts.append(
+                f'<li class="toc-part">{htmlmod.escape(page.part or "Book")}<ul>'
+            )
+        res = results[page.slug]
+        if page.numbered:
+            chapter_counter += 1
+            label = f"Chapter {chapter_counter}. {res.title}"
+        elif (page.part or "").startswith("Appendix"):
+            appendix_counter += 1
+            letter = chr(ord("A") + appendix_counter - 1)
+            label = f"Appendix {letter}. {res.title}"
+        else:
+            label = res.title
+        sections = nested_toc_html(
+            res.headings,
+            lambda hid, slug=page.slug: f"{slug}.html#{hid}",
+        )
+        parts.append(
+            f'<li><a href="{page.slug}.html">{htmlmod.escape(label)}</a>{sections}</li>'
+        )
+    if current_part is not None:
+        parts.append("</ul></li>")
+    parts.append("</ul></nav>")
+    return "\n".join(parts)
+
+
+def index_body(figures: list[FigureRec], results: dict[str, ConvertResult]) -> str:
     cover: dict[str, FigureRec] = {}
     for fig in figures:
         cover.setdefault(fig.page, fig)
@@ -2535,7 +2668,8 @@ what is claimed. It is meant to be read with the repository open. Start with
 <a href="getting-started.html">Getting started</a> for the install, then
 <a href="ch01.html">Chapter 1</a> for the engine structure, or jump to a
 physics or ROM chapter from the gallery.</p>
-<h2>Contents</h2>
+{book_toc_html(results)}
+<h2>Chapters</h2>
 {''.join(cards)}
 """
 
@@ -2619,12 +2753,14 @@ def build() -> None:
         nxt = PAGES[idx + 1] if idx + 1 < len(PAGES) else None
         res = results[page.slug]
         body = rewrite_xrefs(res.html, label_pages, page.slug)
+        body = insert_page_toc(body, res.headings, res.title)
         html = wrap_page(
             page.slug,
             res.title,
             body,
             prev=prev,
             nxt=nxt,
+            headings=res.headings,
         )
         (HTML / f"{page.slug}.html").write_text(html, encoding="utf-8")
         all_figures.extend(res.figures)
@@ -2633,6 +2769,11 @@ def build() -> None:
                 "slug": page.slug,
                 "title": res.title,
                 "text": res.search_text[:4000],
+                "headings": [
+                    {"id": hid, "text": text}
+                    for hid, text, level in res.headings
+                    if 2 <= level <= 3
+                ],
             }
         )
         print(f"  wrote {page.slug}.html ({len(res.figures)} figures, {len(res.labels)} labels)")
@@ -2649,7 +2790,7 @@ def build() -> None:
     (HTML / "gallery" / "index.html").write_text(gal, encoding="utf-8")
 
     (HTML / "index.html").write_text(
-        wrap_page("index", "Overview", index_body(all_figures), wide=True),
+        wrap_page("index", "Overview", index_body(all_figures, results), wide=True),
         encoding="utf-8",
     )
 
@@ -2667,13 +2808,24 @@ window.bookSearch = function(q) {
   var hits = [];
   for (var i = 0; i < BOOK_INDEX.length; i++) {
     var it = BOOK_INDEX[i];
+    var heads = it.headings || [];
+    for (var h = 0; h < heads.length; h++) {
+      if ((heads[h].text || '').toLowerCase().indexOf(q) >= 0) {
+        hits.push({href: it.slug + '.html#' + heads[h].id, title: heads[h].text});
+      }
+    }
     var hay = (it.title + ' ' + it.text).toLowerCase();
-    if (hay.indexOf(q) >= 0) hits.push(it);
+    if (hay.indexOf(q) >= 0) hits.push({href: it.slug + '.html', title: it.title});
   }
   if (!hits.length) { box.style.display = 'block'; box.innerHTML = '<a>No matches</a>'; return; }
   var prefix = location.pathname.indexOf('/gallery/') >= 0 ? '../' : '';
-  box.innerHTML = hits.slice(0, 12).map(function(it) {
-    return '<a href="' + prefix + it.slug + '.html">' + it.title + '</a>';
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  box.innerHTML = hits.slice(0, 16).map(function(it) {
+    return '<a href="' + prefix + esc(it.href) + '">' + esc(it.title) + '</a>';
   }).join('');
   box.style.display = 'block';
 };
