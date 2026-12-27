@@ -26,13 +26,16 @@ DI = np.linalg.inv(D)
 
 
 def outline(t):
-    """Points of the window edge, t = 0 on the x axis to 1 on the y axis, by arc length."""
-    L = np.array([B - R, np.pi / 2 * R, A - R]); s = np.asarray(t, float) * L.sum(); X = np.zeros((len(s), 2)); i, k = s <= L[0], s > L[0] + L[1]; j = ~i & ~k; p = (s[j] - L[0]) / R
-    X[i] = np.c_[np.full(i.sum(), A), s[i]]; X[j] = C + R * np.c_[np.cos(p), np.sin(p)]; X[k] = np.c_[A - R - (s[k] - L[0] - L[1]), np.full(k.sum(), B)]; return X
+    """Points of the window edge, t = 0 on the x axis to 1 on the y axis; one third each for side, corner and top, so that a mesh with
+    3k elements has nodes where the arc begins and ends."""
+    t = 3 * np.asarray(t, float); X = np.zeros((len(t), 2)); i, k = t <= 1, t > 2; j = ~i & ~k; p = np.pi / 2 * (t[j] - 1)
+    X[i] = np.c_[np.full(i.sum(), A), t[i] * (B - R)]; X[j] = C + R * np.c_[np.cos(p), np.sin(p)]; X[k] = np.c_[(3 - t[k]) * (A - R), np.full(k.sum(), B)]; return X
 
 
 def quads(nr, nt, law=("power", 1.0), quadratic=False, straight=False):
-    """nr elements from the window to the outer edge, nt around the quarter window.  ``straight``: midside nodes on the chords."""
+    """nr elements from the window to the outer edge, nt (a multiple of 6) around the quarter window.  ``straight``: midside nodes on the chords."""
+    if nt % 6:
+        raise ValueError("nt must be a multiple of 6")
     q = 2 if quadratic else 1; t = np.linspace(0, 1, q * nt + 1); I = outline(t); k = q * (nt // 2)
     if straight:
         I[1::2] = (I[:-1:2] + I[2::2]) / 2
