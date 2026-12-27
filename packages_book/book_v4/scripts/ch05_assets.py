@@ -770,33 +770,6 @@ def exp_transient():
 
 
 # ------------------------------------------------------------------------------------------ (K) sketches
-def fig_places():
-    """Four structures in which a linear analysis is not enough."""
-    fig, ax = plt.subplots(1, 4, figsize=(9.8, 3.1), layout="constrained")
-    a = ax[0]; s = np.linspace(0, np.pi, 80); z = 0.12 * np.sin(5 * np.linspace(0, 2 * np.pi, 200)); y = np.linspace(0, 3, 40)
-    a.add_patch(plt.Rectangle((0, 0), 2, 3, fc=pal.UPPER, ec=pal.INK)); a.add_patch(matplotlib.patches.Ellipse((1, 3), 2, 0.5, fc="#9ad4ef", ec=pal.INK)); a.add_patch(matplotlib.patches.Ellipse((1, 0), 2, 0.5, fc=pal.UPPER, ec=pal.INK)); a.add_patch(plt.Rectangle((0.02, 0), 1.96, 0.3, fc=pal.UPPER, ec="none"))
-    for i in range(4):
-        for j in range(2):
-            a.add_patch(matplotlib.patches.Ellipse((0.35 + 0.44 * i, 1.0 + 0.8 * j + 0.4 * (i % 2)), 0.3, 0.62, fc=pal.PLIES[90], ec=pal.INK, lw=0.7))
-    for x in (0.4, 1.0, 1.6):
-        a.annotate("", (x, 3.1), (x, 3.85), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.4))
-    a.set(xlim=(-0.3, 2.3), ylim=(-0.5, 4.0), title="(a) thin cylinder")
-    a = ax[1]; x = np.linspace(-1.5, 1.5, 80); arc = 0.75 * (1 - (x / 1.5) ** 2); a.fill_between(x, 1.6 + arc, 1.85 + arc, color=pal.UPPER, ec=pal.INK); a.fill_between(x, 1.6 - 0.8 * arc, 1.85 - 0.8 * arc, color=pal.PINK, ec=pal.INK); a.annotate("", (0, 1.35), (0, 2.25), arrowprops=dict(arrowstyle="-|>", color=pal.INK, lw=1.8)); a.annotate("", (0, 2.65), (0, 3.6), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.4)); a.text(0.95, 2.45, "before"); a.text(0.8, 0.75, "after")
-    for s in (-1, 1):
-        a.add_patch(plt.Rectangle((s * 1.62 - 0.14, 1.3), 0.28, 0.85, fc=pal.STEEL, ec=pal.INK))
-    a.set(xlim=(-1.9, 1.9), ylim=(-0.5, 4.0), title="(b) curved panel")
-    a = ax[2]; th = np.linspace(0, 2 * np.pi, 200)
-    for r_, c in ((1.55, pal.PLIES[45]), (1.25, pal.PLIES[0]), (1.12, "white")):
-        a.fill(r_ * np.cos(th), 1.75 + r_ * np.sin(th), color=c, ec=pal.INK)
-    for t_ in np.arange(0, 2 * np.pi, np.pi / 4):
-        a.annotate("", (1.08 * np.cos(t_), 1.75 + 1.08 * np.sin(t_)), (0.45 * np.cos(t_), 1.75 + 0.45 * np.sin(t_)), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2))
-    a.annotate("liner yields", (0.55, 0.67), (0, -0.2), ha="center", arrowprops=dict(arrowstyle="-|>", color=pal.INK)); a.set(xlim=(-1.8, 1.8), ylim=(-0.5, 4.0), title="(c) pressure vessel", aspect="equal")
-    a = ax[3]; a.add_patch(plt.Rectangle((-1.6, 0.3), 3.2, 1.6, fc=pal.STEEL, ec=pal.INK)); a.add_patch(plt.Rectangle((-0.95, 1.0), 1.9, 0.92, fc="white", ec=pal.INK)); a.add_patch(plt.Rectangle((-1.6, 1.98), 3.2, 0.75, fc=pal.LEVER, ec=pal.INK)); a.add_patch(matplotlib.patches.Ellipse((0, 1.49), 1.35, 0.98, fc=pal.LOWER, ec=pal.INK, lw=1.4)); a.plot(0.56 * np.cos(th), 1.49 + 0.56 * np.sin(th), "--", color=pal.INK, lw=1)
-    for x in (-1, 0, 1):
-        a.annotate("", (x, 2.75), (x, 3.55), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.4))
-    a.text(0, -0.2, "rubber ring, squeezed", ha="center"); a.set(xlim=(-1.8, 1.8), ylim=(-0.5, 4.0), title="(d) seal"); [q.axis("off") for q in ax]; save(fig, "ch05_places.pdf")
-
-
 def fig_paths():
     """Four ways to follow a path (schematic); replaces ch05_snapthrough.py.  Arc length limits the displacement increment only."""
     g = lambda u: 2 * u - 2.4 * u ** 2 + 0.8 * u ** 3; u = np.linspace(0, 1.95, 300); t = np.linspace(-1.28, 1.28, 600); U, L = 1.0 + 0.95 * t ** 3 - 0.85 * t, 0.42 * t + 0.62; U, L = (U - U[0]) / (U[-1] - U[0]) * 2.0, L
@@ -918,7 +891,7 @@ def exp_arch():
 
 def main():
     print(platform.platform(), "numpy", np.__version__, flush=True)
-    parts = (fig_places, fig_truss_geometry, fig_newton, exp_objectivity, exp_tangent, exp_vonmises, fig_paths, fig_return, exp_plasticity, exp_drivers, exp_elastica, exp_shapes, tab_options, exp_hyper, exp_radius, exp_arch, exp_transient)
+    parts = (fig_truss_geometry, fig_newton, exp_objectivity, exp_tangent, exp_vonmises, fig_paths, fig_return, exp_plasticity, exp_drivers, exp_elastica, exp_shapes, tab_options, exp_hyper, exp_radius, exp_arch, exp_transient)
     for part in parts:
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             part()

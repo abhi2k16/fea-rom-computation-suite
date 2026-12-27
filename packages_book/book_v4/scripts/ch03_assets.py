@@ -227,31 +227,6 @@ def exp_table():
 
 
 # ------------------------------------------------------------------------------------------ sketches
-def fig_places():
-    """Three structures in which the choice of the element decides."""
-    P = matplotlib.patches; fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.5), layout="constrained"); a = ax[0]
-    a.add_patch(plt.Rectangle((-2.5, -2.2), 5, 4.4, fc=pal.PLATE, ec="none")); c = [np.array([1.62 * np.cos(t), 1.62 * np.sin(t)]) for t in np.radians((90, 210, 330))]
-    for q in c:
-        a.add_patch(plt.Circle(q, 1.18, fc="white", ec=pal.INK))
-    tri = [0.62 * np.array([np.cos(t), np.sin(t)]) for t in np.radians((270, 30, 150))]; a.add_patch(plt.Polygon(tri, fc=pal.UPPER, ec=pal.INK)); m = (tri[0] + tri[1]) / 2; n = m / np.linalg.norm(m)
-    for q in (-0.22, 0.0, 0.22):
-        s = m + q * np.array([-n[1], n[0]]) * 1.2; arr(a, s * 0.25, s * 0.95, pal.LOAD, 1.8, size=11)
-    a.text(0, 1.75, "dry", ha="center"); a.annotate("wall under\nwater pressure", 1.12 * m, (1.55, -1.85), ha="center", va="center", color=pal.RED, arrowprops=dict(arrowstyle="-|>", color=pal.RED), bbox=dict(fc="w", ec="none", alpha=0.9)); a.set(xlim=(-2.5, 2.5), ylim=(-2.3, 2.3), aspect="equal", title="(a) concrete cells, from above")
-    a = ax[1]; x = np.linspace(0, 1, 60); f = lambda x, y: (0.2 + 3.6 * x + 1.1 * y, 0.3 + 1.0 * np.sin(np.pi * x) + 1.5 * y)
-    a.fill(np.r_[f(x, 0)[0], f(x[::-1], 1)[0]], np.r_[f(x, 0)[1], f(x[::-1], 1)[1]], color=pal.UPPER, ec=pal.INK)
-    for y in (0.2, 0.5, 0.8):
-        a.plot(*f(x, y), color=pal.LOWER, lw=6, solid_capstyle="butt"); a.plot(*f(x, y), color=pal.INK, lw=0.6)
-    a.text(2.5, 3.35, "metres wide,\nmillimetres thick", ha="center", va="center"); a.set(xlim=(0, 5.1), ylim=(-0.1, 4.0), title="(b) thin stiffened skin")
-    a = ax[2]
-    for i in range(5):
-        a.add_patch(plt.Rectangle((0.5, 0.5 + 0.55 * i), 3.6, 0.18, fc=pal.STEEL, ec=pal.INK))
-        if i < 4:
-            y = 0.68 + 0.55 * i; s = np.linspace(-1, 1, 30); b = 0.13 * (1 - s ** 2); a.fill(np.r_[0.5 - b, 4.1 + b[::-1]], np.r_[y + 0.185 * (s + 1), y + 0.185 * (s[::-1] + 1)], color=pal.LOWER, ec=pal.INK)
-    for x_ in (1.1, 2.3, 3.5):
-        arr(a, (x_, 3.75), (x_, 2.95), pal.LOAD, 2.4)
-    a.text(2.3, 0.12, "rubber between steel plates", ha="center", va="center"); a.set(xlim=(0, 4.6), ylim=(-0.1, 4.0), title="(c) bearing: rubber keeps its volume"); [q.axis("off") for q in ax]; save(fig, "ch03_places.pdf")
-
-
 def fig_strain():
     """Stretch, shear, rotation: numbers from the displacement gradient."""
     a0 = 0.25; G = (("stretch", [[a0, 0], [0, 0]]), ("simple shear", [[0, a0], [0, 0]]), ("rotation: no strain", [[0, -a0], [a0, 0]]), ("pure shear", [[0, a0 / 2], [a0 / 2, 0]])); fig, ax = plt.subplots(1, 4, figsize=(9.8, 3.3), layout="constrained"); C = np.array([[0, 0], [1, 0], [1, 1], [0, 1.0]])
@@ -495,7 +470,7 @@ def exp_wall():
 
 def main():
     print(platform.platform(), "numpy", np.__version__, flush=True)
-    parts = (fig_places, fig_strain, fig_stress, fig_equilibrium, fig_bar, fig_weak, fig_map, fig_assembly, fig_lock, exp_table, exp_patch, exp_bending, exp_plate, exp_locking, exp_modes, exp_beams, exp_orders, exp_wall)
+    parts = (fig_strain, fig_stress, fig_equilibrium, fig_bar, fig_weak, fig_map, fig_assembly, fig_lock, exp_table, exp_patch, exp_bending, exp_plate, exp_locking, exp_modes, exp_beams, exp_orders, exp_wall)
     for part in parts:
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             part()

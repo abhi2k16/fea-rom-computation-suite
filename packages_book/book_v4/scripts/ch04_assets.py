@@ -71,18 +71,6 @@ def spring(ax, x0, x1, y, n=6, h=0.13):
 
 
 # ---------------------------------------------------------------- sketches
-def fig_places():
-    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.4), layout="constrained"); a = ax[0]; x = np.linspace(0, 10, 200)
-    a.fill_between(x, 1.5 - 0.35 * np.sin(np.pi * x / 10), 2.3 - 0.35 * np.sin(np.pi * x / 10), color=pal.UPPER, ec=pal.INK); a.plot(x, 1.5 + 0.55 * np.sin(np.pi * x / 10), "--", color=pal.INK); a.plot(x, 2.3 + 0.55 * np.sin(np.pi * x / 10), "--", color=pal.INK)
-    for i, q in enumerate(np.linspace(1.2, 8.8, 9)):
-        y = 1.9 - 0.35 * np.sin(np.pi * q / 10) + (0.12 if i % 2 else -0.12); a.add_patch(matplotlib.patches.Ellipse((q, y), 0.42, 0.24, fc=pal.LOWER, ec=pal.INK)); arr(a, (q, y), (q, y + (0.62 if i % 2 else -0.62)), pal.LOAD, 1.8, size=11)
-    for q in (0, 10):
-        a.add_patch(plt.Rectangle((q - 0.25, 1.1), 0.5, 1.6, fc=pal.STEEL, ec=pal.INK))
-    a.text(5, 0.35, "from above: the deck sways", ha="center"); a.set(xlim=(-0.6, 10.6), ylim=(0, 3.9), title="(a) footbridge")
-    a = ax[1]; a.add_patch(plt.Rectangle((0, 0), 4.4, 0.35, fc=pal.STEEL, ec=pal.INK)); a.add_patch(plt.Polygon([(0.9, 0.35), (3.0, 0.35), (3.0, 0.6), (1.2, 0.6), (1.2, 2.9), (0.9, 2.9)], fc=pal.UPPER, ec=pal.INK)); a.add_patch(plt.Rectangle((1.2, 1.55), 1.7, 1.35, fc=pal.LOWER, ec=pal.INK)); a.text(2.05, 2.22, "box", ha="center", va="center"); t = np.linspace(0, 4.4, 300); r = np.random.default_rng(4); w = sum(r.normal() * np.sin(k * 1.9 * t + r.uniform(0, 6)) for k in range(2, 16)); a.plot(t, -0.75 + 0.075 * w, color=pal.LOAD, lw=1.8); arr(a, (3.5, 0.72), (4.4, 0.72), pal.LOAD, 2.2, "<|-|>"); a.text(2.2, -1.5, "random shaking of the base", ha="center"); a.set(xlim=(-0.2, 4.7), ylim=(-1.7, 3.3), title="(b) equipment on a launcher")
-    a = ax[2]; a.add_patch(plt.Rectangle((0, 1.1), 7.6, 0.9, fc=pal.UPPER, ec=pal.INK)); a.add_patch(plt.Rectangle((2.6, 1.1), 1.5, 0.9, fc=pal.PINK, ec=pal.INK)); arr(a, (4.2, 1.55), (5.5, 1.55), pal.RED, 2.6); a.add_patch(plt.Rectangle((-2.0, 0.95), 1.3, 1.2, fc=pal.LEVER, ec=pal.INK)); arr(a, (-1.6, 2.5), (-0.4, 2.5), pal.LOAD, 2.6); a.text(-1.0, 2.75, "blow", ha="center"); a.text(3.9, 2.35, "wave runs on", ha="center"); a.text(3.8, 0.45, "microseconds count", ha="center"); a.set(xlim=(-2.3, 7.9), ylim=(0, 3.5), title="(c) impact"); [q.axis("off") for q in ax]; save(fig, "ch04_places.pdf")
-
-
 def fig_oscillator():
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.6), layout="constrained", width_ratios=[0.9, 1, 1]); a = ax[0]; a.add_patch(plt.Rectangle((-0.2, 0), 0.2, 2.2, fc=pal.STEEL, ec=pal.INK)); spring(a, 0, 1.6, 1.6); a.plot([0, 0.65], [0.6, 0.6], color=pal.INK, lw=2); a.add_patch(plt.Rectangle((0.6, 0.42), 0.45, 0.36, fc=pal.DAMPER, ec=pal.INK)); a.plot([0.95, 1.6], [0.6, 0.6], color=pal.INK, lw=2); a.add_patch(plt.Rectangle((1.6, 0.2), 1.1, 1.8, fc=pal.UPPER, ec=pal.INK)); a.text(2.15, 1.1, "$m$", ha="center", va="center", fontsize=16); a.text(0.8, 1.88, "$k$", ha="center"); a.text(0.82, 0.05, "$c$", ha="center"); arr(a, (2.7, 1.1), (3.4, 1.1), pal.LOAD, 2.8); a.text(3.1, 1.3, "$f(t)$", ha="center"); arr(a, (2.15, 2.3), (2.8, 2.3), pal.INK, 1.6); a.text(2.9, 2.3, "$u$", va="center"); a.set(xlim=(-0.3, 3.6), ylim=(-0.3, 2.7), aspect="equal", title="One mass"); a.axis("off")
     t = np.linspace(0, 6, 600); a = ax[1]
@@ -277,7 +265,7 @@ def listings():
 
 
 def main():
-    for part in (fig_places, fig_oscillator, exp_model, exp_mass, exp_newmark, exp_damping, exp_explicit, exp_wave, exp_modal, exp_harmonic, exp_bracket, listings):
+    for part in (fig_oscillator, exp_model, exp_mass, exp_newmark, exp_damping, exp_explicit, exp_wave, exp_modal, exp_harmonic, exp_bracket, listings):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             part()
     if len(sys.argv) > 1:
