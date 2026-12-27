@@ -202,30 +202,6 @@ def exp_energy():
 
 
 # ---------------------------------------------------------------- sketches
-def fig_places():
-    P = matplotlib.patches; fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.3), layout="constrained"); a = ax[0]; a.add_patch(plt.Polygon([(0.4, 1.5), (4.6, 1.5), (4.2, 3.0), (0.8, 3.0)], fc=pal.UPPER, ec=pal.INK)); a.add_patch(plt.Polygon([(0.4, 1.5), (4.6, 1.5), (2.5, 0.75)], fc=pal.PINK, ec=pal.INK))
-    for x in (0.45, 4.55):
-        a.add_patch(plt.Rectangle((x - 0.35, 0.5), 0.7, 1.3, fc=pal.STEEL, ec=pal.INK))
-    for t in (-0.7, -0.25, 0.25, 0.7):
-        arr(a, (2.5 + 1.2 * t, -0.35), (2.5 + 1.9 * t, 0.55 + 0.3 * (1 - abs(t))), pal.LOAD, 2.4)
-    a.set(xlim=(-0.2, 5.2), ylim=(-0.6, 3.5), title="(a) vehicle above a blast"); a = ax[1]; a.add_patch(plt.Rectangle((0, 0), 2.4, 2.4, fc=pal.PLATE, ec=pal.INK)); g = (0.3, 0.9, 1.5, 2.1); [a.plot(x, y, "o", ms=6, color=pal.INK) for x in g for y in g]; a.add_patch(plt.Rectangle((3.4, 0.2), 2.1, 2.1, fc=pal.RESIN_C, ec=pal.FRAME, lw=2.4)); r = np.random.default_rng(3)
-    for x, y in ((3.85, 0.65), (4.75, 0.6), (4.3, 1.25), (3.8, 1.85), (5.0, 1.75)):
-        a.add_patch(plt.Circle((x, y), 0.3, fc=pal.FIBRE_C, ec=pal.INK))
-    [a.plot([2.1, 3.4], [2.1, y], color=pal.FRAME, lw=1.4) for y in (0.2, 2.3)]; a.text(2.7, -0.55, "a cell at every point", ha="center"); a.set(xlim=(-0.2, 5.7), ylim=(-0.9, 3.0), title="(b) two scales"); a = ax[2]; x = np.linspace(0, 4, 80)
-    for k, c in zip((0.0, 0.35, 0.7, 1.05), (pal.UPPER, pal.PLATE, pal.LOWER, pal.CRACK)):
-        y = 0.9 + k * (x / 4) ** 2 * 1.7; a.plot(x, y, color=c, lw=7, solid_capstyle="butt")
-    a.add_patch(plt.Rectangle((-0.3, 0.3), 0.3, 1.2, fc=pal.STEEL, ec=pal.INK)); arr(a, (4.25, 0.95), (4.25, 2.8), pal.LOAD, 2.4); a.text(2.0, -0.1, "many loads, answers at once", ha="center"); a.set(xlim=(-0.5, 4.7), ylim=(-0.5, 3.4), title="(c) control and design"); [q.axis("off") for q in ax]; save(fig, "ch13_places.pdf")
-
-
-def fig_idea():
-    fig, ax = plt.subplots(2, 1, figsize=(9.8, 3.5), layout="constrained"); w = {2: 3.1, 5: 2.4, 9: 4.6, 12: 3.9}
-    for a, full in zip(ax, (True, False)):
-        for i in range(14):
-            on = full or i in w; a.add_patch(plt.Rectangle((i, 0), 0.9, 0.62, fc=(pal.UPPER if full else pal.LOWER) if on else "white", ec=pal.INK if on else "0.6", ls="-" if on else "--")); a.text(i + 0.45, 0.31, ("1" if full else "%.1f" % w[i]) if on else "0", ha="center", va="center", color="k" if on else "0.6")
-        a.set(xlim=(-0.2, 14.1), ylim=(-0.12, 0.75), title="Every element counts once" if full else "A few elements count several times"); a.axis("off")
-    save(fig, "ch13_idea.pdf")
-
-
 def fig_springs():
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.4), layout="constrained", width_ratios=[1.35, 1]); a = ax[0]
     for i, (l, c) in enumerate(zip((1, 2, 3), (pal.UPPER, pal.LOWER, pal.PINK))):
@@ -235,7 +211,7 @@ def fig_springs():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_places, fig_idea, fig_springs, exp_springs, exp_mesh, exp_rank, exp_estimate, exp_energy):
+    for part in (fig_springs, exp_springs, exp_mesh, exp_rank, exp_estimate, exp_energy):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:

@@ -279,18 +279,6 @@ def exp_greedy():
 
 
 # ---------------------------------------------------------------- sketches
-def gear(a, c, r, n, phase, color):
-    t = []; [t.extend([(r * (1.13 if k in (1, 2) else 0.9), phase + 2 * np.pi * (i + (0.0, 0.2, 0.5, 0.7)[k]) / n) for k in range(4)]) for i in range(n)]; a.add_patch(plt.Polygon([(c[0] + q * np.cos(f), c[1] + q * np.sin(f)) for q, f in t], fc=color, ec=pal.INK)); a.add_patch(plt.Circle(c, 0.25 * r, fc="white", ec=pal.INK))
-
-
-def fig_places():
-    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.2), layout="constrained"); a = ax[0]; gear(a, (0, 0), 1.2, 14, 0.0, pal.UPPER); gear(a, (2.45, 0), 1.2, 14, np.pi + 2 * np.pi / 14 * 0.2, pal.LOWER); a.plot([1.225], [0], "o", ms=22, mfc="none", mec=pal.FRAME, mew=2.4); a.set(xlim=(-1.6, 4.0), ylim=(-1.7, 1.6), title="(a) gears", aspect="equal"); a = ax[1]; t = np.linspace(-0.45, 0.45, 60); ground = 0.12 * np.sin(np.linspace(0, 14, 200)); a.fill_between(np.linspace(-2.4, 2.4, 200), -2.6, -1.5 + 0.4 * ground, color=pal.STEEL, ec=pal.INK); f = np.linspace(0, 2 * np.pi, 400); y = np.maximum(1.5 * np.sin(f), -1.42); a.fill(1.5 * np.cos(f), y, fc=pal.INK, ec=pal.INK); a.add_patch(plt.Circle((0, 0), 0.95, fc="white", ec=pal.INK)); a.add_patch(plt.Circle((0, 0), 0.8, fc=pal.PLATE, ec=pal.INK)); arr(a, (-1.0, 1.85), (1.0, 1.85), pal.LOAD, 2.4); a.plot([0], [-1.46], "o", ms=26, mfc="none", mec=pal.FRAME, mew=2.4); a.set(xlim=(-2.4, 2.4), ylim=(-2.2, 2.1), title="(b) tyre on a road", aspect="equal"); a = ax[2]; x = np.linspace(0, 4, 80); bow = 0.35 * np.sin(np.pi * x / 4)
-    a.fill_between(x, 0.0, 0.3, color=pal.UPPER, ec=pal.INK); a.fill_between(x, 0.3 + bow, 0.6 + bow, color=pal.LOWER, ec=pal.INK)
-    for z in (0.7, 2.0, 3.3):
-        b = 0.6 + 0.35 * np.sin(np.pi * z / 4); a.add_patch(plt.Rectangle((z - 0.09, -0.12), 0.18, b + 0.2, fc=pal.STEEL, ec=pal.INK)); a.add_patch(plt.Rectangle((z - 0.24, b + 0.02), 0.48, 0.16, fc=pal.STEEL, ec=pal.INK)); a.add_patch(plt.Rectangle((z - 0.24, -0.18), 0.48, 0.16, fc=pal.STEEL, ec=pal.INK)); arr(a, (z, b + 0.75), (z, b + 0.24), pal.LOAD, 2.4)
-    a.set(xlim=(-0.2, 4.2), ylim=(-0.9, 2.3), title="(c) plates joined by bolts"); [q.axis("off") for q in ax]; save(fig, "ch13b_places.pdf")
-
-
 def fig_two():
     """Two contact nodes: obstacle, exact answer, signed vector, one averaged vector."""
     fig, ax = plt.subplots(1, 4, figsize=(9.8, 3.4), layout="constrained")
@@ -332,7 +320,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_places, fig_two, fig_signorini, fig_zones, exp_two, exp_vectors, exp_width, exp_cost, exp_tl, exp_time, exp_greedy, listing):
+    for part in (fig_two, fig_signorini, fig_zones, exp_two, exp_vectors, exp_width, exp_cost, exp_tl, exp_time, exp_greedy, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:
