@@ -13,6 +13,7 @@ ch13_opening.pdf   contribution of every element of the plate to the reduced for
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
 ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
+ch02_opening.pdf, ch02_meshes.pdf, ch02_seam.pdf   fuselage window: refined corner, meshes; seam that does not match
 ch14_opening.pdf, ch14_tests.pdf, ch14_panel.pdf   sheet with a hole, correct and faulty program; test problems; skin panel
 ch12_opening.pdf, ch12_modes.pdf   panel under a pressure pulse, mesh and modes
 ch11_opening.pdf, ch11_meshes.pdf, ch11_shapes.pdf   wing, pylon and engine: a mode and its contributions, parts, shapes of the wing
@@ -394,6 +395,35 @@ def ch14():
     pic = Picture((620, 620)); coloured(pic, p.mesh, p.ring.astype(float), (pal.UPPER, pal.LOWER)); flat_view(pic, (30, 30), 32); show(ax[1], pic, "Quarter that is computed", True, (10, 10, 10, 10)); u = p.solve(c.DESIGN[0], p.F[0] + c.DESIGN[1] * p.F[1]); s = c.von_mises_plane_stress(np.asarray(c.stress(p.fe, p.full(u), D=cp.DMAT)).reshape(-1, 3)); pic = Picture((1100, 1100)); m = viz.to_pyvista(p.mesh); m.point_data["s"] = s; pic.pl.add_mesh(m, scalars="s", clim=(0, 2), cmap="turbo", show_scalar_bar=False, lighting=False); flat_view(pic, (30, 30), 32); show(ax[2], pic, "Von Mises stress of the skin", True, (10, 10, 10, 10)); fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 2), "turbo"), ax=ax[2], shrink=0.75, label="stress / applied stress"); save(fig, "ch14_panel.pdf")
 
 
+def ch02():
+    """Fuselage window: corner refined with new nodes on the chords and on the arc, peak stress; geometry and meshes; seam that does not match."""
+    import ch02_assets as c
+    from mesh_pictures import by_size, measure
+    cw = c.cw; g = c.refined(); P = c.reference()[0]
+    def field(m, v, size, focus, half, top, edges=True, width=1.0, cmap="turbo"):
+        pic = Picture(size); q = viz.to_pyvista(m); q.cell_data["s"] = v; pic.pl.add_mesh(q, scalars="s", clim=(0, top), cmap=cmap, show_scalar_bar=False, lighting=False, show_edges=edges, edge_color=pal.INK, line_width=width); flat_view(pic, focus, half); return pic
+    def framed(a, pic, t):
+        a.imshow(pic.image(True), interpolation="lanczos"); a.set(xticks=[], yticks=[]); a.set_title(t); [v.set(color=pal.FRAME, lw=2) for v in a.spines.values()]
+    fig = plt.figure(figsize=(9.8, 6.6), layout="constrained"); up, low = fig.subfigures(2, 1, height_ratios=[1, 0.95]); ax = up.subplots(1, 3); o = {k: min(g[k], key=lambda q: abs(q["dofs"] - 5000)) for k in g}; f = cw.triangles(48, 96, ("power", 2.0)); s = cw.mises(cw.solve_triangles(f)[0]); at = np.array(o["chord"]["at"]) - (4, 4); X, E = f.nodes, f.elements; full = Mesh(np.vstack([X * k for k in ((1, 1), (-1, 1), (-1, -1), (1, -1))]), np.vstack([E + i * len(X) if i % 2 == 0 else E[:, ::-1] + i * len(X) for i in range(4)]), 2); pic = field(full, np.tile(s, 4), (1000, 1000), (0, 0), 420, 4.0, False); show(ax[0], pic, "Skin around a window", True, (2, 2, 2, 2)); a, b = pic.at((at[0] - 32, at[1] - 32, 0)), pic.at((at[0] + 32, at[1] + 32, 0)); ax[0].add_patch(plt.Rectangle((a[0], b[1]), b[0] - a[0], a[1] - b[1], fill=False, ec=pal.FRAME, lw=2.2))
+    for q, k, t in ((ax[1], "chord", "new nodes on the chords"), (ax[2], "arc", "new nodes on the arc")):
+        framed(q, field(o[k]["mesh"], cw.mises(o[k]["s"]), (800, 800), at, 30, 6.0, True, 1.2), t)
+    up.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 6), "turbo"), ax=ax[1:], shrink=0.85, label="stress / applied stress"); q = low.subplots()
+    for k, col, m, t in (("chord", RED, "d-", "refined by the error estimate, new nodes on the chords"), ("arc", BLUE, "o-", "the same, new nodes on the arc")):
+        q.semilogx([v["dofs"] for v in g[k]], [v["peak"] for v in g[k]], m, color=col, lw=2.2, ms=7, label=t)
+    q.axhline(P, color=GREY, ls="--", lw=1.4); q.text(60, P + 0.2, "correct value", fontsize=11.5, color="0.35"); q.set(xlabel="unknowns", ylabel="largest stress / applied stress", ylim=(2, 10.5)); q.legend(loc="upper left"); save(fig, "ch02_opening.pdf"); print({k: (v["dofs"], v["peak"], v["at"]) for k, v in o.items()})
+    fig, ax = plt.subplots(1, 4, figsize=(9.8, 3.1), layout="constrained", width_ratios=[1.25, 1, 1, 1]); pic = field(full, np.zeros(len(full.elements)), (1000, 1000), (0, 0), 780, 1.0, False, cmap=[pal.UPPER, pal.LOWER]); a = ax[0]; show(a, pic, "Skin", True, (120, 120, 130, 60)); go = lambda x, d: a.annotate("", pic.at((*(np.array(x) + d), 0)), pic.at((*x, 0)), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=1.7, mutation_scale=10, shrinkA=0, shrinkB=0), annotation_clip=False)
+    for y in (-450, -150, 150, 450):
+        [go((y, h * 610), (0, h * 150)) for h in (-1, 1)]; [go((h * 610, y), (h * 80, 0)) for h in (-1, 1)]
+    a.text(*pic.at((0, 0, 0)), "422 mm\n$\\times$ 356", ha="center", va="center", fontsize=10.5); a.text(*pic.at((0, -330, 0)), "corner radius\n76 mm", ha="center", va="center", fontsize=10.5); a.text(*pic.at((0, 400, 0)), "1200 mm wide", ha="center", va="center", fontsize=10.5); best = min(g["arc"], key=lambda v: abs(v["dofs"] - 650))["mesh"]
+    for a, m, t in zip(ax[1:], (cw.triangles(12, 24), cw.triangles(12, 24, ("power", 2.0)), best), ("uniform", "graded", "refined")):
+        pic = Picture((620, 620)); by_size(pic, m); flat_view(pic, (300, 300), 302); show(a, pic, "%s, %d" % (t, m.nodes.size), True, (4, 4, 4, 4)); print(t, m.nodes.size)
+    save(fig, "ch02_meshes.pdf")
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 2.5), layout="constrained")
+    for a, n, k, t in ((ax[0], (4, 6), 0.0, "as drawn, 4 / 6 elements"), (ax[1], (4, 6), 0.25, "loaded"), (ax[2], (16, 17), 0.1, "loaded, 16 / 17 elements")):
+        m = c.seam(*n); s, u = c.tension(m, n[1])[1:]; Y = Mesh(m.nodes + k * u.reshape(-1, 2), m.elements, 2); pic = field(Y, s[:, 0] if k else 0 * s[:, 0], (900, 480), Y.nodes.mean(axis=0), 0.72, 2.0, True, 1.4, "turbo" if k else [pal.UPPER, pal.UPPER]); show(a, pic, t, True, (10, 10, 10, 10))
+    fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 2), "turbo"), ax=ax, shrink=0.8, label="stress"); save(fig, "ch02_seam.pdf")
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12", "ch14"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12", "ch14", "ch02"):
         globals()[name](); print(name, flush=True)
