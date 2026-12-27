@@ -310,7 +310,8 @@ def solve_frequencies(omegas, components, theta_func, F):
         A = affine.assemble(omega)
         x = sparse_factor(A.astype(complex)).solve(F.astype(complex)) if sp.issparse(A) else np.linalg.solve(A, F)
         out.append(np.asarray(x).reshape(len(F), -1))
-    return np.hstack(out)
+    X = np.hstack(out)
+    return X if np.iscomplexobj(X) and X.imag.any() else X.real                # undamped solutions are real
 
 
 def real_columns(S):

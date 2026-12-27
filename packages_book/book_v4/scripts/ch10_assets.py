@@ -95,7 +95,7 @@ def run_panel():
         return EnergyErrorBound(p.parts, cp.theta, V, p.shake if F is None else F, K0, factor=fac, **(dict(modes=P0[:, :m], omega_next=wm[m]) if bound else {}))
 
     def test(e, x=x1, n=n1):
-        Y = np.array([e.V @ e.solve(w) for w in om]); d = energy(Y - x); a = np.abs(om ** 2 * (Y @ c) - cp.G_ACC * 1.0); b = np.abs(om ** 2 * (x @ c) - cp.G_ACC * 1.0)
+        Y = np.array([e.V @ e.solve(w) for w in om]); d = energy(Y - x); a = np.abs(om ** 2 * (Y @ c) - cp.G_ACC); b = np.abs(om ** 2 * (x @ c) - cp.G_ACC)
         return dict(cols=e.V.shape[1], state=(d / n).tolist(), centre=float(np.abs((Y - x) @ c).max() / np.abs(x @ c).max()), rms=float(abs(np.sqrt((a ** 2).sum() / (b ** 2).sum()) - 1)))
     snap = lambda i, x=x1: real_columns(x[i].T)
     # modes with the polymer at its state at 180 Hz (first peak) and at 500 Hz
@@ -134,7 +134,7 @@ def run_panel():
     # second load
     i = picks["residual"][9]; V, V2 = snap(i), np.c_[snap(i), snap(i, x2)]; out["other"] = test(model(V, p.push), x2, n2); out["both"] = test(model(V2, p.push), x2, n2); out["both_shake"] = test(model(V2)); e = model(V, p.push); out["other_est"] = [e.residual(w) / e.energy(w) for w in om]; out["push9"] = test(model(snap(i, x2), p.push), x2, n2)
     # random shaking, 0.04 g^2/Hz: acceleration of the centre, on a fine grid with the reduced model; bound of the RMS
-    fine = np.linspace(cp.F_LO, cp.F_HI, 4901); S = 0.04; acc = lambda e, ff: np.array([1.0 - (2 * np.pi * f) ** 2 * (c @ e.V @ e.solve(2 * np.pi * f)) / cp.G_ACC * -1 * -1 for f in ff]); lu = fac; dual = float(np.sqrt(c @ lu.solve(c)))
+    fine = np.linspace(cp.F_LO, cp.F_HI, 4901); S = 0.04; acc = lambda e, ff: np.array([1.0 - (2 * np.pi * f) ** 2 * (c @ e.V @ e.solve(2 * np.pi * f)) / cp.G_ACC for f in ff]); lu = fac; dual = float(np.sqrt(c @ lu.solve(c)))
     for n in SOLVES:
         e = model(snap(picks["residual"][n]), bound=True); H = acc(e, fine); d = np.array([(2 * np.pi * f) ** 2 * dual * e.bound(2 * np.pi * f) / cp.G_ACC for f in fine]); out["rms_%d" % n] = [float(np.sqrt(np.trapezoid(S * abs(H) ** 2, fine))), float(np.sqrt(np.trapezoid(S * d ** 2, fine)))]
     out["fine"] = [fine.tolist(), (S * abs(H) ** 2).tolist()]
