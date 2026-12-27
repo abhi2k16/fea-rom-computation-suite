@@ -1,0 +1,240 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""
+ch08_assets.py -- numbers, figures and tables of Chapter 12 (projection: POD, Galerkin, affine sweeps; file ch08 since version 3), version 4.
+
+Two springs by hand; a plate with a hole and a repaired region (ch08_plate.py): errors of displacement, energy and stress, bound without a full solution,
+cost on four meshes, 20,000 random cases, greedy choice of the training, sampling plans, separate bases per region, mass weighting; the beam of version 3
+for the moving load and for vibration modes.  Writes figures/ch08_*.pdf, tables/ch08_*.tex, tables/numbers_ch08_v4.tex (prefix cpr).
+Pictures of the mesh: materials_meshes.py (ch08).  Run from the repository root with one thread (about 15 minutes the first time, then cached):
+    OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src python packages_book/book_v4/scripts/ch08_assets.py [exp_modes ...]
+"""
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+import json
+import pickle
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import scipy.linalg as la
+import scipy.sparse as sp
+import scipy.sparse.linalg as sl
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+BOOK = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BOOK / "scripts")); sys.path.insert(0, str(BOOK.parents[1] / "rom_engine" / "examples"))
+
+import palette as pal                                                           # sketches; plots keep the colours of ch17_assets
+from ch08_plate import Plate, Reduced, cases
+from ch17_assets import BLUE, CACHE, FIG, GOLD, GREY, RED, TAB                    # also sets the figure style
+from rom_engine import GalerkinROM, PodBasis
+from rom_engine.pod import PartitionedPodBasis
+from rom_engine.sampling import optimal_lhs
+
+NUM = {}
+NTRAIN, NTEST, RANKS, PICK = 40, 40, (2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40), 16
+
+
+def num(k, v):
+    NUM[k] = str(v)
+
+
+def sci(x, d=0):
+    if not x:
+        return "0"
+    m, e = f"{x:.{d}e}".split("e"); return f"${m}\\times10^{{{int(e)}}}$"
+
+
+def pct(x):
+    x = 100 * x; return "%.2f" % x if x < 0.095 else "%.1f" % x if x < 9.95 else "%.0f" % x
+
+
+def count(n):
+    return "{:,}".format(int(n)).replace(",", "\\,")
+
+
+def save(fig, name):
+    fig.savefig(FIG / name, bbox_inches="tight", dpi=250); plt.close(fig)
+
+
+def stored(name, run):
+    f = CACHE / ("ch08_%s.json" % name)
+    if not f.exists():
+        f.write_text(json.dumps(run()))
+    return json.loads(f.read_text())
+
+
+def arr(ax, p, q, color=None, lw=2.4, style="-|>", size=16):
+    ax.annotate("", q, p, arrowprops=dict(arrowstyle=style, color=color or pal.INK, lw=lw, mutation_scale=size, shrinkA=0, shrinkB=0))
+
+
+_S = {}
+
+
+def plate():
+    """Plate, training and test solutions, basis."""
+    if not _S:
+        P = Plate(); f = CACHE / "ch08_plate.pkl"; tr, te = cases(NTRAIN, 0), cases(NTEST, 5, "rand")
+        if not f.exists():
+            t, S = [], []
+            for q in tr:
+                S.append(P.solve(q)); t.append(P.t)
+            f.write_bytes(pickle.dumps((np.array(S).T, np.array([P.solve(q) for q in te]).T, float(np.median(t)))))
+        S, U, t = pickle.loads(f.read_bytes()); V, s, _ = np.linalg.svd(S, full_matrices=False); _S.update(P=P, tr=tr, te=te, S=S, U=U, t=t, V=V, s=s / s[0], lu=sl.splu(sum(P.K).tocsc()))
+    return _S
+
+
+def errors(M, tests, U):
+    """Per test: displacement, energy norm, largest stress, bound / true energy error, largest stress away from the joint of the two halves."""
+    P, out = M.P, []; far = np.abs(np.abs(P.angle) - 90) > 5
+    for q, u in zip(tests, U.T):
+        a = M.solve(q); w = M.V @ a; d = u - w; K = P.stiffness(q); e, n = np.sqrt(d @ (K @ d)), np.sqrt(u @ (K @ u)); x, y = P.stress(u), P.stress(w); out.append((np.linalg.norm(d) / np.linalg.norm(u), e / n, abs(y.max() / x.max() - 1), M.bound(q, a) / e if hasattr(M, "R") else np.nan, abs(y[far].max() / x[far].max() - 1), M.energy(q, a) / n))
+    return np.array(out)
+
+
+# ---------------------------------------------------------------- two springs by hand
+def exp_springs():
+    K = lambda a, b: np.array([[a + b, -b], [-b, b]], float); f = np.array([0.0, 1.0]); v = np.linalg.solve(K(1, 1), f); q = (v @ f) / (v @ K(1, 0.5) @ v); u = np.linalg.solve(K(1, 0.5), f); r = f - K(1, 0.5) @ (q * v); e = np.sqrt((u - q * v) @ K(1, 0.5) @ (u - q * v)); b = np.sqrt(r @ np.linalg.solve(K(1, 1), r) / 0.5); print("springs", v, q, u, r, e, b); assert np.allclose((v, u), ((1, 2), (1, 3))) and np.isclose(q, 4 / 3) and np.isclose(e ** 2, 1 / 3) and np.isclose(b ** 2, 4 / 9)
+
+
+# ---------------------------------------------------------------- errors of the plate
+def exp_modes():
+    s = plate(); P, V = s["P"], s["V"]; E = {r: errors(Reduced(P, V[:, :r], s["lu"]), s["te"], s["U"]) for r in RANKS}; W = {r: e.max(axis=0) for r, e in E.items()}; proj = {r: max(np.linalg.norm(u - V[:, :r] @ (V[:, :r].T @ u)) / np.linalg.norm(u) for u in s["U"].T) for r in RANKS}; eff = np.array([e[:, 3] for e in E.values()]); assert eff.min() >= 1
+    for r in RANKS:
+        print(r, np.round(W[r], 4), "median stress %.4f" % np.median(E[r][:, 2]), "proj %.4f" % proj[r])
+    with open(TAB / "ch08_modes.tex", "w") as fh:
+        fh.write("\\begin{tabular}{@{}rrrrrrr@{}}\n\\toprule\n & & \\multicolumn{2}{c}{largest stress at the hole} & & \\multicolumn{2}{c}{bound / true error} \\\\\n\\cmidrule(lr){3-4}\\cmidrule(l){6-7}\n\\shortstack[r]{modes\\\\$r$} & \\shortstack[r]{displace-\\\\ment (\\%)} & \\shortstack[r]{worst\\\\(\\%)} & \\shortstack[r]{median\\\\(\\%)} & \\shortstack[r]{energy\\\\norm (\\%)} & smallest & largest \\\\\n\\midrule\n" + "".join(f"{r} & {pct(W[r][0])} & {pct(W[r][2])} & {pct(np.median(E[r][:, 2]))} & {pct(W[r][1])} & {E[r][:, 3].min():.2f} & {E[r][:, 3].max():.1f} \\\\\n" for r in (4, 8, 12, 16, 20, 30, 40)) + "\\bottomrule\n\\end{tabular}\n")
+    p = W[PICK]; num("cprN", count(P.n)); num("cprNe", count(len(P.E))); num("cprTrain", NTRAIN); num("cprTest", NTEST); num("cprFull", f"{s['t']:.1f}"); num("cprPick", PICK); num("cprU", pct(p[0])); num("cprE", pct(p[1])); num("cprS", pct(p[2])); num("cprSmed", pct(np.median(E[PICK][:, 2]))); num("cprSfar", pct(p[4])); num("cprEffLo", f"{eff.min():.2f}"); num("cprEffHi", f"{eff.max():.1f}"); num("cprStiffLow", f"{min(e[:, 5].min() for e in E.values()):.2f}"); num("cprStiffHigh", f"{max(e[:, 5].max() for e in E.values()):.6f}"); num("cprGalProj", f"{max(W[r][0] / proj[r] for r in RANKS):.1f}"); num("cprSvPick", sci(s["s"][PICK - 1])); num("cprEnergyGap", sci(1 - (s["s"][:PICK] ** 2).sum() / (s["s"] ** 2).sum())); pk = [P.stress(u).max() for u in s["U"].T]; num("cprPeakLo", f"{min(pk):.1f}"); num("cprPeakHi", f"{max(pk):.0f}"); num("cprPeakPlain", f"{P.stress(P.solve((1, 1, 0))).max():.2f}"); num("cprRankE", next(r for r in RANKS if W[r][1] < 0.05)); need = [next(r for r in RANKS if all(W[z][k] < 0.05 for z in RANKS if z >= r)) if any(W[z][k] < 0.05 for z in RANKS[-1:]) else None for k in (0, 1, 2)]; num("cprNeedU", need[0]); num("cprNeedE", need[1]); num("cprNeedS", need[2])
+    j = int(E[PICK][:, 2].argmax()); q, u = s["te"][j], s["U"][:, j]; M = Reduced(P, V[:, :PICK]); a, b = P.stress(u), P.stress(V[:, :PICK] @ M.solve(q)); num("cprWorstA", f"{q[0]:.1f}"); num("cprWorstB", f"{q[1]:.1f}"); num("cprWorstPhi", f"{np.degrees(q[2]):.0f}"); num("cprWorstTrue", f"{a.max():.2f}"); num("cprWorstRed", f"{b.max():.2f}"); num("cprWorstAt", f"{abs(P.angle[b.argmax()]):.0f}"); num("cprWorstTrueAt", f"{abs(P.angle[a.argmax()]):.0f}")
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.8), layout="constrained"); x = ax[0]; x.semilogy(range(1, NTRAIN + 1), s["s"], "o-", ms=4, color=BLUE); x.set(xlabel="index", title="Singular values", ylim=(1e-7, 3)); x = ax[1]
+    for k, c, l in ((2, RED, "largest stress"), (1, GOLD, "energy norm"), (0, BLUE, "displacement")):
+        x.semilogy(RANKS, [W[r][k] for r in RANKS], "o-", ms=5, color=c, label=l)
+    x.set(xlabel="number of modes", title="Worst error, %d unseen cases" % NTEST, ylim=(1e-4, 40)); x.legend(loc="upper right", fontsize=10.5); x = ax[2]; x.loglog([1e-4, 1], [1e-4, 1], ":", color=GREY)
+    for r, c in ((8, GOLD), (16, RED), (30, BLUE)):
+        x.loglog(E[r][:, 1], E[r][:, 1] * E[r][:, 3], ".", ms=8, color=c, label="%d modes" % r)
+    x.set(xlabel="true error", ylabel="bound", title="Energy norm", xlim=(1e-4, 1), ylim=(1e-4, 5)); x.legend(loc="upper left", fontsize=10.5); save(fig, "ch08_modes.pdf")
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.6), layout="constrained"); x = ax[0]; o = np.argsort(P.angle); x.plot(P.angle[o], a[o], color="k", lw=3, alpha=0.35, label="full"); x.plot(P.angle[o], b[o], color=RED, label="%d modes" % PICK); x.set(xlabel="angle around the hole (degrees)", ylabel="stress / applied stress", title="The worst case"); x.set_xticks([-180, -90, 0, 90, 180]); x.set_ylim(top=1.35 * b.max()); x.legend(loc="upper right"); x = ax[1]; k = P.angle > 0; z = np.array([np.abs(P.stress(V[:, :PICK] @ M.solve(g)) - P.stress(v)) / P.stress(v).max() for g, v in zip(s["te"], s["U"].T)]).max(axis=0); x.semilogy(P.angle[o], z[o], color=BLUE); x.set(xlabel="angle around the hole (degrees)", ylabel="error / largest stress", title="Largest error of all cases"); x.set_xticks([-180, -90, 0, 90, 180]); save(fig, "ch08_stress.pdf")
+
+
+def exp_outside():
+    """States beyond the training range, separate bases per region, mass weighting."""
+    s = plate(); P, V = s["P"], s["V"]; M = Reduced(P, V[:, :PICK], s["lu"]); out = np.array([(0.05, 1.0, 0.3), (0.05, 5.0, 1.0), (20.0, 1.0, 0.3), (20.0, 0.05, 2.0)]); U = np.array([P.solve(q) for q in out]).T; e = errors(M, out, U); print("outside", e); num("cprOutE", pct(e[:, 1].max())); num("cprOutBound", pct((e[:, 1] * e[:, 3]).max())); num("cprOutLo", pct(e[:, 1].min()))
+    X = P.X[P.free // 2]; rad = np.hypot(*X.T); dom = dict(plate=rad > 50, left=(rad <= 50) & (X[:, 0] < 0), right=(rad <= 50) & (X[:, 0] >= 0)); b = PartitionedPodBasis(); b.fit(s["S"], domains=dom, n_modes=13); w = errors(Reduced(P, b.V), s["te"], s["U"]).max(axis=0); num("cprPartN", b.V.shape[1]); num("cprPartU", pct(w[0])); num("cprPartE", pct(w[1])); print("separate bases", b.V.shape[1], w)
+    E, d = P.E, P.dofs; q = P.X[E]; area = 0.5 * np.abs((q[:, 2, 0] - q[:, 0, 0]) * (q[:, 3, 1] - q[:, 1, 1]) - (q[:, 3, 0] - q[:, 1, 0]) * (q[:, 2, 1] - q[:, 0, 1])); m = np.zeros(P.N); np.add.at(m, d, np.repeat(area[:, None] / 4, 8, axis=1)); m = np.sqrt(m[P.free]); num("cprArea", f"{area.max() / area.min():.0f}"); Vm = np.linalg.svd(m[:, None] * s["S"], full_matrices=False)[0] / m[:, None]; R = (4, 8, 12, 16, 20, 24, 30); a = [errors(Reduced(P, V[:, :r]), s["te"], s["U"]).max(axis=0) for r in R]; c = [errors(Reduced(P, np.linalg.qr(Vm[:, :r])[0]), s["te"], s["U"]).max(axis=0) for r in R]; z = np.array([[y[1] / x[1], y[2] / x[2]] for x, y in zip(a, c)]); print("weighted / plain", z); num("cprMassLo", f"{z[:, 0].min():.1f}"); num("cprMassHi", f"{z[:, 0].max():.1f}"); num("cprMassWins", int((z[:, 0] < 1).sum())); num("cprMassN", len(R))
+
+
+def exp_cost():
+    def run():
+        out = []
+        for a in ((20, 48), (40, 96), (60, 144), (80, 192)):
+            P = Plate(*a); t0 = time.perf_counter(); S, ts = [], []
+            for q in cases(NTRAIN, 0):
+                S.append(P.solve(q)); ts.append(P.t)
+            t1 = time.perf_counter(); V = np.linalg.svd(np.array(S).T, full_matrices=False)[0][:, :PICK]; t2 = time.perf_counter(); M = Reduced(P, V); t3 = time.perf_counter(); q = cases(400, 1, "rand"); on = lambda f: (lambda t: [f(z) for z in q] and (time.perf_counter() - t) / len(q))(time.perf_counter()); a_on = on(M.solve); B = np.einsum("eij,ejr->eir", P.Bs, P.lift(V)[P.dofs[P.ring]])
+            def stress(z):
+                s = B @ M.solve(z); return np.sqrt(s[:, 0] ** 2 + s[:, 1] ** 2 - s[:, 0] * s[:, 1] + 3 * s[:, 2] ** 2).max()
+            out.append(dict(n=P.n, full=float(np.median(ts)), snaps=t1 - t0, svd=t2 - t1, proj=t3 - t2, on=a_on, stress=on(stress), lift=on(lambda z: V @ M.solve(z)))); print(out[-1], flush=True)
+        return out
+    d = stored("cost", run); off = lambda q: q["snaps"] + q["svd"] + q["proj"]; pay = lambda q: int(np.ceil(off(q) / (q["full"] - q["stress"]))); a, z = d[1], d[-1]; num("cprOn", f"{1e6 * a['on']:.0f}"); num("cprOnS", f"{1e6 * a['stress']:.0f}"); num("cprGain", count(round(a["full"] / a["on"], -2))); num("cprBigN", count(z["n"])); num("cprBigFull", f"{z['full']:.1f}"); num("cprBigGain", count(round(z["full"] / z["on"], -2))); num("cprPayLo", min(map(pay, d))); num("cprPayHi", max(map(pay, d))); num("cprSnapShare", f"{100 * min(q['snaps'] / off(q) for q in d):.0f}"); num("cprOff", f"{off(a):.0f}")
+    with open(TAB / "ch08_cost_v4.tex", "w") as fh:
+        fh.write("\\begin{tabular}{@{}rrrrrrr@{}}\n\\toprule\n & & & \\multicolumn{3}{c}{one reduced case ($\\mu$s)} & \\\\\n\\cmidrule(lr){4-6}\n\\shortstack[r]{free\\\\unknowns} & \\shortstack[r]{full model,\\\\one case (s)} & \\shortstack[r]{preparation,\\\\once (s)} & solution & \\shortstack[r]{with largest\\\\stress} & \\shortstack[r]{with all\\\\displacements} & \\shortstack[r]{pays\\\\after} \\\\\n\\midrule\n" + "".join(f"{count(q['n'])} & {q['full']:.2f} & {off(q):.1f} & {1e6 * q['on']:.0f} & {1e6 * q['stress']:.0f} & {1e6 * q['lift']:.0f} & {pay(q)} \\\\\n" for q in d) + "\\bottomrule\n\\end{tabular}\n")
+
+
+def exp_random():
+    """20,000 random repairs: spread of the largest stress; the bound decides which cases go back to the full model."""
+    s = plate(); P, r = s["P"], 24; V = s["V"][:, :r]; M = Reduced(P, V, s["lu"]); g = np.random.default_rng(11); n = 20000; T = np.exp(np.log(2.5) + 0.2 * g.standard_normal((n, 2))); loose = g.uniform(size=n) < 0.1; T[loose, 0] = 1.0; T = np.clip(T, 0.2, 5); Q = np.c_[T, np.mod(np.radians(15) * g.standard_normal(n), np.pi)]; B = np.einsum("eij,ejr->eir", P.Bs, P.lift(V)[P.dofs[P.ring]]); t = time.perf_counter(); pk, bd = np.empty(n), np.empty(n)
+    for i, q in enumerate(Q):
+        a = M.solve(q); x = B @ a; pk[i] = np.sqrt((x[:, 0] ** 2 + x[:, 1] ** 2 - x[:, 0] * x[:, 1] + 3 * x[:, 2] ** 2).max()); bd[i] = M.bound(q, a) / M.energy(q, a)
+    t = time.perf_counter() - t; pick = np.r_[g.choice(n, 10, False), np.argsort(pk)[-10:]]; chk = max(abs(pk[i] / P.stress(P.solve(Q[i])).max() - 1) for i in pick); num("cprRndN", count(n)); num("cprRndT", f"{t:.0f}"); num("cprRndHours", f"{n * s['t'] / 3600:.1f}"); num("cprRndR", r); num("cprRndChk", pct(chk)); num("cprRndTight", f"{np.median(pk[~loose]):.2f}"); num("cprRndLoose", f"{np.median(pk[loose]):.2f}"); num("cprRndOver", f"{100 * np.mean(pk > 2.0):.1f}"); num("cprRndBound", pct(bd.max())); num("cprRndBoundMed", pct(np.median(bd))); print("random", t, chk, np.percentile(pk, [1, 50, 99]))
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.5), layout="constrained"); x = ax[0]; b = np.linspace(pk.min(), pk.max(), 70); x.hist([pk[~loose], pk[loose]], b, stacked=True, color=[BLUE, RED], label=["patch bonded", "left half loose"]); x.set(xlabel="largest stress / applied stress", ylabel="cases", title="%s repairs" % "{:,}".format(n)); x.legend(loc="upper right"); x = ax[1]; x.hist(np.log10(bd), 60, color=GREY); k = np.arange(np.floor(np.log10(bd.min())), np.ceil(np.log10(bd.max())) + 1); x.set(xlabel="bound / energy norm", ylabel="cases", title="Error bound of the same cases"); x.set_xticks(k); x.set_xticklabels(["$10^{%d}$" % v for v in k]); save(fig, "ch08_random.pdf")
+
+
+def exp_training():
+    """Greedy choice with the bound against a Latin hypercube (fine mesh); Latin hypercube against random points (coarse mesh, 20 repetitions)."""
+    def run():
+        s = plate(); P = s["P"]; pool = cases(500, 21, "rand"); V = np.zeros((P.n, 0)); q = np.array([1.0, 1.0, 0.0]); ns = (4, 8, 12, 16, 20, 24, 30); g, l, order = {}, {}, []
+        for k in range(1, 31):
+            order.append(q.tolist()); u = P.solve(q)
+            for _ in range(2):
+                u = u - V @ (V.T @ u)
+            V = np.c_[V, u / np.linalg.norm(u)]; M = Reduced(P, V, s["lu"]); b = []
+            for z in pool:
+                a = M.solve(z); b.append(M.bound(z, a) / M.energy(z, a))
+            q = pool[int(np.argmax(b))]
+            if k in ns:
+                g[k] = errors(M, s["te"], s["U"]).max(axis=0)[:3].tolist(); print("greedy", k, g[k], max(b), flush=True)
+        for k in ns:
+            W = np.linalg.qr(np.array([P.solve(z) for z in cases(k, 0)]).T)[0]; l[k] = errors(Reduced(P, W), s["te"], s["U"]).max(axis=0)[:3].tolist(); print("hypercube", k, l[k], flush=True)
+        C = Plate(12, 24); te = cases(NTEST, 5, "rand"); U = np.array([C.solve(z) for z in te]).T; ks = (5, 10, 20, 40); res = {}
+        for kind in ("lhs", "rand"):
+            for k in ks:
+                res["%s %d" % (kind, k)] = [float(errors(Reduced(C, np.linalg.qr(np.array([C.solve(z) for z in cases(k, 100 + i, kind)]).T)[0]), te, U)[:, 1].max()) for i in range(20)]; print(kind, k, np.median(res["%s %d" % (kind, k)]), flush=True)
+        return dict(ns=ns, g=[g[k] for k in ns], l=[l[k] for k in ns], order=order, ks=ks, res=res, coarse=C.n)
+    d = stored("training", run); g, l = np.array(d["g"]), np.array(d["l"]); num("cprGrWins", int((g[:, 1] < l[:, 1]).sum())); num("cprGrN", len(g)); num("cprGrBest", f"{(l[:, 1] / g[:, 1]).max():.1f}"); num("cprGrEnd", pct(g[-1, 1])); num("cprLhEnd", pct(l[-1, 1])); num("cprCoarse", count(d["coarse"])); med = {k: np.median(v) for k, v in d["res"].items()}; num("cprLhsLo", f"{min(med['rand %d' % k] / med['lhs %d' % k] for k in d['ks']):.1f}"); num("cprLhsHi", f"{max(med['rand %d' % k] / med['lhs %d' % k] for k in d['ks']):.1f}"); num("cprSpread", f"{max(max(v) / min(v) for v in d['res'].values()):.0f}"); o = np.array(d["order"]); num("cprGrEdge", int((np.abs(np.log(o[:20, :2]) / np.log(5)) > 0.8).any(axis=1).sum()))
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained"); x = ax[0]; x.semilogy(d["ns"], l[:, 1], "s--", color=GREY, label="Latin hypercube"); x.semilogy(d["ns"], g[:, 1], "o-", color=BLUE, label="greedy, with the bound"); x.set(xlabel="training solutions", ylabel="worst error, energy norm", title="Greedy or hypercube", ylim=(1e-3, 8)); x.legend(loc="upper right", fontsize=10.5); x = ax[1]; x.loglog(o[:, 0], o[:, 1], "o", color=BLUE, mfc="none"); [x.annotate(str(i + 1), o[i, :2], xytext=(4, 4), textcoords="offset points", fontsize=10.5) for i in range(6)]; x.set(xlabel="thickness ratio, left half", ylabel="right half", title="30 greedy choices", xlim=(0.15, 8), ylim=(0.15, 8)); [getattr(x, "set_%sticks" % c)([0.2, 1, 5]) or getattr(x, "set_%sticklabels" % c)(["0.2", "1", "5"]) for c in "xy"]; x.minorticks_off(); x = ax[2]
+    for kind, c, lab, sh in (("rand", GREY, "random", 1.06), ("lhs", BLUE, "Latin hypercube", 0.94)):
+        v = np.array([d["res"]["%s %d" % (kind, k)] for k in d["ks"]]); m = np.median(v, axis=1); x.errorbar(np.array(d["ks"]) * sh, m, [m - v.min(axis=1), v.max(axis=1) - m], fmt="o-", color=c, capsize=4, label=lab)
+    x.set_xscale("log"); x.set_yscale("log"); x.set_xticks(d["ks"]); x.set_xticklabels(d["ks"]); x.minorticks_off(); x.set(xlabel="training solutions", title="Median and range of 20", ylim=(1e-3, 8)); x.legend(loc="upper right", fontsize=10.5); save(fig, "ch08_training.pdf")
+
+
+# ---------------------------------------------------------------- the beam: moving load, vibration modes
+def exp_beam():
+    from two_region_beam_rom import build_two_region_beam
+    b = build_two_region_beam(n=120); f = b["free_dofs"]; d = lambda A: (A.toarray() if sp.issparse(A) else np.asarray(A))[np.ix_(f, f)]; K1, K2, M = d(b["K1"]), d(b["K2"]), d(b["M"]); n = len(f); z = optimal_lhs(60, 3, rng=np.random.default_rng(0)); mu = 0.5 + 4.5 * z[:, :2]; fixed, moving = [], []
+    for (a, c), x in zip(mu, 0.1 + 0.8 * z[:, 2]):
+        K = a * K1 + c * K2; F = np.zeros(n); F[n - 2] = 1; fixed.append(np.linalg.solve(K, F)); F = np.zeros(n); F[2 * (round(120 * x) - 1)] = 1; moving.append(np.linalg.solve(K, F))
+    sv = [(lambda s: s / s[0])(np.linalg.svd(np.array(A).T, compute_uv=False)) for A in (fixed, moving)]; V = PodBasis().fit(np.array(moving).T, n_modes=12).V; num("cprBeamN", n); num("cprBeamFixed", sci(sv[0][2])); num("cprBeamMoving", sci(sv[1][2])); num("cprBeamTen", sci(sv[1][9])); num("cprBeamGap", sci((sv[1][12:] ** 2).sum() / (sv[1] ** 2).sum())); K = 2 * K1 + K2; w = np.sqrt(la.eigh(K, M, eigvals_only=True)[:5]); rows = []
+    for r in (4, 6, 8, 12):
+        h = GalerkinROM(V[:, :r]).reduce_system(K, M).solve_modal(n_modes=5)[0] * 2 * np.pi; rows.append([r] + [h[i] / w[i] - 1 if i < len(h) else None for i in (0, 1, 2, 4)])
+    with open(TAB / "ch08_modal_v4.tex", "w") as fh:
+        fh.write("\\begin{tabular}{@{}rrrrr@{}}\n\\toprule\nvectors $r$ & 1st frequency & 2nd & 3rd & 5th \\\\\n\\midrule\n" + "".join(f"{q[0]} & " + " & ".join("--" if v is None else pct(abs(v)) + "\\,\\%" if v > 1e-4 else "$<0.01$\\,\\%" for v in q[1:]) + " \\\\\n" for q in rows) + "\\bottomrule\n\\end{tabular}\n")
+    print("modal", rows); num("cprModalFive", pct(rows[-1][4])); fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.4), layout="constrained"); x = ax[0]; [x.semilogy(range(1, 25), np.maximum(s[:24], 1e-16), "o-", ms=4, color=c, label=l) for s, c, l in zip(sv, (BLUE, RED), ("load at the tip", "load at any place"))]; x.set(xlabel="index", title="Singular values of the beam", ylim=(1e-12, 10)); x.legend(loc="lower left"); x = ax[1]; t = np.linspace(0, 1, n // 2 + 1); [x.plot(t, np.r_[0, V[::2, i]] * np.sign(V[::2, i][np.abs(V[::2, i]).argmax()]), color=c, label="vector %d" % (i + 1)) for i, c in enumerate(("k", BLUE, RED, GOLD))]; x.set(xlabel="position / length", title="Deflection of the first vectors"); x.legend(loc="upper left", fontsize=10.5); save(fig, "ch08_beam.pdf")
+
+
+# ---------------------------------------------------------------- sketches
+def fig_places():
+    P = matplotlib.patches; fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained"); a = ax[0]; a.add_patch(plt.Rectangle((0, 1.6), 8, 0.35, fc=pal.UPPER, ec=pal.INK)); x = np.linspace(0.8, 7.2, 60); a.plot(x, 1.6 - 1.3 * (np.abs(x - 4) / 3.2) ** 2, color=pal.STEEL, lw=7); [a.plot([q, q], [1.6 - 1.3 * (abs(q - 4) / 3.2) ** 2, 1.6], color=pal.STEEL, lw=3) for q in (1.4, 2.2, 5.8, 6.6)]; [a.add_patch(plt.Circle((q, 1.78), 0.17, fc=pal.CRACK, ec=pal.INK, zorder=5)) for q in (1.4, 3.0, 5.0, 6.6)]; a.add_patch(P.FancyBboxPatch((3.0, 2.95), 2.0, 0.85, boxstyle="round,pad=0.08", fc=pal.RESIN_C, ec=pal.INK)); a.text(4, 3.37, "model", ha="center", va="center"); [arr(a, (q, 2.05), (3.4 + 0.3 * i, 2.8), pal.LOAD, 1.6, size=11) for i, q in enumerate((1.4, 3.0, 5.0, 6.6))]; a.set(xlim=(-0.2, 8.2), ylim=(-0.1, 4.0), title="(a) bridge with sensors"); a = ax[1]; x = np.linspace(-3, 3, 200); y = 1.9 - 0.9 * np.exp(-(x / 0.6) ** 2); a.fill_between(x, 0, y, color=pal.PINK, ec=pal.INK); a.plot([0.0, 1.6], [1.05, 3.6], color=pal.STEEL, lw=8, solid_capstyle="round"); arr(a, (-0.9, 3.2), (-0.25, 1.75), pal.LOAD, 2.4); a.set(xlim=(-3.1, 3.1), ylim=(-0.1, 4.0), title="(b) training for surgery"); a = ax[2]; a.add_patch(plt.Rectangle((0, 0.2), 6, 3.3, fc=pal.UPPER, ec=pal.INK)); [a.plot([q, q], [0.2, 3.5], "--", color=pal.INK, lw=1) for q in (0.7, 5.3)]; a.add_patch(plt.Circle((3, 1.85), 1.15, fc=pal.LOWER, ec=pal.INK)); a.add_patch(plt.Circle((3, 1.85), 0.42, fc="white", ec=pal.INK)); [arr(a, p, q, pal.LOAD, 2.4) for p, q in (((6.05, 1.85), (6.95, 1.85)), ((-0.05, 1.85), (-0.95, 1.85)))]; a.set(xlim=(-1.1, 7.1), ylim=(-0.1, 4.0), title="(c) bonded repair"); [q.axis("off") for q in ax]; save(fig, "ch08_places.pdf")
+
+
+def fig_springs():
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.6), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; a.add_patch(plt.Rectangle((-0.3, -0.5), 0.3, 1.0, fc=pal.STEEL, ec=pal.INK))
+    for x0, c, l in ((0, pal.UPPER, "$k_1$"), (2.6, pal.LOWER, "$k_2$")):
+        t = np.linspace(x0, x0 + 2.4, 16); z = np.r_[0, [0.22 * (-1) ** k for k in range(14)], 0]; a.plot(t, z, color=c, lw=4); a.text(x0 + 1.2, 0.5, l, ha="center"); a.add_patch(plt.Circle((x0 + 2.5, 0), 0.14, fc=pal.INK))
+    arr(a, (5.25, 0), (6.3, 0), pal.LOAD, 3.0); a.text(5.8, 0.25, "$P=1$", ha="center", color=pal.LOAD); arr(a, (2.5, -0.55), (3.3, -0.55), pal.RED, 2.0, size=12); a.text(2.9, -0.95, "$u_1$", ha="center", color=pal.RED); arr(a, (5.1, -0.55), (5.9, -0.55), pal.RED, 2.0, size=12); a.text(5.5, -0.95, "$u_2$", ha="center", color=pal.RED); a.set(xlim=(-0.5, 6.6), ylim=(-1.6, 1.4), aspect="equal"); a.axis("off"); a = ax[1]; v = np.array([1.0, 2.0]); a.plot(*np.array([0 * v, 1.75 * v]).T, color=pal.UPPER, lw=5, zorder=1); a.text(0.62, 0.9, "basis $\\mathbf{v}$", color=pal.UPPER); g = 4 / 3 * v; e = 7 / 5 * v; u = np.array([1, 3.0]); a.plot(*np.array([u, g]).T, color=pal.LOAD, lw=2.4); a.plot(*np.array([u, e]).T, "--", color=pal.RED, lw=2.4)
+    for p, c, t, d in ((v, pal.INK, "training", (0.1, -0.12)), (u, pal.INK, "exact", (-0.38, 0.05)), (g, pal.LOAD, "Galerkin", (0.12, -0.12)), (e, pal.RED, "nearest", (0.1, 0.05))):
+        a.plot(*p, "o", ms=9, color=c, zorder=5); a.text(p[0] + d[0], p[1] + d[1], t, color=c)
+    a.set(xlabel="$u_1$", ylabel="$u_2$", xlim=(0.4, 2.0), ylim=(0.8, 3.5)); save(fig, "ch08_springs.pdf")
+
+
+def fig_designs():
+    """Sixteen points for two parameters: grid, random, Latin hypercube; bins used."""
+    r = np.random.default_rng(4); n = 16; g = (np.arange(4) + 0.5) / 4; D = (("grid", np.array([(a, b) for a in g for b in g])), ("random", r.uniform(size=(n, 2))), ("Latin hypercube", optimal_lhs(n, 2, rng=np.random.default_rng(0)))); fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.6), layout="constrained")
+    for a, (t, p), c in zip(ax, D, (pal.UPPER, pal.CRACK, pal.PLATE)):
+        used = [set(np.floor(p[:, k] * n).astype(int)) for k in (0, 1)]; [a.axhline(i / n, color="0.88", lw=0.7) or a.axvline(i / n, color="0.88", lw=0.7) for i in range(n + 1)]
+        for i in range(n):
+            a.add_patch(plt.Rectangle((i / n, -0.1), 1 / n, 0.06, fc=c if i in used[0] else "white", ec=pal.INK, lw=0.6)); a.add_patch(plt.Rectangle((1.04, i / n), 0.06, 1 / n, fc=c if i in used[1] else "white", ec=pal.INK, lw=0.6))
+        a.plot(*p.T, "o", ms=8, color=c, mec=pal.INK); a.set(xlim=(-0.02, 1.12), ylim=(-0.12, 1.02), aspect="equal", title="%s: %d and %d of 16" % (t, len(used[0]), len(used[1]))); a.axis("off")
+    save(fig, "ch08_designs.pdf")
+
+
+def listing():
+    """Run the listing of the chapter and store its output."""
+    s = (BOOK / "chapters" / "ch08.tex").read_text(encoding="utf-8"); i = s.index("label={lst:pod-try}"); i = s.index("\n", i) + 1; code = s[i:s.index("\\end{lstlisting}", i)]; r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True); assert r.returncode == 0, r.stderr; (TAB / "ch08_try_output.txt").write_text(r.stdout); print(r.stdout)
+
+
+def main():
+    CACHE.mkdir(exist_ok=True)
+    for part in (fig_places, fig_springs, fig_designs, exp_springs, exp_modes, exp_outside, exp_cost, exp_random, exp_training, exp_beam, listing):
+        if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
+            t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
+    if len(sys.argv) > 1:
+        print(NUM); return
+    (TAB / "numbers_ch08_v4.tex").write_text("% generated by scripts/ch08_assets.py -- do not edit\n" + "".join("\\newcommand{\\%s}{%s\\xspace}\n" % kv for kv in NUM.items())); print("wrote", len(NUM), "macros")
+
+
+if __name__ == "__main__":
+    main()
