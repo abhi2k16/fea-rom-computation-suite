@@ -1,8 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
 """
-intro_pictures.py -- opening figures of Chapters 12, 13, 17 and 18, drawn from computed results.
+intro_pictures.py -- opening figures of Chapters 3, 4, 5, 12, 13, 17 and 18, drawn from computed results.
 
+ch03_opening.pdf   a wall under water pressure computed with four kinds of elements
+ch04_opening.pdf   response of the bracket with its shape at the peaks, and a stretch of random shaking
+ch05_opening.pdf   load and deflection of a shallow arch with its shape along the path
 ch08_idea.pdf      four solutions of the repaired plate, and one solution as a sum of the first basis shapes
 ch09_loop.pdf      the positioning arm between controller, actuator and sensor
 ch09_response.pdf  frequency response of the arm with the shape of the arm at each peak, full and reduced models
@@ -38,6 +41,50 @@ def save(fig, name):
 def cut(pic, pad=6):
     """Image without its white margins, white made transparent."""
     im = pic.image(); used = im[:, :, :3].min(axis=2) < 250; i, j = np.flatnonzero(used.any(axis=1)), np.flatnonzero(used.any(axis=0)); im = im[max(i[0] - pad, 0):i[-1] + pad, max(j[0] - pad, 0):j[-1] + pad, :3]; return np.dstack([im, np.where(im.min(axis=2) < 250, 255, 0).astype(np.uint8)])
+
+
+def ch03():
+    """Half of a wall under water pressure, the same squares computed with four kinds of elements; the outline is a fine solution."""
+    from ch03_assets import WALL, FESystem, Material, T, wall_mesh
+    from fea_engine.material import D_plane_strain
+
+    def run(n, name, order=None):
+        w = WALL; m = wall_mesh(n, name); e = getattr(T, name)(); X = m.nodes; f = FESystem(m, e, thickness=1.0); f.assemble_stiffness(D_plane_strain(Material(E=w["E"], nu=w["nu"], rho=1.0)), thickness=1.0, **({} if order is None else dict(gauss_order=order))); f.fix_dofs(np.flatnonzero(X[:, 0] < 1e-9), [0]); f.fix_dofs(np.flatnonzero(X[:, 0] > X[:, 0].max() - 1e-9), [0, 1]); top = np.flatnonzero((np.abs(X[:, 1] - w["t"]) < 1e-9) & (X[:, 0] < w["span"] / 2 + 1e-9)); top = top[np.argsort(X[top, 0])]; F = np.zeros(f.n_dof); k = 2 if e.n_nodes in (6, 8) else 1; q = np.array([1, 4, 1]) / 6 if k == 2 else np.array([0.5, 0.5])
+        for i in range(0, len(top) - 1, k):
+            F[2 * top[i:i + k + 1] + 1] -= w["p"] * w["t"] / n * q
+        f.F[:] = F; U = np.asarray(f.solve_static()).reshape(-1, 2); return m, U, -U[np.argmin(np.hypot(*X.T)), 1]
+    mr, Ur, ref = run(8, "Quad8PlaneStress"); out = {}; fig, ax = plt.subplots(2, 2, figsize=(9.8, 5.0), layout="constrained"); s = 0.42 / ref; Xr = mr.nodes; line = lambda y: (lambda i: i[np.argsort(Xr[i, 0])])(np.flatnonzero((np.abs(Xr[:, 1] - y) < 1e-9) & (Xr[:, 0] < 2 + 1e-9)))
+    for a, (name, order, t, c) in zip(ax.ravel(), (("Tri3PlaneStress", None, "triangles", pal.PINK), ("Quad4PlaneStress", None, "four nodes, four points", pal.LOWER), ("Quad4PlaneStress", 1, "four nodes, one point", pal.CRACK), ("Quad8PlaneStress", None, "eight nodes", pal.PLATE))):
+        m, U, d = run(2, name, order); out[t] = d / ref; Y = m.nodes + s * U; E = m.elements; k = {3: [0, 1, 2], 4: [0, 1, 2, 3], 8: [0, 4, 1, 5, 2, 6, 3, 7]}[E.shape[1]]; a.add_collection(PolyCollection(Y[E[:, k]], facecolors=c, edgecolors=pal.INK, linewidths=0.9)); [a.plot(*(Xr[line(y)] + s * Ur[line(y)]).T, color=pal.INK, lw=2.2, ls=(0, (4, 2))) for y in (0.0, 0.5)]; a.add_patch(plt.Rectangle((3.0, -0.6), 0.12, 1.7, fc=pal.STEEL, ec=pal.INK))
+        for x in np.linspace(0.1, 1.85, 8):
+            a.annotate("", (x, 0.56), (x, 0.92), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=1.6, mutation_scale=10, shrinkA=0, shrinkB=0))
+        a.set(xlim=(-0.12, 3.2), ylim=(-0.72, 1.12), aspect="equal"); a.set_title("%s: %.0f %% of the deflection" % (t.capitalize(), 100 * d / ref)); a.axis("off")
+    print(out, {(n, o): None for n, o in ()}); save(fig, "ch03_opening.pdf")
+    k = {"Tri": out["triangles"], "Four": out["four nodes, four points"], "One": out["four nodes, one point"], "Eight": out["eight nodes"]}; one = {q: run(1, n)[2] / ref for q, n in (("Tri", "Tri3PlaneStress"), ("Four", "Quad4PlaneStress"))}; (FIG.parent / "tables" / "numbers_ch03_opening.tex").write_text("".join("\\newcommand{\\cecOpen%s}{%.0f\\xspace}\n" % (q, 100 * v) for q, v in k.items()) + "".join("\\newcommand{\\cecOpenOnce%s}{%.0f\\xspace}\n" % (q, 100 * v) for q, v in one.items()))
+
+
+def ch04():
+    """Bracket with a box: response to shaking of the base over frequency, with the shapes at the peaks, and one second of random shaking."""
+    import ch04_assets as c4
+    d = c4.bracket(); X, el, kind, f, z, ph, part = (d[k] for k in ("X", "el", "kind", "f", "z", "ph", "part")); w = 2 * np.pi * f; up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]] * 1e3; H = lambda q: 1 + (2 * np.pi * q) ** 2 * ((ph * part)[:, None] / (w[:, None] ** 2 - (2 * np.pi * q) ** 2 + 2j * z[:, None] * w[:, None] * 2 * np.pi * q)).sum(axis=0); q = np.unique(np.r_[np.geomspace(20, 2000, 1500), [f[i] * (1 + z[i] * u) for i in range(5) for u in np.linspace(-6, 6, 60)]]); q = q[(q >= 20) & (q <= 2000)]; y = np.abs(H(q)); seen = [i for i in range(6) if f[i] < 2000 and abs(ph[i] * part[i]) > 0.02]; print("modes", np.round(f[:6]), np.round(ph[:6] * part[:6], 3), seen); fig = plt.figure(figsize=(9.8, 7.0), layout="constrained"); g = fig.add_gridspec(2, 1, height_ratios=[2.3, 1]); a = fig.add_subplot(g[0]); a.loglog(q, y, color=BLUE, lw=2); a.axhline(1, color="0.6", lw=1); a.text(125, 1.2, "moves with the base", color="0.4", fontsize=11); a.set(xlabel="frequency of the shaking (Hz)", ylabel="acceleration of the box / base", ylim=(1e-3, 3e4), xlim=(20, 2000)); place = {0: (62, 1.4e3), 1: (128, 0.012), 2: (330, 1.4e3), 3: (560, 0.012), 4: (1020, 1.4e3)}
+    for i in range(5):
+        u = d["Phi"][:, i].reshape(-1, 3); s = 0.016 / np.abs(u).max(); on = i in seen; pic = Picture((1000, 1000)); coloured(pic, Mesh(up(X + s * u), el, 3), kind if on else 0 * kind, (pal.UPPER, pal.LOWER) if on else ("#d5d8df", "#d5d8df"))
+        for t in (0, 48):
+            pic.pl.add_mesh(pv.Box((30, 56, -8, 0, -t - 12, -t)), color=pal.STEEL)
+        pic.view((0.75, 0.45, 1.0)); im = cut(pic); x, h = place[i]; v = np.interp(f[i], q, y); a.annotate("", (f[i], (1.3 if h > 1 else 0.75) * v), (x, h / 11 if h > 1 else h * 7), arrowprops=dict(arrowstyle="-", color=pal.INK if on else "0.6", lw=1.1, ls="-" if on else ":")); a.add_artist(AnnotationBbox(OffsetImage(im, zoom=0.085), (x, h), frameon=False)); a.text(x * 1.33, h, "mode %d\n%.0f Hz%s" % (i + 1, f[i], "" if on else "\nnot excited" if abs(ph[i] * part[i]) < 1e-6 else "\nhardly excited"), va="center", fontsize=11, color="k" if on else "0.45")
+    a = fig.add_subplot(g[1]); n, T_ = 2 ** 15, 4.0; fr = np.fft.rfftfreq(n, T_ / n); r = np.random.default_rng(1); amp = np.where((fr >= 20) & (fr <= 2000), np.sqrt(c4.BR["psd"] / 2 / T_) * n, 0); B = amp * np.exp(2j * np.pi * r.uniform(size=len(fr))) ; A = np.zeros_like(B); k = fr > 0; A[k] = B[k] * H(fr[k]); base, box = np.fft.irfft(B, n), np.fft.irfft(A, n); print("rms g", base.std(), box.std()); t = np.arange(n) * T_ / n; m = t < 0.25; a.plot(1e3 * t[m], box[m], color=BLUE, lw=1.2, label="box"); a.plot(1e3 * t[m], base[m], color=GOLD, lw=1.2, label="base"); a.set(xlabel="time (ms)", ylabel="acceleration (g)", xlim=(0, 250)); a.margins(y=0.3); a.legend(loc="upper right", ncols=2); save(fig, "ch04_opening.pdf")
+
+
+def ch05():
+    """Shallow arch of solid elements: load against deflection of the crown, with the shape of the arch along the path."""
+    import ch05_assets as c5
+    m, _ = c5.arch_mesh(4.0); r = c5.arch_run(4.0, 40, 36); x, E, w, P, U = m.nodes, m.elements, r["w"], r["lam"], r["U"]; keep = w < 7.6; k1 = int(np.argmax(np.where(w < 3, P, -1))); k2 = int(np.argmin(np.where((w > 3) & (w < 6), P, 1e9))); right = np.flatnonzero((np.arange(len(w)) > k2) & (P > P[k1]))[0]; wj = np.interp(P[k1], P[k2:right + 1], w[k2:right + 1]); mid = int(np.argmin(np.where((np.arange(len(w)) > k1) & (np.arange(len(w)) < k2), np.abs(P - 0.5 * (P[k1] + P[k2])), 1e9))); lin = P[1] / w[1]; fig, a = plt.subplots(figsize=(9.8, 5.6), layout="constrained"); a.plot([0, 1.35 * P[k1] / lin], [0, 1.35 * P[k1]], "--", color=GREY, lw=1.6, label="linear analysis"); a.plot(w[keep], P[keep], color=BLUE, lw=3, label="states of equilibrium"); a.annotate("", (wj, P[k1]), (w[k1], P[k1]), arrowprops=dict(arrowstyle="-|>", color=RED, lw=2.4, mutation_scale=18, shrinkA=6, shrinkB=4)); a.plot([], [], color=RED, lw=2.4, label="jump, if the load is raised"); print("peak", P[k1], w[k1], "low", P[k2], w[k2], "jump to", wj); top = P[k1]
+    for k, px, t in ((0, 0.75, "start"), (k1, 2.35, "largest load"), (mid, 3.95, "cannot be held by a load"), (k2, 5.55, "lowest load"), (right, 7.15, "turned through")):
+        u = U[k].reshape(-1, 3); pic = Picture((2000, 1000)); viz.plot_field(Mesh((x + u) * (1, 3, 1), E[:, :8], 3), -u[:, 1], cmap="plasma", clim=(0, 7), show_edges=False, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl); [pic.pl.remove_scalar_bar(n) for n in list(pic.pl.scalar_bars.keys())]
+        for l, h in ((-4, 0.6), (99.4, 104)):
+            pic.pl.add_mesh(pv.Box((l, h, -10, 13, -1.0, 11.0)), color=pal.STEEL)
+        pic.view((0.16, 0.25, 1.0)); a.add_artist(AnnotationBbox(OffsetImage(cut(pic), zoom=0.098), (px, 2.0 * top), frameon=False)); a.plot([w[k], px], [P[k], 1.78 * top], color=pal.INK, lw=0.9, ls=":", zorder=1); a.plot(w[k], P[k], "o", ms=9, color=pal.LOWER, mec=pal.INK, zorder=6); a.text(px, 2.27 * top, t, ha="center", fontsize=11.5)
+    a.set(xlabel="deflection of the crown (mm)", ylabel="load at the crown (N)", xlim=(-0.15, 8.05), ylim=(-0.05 * top, 2.5 * top)); a.legend(loc="lower right", fontsize=11); save(fig, "ch05_opening.pdf")
 
 
 def ch08():
@@ -94,5 +141,5 @@ def ch13b():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch08", "ch09", "ch13", "ch13b"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch08", "ch09", "ch13", "ch13b"):
         globals()[name](); print(name, flush=True)
