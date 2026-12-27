@@ -60,7 +60,7 @@ PAGES: list[Page] = [
     Page("abbrev", "Abbreviations", "chapters/abbrev.tex", numbered=False, part="Front matter"),
     Page("notation", "Notation", "chapters/notation.tex", numbered=False, part="Front matter"),
     Page("ch01", "Architectural design of the packages", "chapters/ch01.tex", part="I. Architectural foundations"),
-    Page("ch02", "Meshes: topology, quality, grading and conformity", "chapters/ch02.tex", part="I. Architectural foundations"),
+    Page("ch02", "Meshes: topology, quality, grading, refinement and conformity", "chapters/ch02.tex", part="I. Architectural foundations"),
     Page("ch03", "Linear continua and structural elements", "chapters/ch03.tex", part="II. Full-order physics"),
     Page("ch04", "Dynamics: modal, transient and harmonic response", "chapters/ch04.tex", part="II. Full-order physics"),
     Page("ch05", "Nonlinear statics and dynamics", "chapters/ch05.tex", part="II. Full-order physics"),
@@ -1181,6 +1181,11 @@ class Converter:
                     html, i = self.handle_includegraphics(s, j)
                     out.append(html)
                     continue
+                if name == "lstinputlisting":
+                    flush()
+                    html, i = self.handle_lstinputlisting(s, j)
+                    out.append(html)
+                    continue
                 if name == "chopen":
                     flush()
                     html, i = self.handle_chopen(s, j)
@@ -1781,6 +1786,19 @@ class Converter:
             return f'<img src="_images/{png.name}" alt="">'
         return "<p><em>TikZ diagram</em></p>"
 
+    def handle_lstinputlisting(self, s: str, j: int) -> tuple[str, int]:
+        _, j = parse_optional(s, j)
+        path, j = parse_group(s, j)
+        src = BOOK / path
+        if not src.is_file():
+            return f"<p><em>Missing listing output {htmlmod.escape(path)}</em></p>\n", j
+        text = src.read_text(encoding="utf-8")
+        return (
+            '<div class="highlight listing-output"><pre>'
+            + htmlmod.escape(text.rstrip())
+            + "</pre></div>\n"
+        ), j
+
     def handle_includegraphics(self, s: str, j: int) -> tuple[str, int]:
         opt, j = parse_optional(s, j)
         path, j = parse_group(s, j)
@@ -2227,7 +2245,7 @@ class Converter:
             )
         sep = " and " if len(parts) == 2 else ", "
         if cmd == "eqref" and parts:
-            return "(" + parts[0] + ")"
+            return parts[0]
         joined = sep.join(parts)
         if len(parts) > 1 and cmd in ("Cref", "cref", "autoref"):
             return f'<span class="cref-group" data-cmd="{htmlmod.escape(cmd)}">{joined}</span>'
