@@ -18,6 +18,7 @@ LX, LY, H = 0.3, 0.2, 0.0012
 MAT = Material(E=70e9, nu=0.33, rho=2700.0)
 D = (H * D_plane_stress(MAT), *D_mindlin_plate(MAT, H))
 RHO = np.diag([MAT.rho * H] * 3 + [MAT.rho * H ** 3 / 12] * 2)
+ALPHA = 0.05                                                                   # algorithmic damping of the time integration, same in all models
 ZETA = 0.02                                                                    # of the first mode, damping proportional to mass
 
 
@@ -60,21 +61,26 @@ class Panel:
         return u
 
     def motion(self, p, dt, u0=None, damped=True, keep=None, state=None):
-        """Implicit Newmark (average acceleration) under the uniform pressure history p; displacement of the centre, or of all DOFs with keep="all".
-        ``state`` = (u, v, a) continues a run whose last pressure is p[0]; the state at the end is left in ``self.state``."""
-        n, c = self.n, self.c if damped else 0.0; u = np.zeros(n) if u0 is None else u0.copy(); v = np.zeros(n); a = sl.spsolve(self.M.tocsc(), p[0] * self.pressure - self.force(u)) if u0 is not None else np.zeros(n); u, v, a = (u, v, a) if state is None else state; out = [u[self.mid] if keep is None else u.copy()]; b = 4 / dt ** 2 + 2 * c / dt; self.solves = 0; lu = None
+        """Implicit HHT-alpha method (alpha = ALPHA) under the uniform pressure history p; displacement of the centre, or of all DOFs with
+        keep="all".  ``state`` = (u, v, a) continues a run whose last pressure is p[0]; the state at the end is left in ``self.state``."""
+        n, c, al = self.n, self.c if damped else 0.0, ALPHA; be, ga = (1 + al) ** 2 / 4, 0.5 + al
+        if state is None:
+            u, v = np.zeros(n) if u0 is None else u0.copy(), np.zeros(n); a = factor(self.M.tocsr()).solve(p[0] * self.pressure - self.force(u))
+        else:
+            u, v, a = state
+        out = [u[self.mid] if keep is None else u.copy()]; b = 1 / (be * dt ** 2) + (1 - al) * c * ga / (be * dt); self.solves = 0; lu = None; rest = al * (p[0] * self.pressure - self.force(u) - c * (self.M @ v))
         for q in p[1:]:
-            up, vp = u + dt * v + dt * dt / 4 * a, v + dt / 2 * a; x = up.copy(); F = q * self.pressure; old = None; size = np.linalg.norm(F) + np.linalg.norm(self.M @ up) * 4 / dt ** 2 * 1e-3 + 1e-9
+            up, vp = u + dt * v + dt * dt * (0.5 - be) * a, v + dt * (1 - ga) * a; x = u.copy(); F = q * self.pressure; old = None; size = np.linalg.norm(F) + 1e-3 * np.linalg.norm(self.M @ up) / (be * dt ** 2) + 1e-9
             for it in range(60):
-                an = (x - up) * 4 / dt ** 2; r = F - self.force(x) - self.M @ (an + c * (vp + dt / 2 * an)); e = np.linalg.norm(r)
-                if it and e < 1e-8 * size:
+                an = (x - up) / (be * dt ** 2); vn = vp + ga * dt * an; inner = F - self.force(x) - c * (self.M @ vn); r = (1 - al) * inner + rest - self.M @ an; e = np.linalg.norm(r)
+                if it and e < 1e-7 * size:
                     break
-                if lu is None or it > 6 or (old is not None and e > 0.35 * old):                                # new tangent only if the old one converges slowly
-                    lu = factor(self.tangent(x) + b * self.M); self.solves += 1
+                if lu is None or it > 8 or (old is not None and e > 0.35 * old):  # new tangent only if the old one converges slowly
+                    lu = factor((1 - al) * self.tangent(x) + b * self.M); self.solves += 1
                 old = e; x = x + lu.solve(r)
             else:
                 raise RuntimeError("no convergence in time: step %d, residual %.1e, size %.1e, deflection %.2f" % (len(out), e, size, u[self.mid] / H))
-            u, a = x, (x - up) * 4 / dt ** 2; v = vp + dt / 2 * a; out.append(u[self.mid] if keep is None else u.copy())
+            u, v, a, rest = x, vn, an, al * inner; out.append(u[self.mid] if keep is None else u.copy())
         self.state = (u, v, a); return np.array(out)
 
     def strain(self, u, x, y):

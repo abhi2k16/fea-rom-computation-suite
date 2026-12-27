@@ -110,15 +110,15 @@ class Fitted:
     def motion(self, P, dt, damp, linear=False, q0=None):
         """Newmark for several pressure histories at once, P (steps, runs); amplitudes (steps, runs, 4)."""
         B, A = (0 * self.B, 0 * self.A) if linear else (self.B, self.A); n = P.shape[1]; x = np.zeros((n, 4)) if q0 is None else np.tile(q0, (n, 1)); v = np.zeros((n, 4)); g = lambda x: np.einsum("rij,ni,nj->nr", B, x, x) + np.einsum("rijk,ni,nj,nk->nr", A, x, x, x)
-        jac = lambda x: np.einsum("rij,nj->nri", B, x) + np.einsum("rij,ni->nrj", B, x) + np.einsum("rijk,nj,nk->nri", A, x, x) + np.einsum("rijk,ni,nk->nrj", A, x, x) + np.einsum("rijk,ni,nj->nrk", A, x, x); a = P[0][:, None] * self.f - self.lam * x - g(x); out = np.zeros((len(P), n, 4)); out[0] = x; I = np.eye(4) * (self.lam + 4 / dt ** 2 + 2 * damp / dt)
+        jac = lambda x: np.einsum("rij,nj->nri", B, x) + np.einsum("rij,ni->nrj", B, x) + np.einsum("rijk,nj,nk->nri", A, x, x) + np.einsum("rijk,ni,nk->nrj", A, x, x) + np.einsum("rijk,ni,nj->nrk", A, x, x); a = P[0][:, None] * self.f - self.lam * x - g(x); out = np.zeros((len(P), n, 4)); out[0] = x; al = cp.ALPHA; be, ga = (1 + al) ** 2 / 4, 0.5 + al; I = np.eye(4) * ((1 - al) * self.lam + 1 / (be * dt ** 2) + (1 - al) * damp * ga / (be * dt)); rest = al * a
         for s in range(1, len(P)):
-            up, vp = x + dt * v + dt * dt / 4 * a, v + dt / 2 * a; z = up.copy(); F = P[s][:, None] * self.f
+            up, vp = x + dt * v + dt * dt * (0.5 - be) * a, v + dt * (1 - ga) * a; z = x + dt * v + dt * dt / 2 * a; F = P[s][:, None] * self.f
             for _ in range(20):
-                an = (z - up) * 4 / dt ** 2; r = F - self.lam * z - g(z) - an - damp * (vp + dt / 2 * an)
+                an = (z - up) / (be * dt ** 2); vn = vp + ga * dt * an; inner = F - self.lam * z - g(z) - damp * vn; r = (1 - al) * inner + rest - an
                 if np.abs(r).max() < 1e-9 * (np.abs(F).max() + 1.0):
                     break
-                z = z + np.linalg.solve(I + jac(z), r[:, :, None])[:, :, 0]
-            x, a = z, (z - up) * 4 / dt ** 2; v = vp + dt / 2 * a; out[s] = x
+                z = z + np.linalg.solve(I + (1 - al) * jac(z), r[:, :, None])[:, :, 0]
+            x, v, a, rest = z, vn, an, al * inner; out[s] = x
         return out
 
 
