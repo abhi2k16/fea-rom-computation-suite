@@ -236,6 +236,18 @@ def _assemble_free_tangent(fesystem, u, mat, free, sparse_tangent, kwargs):
     return _free_block(fesystem.assemble_tangent_stiffness(u, mat, **kwargs), free)
 
 
+def _free_block_as(A, free, keep_sparse=False):
+    """Free block of a mass or damping matrix of a dense or sparse system; dense unless ``keep_sparse``."""
+    B = A[np.ix_(free, free)]
+    if _sp.issparse(B):
+        return B.tocsr() if keep_sparse else B.toarray()
+    return B
+
+
+def _initial_acceleration(Mff, rhs):
+    return _spla.spsolve(Mff.tocsc(), rhs) if _sp.issparse(Mff) else np.linalg.solve(Mff, rhs)
+
+
 def _extra_convergence_ok(R_free, du_free, u_free, F_ext_free, F_int_free,
                            du_tol, energy_tol):
     """The displacement-increment criterion (Belytschko &
@@ -2919,8 +2931,8 @@ def solve_nonlinear_transient(fesystem, mat, load, T_total, dt, beta=0.25, gamma
     n_steps = int(round(T_total / dt))
     t = np.arange(n_steps + 1) * dt
 
-    Mff = fesystem.M[np.ix_(free, free)]
-    Cff = fesystem.C[np.ix_(free, free)]
+    Mff = _free_block_as(fesystem.M, free, keep_sparse=sparse_tangent)
+    Cff = _free_block_as(fesystem.C, free, keep_sparse=sparse_tangent)
     if sparse_tangent:
         Mff_sp, Cff_sp = _sp.csr_matrix(Mff), _sp.csr_matrix(Cff)
 
@@ -2936,7 +2948,7 @@ def solve_nonlinear_transient(fesystem, mat, load, T_total, dt, beta=0.25, gamma
     u[free] = d
 
     F_int0 = fesystem.assemble_internal_force(u, mat, **kwargs)
-    a = np.linalg.solve(Mff, F_free(0.0) - Cff @ v - F_int0[free])
+    a = _initial_acceleration(Mff, F_free(0.0) - Cff @ v - F_int0[free])
 
     U_hist = np.zeros((n_steps + 1, n_dof))
     U_hist[0, free] = d
@@ -3303,8 +3315,8 @@ def solve_transient_explicit_nonlinear(fesystem, mat, load, T_total, dt,
     n_steps = int(round(T_total / dt))
     t = np.arange(n_steps + 1) * dt
 
-    Mff = fesystem.M_lumped[np.ix_(free, free)]
-    Cff = None if fesystem.C is None else fesystem.C[np.ix_(free, free)]
+    Mff = _free_block_as(fesystem.M_lumped, free)
+    Cff = None if fesystem.C is None else _free_block_as(fesystem.C, free)
     diag_fast = (Cff is None) or np.allclose(Cff, np.diag(np.diag(Cff)))
 
     def F_free(tt):
@@ -3543,8 +3555,8 @@ def solve_transient_displacement_control(fesystem, mat, control_dof, u_target_fn
             sub = sub.toarray()
         return np.asarray(sub).reshape(-1)
 
-    Mff = fesystem.M[np.ix_(free, free)]
-    Cff = fesystem.C[np.ix_(free, free)]
+    Mff = _free_block_as(fesystem.M, free)
+    Cff = _free_block_as(fesystem.C, free)
     Mfc = _dense_vec(fesystem.M, free, control_dof)
     Cfc = _dense_vec(fesystem.C, free, control_dof)
     Mcf = _dense_vec(fesystem.M, control_dof, free)

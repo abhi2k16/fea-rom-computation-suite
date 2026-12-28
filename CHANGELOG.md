@@ -14,6 +14,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 - `soar_basis` and `arnoldi_basis` drop a dependent vector by a tolerance relative to its own size. The absolute one depended on the units: for a stiff structure and a unit force `soar_basis` returned 1 vector of 4. Both now give a `RuntimeWarning` if they return fewer vectors than requested.
 
 ### Fixed (fea_engine)
+- **Nonlinear time integration of a system built with `sparse=True`** failed (`LinAlgError`) in `solve_nonlinear_transient`, `solve_transient_displacement_control` and `solve_transient_explicit_nonlinear`, because the mass matrix was treated as dense. All three now give the same result as for a dense system; `sparse_tangent=True` keeps the matrices sparse. Text of `boundary.py` corrected: the nonlinear drivers do include springs and foundations. 5 tests in `tests/test_nonlinear_transient_sparse.py`.
 - **`assemble_stiffness(vectorized=True)` was hardly faster than the loop.** The product of four arrays was evaluated in one `einsum`; as two matrix products the element matrices of 4,096 bricks take 0.05 s instead of 4 s. Same result to rounding.
 - **`backend="auto"` without PyTorch** raised an `ImportError` above 5,000 unknowns; now SciPy solves the system, also for prescribed non-zero displacements. The test for a positive definite matrix no longer makes a dense copy of a sparse matrix, and it rejects a body that can move freely.
 

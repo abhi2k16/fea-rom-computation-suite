@@ -13,8 +13,8 @@ Reached through ``FESystem.add_spring``, ``add_elastic_foundation``, ``add_const
 
 Springs and foundations are added to the stiffness matrix ``K`` and are re-applied whenever
 ``assemble_stiffness`` replaces it, so the order of the calls does not matter. They are part of ``K``, hence
-every linear solver (static, modal, transient, harmonic, buckling) sees them. The nonlinear drivers do not
-include them yet and raise ``NotImplementedError``.
+every linear solver (static, modal, transient, harmonic, buckling) sees them. The nonlinear drivers include
+them as linear springs through ``assemble_internal_force`` and ``assemble_tangent_stiffness``.
 
 Constraints ``sum_i c_i u_i = value`` are eliminated exactly: for each independent constraint one DOF is chosen
 as dependent (largest coefficient, full pivoting) and expressed through the others, then the system is
