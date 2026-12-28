@@ -191,7 +191,7 @@ def fig_fdpinn(d):
         full = [float(r["5"]) for r in rows if r["case"] == c and r["model"] == "full"][0]
         ax[1].semilogy(rr, [float([r for r in rows if r["case"] == c and r["model"] == f"rom{k}"][0]["5"]) for k in rr], "o-", color=col[c], ms=3.5, label=c)
         ax[1].axhline(full, color=col[c], ls=":", lw=1)
-    ax[1].set(xlabel="ROM basis size $r$", ylabel="error at the 5 Hz band", title="(b) frequency-domain ROM against full order (dotted)"); ax[1].legend(fontsize=7)
+    ax[1].set(xlabel="ROM basis size $r$", ylabel="error at the 5 Hz band", title="(b) ROM, full order dotted"); ax[1].legend(fontsize=7)
     save(fig, "ch14_fdpinn.pdf")
     for c, k in (("case1", "One"), ("case2", "Two"), ("case3", "Three")):
         v = [float(r["5"]) for r in rows if r["case"] == c and r["model"] == "full"][0]; num(f"cvfFdBand{k}", sci(v))
@@ -210,7 +210,7 @@ def fig_hyb(d):
     ax[1].semilogy(k, g["hr_lam2"], "o-", color=VIOLET, ms=3); ax[1].semilogy(k, g["pb_lam2"], "s--", color=BLUE, ms=3)
     ax[1].set(xlabel="greedy iteration", ylabel="contact-force error (%, 2-norm)", title="(b) contact force")
     ax[2].plot(k, g["hr_unknowns"], "o-", color=VIOLET, ms=3, label="HR unknowns"); ax[2].plot(k, g["pb_unknowns"], "s--", color=BLUE, ms=3, label="PB unknowns")
-    ax[2].plot(k, g["rid_nodes"], ":", color=GREY, label="RID nodes"); ax[2].set(xlabel="greedy iteration", ylabel="count", title="(c) size of the reduced problem"); ax[2].legend(fontsize=7)
+    ax[2].plot(k, g["rid_nodes"], ":", color=GREY, label="RID nodes"); ax[2].set(xlabel="greedy iteration", ylabel="count", title="(c) reduced size"); ax[2].legend(fontsize=7)
     save(fig, "ch14_hyb.pdf")
     f = z["fig12"]; num("cvfHybDispMean", pct(f["disp"]["mean_pct"], 2)); num("cvfHybDispMax", pct(f["disp"]["max_pct"], 2))
     num("cvfHybForceMean", pct(f["force_rid"]["mean_pct"], 2)); num("cvfHybForceRecon", pct(f["force_recon"]["mean_pct"], 2))
@@ -233,7 +233,7 @@ def fig_asm(d):
                 ax[0].semilogy(xpos, max(r["err_last_pct"], 1e-4), sty[m][0], color=sty[m][1], ms=7, label=m if j == 0 else None)
             else:
                 ax[0].semilogy(xpos, 1.0, "x", color=sty[m][1], ms=9, mew=2, label=m if j == 0 else None)
-                ax[0].text(xpos, 1.5 + (2.5 if m == "UDEIM" else 0), f"fails at\nincr. {r['failed_inc']}", ha="center", fontsize=6, color=sty[m][1])
+                ax[0].text(xpos, 1.5 + (6.5 if m == "UDEIM" else 0), f"fails at\nincr. {r['failed_inc']}", ha="center", fontsize=6, color=sty[m][1])
     ax[0].set_xticks(range(3)); ax[0].set_xticklabels(["$10^{-5}$", "$10^{-6}$", "$10^{-9}$"]); ax[0].set_ylim(2e-4, 40)
     ax[0].set(xlabel="truncation tolerance $\\varepsilon$", ylabel="error of the last increment (%)", title="(a) 2D assembly, plain Newton"); ax[0].legend(fontsize=7, ncol=2, loc="lower left")
     for i, m in enumerate(meth):

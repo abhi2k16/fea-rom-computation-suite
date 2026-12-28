@@ -131,13 +131,13 @@ def rope():
     a = ax[0]
     for m2, c in ((-0.05, BLUE), (0.17, VIOLET), (0.5, GREEN)):
         d = 0.2 * (np.sin(np.pi * x) - np.sin(3 * np.pi * x)) + 0.5 - m2 * (x - 0.5)
-        a.plot(x, d, color=c, lw=1.3, label=f"obstacle $d$, $\\mu_2={m2}$")
+        a.plot(x, d, color=c, lw=1.3, label=f"$d$, $\\mu_2={m2}$")
     a.plot(x, 0 * x, "o", color=GREY, ms=1.8)
     a.plot([0, 1], [0, 0], color="k", lw=0.6); a.plot([0, 0, 1, 1], [0, 0.2, 0.2, 0], "k", lw=0)
     for xx in np.linspace(0.04, 0.96, 16):
         a.annotate("", (xx, 0.02), (xx, 0.12), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=0.8))
     a.text(0.5, 0.135, "load $f$ (towards the obstacle)", ha="center", color=ORANGE, fontsize=8)
-    a.set(xlim=(0, 1), ylim=(-0.05, 1.2), xlabel="$x$", ylabel="$u$, $d$"); a.legend(fontsize=6, loc="upper center", ncol=1, frameon=False)
+    a.set(xlim=(0, 1), ylim=(-0.05, 1.6), xlabel="$x$", ylabel="$u$, $d$"); a.legend(fontsize=6, loc="upper center", ncol=1, frameon=False)
     a.set_title("(a) rope (100 nodes, $u(0)=u(1)=0$) and the parametric obstacle", fontsize=7.5)
     b = ax[1]
     for m1, c in ((0.05, BLUE), (0.15, VIOLET), (0.25, GREEN)):

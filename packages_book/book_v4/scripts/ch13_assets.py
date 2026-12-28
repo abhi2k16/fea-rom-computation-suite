@@ -192,7 +192,7 @@ def exp_energy():
         q = d[name]
         for a, k in zip(ax, ("true", "tip")):
             y = np.array(q[k]) / (q[k][0] if k == "true" else 1); a.plot(q["t"][:len(y)], np.clip(y, -20, 20), ls, color=c, lw=3 if name == "projected" else 1.6, alpha=0.35 if name == "projected" else 1, label=name)
-    ax[0].set(xlabel="time / first period", ylabel="energy / energy at the start", title="Energy of the free vibration", ylim=(0.75, 1.5)); ax[0].legend(loc="upper right", ncols=2, fontsize=10); ax[1].set(xlabel="time / first period", ylabel="tip deflection (m)", title="Motion", ylim=(-0.9, 0.9)); save(fig, "ch13_energy.pdf"); span = lambda v: np.ptp(v) / v[0]
+    ax[0].set(xlabel="time / first period", ylabel="energy / energy at the start", title="Energy of the free vibration", ylim=(0.75, 1.5)); ax[0].legend(loc="upper center", ncols=2, fontsize=10, handlelength=1.2, columnspacing=0.8, handletextpad=0.4, borderaxespad=0.3); ax[1].set(xlabel="time / first period", ylabel="tip deflection (m)", title="Motion", ylim=(-0.9, 0.9)); save(fig, "ch13_energy.pdf"); span = lambda v: np.ptp(v) / v[0]
     with open(TAB / "ch13_energy.tex", "w") as fh:
         fh.write("\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule\nforce & \\shortstack[r]{elements\\\\touched} & \\shortstack[r]{asymmetry of\\\\the tangent} & \\shortstack[r]{change of\\\\its own energy} & \\shortstack[r]{change of the\\\\true energy} & \\shortstack[r]{largest error of\\\\the tip (m)} \\\\\n\\midrule\n")
         for name in names:

@@ -113,7 +113,7 @@ def window(theme):
     for s in (-0.45, -0.15, 0.15, 0.45):
         for h in (-1, 1):
             push(b, (s, h * u), (s, h * (u + 0.175)), c["load"]); push(b, (h * u, s), (h * (u + 0.095), s), c["load"])
-    dark = dict(fontsize=11, ha="center", va="center", zorder=5); b.text(0, 0, "422 mm\n$\\times$ 356 mm", color=c["ink"], **dict(dark, fontsize=10)); b.text(0, 0.41, "1200 mm wide", color="#1f2937", **dark); b.text(0, -0.36, "corner radius\n76 mm", color="#1f2937", **dark); bare(b, (-side, side, -side, side))
+    dark = dict(fontsize=11, ha="center", va="center", zorder=5); b.text(0, 0, "422 mm\n$\\times$\n356 mm", color=c["ink"], **dict(dark, fontsize=10)); b.text(0, 0.41, "1200 mm wide", color="#1f2937", **dark); b.text(0, -0.36, "corner radius\n76 mm", color="#1f2937", **dark); bare(b, (-side, side, -side, side))
     lens(fig, a, b, (win[2] - 0.6, win[2] + 0.6, wy - 0.6, wy + 0.6), (-u, u, -u, u), c["frame"])
     cm = LinearSegmentedColormap.from_list("size", pal.SIZES)
     for k, m in enumerate(window_meshes()):

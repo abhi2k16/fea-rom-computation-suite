@@ -179,7 +179,7 @@ def exp_oscillator():
     A = np.array([[0, 1], [-1, -3.0]]); B, C = np.array([[0], [1.0]]), np.array([[1.0, 0]]); P, Q = la.solve_continuous_lyapunov(A, -B @ B.T), la.solve_continuous_lyapunov(A.T, -C.T @ C); s = np.sqrt(np.linalg.eigvals(P @ Q).real); s = np.sort(s)[::-1]; print(P, Q, s); assert np.allclose(P, np.eye(2) / 6) and np.allclose(Q, [[10 / 6, 0.5], [0.5, 1 / 6]]) and np.allclose(s, [0.5505, 0.0505], atol=1e-3); t = np.linspace(0, 2 * np.pi, 200); u = np.array([np.cos(t), np.sin(t)]); fig, ax = plt.subplots(1, 2, figsize=(9.0, 3.8), layout="constrained")
     for a, p, q, ti, x in ((ax[0], P, Q, "Displacement and velocity", ("displacement", "velocity")), (ax[1], np.diag(s), np.diag(s), "Balanced states", ("first state", "second state"))):
         e = la.sqrtm(np.linalg.inv(q)).real @ u * 0.25; a.fill(*(la.sqrtm(p).real @ u), color=pal.UPPER, alpha=0.8, label="easy to reach"); a.plot(*e, color=pal.CRACK, lw=3.5, label="same output"); a.set(xlabel=x[0], ylabel=x[1], title=ti, aspect="equal", xlim=(-1.5, 1.5), ylim=(-1.25, 1.25))
-    ax[0].legend(loc="lower left", fontsize=10.5); save(fig, "ch09_balance.pdf")
+    fig.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncols=2); save(fig, "ch09_balance.pdf")
 
 
 # ---------------------------------------------------------------- sketches

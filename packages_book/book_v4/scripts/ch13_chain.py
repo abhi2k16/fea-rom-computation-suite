@@ -74,7 +74,7 @@ a = ax[0]; a.axvspan(min(req) - .5, max(req) + .5, color="0.85", label="at the o
 a.plot(range(nel), np.ones(nel), ".", color="0.55", ms=5, label=f"all {nel}, weight 1")
 a.vlines(sel, 0, w4[sel], color=BLUE); a.plot(sel, w4[sel], "o", color=BLUE, ms=5, label=f"ECSW: {len(sel)} elements")
 a.set_ylim(0, 15); a.set_xlabel("element"); a.set_ylabel("weight"); a.set_title("selected elements"); a.legend(loc="upper right")
-b_ = ax[1]; b_.plot(rs, [nel] * len(rs), "k--", label="naive"); b_.plot(rs, cnt, "o-", color=BLUE, label=r"ECSW, tolerance $10^{-4}$"); b_.set_ylim(0, 72)
+b_ = ax[1]; b_.plot(rs, [nel] * len(rs), "k--", label="naive"); b_.plot(rs, cnt, "o-", color=BLUE, label=r"ECSW, tol. $10^{-4}$"); b_.set_ylim(0, 72)
 for x, y in zip(rs, cnt): b_.annotate(str(y), (x, y), textcoords="offset points", xytext=(0, 4), ha="center")
 b_.set_xlabel("reduced unknowns $r$"); b_.set_ylabel("elements evaluated per force"); b_.set_title("cost of one force"); b_.legend(loc="center right")
 c = ax[2]; c.loglog(tols, res, "s-", color=RED, ms=5, label="training residual"); c.loglog(tols, eu, "o-", color=BLUE, ms=5, label="unseen states"); c.loglog(tols, eo, "^--", color=GOLD, ms=5, label="out of range")

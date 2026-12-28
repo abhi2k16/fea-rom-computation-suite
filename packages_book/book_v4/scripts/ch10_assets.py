@@ -225,8 +225,8 @@ def exp_panel():
     num("cfdBreak", "%.0f" % (9 + (o["t_off"] + o["t_modes"]) / stored("sweep_time", dict)))
     # figures
     fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained"); a = ax[0]
-    for k, lab, c, ls in (("modes_b_40", "40 modes", RED, "-"), ("static_18", "18 modes with static answers", GOLD, "-"), ("residual_9", "9 full solves", BLUE, "-")):
-        a.semilogy(f, o[k]["state"], ls, color=c, label="%s, %d columns" % (lab, o[k]["cols"]))
+    for k, lab, c, ls in (("modes_b_40", "40 modes", RED, "-"), ("static_18", "18 modes, static answers", GOLD, "-"), ("residual_9", "9 full solves", BLUE, "-")):
+        a.semilogy(f, o[k]["state"], ls, color=c, label="%s: %d columns" % (lab, o[k]["cols"]))
     a.set(xlabel="frequency (Hz)", ylabel="relative error of the field", ylim=(1e-14, 60), title="One basis for the whole band"); a.legend(loc="lower left", fontsize=11); a = ax[1]; nn = list(SOLVES)
     for k, lab, c, mk in (("even", "evenly spaced", GREY, "s"), ("hier", "change of the model", GOLD, "^"), ("residual", "residual", BLUE, "o")):
         a.semilogy(nn, [max(o["%s_%d" % (k, n)]["state"]) for n in nn], mk + "-", color=c, label=lab)

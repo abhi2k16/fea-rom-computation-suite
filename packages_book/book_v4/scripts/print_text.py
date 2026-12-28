@@ -86,21 +86,27 @@ def place_legends(fig, name):
         b, c = g.get_window_extent(r), a.get_window_extent(r)
         if b.x0 < c.x0 - 5 or b.x1 > c.x1 + 5 or b.y0 < c.y0 - 5 or b.y1 > c.y1 + 5:                     # legend outside of the diagram: placed by hand
             continue
-        first = g._get_loc(); best = (n0, 0, first)
-        for grow in range(5):
-            if grow:
-                lo, hi = a.get_ylim(); lin = a.get_yscale() != "log"; a.set_ylim(lo, hi + 0.12 * (hi - lo) if lin else hi * (hi / lo) ** 0.12)
-            for loc in ([first] if isinstance(first, int) and first else []) + [1, 2, 4, 3, 9, 8, 6, 7]:
-                g.set_loc(loc); fig.canvas.draw(); n = covered(a, r)
+        first, anchor, lim, lin = g._get_loc(), g._bbox_to_anchor, a.get_ylim(), a.get_yscale() != "log"
+
+        def put(loc, up, down):
+            """Legend at loc (None: where it was), axis longer by up and down steps of 12 %; number of points it covers."""
+            g._bbox_to_anchor = anchor if loc is None else None
+            g.set_loc(first if loc is None else loc); lo, hi = lim if lin else np.log(lim)
+            z = (lo - 0.12 * down * (hi - lo), hi + 0.12 * up * (hi - lo)); a.set_ylim(*(z if lin else np.exp(z)))
+            fig.canvas.draw(); return covered(a, r)
+
+        best = (n0, None, 0, 0)
+        for up, down in [(0, 0)] + [q for k in range(1, 6) for q in ((k, 0), (0, k))]:
+            for loc in (None, 1, 2, 4, 3, 9, 8, 6, 7):
+                n = put(loc, up, down)
                 if n < best[0]:
-                    best = (n, grow, loc)
+                    best = (n, loc, up, down)
                 if n == 0:
                     break
             if best[0] == 0:
                 break
-        else:
-            g.set_loc(best[2])
-        print("print_text:", name, repr(a.get_title()), "legend covered", n0, "points; now", best[0], "after longer axis" if best[1] else "", flush=True)
+        put(*best[1:])
+        print("print_text:", name, repr(a.get_title()), "legend covered", n0, "points; now", best[0], "after longer axis" if best[2] or best[3] else "", flush=True)
 
 
 if not any(f.name == "Arial" for f in fm.fontManager.ttflist):
