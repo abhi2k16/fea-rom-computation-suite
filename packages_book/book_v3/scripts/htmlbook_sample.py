@@ -39,10 +39,11 @@ CSS = """
 :root {
   --c-section: #6cb6ff;      /* section heading: blue */
   --c-section-rule: #2c4a6b;
-  --c-subsection: #ff5f5f;   /* sub-section heading: red */
+  --c-subsection: #ff5f5f;   /* sub-section heading: red italic */
   --c-head: #8cc4ff;         /* other headings: blue italic */
   --c-mark: #6fd08c;         /* key terms: green */
-  --c-mark-soft: #9adbb0;    /* inline code, code references */
+  --c-mark-soft: #9adbb0;    /* inline code */
+  --c-anchor: #d9534f;       /* code references [Code: ...]: dark red, as dark as stays readable here */
   --c-box-panel: #17212e;
   --c-box-bar: #1f4468;
   --c-box-line: #4a7fb5;
@@ -52,15 +53,16 @@ CSS = """
 }
 .rst-content h1 { border-bottom-color: var(--c-section); }
 .rst-content h2 { color: var(--c-section); border-bottom-color: var(--c-section-rule); }
-.rst-content h3 { color: var(--c-subsection); }
+.rst-content h3 { color: var(--c-subsection); font-style: italic; }
 a.xref { color: var(--c-xref); }
 .cites, a.cite, ol.references .bibnum { color: var(--c-cite); }
-a.cite { font-weight: 600; }
+.cites, a.cite, ol.references .bibnum { font-weight: 400; }
 a.xref:hover { color: #a5d0ff; }
 a.cite:hover { color: #ff9c9c; }
 .rst-content strong, .rst-content p > em, .rst-content li > em { color: var(--c-mark); }
 .rst-content ol.references em { color: inherit; }
-.rst-content code, .anchor { color: var(--c-mark-soft); }
+.rst-content code { color: var(--c-mark-soft); }
+.anchor, .rst-content .anchor code { color: var(--c-anchor); }
 .rst-content pre code { color: inherit; }
 .tag-checked, .tag-known, .tag-you { color: var(--c-mark); }
 table.docutils td.section, table.docutils th.section,
