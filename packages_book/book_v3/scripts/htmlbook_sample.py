@@ -25,6 +25,7 @@ OUT = BOOK / "html_sample"
 SAMPLE = {
     "index": ("toc", None),
     "preface": ("preface", None),
+    "ch03": ("chapter", "3"),
     "ch07": ("chapter", "6"),
     "appE": ("glossary", "E"),
 }
@@ -33,14 +34,56 @@ MATH = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
 NUM = re.compile(r"(?:\d+|[A-E])(?:\.\d+)*(?=\)?$)")
 
 CSS = """
+/* Colours. Change them here only. */
+:root {
+  --c-section: #ff5f5f;      /* section heading: red */
+  --c-section-rule: #6b2a2a;
+  --c-subsection: #5aa9ff;   /* sub-section heading: blue */
+  --c-mark: #6fd08c;         /* other highlights: green */
+  --c-mark-soft: #9adbb0;    /* inline code, code references */
+  --c-mark-panel: #16241c;
+  --c-mark-bar: #1d4a33;
+  --c-mark-line: #3f8f5f;
+  --c-caption: #f2b0b0;      /* caption: light red */
+  --c-caption-num: #ff9292;
+  --c-cite: #ff5f5f;         /* citation: red */
+  --c-xref: #5aa9ff;         /* cross-reference: blue */
+}
+.rst-content h1 { border-bottom-color: var(--c-section); }
+.rst-content h2 { color: var(--c-section); border-bottom-color: var(--c-section-rule); }
+.rst-content h3 { color: var(--c-subsection); }
+a.xref { color: var(--c-xref); }
+.cites, a.cite, ol.references .bibnum { color: var(--c-cite); }
+a.cite { font-weight: 600; }
+a.xref:hover { color: #a5d0ff; }
+a.cite:hover { color: #ff9c9c; }
+.rst-content strong, .rst-content p > em, .rst-content li > em { color: var(--c-mark); }
+.rst-content ol.references em { color: inherit; }
+.rst-content code, .anchor { color: var(--c-mark-soft); }
+.rst-content pre code { color: inherit; }
+.tag-checked, .tag-known, .tag-you { color: var(--c-mark); }
+table.docutils td.section, table.docutils th.section,
+table.docutils tr:nth-child(even) td.section { background: var(--c-mark-panel); color: var(--c-mark); }
+.admonition.sidenote, .admonition.implnote, .admonition.limits, .admonition.codebox,
+.admonition.algbox, .admonition.chopen, .admonition.studycard {
+  background: var(--c-mark-panel); border-color: var(--c-mark-line);
+}
+.rst-content .admonition .admonition-title, .algo .kw { color: var(--c-mark); }
+.admonition.chopen .admonition-title, .admonition.studycard .admonition-title {
+  background: var(--c-mark-bar); color: #e3f6e9;
+}
+.rst-content .admonition-title strong { color: inherit; }
+.listing-caption, .sphx-glr-thumbcontainer .caption { color: var(--c-caption); }
+.rst-content figcaption strong, .rst-content caption strong,
+.rst-content .listing-caption strong { color: var(--c-caption-num); }
+
 /* Additions to theme.css for the semantic elements. */
 figure { margin: 1.4em 0; text-align: center; }
 figure img { max-width: 100%; height: auto; border: 1px solid #3a3a3a; background: #fff; }
 figcaption, table.docutils caption {
-  font-size: 0.92em; color: var(--hsec); margin: 0.4em 0 1em; text-align: left;
+  font-size: 0.92em; color: var(--c-caption); margin: 0.4em 0 1em; text-align: left;
 }
 table.docutils caption { caption-side: top; margin: 0; padding: 0 0 0.5em; }
-figcaption strong, table.docutils caption strong { color: #8ec8f0; }
 [data-type="example"] { margin: 1.2em 0; }
 [data-type="example"] .listing-caption { margin: 0 0 0.4em; }
 [data-type="example"] pre { margin: 0; }
@@ -51,9 +94,9 @@ figcaption strong, table.docutils caption strong { color: #8ec8f0; }
 nav[data-type="toc"] ol { list-style: none; padding-left: 0; margin: 0.1em 0 0.15em; }
 nav[data-type="toc"] ol ol { padding-left: 1.35em; }
 .book-toc li.toc-part > ol { font-weight: 400; margin-top: 0.2em; }
-.run-in { color: var(--hamber); margin-right: 0.35em; }
+.run-in { margin-right: 0.35em; }
 dl[data-type="glossary"] dt { margin-top: 1em; }
-dl[data-type="glossary"] dfn { font-style: normal; font-weight: 700; color: var(--hsec); }
+dl[data-type="glossary"] dfn { font-style: normal; font-weight: 700; color: var(--c-mark); }
 dl[data-type="glossary"] dd { margin: 0.15em 0 0 1.2em; }
 dl[data-type="glossary"] dd p { margin: 0; }
 .sample-note { color: var(--muted); font-size: 0.85em; margin: 0 0 1em; }
@@ -165,9 +208,37 @@ def convert(name: str, numbers: dict[str, str], report: dict) -> str:
         text = a.get_text().replace("\xa0", " ")
         if num and NUM.search(text):
             a.string = NUM.sub(num, text, count=1)
+        # "Chapter 5": put the word inside the link, so all of it is coloured
+        before = a.previous_sibling
+        if isinstance(before, NavigableString) and a.find_parent("nav") is None:
+            word = re.search(r"\b(Chapter|Section|Appendix|Figure|Table|Listing|Algorithm|[Ee]quation)[\s\xa0]$", before)
+            if word:
+                a.insert(0, word.group(0))
+                before.replace_with(NavigableString(before[:word.start()]))
         for k in ("data-label", "data-cmd"):
             if a.has_attr(k):
                 del a[k]
+
+    # citations: colour the brackets with the numbers ------------------------
+    for a in soup.select("a.cite"):
+        before = a.previous_sibling
+        if not isinstance(before, NavigableString) or not before.endswith("["):
+            continue
+        run, node = [], a
+        while node is not None and not (isinstance(node, NavigableString) and "]" in node):
+            run.append(node)
+            node = node.next_sibling
+        if node is None:
+            continue
+        inside, _, rest = str(node).partition("]")
+        group = soup.new_tag("span")
+        group["class"] = "cites"
+        a.insert_before(group)
+        before.replace_with(NavigableString(before[:-1]))
+        group.append("[")
+        wrap_children(soup, run, group)
+        group.append(inside + "]")
+        node.replace_with(NavigableString(rest))
 
     # equations ------------------------------------------------------------
     for eq in soup.select("div.math-block"):

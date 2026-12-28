@@ -1,0 +1,5 @@
+P = 1128.4 N/mm
+a = 0.363 mm
+p0 = 1980.3 N/mm^2
+peak nodal pressure = 1987.7 N/mm^2
+active nodes = 13
