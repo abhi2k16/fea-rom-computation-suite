@@ -163,6 +163,12 @@ def exp_locking():
 
 
 # ------------------------------------------------------------------------------------------ beams
+def exp_layers():
+    """Shear locking of the plain brick: more layers do not help, shorter bricks do (hand limit 1 / (1 + G/E (l/H)^2))."""
+    r = [cantilever_ratio(Hex8Solid3D, 0.3, (20, n, n))[0] for n in (1, 2, 4, 6)]; q = cantilever_ratio(Hex8Solid3D, 0.3, (40, 4, 4))[0]; g = 1 / 2.6
+    num("cecLayers", "%.2f, %.2f, %.2f and %.2f" % tuple(r)); num("cecLayersHalf", "%.2f" % q); num("cecLayersHand", "%.2f" % (1 / (1 + g))); num("cecLayersHalfHand", "%.2f" % (1 / (1 + g / 4)))
+
+
 def exp_plate():
     mat = Material(E=2.1e11, nu=0.3, rho=7850.0)
     h, L, W, P = 0.01, 1.0, 0.2, -1000.0
@@ -470,7 +476,7 @@ def exp_wall():
 
 def main():
     print(platform.platform(), "numpy", np.__version__, flush=True)
-    parts = (fig_strain, fig_stress, fig_equilibrium, fig_bar, fig_weak, fig_map, fig_assembly, fig_lock, exp_table, exp_patch, exp_bending, exp_plate, exp_locking, exp_modes, exp_beams, exp_orders, exp_wall)
+    parts = (fig_strain, fig_stress, fig_equilibrium, fig_bar, fig_weak, fig_map, fig_assembly, fig_lock, exp_table, exp_patch, exp_bending, exp_plate, exp_locking, exp_layers, exp_modes, exp_beams, exp_orders, exp_wall)
     for part in parts:
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             part()
