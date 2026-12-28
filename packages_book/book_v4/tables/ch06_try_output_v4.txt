@@ -1,0 +1,4 @@
+order: minimum degree
+chosen order           difference 7e-13
+634 steps, Jacobi      difference 1e-12
+14 steps, multigrid    difference 2e-12

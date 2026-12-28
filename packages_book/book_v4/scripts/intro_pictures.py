@@ -13,6 +13,7 @@ ch13_opening.pdf   contribution of every element of the plate to the reduced for
 ch13b_opening.pdf  roller on a pad: full solution against two reduced models that are wrong although they satisfy their own conditions
 ch19_opening.pdf   load curve of the double cantilever beam with the state of the interface at three openings
 ch22_ladder.pdf    steps from the resin to the joint: solved models, and prediction beside test
+ch06_opening.pdf, ch06_meshes.pdf, ch06_order.pdf   leaf spring and time of its analysis; block; orders of the equations
 ch02_opening.pdf, ch02_meshes.pdf, ch02_seam.pdf   fuselage window: refined corner, meshes; seam that does not match
 ch14_opening.pdf, ch14_tests.pdf, ch14_panel.pdf   sheet with a hole, correct and faulty program; test problems; skin panel
 ch12_opening.pdf, ch12_modes.pdf   panel under a pressure pulse, mesh and modes
@@ -424,6 +425,30 @@ def ch02():
     fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 2), "turbo"), ax=ax, shrink=0.8, label="stress"); save(fig, "ch02_seam.pdf")
 
 
+def ch06():
+    """Leaf spring under load and the time of its analysis in four versions; block with its pressed area; order of nested dissection and factors."""
+    import ch06_assets as c
+    from mesh_pictures import by_size
+    import scipy.sparse.linalg as sl
+    cl = c.cl; o = c.stored("leaf", c.run_leaf); r, u, s = cl.analyse((30, 4, 2), True, True); m = s.mesh; X, E = m.nodes, m.elements; up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]]
+    vm = np.zeros(len(E)); el = s._blocks[0][1]
+    for k, e in enumerate(E):                                                   # stress of the centre of each element, Cauchy
+        dN = el.shape_and_derivs((0.0, 0.0, 0.0))[1]; J = dN @ X[e]; g = np.linalg.solve(J, dN); F = np.eye(3) + (g @ u[e]).T; G = 0.5 * (F.T @ F - np.eye(3)); v = cl.STEEL @ np.r_[np.diag(G), 2 * G[0, 1], 2 * G[1, 2], 2 * G[2, 0]]; S = np.array([[v[0], v[3], v[5]], [v[3], v[1], v[4]], [v[5], v[4], v[2]]]); T = F @ S @ F.T / np.linalg.det(F); d = T - np.eye(3) * np.trace(T) / 3; vm[k] = np.sqrt(1.5 * (d * d).sum())
+    print("largest centre stress", vm.max(), "tip", r["tip"]); fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; pic = Picture((1500, 1100)); g0 = viz.to_pyvista(Mesh(up(X), E, 3)); pic.pl.add_mesh(g0.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=2), color="#d5d8df", opacity=0.55); g1 = viz.to_pyvista(Mesh(up(X + u), E, 3)); g1.cell_data["s"] = vm; pic.pl.add_mesh(g1.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=2), scalars="s", clim=(0, 800), cmap="turbo", show_scalar_bar=False); pic.pl.add_mesh(pv.Box((-70, 0, -45, 45, -75, 75)), color=pal.STEEL); tip = up(X + u)[np.argmax(X[:, 0])]; pic.view((-0.28, 0.35, 1.0)); show(a, pic, "Leaf spring under 6 kN", pad=(20, 60, 60, 120)); q = pic.at(tip); a.annotate("", q, (q[0], q[1] + 230), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=3, mutation_scale=20)); fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 800), "turbo"), ax=a, location="bottom", shrink=0.6, aspect=28, label="stress in the element centres (MPa)")
+    a = ax[1]; names = ("loop,\nfull matrix", "batched,\nfull matrix", "batched,\nsparse matrix"); left = np.zeros(3); R = [o[k] for k in ("loop", "batched", "sparse")]
+    for key, t, col in ((("tangent", "force"), "assembly", BLUE), (("solve",), "equations", RED), (None, "rest", GREY)):
+        v = np.array([sum(q[k] for k in key) if key else q["total"] - q["tangent"] - q["force"] - q["solve"] for q in R]); a.barh(range(3), v, left=left, color=col, edgecolor="k", lw=0.6, label=t); left += v
+    [a.text(l + 1.5, i, "%.0f s" % l if l > 10 else "%.1f s" % l, va="center", fontsize=12) for i, l in enumerate(left)]; a.set_yticks(range(3), names); a.invert_yaxis(); a.set(xlabel="time (s)", title="One analysis, 30 systems of 4680 equations", xlim=(0, 125)); a.legend(loc="lower right"); a.grid(axis="y", visible=False); save(fig, "ch06_opening.pdf")
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained", width_ratios=[1.5, 1, 1]); pic = Picture((1500, 900)); k = np.linspace(0, 1, len(E)); coloured(pic, Mesh(up(X), E[:, :8], 3), np.arange(len(E)) % 2 * 0, (pal.UPPER, pal.UPPER)); pic.pl.add_mesh(pv.Box((-70, 0, -45, 45, -75, 75)), color=pal.STEEL); pic.view((-0.28, 0.35, 1.0)); show(ax[0], pic, "Leaf, 240 elements with 20 nodes", pad=(20, 20, 20, 20)); b = cl.block(14); Y, Q = b.mesh.nodes, b.mesh.elements; cen = Y[Q].mean(axis=1); hot = (cen[:, 2] > 92.8) & (cen[:, 0] < 50) & (cen[:, 1] < 50); pic = Picture((900, 900)); coloured(pic, Mesh(up(Y), Q, 3), hot, (pal.PLATE, pal.LOAD)); pic.pl.add_mesh(pv.Box((-14, 114, -12, 0, -114, 14)), color=pal.STEEL); pic.view((-0.6, 0.75, 1.0)); show(ax[1], pic, "Block, 2744 with 8 nodes", pad=(20, 20, 20, 20)); w = b.solve_static(method="ordered").reshape(-1, 3); print("block", w[:, 2].min()); size = np.linalg.norm(w, axis=1); g = viz.to_pyvista(Mesh(up(Y + 600 * w), Q, 3)); g.point_data["s"] = size; pic = Picture((900, 900)); pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface"), scalars="s", cmap="turbo", show_scalar_bar=False, lighting=False); pic.view((-0.6, 0.75, 1.0)); show(ax[2], pic, "its displacement, enlarged", pad=(20, 20, 20, 20)); [a.title.set_fontsize(12) for a in ax]; save(fig, "ch06_meshes.pdf")
+    # orders of a small sheet
+    m = c.rectangle_mesh(1.0, 1.0, 18, 18); T = np.asarray(m.elements); A = c.sp.csr_matrix((np.ones(T.size), (np.repeat(np.arange(len(T)), 4), T.ravel())), (len(T), len(m.nodes))); G = c.node_graph((A.T @ A).tocsr()); nd = c.choose_ordering((A.T @ A).tocsr(), points=m.nodes, methods=["nested dissection"]).perm
+    from fea_engine.equation_ordering import nested_dissection
+    nd = nested_dissection(G, m.nodes, leaf=12); n = len(nd); fig, ax = plt.subplots(1, 4, figsize=(9.8, 2.75), layout="constrained")
+    for j, (p, t) in enumerate(((np.arange(n), "order of the mesh"), (nd, "nested dissection"))):
+        rank = np.empty(n); rank[p] = np.arange(n); a = ax[2 * j]; a.scatter(*m.nodes.T, c=rank, cmap="plasma", s=30, ec="none"); a.set(aspect="equal", title=t, xlim=(-0.04, 1.04), ylim=(-0.04, 1.04)); a.axis("off"); L = np.linalg.cholesky(G[p][:, p].toarray()); K = np.tril(abs(G[p][:, p].toarray()) > 0); fill = (abs(L) > 1e-14) & ~K; a = ax[2 * j + 1]; im = np.ones((n, n, 3)); im[fill] = matplotlib.colors.to_rgb(pal.CRACK); im[K] = matplotlib.colors.to_rgb(pal.INK); a.imshow(im, interpolation="nearest"); a.set(xticks=[], yticks=[], title="factor, %s entries" % "{:,}".format(int(K.sum() + fill.sum())))
+    [a.title.set_fontsize(12) for a in ax]; save(fig, "ch06_order.pdf")
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12", "ch14", "ch02"):
+    for name in sys.argv[1:] or ("ch03", "ch04", "ch05", "ch20", "ch08", "ch09", "ch13", "ch13b", "ch21", "ch19", "ch22", "ch10", "ch11", "ch12", "ch14", "ch02", "ch06"):
         globals()[name](); print(name, flush=True)
