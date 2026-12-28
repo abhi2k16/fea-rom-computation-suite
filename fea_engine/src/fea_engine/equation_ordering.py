@@ -43,29 +43,41 @@ def node_graph(K, node=None):
 
 
 def nested_dissection(G, points, leaf=60):
-    """Order of the rows of ``G`` (one per node) by nested dissection: the nodes are halved across their longest direction, the nodes of one
-    half that touch the other one are put last, and both halves are treated in the same way.  ``points`` are the node coordinates."""
+    """Order of the rows of ``G`` (one per node) by nested dissection: the nodes are halved across their longest direction or a
+    coordinate axis, whichever cuts fewer connections; the nodes of one half that touch the other one are put last, and both halves are treated in the same way.  ``points`` are the node coordinates."""
     ptr, col, points = G.indptr, G.indices, np.asarray(points, dtype=float)
     label, counter = np.zeros(G.shape[0], dtype=int), 0
     done, stack = [], [np.arange(G.shape[0])]
     while stack:                                                               # the order is built from the end
         part = stack.pop()
-        x = points[part] - points[part].mean(axis=0)
-        t = x @ np.linalg.eigh(x.T @ x)[1][:, -1]
-        half = t < np.median(t)
-        if len(part) <= leaf or not half.any():
+        if len(part) <= leaf:
             done.append(part)
             continue
-        a, b = part[half], part[~half]
-        label[a], label[b] = counter + 1, counter + 2
-        length = ptr[a + 1] - ptr[a]
-        start = np.repeat(ptr[a] - np.r_[0, np.cumsum(length)[:-1]], length)
-        touching = np.zeros(len(a), dtype=bool)
-        touching[np.repeat(np.arange(len(a)), length)[label[col[start + np.arange(length.sum())]] == counter + 2]] = True
-        counter += 2
+        length = ptr[part + 1] - ptr[part]
+        start = np.repeat(ptr[part] - np.r_[0, np.cumsum(length)[:-1]], length)
+        owner, other = np.repeat(np.arange(len(part)), length), col[start + np.arange(length.sum())]
+        x = points[part] - points[part].mean(axis=0)
+        directions = np.vstack([np.linalg.eigh(x.T @ x)[1][:, -1], np.eye(x.shape[1])])
+        best = None
+        for t in (x @ directions.T).T:
+            half = t < np.median(t) + 1e-9 * np.ptp(t)
+            if not half.any() or half.all():
+                continue
+            counter += 2
+            label[part] = counter + half
+            touching = np.zeros(len(part), dtype=bool)
+            touching[owner[half[owner] & (label[other] == counter)]] = True
+            cost = touching.sum() / min(half.sum(), len(part) - half.sum())        # small cut, similar halves
+            if best is None or cost < best[0]:
+                best = cost, half, touching
+        if best is None:
+            done.append(part)
+            continue
+        _, half, touching = best
         if touching.any():
-            done.append(a[touching])
-        stack += [p for p in (a[~touching], b) if len(p)]
+            done.append(part[touching])
+        stack += [q for q in (part[half & ~touching], part[~half]) if len(q)]
+        label[part] = 0
     return np.concatenate(done[::-1])
 
 
