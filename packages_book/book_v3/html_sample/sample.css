@@ -19,6 +19,8 @@
 .rst-content h3 { color: var(--c-subsection); font-style: italic; }
 a.xref { color: var(--c-xref); }
 a.script { color: var(--c-xref); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+a.anchor { text-decoration: underline dotted; text-underline-offset: 0.2em; }
+a.anchor:hover { color: #ff8d89; text-decoration: underline; }
 a.script:hover { color: #a5d0ff; text-decoration: underline; }
 .cites, a.cite, ol.references .bibnum { color: var(--c-cite); }
 .cites, a.cite, ol.references .bibnum { font-weight: 400; }

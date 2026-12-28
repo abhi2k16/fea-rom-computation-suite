@@ -12,6 +12,7 @@ Run from anywhere:  python scripts/htmlbook_sample.py
 from __future__ import annotations
 
 import html as htmlmod
+import ast
 import re
 import subprocess
 import zlib
@@ -62,6 +63,8 @@ CSS = """
 .rst-content h3 { color: var(--c-subsection); font-style: italic; }
 a.xref { color: var(--c-xref); }
 a.script { color: var(--c-xref); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+a.anchor { text-decoration: underline dotted; text-underline-offset: 0.2em; }
+a.anchor:hover { color: #ff8d89; text-decoration: underline; }
 a.script:hover { color: #a5d0ff; text-decoration: underline; }
 .cites, a.cite, ol.references .bibnum { color: var(--c-cite); }
 .cites, a.cite, ol.references .bibnum { font-weight: 400; }
@@ -180,6 +183,111 @@ def link_scripts(soup, root: Tag, files: list[str]) -> tuple[int, list[str]]:
         for q in parts:
             text.insert_before(q)
         text.extract()
+    return done, missed
+
+
+class Source:
+    """Where the names of the two packages are defined, read from the pushed main branch.
+
+    Links carry the commit, so the line number stays right when the file changes later.
+    """
+
+    def __init__(self) -> None:
+        self.commit = self._git("rev-parse", "origin/main").strip()
+        self.modules: dict[str, str] = {}
+        for path in repo_scripts():
+            m = re.match(r"(?:fea|rom)_engine/src/(.+)\.py$", path)
+            if m:
+                self.modules[re.sub(r"/__init__$", "", m.group(1)).replace("/", ".")] = path
+        self.trees: dict[str, ast.Module] = {}
+
+    @staticmethod
+    def _git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=BOOK, capture_output=True, check=True).stdout.decode("utf-8")
+
+    def tree(self, module: str) -> ast.Module:
+        if module not in self.trees:
+            self.trees[module] = ast.parse(self._git("show", f"{self.commit}:{self.modules[module]}"))
+        return self.trees[module]
+
+    @staticmethod
+    def _statements(body):
+        """Statements of a module or class, including those under if and try."""
+        for node in body:
+            yield node
+            if isinstance(node, (ast.If, ast.Try)):
+                for part in ("body", "orelse", "finalbody"):
+                    yield from Source._statements(getattr(node, part, []))
+                for h in getattr(node, "handlers", []):
+                    yield from Source._statements(h.body)
+
+    def _find(self, module: str, names: list[str], seen: frozenset = frozenset()) -> tuple[str, int, int] | None:
+        """(module, first line, last line) of names[0].names[1]... in a module, following re-exports."""
+        if module not in self.modules or (module, names[0]) in seen:
+            return None
+        seen = seen | {(module, names[0])}
+        body, found = self.tree(module).body, None
+        for depth, name in enumerate(names):
+            found = None
+            for node in self._statements(body):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+                    found = node
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)) and found is None:
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    if any(isinstance(t, ast.Name) and t.id == name for t in targets):
+                        found = node
+            if found is None:
+                break
+            body = getattr(found, "body", [])
+        if found is not None:
+            return module, found.lineno, found.end_lineno
+        if depth:
+            return None
+        package = module if self.modules[module].endswith("__init__.py") else module.rpartition(".")[0]
+        for node in self._statements(self.tree(module).body):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            base = package.split(".")
+            base = base[:len(base) - node.level + 1] if node.level else []
+            target = ".".join(base + ([node.module] if node.module else []))
+            for alias in node.names:
+                if alias.name == "*" or (alias.asname or alias.name) == names[0]:
+                    real = names if alias.name == "*" else [alias.name, *names[1:]]
+                    hit = self._find(target, real, seen)
+                    if hit:
+                        return hit
+        return None
+
+    def url(self, dotted: str) -> tuple[str, str] | None:
+        """(address, "path, line n") of an importable name, or None."""
+        base = f"{REPO.removesuffix('main/')}{self.commit}/"
+        parts = dotted.split(".")
+        for k in range(len(parts), 0, -1):
+            module = ".".join(parts[:k])
+            if module not in self.modules:
+                continue
+            if k == len(parts):
+                return base + self.modules[module], self.modules[module]
+            hit = self._find(module, parts[k:])
+            if hit is None:
+                return None
+            path = self.modules[hit[0]]
+            return f"{base}{path}#L{hit[1]}-L{hit[2]}", f"{path}, line {hit[1]}"
+        return None
+
+
+def link_anchors(soup, root: Tag, source: Source) -> tuple[int, list[str]]:
+    """Link every [Code: importable.name] to the line where the name is defined."""
+    done, missed = 0, []
+    for span in root.select("span.anchor"):
+        m = re.fullmatch(r"\[Code:\s*([\w.]+)\]", span.get_text().replace("\xa0", " "))
+        hit = source.url(m.group(1)) if m and not span.find_parent("a") else None
+        if hit is None:
+            missed.append(span.get_text())
+            continue
+        span.name = "a"
+        span["href"], span["title"] = hit[0], "Open the source on GitHub: " + hit[1]
+        done += 1
     return done, missed
 
 
@@ -431,6 +539,7 @@ def convert(name: str, numbers: dict[str, str], report: dict) -> str:
 
     # links to scripts ---------------------------------------------------------
     stats["scripts linked"], stats["not found"] = link_scripts(soup, content, report["files"])
+    stats["code linked"], stats["code not found"] = link_anchors(soup, content, report["source"])
 
     # component wrapper and nested sections ------------------------------------
     crumbs = content.select_one("div.breadcrumbs")
@@ -508,7 +617,7 @@ def main() -> None:
     numbers = load_numbers()
     OUT.mkdir(exist_ok=True)
     (OUT / "sample.css").write_text(CSS.lstrip(), encoding="utf-8")
-    report: dict = {"files": repo_scripts()}
+    report: dict = {"files": repo_scripts(), "source": Source()}
     for name in SAMPLE:
         text = convert(name, numbers, report)
         (OUT / f"{name}.html").write_text(text, encoding="utf-8")
