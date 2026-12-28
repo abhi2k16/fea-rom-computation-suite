@@ -33,6 +33,8 @@ import scipy.linalg as sl
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import sys; sys.path.append(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "scripts"))
+import print_text  # noqa: E402, F401  (no text below 7.5 pt in print)
 
 from fea_engine import FESystem, Quad4Laplace, solve_contact_static, solve_contact_static_sparse, solve_contact_dynamics
 from fea_engine import mesh as meshlib
