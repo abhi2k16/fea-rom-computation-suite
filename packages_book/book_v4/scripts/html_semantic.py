@@ -46,7 +46,7 @@ def load_numbers(folder: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     for aux in sorted(folder.glob("*.aux")):
         text = aux.read_text(encoding="utf-8", errors="replace")
-        for lab, num in re.findall(r"\\newlabel\{([^}@]+)\}\{\{([^{}]*)\}", text):
+        for lab, num in re.findall(r"\\newlabel\{([^}@]+)\}\{\{\{?([^{}]*)\}", text):
             out[lab] = num
     return out
 

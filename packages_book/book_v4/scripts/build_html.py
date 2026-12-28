@@ -736,7 +736,7 @@ def bib_latex_to_html(tex: str) -> str:
     while i < n:
         ch = tex[i]
         if ch == "\\":
-            if i + 1 < n and tex[i + 1] in _ACCENT:
+            if i + 1 < n and tex[i + 1] in _ACCENT and not re.match(r"\\[A-Za-z]{2}", tex[i:]):
                 mark = _ACCENT[tex[i + 1]]
                 j = i + 2
                 if j < n and tex[j] == "{":
@@ -791,6 +791,15 @@ def bib_latex_to_html(tex: str) -> str:
                     inner, j = _bib_group(tex, j)
                     out.append(bib_latex_to_html(inner))
             i = j
+            continue
+        if ch == "$" and "$" in tex[i + 1:]:
+            j = tex.index("$", i + 1)
+            out.append(f"\\({tex[i + 1:j]}\\)")
+            i = j + 1
+            continue
+        if tex.startswith("``", i) or tex.startswith("''", i):
+            out.append("“" if ch == "`" else "”")
+            i += 2
             continue
         if ch == "{":
             inner, j = _bib_group(tex, i)
@@ -1102,6 +1111,8 @@ class Converter:
         elif kind == "sec":
             num = self.sec_num or (self.headings[-1][1] if self.headings else tail)
             word = self.sec_word
+        elif kind == "ex" and lab in NUMBERS:
+            num, word = NUMBERS[lab], "Exercise"
         else:
             num, word = tail, ""
         self.label_meta[lab] = {
@@ -1331,7 +1342,7 @@ class Converter:
             self.sec_word = {"section": "Section", "subsection": "Subsection", "subsubsection": "Subsubsection"}[name]
             self.sec_num = title_plain
         if hid is None:
-            hid = slugify_label(title_plain.lower()[:40] or f"h-{len(self.headings)}")
+            hid = re.sub(r"[^a-z0-9]+", "-", htmlmod.unescape(title_plain).lower())[:40].strip("-") or f"h-{len(self.headings)}"
         hid = self.unique_hid(hid)
         self.headings.append((hid, f"{num_prefix}{title_plain}".strip(), level))
         if label:
@@ -1396,6 +1407,8 @@ class Converter:
             if name == "center":
                 return f'<div style="text-align:center">{html}</div>\n', nxt
             return html, nxt
+        if name == "longtable" and "\\caption{" in inner:
+            return self.handle_table(s[i:env_end]), nxt
         if name in ("tabular", "tabularx", "longtable"):
             return self.handle_tabular(inner), nxt
         if name == "pseudo":
@@ -1582,6 +1595,12 @@ class Converter:
             _, k = parse_group(inner, 0)
             inner = inner[k:]
         inner = re.sub(r"\\addlinespace(\[[^\]]*\])?", "", inner)
+        inner = re.sub(r"^\s*\\\\", "", inner)  # left behind by the caption of a long table
+        # A long table states its head twice, for the first page and for the next ones, then its foot.
+        marks = list(re.finditer(r"\\end(firsthead|head|foot|lastfoot)(?![A-Za-z])", inner))
+        if marks:
+            inner = inner[: marks[0].start()] + inner[marks[-1].end():]
+        head_rows = 0
         rows, row = [], []
         i, n = 0, len(inner)
         cell = []
@@ -1614,7 +1633,7 @@ class Converter:
                 continue
             if inner.startswith("\\", i) and i + 1 < n:
                 nxt = inner[i + 1]
-                if nxt in "$%&#_{}":
+                if nxt in "$%&#_{}" or (nxt == "\\" and protected()):
                     cell.append(inner[i : i + 2])
                     i += 2
                     continue
@@ -1632,6 +1651,8 @@ class Converter:
                 name_i = cmd_name_at(inner, i)
                 if not protected() and name_i and name_i[0] in rule_cmds:
                     _, j = name_i
+                    if name_i[0] in ("midrule", "hline") and rows and not head_rows:
+                        head_rows = len(rows)
                     opt, j = parse_optional(inner, j)
                     if j < n and inner[j] == "(":
                         rp = inner.find(")", j)
@@ -1729,12 +1750,14 @@ class Converter:
 
         if not rows:
             return "<div class='table-wrap'><table class='docutils'></table></div>\n"
-        thead = rows[0]
-        body = rows[1:]
-        html = ["<div class='table-wrap'><table class='docutils'><thead><tr>"]
-        html.extend(cell_html(c, True) for c in thead)
-        html.append("</tr></thead><tbody>")
-        for r in body:
+        html = ["<div class='table-wrap'><table class='docutils'>"]
+        if head_rows:
+            html.append("<thead>")
+            for r in rows[:head_rows]:
+                html.append("<tr>" + "".join(cell_html(c, True) for c in r) + "</tr>")
+            html.append("</thead>")
+        html.append("<tbody>")
+        for r in rows[head_rows:]:
             html.append("<tr>")
             html.extend(cell_html(c, False) for c in r)
             html.append("</tr>")
@@ -2033,7 +2056,11 @@ class Converter:
                 i = j
             elif name == "Comment":
                 grp, i = parse_group(inner, j)
-                add(f'<span class="algo-cmt">▹ {self.inline(grp)}</span>', numbered=False)
+                note = f'<span class="algo-cmt">▹ {self.inline(grp)}</span>'
+                if lines:
+                    lines[-1] = lines[-1].removesuffix("</span></div>") + f" {note}</span></div>"
+                else:
+                    add(note, numbered=False)
             elif name == "Return":
                 rest, i = scan_arg_or_line(j)
                 add(f'<span class="kw">return</span> {self.inline(rest)}')
@@ -2185,6 +2212,15 @@ class Converter:
             for _ in range(LAYOUT_ARGS[name]):
                 _, j = parse_group(s, j)
             return "", j
+        if name == "Comment":
+            g, j = parse_group(s, j)
+            return f' <span class="algo-cmt">▹ {self.inline(g)}</span>', j
+        if name in _ACCENT and not name.isalpha():
+            if s.startswith("{", j):
+                g, j = parse_group(s, j)
+            else:
+                g, j = s[j:j + 1], j + 1
+            return unicodedata.normalize("NFC", self.inline(g) + _ACCENT[name]), j
         if name == "texorpdfstring":
             g, j = parse_group(s, j)
             _, j = parse_group(s, j)
@@ -2229,6 +2265,7 @@ class Converter:
             "ie": "i.e.",
             "eg": "e.g.",
             "nbsp": "&nbsp;",
+            "textmu": "µ",
         }
         if name in simple:
             return simple[name], j
@@ -2258,6 +2295,7 @@ class Converter:
                 return "\\(" + "\\" + name + "".join(args) + "\\)", jj
             return "\\(" + "\\" + name + "\\)", j
         UNKNOWN[name] = UNKNOWN.get(name, 0) + 1
+        print(f"  no rule for \\{name}: {s[max(0, i - 60):i + 40]!r}")
         # eat one group if present so we don't leak braces
         jj = skip_space(s, j)
         if jj < len(s) and s[jj] == "{":
