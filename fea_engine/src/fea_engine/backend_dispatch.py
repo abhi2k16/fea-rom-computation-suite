@@ -59,8 +59,21 @@ def _is_spd(Kff):
     reused here purely as a detection probe (the factorization itself
     is discarded, not reused as an actual solve -- keeping this
     function a pure yes/no check with no side effect on which method
-    ultimately performs the real solve)."""
-    A = Kff.toarray() if hasattr(Kff, "toarray") else np.asarray(Kff)
+    ultimately performs the real solve).
+
+    A sparse matrix is not copied to a dense one: it is factored without
+    row exchanges, and it is positive definite if all pivots are
+    positive. Pivots below 1e-10 of the largest count as zero, so a body
+    that can move freely is rejected."""
+    if hasattr(Kff, "toarray"):
+        from scipy.sparse.linalg import splu
+        try:
+            lu = splu(Kff.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
+        except RuntimeError:                                                    # exactly singular
+            return False
+        pivots = lu.U.diagonal()
+        return bool(np.array_equal(lu.perm_r, lu.perm_c) and pivots.min() > 1e-10 * pivots.max())
+    A = np.asarray(Kff)
     try:
         np.linalg.cholesky(A)
         return True

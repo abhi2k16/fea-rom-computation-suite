@@ -206,7 +206,11 @@ def _factor_free(K_ff, lu_ordering=None, reuse=False):
     side. ``lu_ordering`` (sparse only): None = SuperLU's default column ordering (COLAMD); a SuperLU ``permc_spec``
     name; or "symmetric" = MMD_AT_PLUS_A with diag_pivot_thresh=0 and SymmetricMode, which the sibling project found
     faster on its own contact joint and which gave no gain on a generic Hex20 box mesh -- a measured, per-problem
-    choice, never a default."""
+    choice, never a default. An ``EquationOrdering`` (``FESystem.equation_ordering()``) is used as it is."""
+    if hasattr(lu_ordering, "factor"):
+        if not _sp.issparse(K_ff):
+            raise ValueError("an EquationOrdering needs sparse_tangent=True")
+        return lu_ordering.factor(K_ff)
     if lu_ordering is not None and lu_ordering not in LU_ORDERINGS:
         raise ValueError(f"lu_ordering must be None or one of {LU_ORDERINGS}, got {lu_ordering!r}")
     if _sp.issparse(K_ff):

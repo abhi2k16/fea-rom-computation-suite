@@ -2078,7 +2078,9 @@ class FESystem:
 
         backend="auto": decided HERE, once Kff
         exists -- see backend_dispatch.select_backend() for the exact
-        SPD/size rule. verbose=True prints the one-line diagnostic
+        SPD/size rule. If the rule picks torch but torch is not
+        installed, or a non-zero displacement is prescribed, SciPy
+        solves the system. verbose=True prints the one-line diagnostic
         backend_dispatch.format_diagnostic_line() builds (n, nnz,
         dtype, device, symmetric, spd, backend, method chosen).
 
@@ -2093,6 +2095,11 @@ class FESystem:
         raises a specific `NotImplementedError` if any nonzero value
         is present, rather than silently solving the homogeneous
         system and returning a wrong answer.
+
+        method="ordered": direct solution of a sparse system in an order
+        of the equations that is chosen for the mesh, see
+        equation_ordering(); pass ordering= to use one again. Falls back
+        to the default direct solution if a pivot is not positive.
 
         method=: None (default) is the direct-solve behavior
         described above, completely unchanged -- IDENTICAL cost when
@@ -2139,6 +2146,21 @@ class FESystem:
                 "prescribed, so the solution is trivially zero. Add loads first "
                 "(add_nodal_force, add_consistent_edge_load, ...).", UserWarning, stacklevel=2)
 
+        if method == "ordered":
+            if self.backend != "scipy" or not self.sparse:
+                raise ValueError("solve_static(method='ordered') needs sparse=True and backend='scipy'.")
+            order = method_kwargs.pop("ordering", None)
+            if method_kwargs:
+                raise TypeError(f"solve_static(method='ordered'): unknown arguments {sorted(method_kwargs)}")
+            free, Kmat = self.free_dofs, self._as_solve_matrix(self.K)
+            Kff = Kmat[np.ix_(free, free)]
+            Ff = self.F[free] - self._dirichlet_rhs_correction(Kmat, free, fixed, u_fixed)
+            solve = (order or self.equation_ordering(Kff)).factor(Kff)
+            U = np.zeros(self.n_dof)
+            U[fixed] = u_fixed
+            U[free] = solve(Ff) if solve.pivots.min() > 1e-10 * solve.pivots.max() else self._sparse_lu_solve(Kff.tocsc(), Ff)
+            return U
+
         if method is not None:
             if self.backend not in ("scipy", "torch"):
                 raise ValueError(
@@ -2171,19 +2193,15 @@ class FESystem:
             Kmat = self._as_solve_matrix(self.K)
             Kff_probe = Kmat[np.ix_(free, free)]
             chosen, diag = select_backend(Kff_probe, device=self.device)
+            if chosen == "torch":                                              # what torch cannot do here, SciPy does
+                from .torch_sparse_solver import _HAS_TORCH
+                if has_nonzero_dirichlet or not _HAS_TORCH:
+                    chosen = "scipy"
+                    diag.update(backend="scipy", method="sparse_lu" if self.sparse else "cholesky_or_eigen")
             if verbose:
                 print(format_diagnostic_line(diag))
             if chosen == "torch":
-                if has_nonzero_dirichlet:
-                    raise NotImplementedError(
-                        "solve_static(backend='auto'): backend_dispatch chose "
-                        "'torch' for this system, but non-homogeneous Dirichlet "
-                        "values (fix_dofs(..., value=nonzero)) are not yet "
-                        "supported on the torch backend -- "
-                        "pass backend='scipy' explicitly to force the scipy "
-                        "path, which does support them.")
-                from .torch_sparse_solver import fesystem_solve_static_torch, _require_torch
-                _require_torch()
+                from .torch_sparse_solver import fesystem_solve_static_torch
                 method = "cg" if self.sparse else "dense"
                 return fesystem_solve_static_torch(self, method=method, device=self.device)
             # else: fall through to the plain scipy path below, reusing
@@ -2225,6 +2243,32 @@ class FESystem:
                 Uf = self._eigen_solve(Kff, Ff)
         U[free] = Uf
         return U
+
+    def equation_ordering(self, K_ff=None, methods=None):
+        """The order of the free equations with the least work for a direct solution (:mod:`fea_engine.equation_ordering`).
+
+        K_ff: matrix of the free dofs whose pattern is used; by default the pattern follows from the elements.  Make it once per mesh and
+        set of supports and pass it to ``solve_static(method="ordered", ordering=...)`` or, as ``lu_ordering=...`` together with
+        ``sparse_tangent=True``, to the nonlinear solvers."""
+        from .equation_ordering import METHODS, choose_ordering
+        node = self.free_dofs // self.npn
+        points = self.mesh.nodes[np.unique(node)]
+        if K_ff is None:
+            import scipy.sparse as sp
+            n = len(self.mesh.nodes)
+            A = sp.vstack([sp.csr_matrix((np.ones(c.size), (np.repeat(np.arange(len(c)), c.shape[1]), c.ravel())), (len(c), n))
+                           for c in (np.asarray(q[2]) for q in self._blocks)]).tocsr()
+            node = np.unique(node)
+            graph = (A.T @ A).tocsr()[node][:, node]
+            order = choose_ordering(graph, points=points, methods=methods or METHODS)
+            rank = np.empty(n, dtype=int)
+            rank[node[order.perm]] = np.arange(len(node))
+            order.perm = np.argsort(rank[self.free_dofs // self.npn], kind="stable")
+            d = len(order.perm) / len(node)
+            order.trials = {k: (f * d ** 2, w * d ** 3) for k, (f, w) in order.trials.items()}
+            order.fill, order.work = order.trials[order.name]
+            return order
+        return choose_ordering(K_ff, node=node, points=points, methods=methods or METHODS)
 
     def _solve_static_iterative(self, method, fixed, u_fixed, method_kwargs):
         """The method= branch of solve_static() above,

@@ -41,6 +41,7 @@ batch            : batch.map(fn, items, n_jobs=...) for parameter sweeps and loa
 series           : FieldSeries -- multi-step results (load path, time history, modes) with one access style
 linear_system    : ReducedSystem -- FESystem.form_linear_system(): constrained K, F plus recover()
 export           : export.write_vtu / write_series -- ParaView (.vtu, .pvd) output of meshes and results
+equation_ordering: order of the equations with the least work for a direct solution (nested dissection, minimum degree, by columns)
 iterative_solvers: fill-reducing reordering, preconditioners, conjugate
                     gradients, classical stationary iterations, and geometric
                     multigrid for structured Quad4 grids. Independent of
@@ -143,8 +144,9 @@ from .iterative_solvers import (
     preconditioned_cg, jacobi_solve, gauss_seidel_solve, sor_solve,
     structured_quad_hierarchy, node_prolongation_matrix, dof_prolongation_matrix,
     restrict_prolongation_to_free_dofs, galerkin_coarse_operator,
-    v_cycle, multigrid_solve,
+    v_cycle, multigrid_solve, grid_prolongation, MultigridPreconditioner,
 )
+from .equation_ordering import EquationOrdering, choose_ordering, nested_dissection
 from .adaptivity import (
     element_stresses, zz_recovery_estimator, jump_residual_estimator,
     fixed_fraction_marking, threshold_marking, equidistribution_marking,
@@ -257,6 +259,7 @@ __all__ = [
     "export", "ReducedSystem", "coefficients", "recovery", "boundary", "convergence",
     "reverse_cuthill_mckee", "fill_in_count", "permuted_solve",
     "jacobi_preconditioner", "ssor_preconditioner", "incomplete_cholesky0",
+    "grid_prolongation", "MultigridPreconditioner", "EquationOrdering", "choose_ordering", "nested_dissection",
     "preconditioned_cg", "jacobi_solve", "gauss_seidel_solve", "sor_solve",
     "structured_quad_hierarchy", "node_prolongation_matrix", "dof_prolongation_matrix",
     "restrict_prolongation_to_free_dofs", "galerkin_coarse_operator",

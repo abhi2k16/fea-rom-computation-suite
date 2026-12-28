@@ -676,3 +676,86 @@ def multigrid_solve(A_levels, P_levels, b, tol=1e-8, maxiter=50, n_pre=2, n_post
                     smoother=smoother, omega=omega)
         x = x + e
     raise RuntimeError(f"multigrid_solve: did not converge in {maxiter} V-cycles.")
+
+
+# =====================================================================
+# Multigrid as preconditioner of conjugate gradients
+# =====================================================================
+def grid_prolongation(fine_points, coarse_points):
+    """Linear interpolation from a regular grid of nodes to other points, sparse (n_fine, n_coarse); one, two or three dimensions.
+
+    ``coarse_points`` must be all combinations of its coordinate values (any order, any spacing), as the nodes of ``rectangle_mesh`` and
+    ``box_mesh``; the fine points must lie inside.  For a curved body pass the coordinates of the undeformed regular grid."""
+    F, C = np.asarray(fine_points, float), np.asarray(coarse_points, float)
+    F, C = (x[:, None] if x.ndim == 1 else x for x in (F, C))
+    axes = [np.unique(np.round(c, 10)) for c in C.T]
+    shape = [len(a) for a in axes]
+    place = np.ravel_multi_index([np.searchsorted(a, np.round(c, 10)) for a, c in zip(axes, C.T)], shape)
+    if np.prod(shape) != len(C) or len(np.unique(place)) != len(C):
+        raise ValueError("coarse_points are not a complete regular grid")
+    number = np.empty(len(C), int)
+    number[place] = np.arange(len(C))
+    low, t = [], []
+    for a, x in zip(axes, F.T):
+        if x.min() < a[0] - 1e-8 * np.ptp(a) or x.max() > a[-1] + 1e-8 * np.ptp(a):
+            raise ValueError("a fine point lies outside the coarse grid")
+        k = np.clip(np.searchsorted(a, x, side="right") - 1, 0, len(a) - 2)
+        low.append(k)
+        t.append(np.clip((x - a[k]) / (a[k + 1] - a[k]), 0.0, 1.0))
+    P = sp.csr_matrix((len(F), len(C)))
+    for corner in np.ndindex(*(2,) * F.shape[1]):
+        w = np.prod([v if c else 1 - v for c, v in zip(corner, t)], axis=0)
+        P = P + sp.csr_matrix((w, (np.arange(len(F)), number[np.ravel_multi_index([k + c for k, c in zip(low, corner)], shape)])), P.shape)
+    P.data[np.abs(P.data) < 1e-9] = 0.0
+    P.eliminate_zeros()
+    return P
+
+
+class MultigridPreconditioner:
+    """One V-cycle as preconditioner for :func:`preconditioned_cg`: ``x, n = preconditioned_cg(A, b, M=MultigridPreconditioner(A, P))``.
+
+    A : sparse symmetric positive definite matrix of the finest mesh (free unknowns only)
+    prolongations : list of sparse matrices, finest first: from the next coarser mesh to this one (see ``grid_prolongation``,
+        ``dof_prolongation_matrix`` and ``restrict_prolongation_to_free_dofs``)
+    sweeps : steps of damped Jacobi smoothing before and after each coarse correction
+
+    The matrices of the coarser meshes are P^T A P; the coarsest system is factored.  The number of iterations hardly depends on the size of
+    the mesh.  ``update(A)`` takes a new matrix with the same meshes, for example the next tangent of a Newton iteration."""
+
+    def __init__(self, A, prolongations, sweeps=2):
+        self.P, self.sweeps = [sp.csr_matrix(p) for p in prolongations], int(sweeps)
+        if self.sweeps < 1:
+            raise ValueError("sweeps must be at least 1")
+        self.R = [p.T.tocsr() for p in self.P]
+        self.update(A)
+
+    def update(self, A):
+        self.A, self.scale = [sp.csr_matrix(A)], []
+        for p, r in zip(self.P, self.R):
+            if p.shape[0] != self.A[-1].shape[0]:
+                raise ValueError(f"prolongation with {p.shape[0]} rows for a matrix with {self.A[-1].shape[0]}")
+            self.A.append((r @ self.A[-1] @ p).tocsr())
+        for K in self.A[:-1]:
+            d = K.diagonal()
+            if d.min() <= 0:
+                raise np.linalg.LinAlgError("MultigridPreconditioner: the matrix is not positive definite")
+            v = np.random.default_rng(0).normal(size=len(d))
+            for _ in range(15):                                                 # largest eigenvalue of D^-1 K
+                v = (K @ v) / d
+                top = np.linalg.norm(v)
+                v /= top
+            self.scale.append(4.0 / (3.0 * 1.05 * top) / d)
+        self.coarse = splu(self.A[-1].tocsc())
+        return self
+
+    def __call__(self, r, level=0):
+        if level == len(self.P):
+            return self.coarse.solve(r)
+        A, w = self.A[level], self.scale[level]
+        x = w * r
+        for _ in range(self.sweeps - 1):
+            x += w * (r - A @ x)
+        x += self.P[level] @ self(self.R[level] @ (r - A @ x), level + 1)
+        for _ in range(self.sweeps):
+            x += w * (r - A @ x)
+        return x

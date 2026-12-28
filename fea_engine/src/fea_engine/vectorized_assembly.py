@@ -188,8 +188,12 @@ def tensorized_element_stiffness(mesh_transform, D, thickness=1.0):
         raise ValueError(
             f"D has shape {D.shape} but this element's B matrix has "
             f"{B.shape[2]} strain rows -- mismatched material/element pair.")
-    # ke[e,m,n] = sum_q sum_s sum_t B[e,q,s,m] * D[s,t] * B[e,q,t,n] * JxW[e,q]
-    return np.einsum('eqsm,st,eqtn,eq->emn', B, D, B, mesh_transform.JxW) * thickness
+    # ke[e,m,n] = sum_q sum_s sum_t B[e,q,s,m] * D[s,t] * B[e,q,t,n] * JxW[e,q].  As two matrix products with the Gauss points and strain
+    # components in one axis: one einsum over all four arrays has no intermediate results and is up to 80 times slower.
+    B = np.asarray(B)
+    ne, nq, ns, nd = B.shape
+    weighted = (B * (np.asarray(mesh_transform.JxW) * thickness)[:, :, None, None]).reshape(ne, nq * ns, nd)
+    return weighted.transpose(0, 2, 1) @ (D @ B).reshape(ne, nq * ns, nd)
 
 
 def scatter_global_stiffness(ke, connectivity, dofs_per_node, n_dof, sparse=False):

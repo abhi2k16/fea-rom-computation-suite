@@ -35,11 +35,10 @@ def node_graph(K, node=None):
     K = K.tocoo()
     node = np.arange(K.shape[0]) if node is None else np.unique(np.asarray(node), return_inverse=True)[1]
     n = int(node.max()) + 1
-    G = sp.csr_matrix((np.ones(K.nnz), (node[K.row], node[K.col])), (n, n))
-    G = ((G + G.T) != 0).astype(float).tolil()
-    G.setdiag(0)
-    G = G.tocsr()
-    G.eliminate_zeros()
+    i, j = node[K.row], node[K.col]
+    off = i != j
+    G = sp.csr_matrix((np.ones(2 * off.sum()), (np.r_[i[off], j[off]], np.r_[j[off], i[off]])), (n, n))
+    G.data[:] = 1.0
     return (sp.diags(np.asarray(G.sum(axis=1)).ravel() + 1.0) - G).tocsr()
 
 
