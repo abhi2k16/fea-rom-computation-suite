@@ -41,6 +41,11 @@ def slug(label: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", label).strip("-")
 
 
+ALGO_JOBS = {"Require:": "io", "Ensure:": "io",
+             **dict.fromkeys(("for", "do", "end for", "while", "end while", "repeat", "until"), "loop"),
+             **dict.fromkeys(("if", "then", "else", "end if"), "cond")}
+
+
 def load_numbers(folder: Path) -> dict[str, str]:
     """label -> number printed in the PDF, from the .aux files of the last LaTeX run."""
     out: dict[str, str] = {}
@@ -429,6 +434,13 @@ def convert(raw: str, kind: str, chap: str | None, numbers: dict[str, str], file
         nav["data-type"] = "toc"
         for ul in nav.find_all("ul"):
             ul.name = "ol"
+
+    # algorithms: a class for the job of each word, coloured in theme.css -------
+    for word in content.select(".algo .kw"):
+        word["class"] = ["kw", ALGO_JOBS.get(word.get_text(strip=True), "act")]
+    for word in content.select(".algo strong"):
+        word.name = "span"
+        word["class"] = ["kw", "cond" if word.get_text(strip=True) in ("and", "or") else "act"]
 
     # glossary ---------------------------------------------------------------
     if kind == "glossary":

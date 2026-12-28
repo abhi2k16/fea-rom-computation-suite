@@ -343,8 +343,6 @@ table.docutils tr:nth-child(even) td.section { background: #2a3548; }
 }
 .algo .ln:not(:empty)::after { content: ":"; }
 .algo .algo-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.algo .kw { font-weight: 700; color: #7dcea0; }
-.algo .algo-cmt { color: #9aada8; }
 
 .breadcrumbs {
   font-size: 0.85em;
@@ -484,6 +482,12 @@ mjx-container { color: inherit; }
   --c-caption: #4f8fe6;      /* caption: dark blue italic, as dark as stays readable here */
   --c-cite: #ff5f5f;         /* citation: red */
   --c-xref: #5aa9ff;         /* cross-reference: blue */
+  --c-algo-io: #4fd0c7;      /* algorithms: Require, Ensure */
+  --c-algo-loop: #6cb6ff;    /* for, while, repeat, until */
+  --c-algo-cond: #c39bff;    /* if, then, else */
+  --c-algo-act: #7ddc8f;     /* stop, return and other marked words */
+  --c-algo-comment: #93a3b3;
+  --c-algo-number: #74859a;
   --c-known: #6fd08c;        /* [Known]: green */
   --c-checked: #f0cf4a;      /* [Checked here]: yellow */
   --c-you: #ff5f5f;          /* [Check yourself]: red */
@@ -521,7 +525,14 @@ table.docutils tr:nth-child(even) td.section { background: var(--c-box-panel); c
   background: var(--c-box-bar); color: #e6f1ff;
 }
 .rst-content .admonition-title strong { color: inherit; }
-.algo .kw { color: var(--c-mark); }
+.rst-content .admonition.algbox .admonition-title { font-weight: 400; }
+.algo .kw { font-weight: 400; }
+.algo .io { color: var(--c-algo-io); font-style: italic; }
+.algo .loop { color: var(--c-algo-loop); }
+.algo .cond { color: var(--c-algo-cond); }
+.algo .act { color: var(--c-algo-act); }
+.algo .algo-cmt { color: var(--c-algo-comment); font-style: italic; }
+.algo .ln { color: var(--c-algo-number); }
 .listing-caption, .sphx-glr-thumbcontainer .caption { color: var(--c-caption); font-style: italic; }
 .rst-content figcaption strong, .rst-content caption strong,
 .rst-content .listing-caption strong { color: inherit; }
