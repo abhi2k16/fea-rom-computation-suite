@@ -8,6 +8,7 @@ study reports; no study data are read). Writes book/figures/ch14_geom_*.pdf.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import os
+import sys
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -99,21 +100,8 @@ def ice():
 
 
 def fdpinn():
-    fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.7), gridspec_kw={"width_ratios": [1.6, 1]})
-    a = ax[0]; L = 20.0
-    a.plot([0, L], [0, 0], color=BLUE, lw=5, solid_capstyle="butt")
-    for x in (0, L):
-        a.add_patch(Polygon([(x, -0.2), (x - 0.5, -1.1), (x + 0.5, -1.1)], closed=True, fc="white", ec="k"))
-    a.annotate("", (6, 0.2), (6, 2.0), arrowprops=dict(arrowstyle="->", color=ORANGE, lw=1.6)); a.text(6, 2.2, "$p=12$ kN at $x=vt$", ha="center", color=ORANGE, fontsize=8)
-    a.annotate("", (9.5, 1.3), (6.5, 1.3), arrowprops=dict(arrowstyle="<-", color=ORANGE)); a.text(8.0, 1.6, "$v$", color=ORANGE, ha="center", fontsize=8)
-    a.plot([L / 2], [0], "s", color=RED, ms=7); a.text(L / 2, -1.9, "sensor at $L/2$ (inverse problem)", ha="center", color=RED, fontsize=8)
-    a.annotate("", (0, -2.9), (L, -2.9), arrowprops=dict(arrowstyle="<->")); a.text(L / 2, -3.3, "$L=20$ m, $EI=2.4\\times10^9$ N m$^2$,\n$m=3000$ kg/m, damping ratio 0.025", ha="center", va="top", fontsize=7.5)
-    a.set(xlim=(-2, 22), ylim=(-6.2, 3.2)); a.set_aspect("equal"); a.axis("off"); a.set_title("(a) simply supported beam under a moving load", fontsize=7.5)
-    b = ax[1]; b.set(xlim=(0, 1), ylim=(0, 1)); b.add_patch(plt.Rectangle((0, 0), 1, 1, fc="#eef2fb", ec=BLUE))
-    rng = np.random.default_rng(1); b.plot(rng.random(70), rng.random(70), ".", color=GREY, ms=3)
-    b.set(xlabel="$x/L$", ylabel="$\\omega$ (band 0--5 Hz)"); b.set_xticks([0, 1]); b.set_yticks([0, 1]); b.set_yticklabels(["0", "$\\omega_{\\max}$"])
-    b.set_title("(b) network domain $(x,\\omega)$", fontsize=7.5)
-    save(fig, "ch14_geom_fdpinn.pdf")
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts")); import real_figures
+    real_figures.main(["bridge"])
 
 
 def frino():

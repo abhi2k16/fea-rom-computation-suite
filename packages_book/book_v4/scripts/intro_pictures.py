@@ -19,6 +19,7 @@ ch14_opening.pdf, ch14_tests.pdf, ch14_panel.pdf   sheet with a hole, correct an
 ch12_opening.pdf, ch12_modes.pdf   panel under a pressure pulse, mesh and modes
 ch11_opening.pdf, ch11_meshes.pdf, ch11_shapes.pdf   wing, pylon and engine: a mode and its contributions, parts, shapes of the wing
 ch10_opening.pdf, ch10_meshes.pdf   panel without and with a damping layer; its layers and mesh
+The figures ch02_meshes, ch03_opening, ch06_opening, ch09_loop and ch11_meshes are drawn by real_figures.py and ch06_aircraft.py.
 Run from the repository root:
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src xvfb-run -a python packages_book/book_v4/scripts/intro_pictures.py [ch08 ch09]
 """
@@ -35,7 +36,9 @@ import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
 from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 
+import ch06_aircraft
 import palette as pal
+import real_figures
 from ch17_assets import BLUE, FIG, GOLD, GREY, RED                                # also sets the figure style
 from fea_engine import visualization as viz
 from fea_engine.mesh import Mesh
@@ -61,13 +64,7 @@ def ch03():
         for i in range(0, len(top) - 1, k):
             F[2 * top[i:i + k + 1] + 1] -= w["p"] * w["t"] / n * q
         f.F[:] = F; U = np.asarray(f.solve_static()).reshape(-1, 2); return m, U, -U[np.argmin(np.hypot(*X.T)), 1]
-    mr, Ur, ref = run(8, "Quad8PlaneStress"); out = {}; fig, ax = plt.subplots(2, 2, figsize=(9.8, 5.0), layout="constrained"); s = 0.42 / ref; Xr = mr.nodes; line = lambda y: (lambda i: i[np.argsort(Xr[i, 0])])(np.flatnonzero((np.abs(Xr[:, 1] - y) < 1e-9) & (Xr[:, 0] < 2 + 1e-9)))
-    for a, (name, order, t, c) in zip(ax.ravel(), (("Tri3PlaneStress", None, "triangles", pal.PINK), ("Quad4PlaneStress", None, "four nodes, four points", pal.LOWER), ("Quad4PlaneStress", 1, "four nodes, one point", pal.CRACK), ("Quad8PlaneStress", None, "eight nodes", pal.PLATE))):
-        m, U, d = run(2, name, order); out[t] = d / ref; Y = m.nodes + s * U; E = m.elements; k = {3: [0, 1, 2], 4: [0, 1, 2, 3], 8: [0, 4, 1, 5, 2, 6, 3, 7]}[E.shape[1]]; a.add_collection(PolyCollection(Y[E[:, k]], facecolors=c, edgecolors=pal.INK, linewidths=0.9)); [a.plot(*(Xr[line(y)] + s * Ur[line(y)]).T, color=pal.INK, lw=2.2, ls=(0, (4, 2))) for y in (0.0, 0.5)]; a.add_patch(plt.Rectangle((3.0, -0.6), 0.12, 1.7, fc=pal.STEEL, ec=pal.INK))
-        for x in np.linspace(0.1, 1.85, 8):
-            a.annotate("", (x, 0.56), (x, 0.92), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=1.6, mutation_scale=10, shrinkA=0, shrinkB=0))
-        a.set(xlim=(-0.12, 3.2), ylim=(-0.72, 1.12), aspect="equal"); a.set_title("%s: %.0f %% of the deflection" % (t.capitalize(), 100 * d / ref)); a.axis("off")
-    print(out, {(n, o): None for n, o in ()}); save(fig, "ch03_opening.pdf")
+    ref = run(8, "Quad8PlaneStress")[2]; out = {t: run(2, name, order)[2] / ref for name, order, t in (("Tri3PlaneStress", None, "triangles"), ("Quad4PlaneStress", None, "four nodes, four points"), ("Quad4PlaneStress", 1, "four nodes, one point"), ("Quad8PlaneStress", None, "eight nodes"))}; print(out); real_figures.main(["wall"])
     k = {"Tri": out["triangles"], "Four": out["four nodes, four points"], "One": out["four nodes, one point"], "Eight": out["eight nodes"]}; one = {q: run(1, n)[2] / ref for q, n in (("Tri", "Tri3PlaneStress"), ("Four", "Quad4PlaneStress"))}; (FIG.parent / "tables" / "numbers_ch03_opening.tex").write_text("".join("\\newcommand{\\cecOpen%s}{%.0f\\xspace}\n" % (q, 100 * v) for q, v in k.items()) + "".join("\\newcommand{\\cecOpenOnce%s}{%.0f\\xspace}\n" % (q, 100 * v) for q, v in one.items()))
 
 
@@ -116,10 +113,7 @@ def ch09():
         if extra:
             extra(pic)
         pic.view((-0.35, -1.0, 0.75), (0, 0, 1), zoom); return pic
-    def marks(pic):
-        pic.pl.add_mesh(pv.Cylinder(center=X[i] + (0, 0, 14), direction=(0, 0, 1), radius=5.5, height=26), color=pal.LOAD); pic.pl.add_mesh(pv.Sphere(radius=5.5, center=X[j] + (0, 0, 3)), color=pal.RED)
-    P = matplotlib.patches; pic = body(X, pal.UPPER, extra=marks); im = pic.image(); used = im[:, :, :3].min(axis=2) < 250; r, k = np.flatnonzero(used.any(axis=1)), np.flatnonzero(used.any(axis=0)); at = lambda p: (pic.at(p) - (k[0], r[0])) / (k[-1] - k[0]); shot = im[r[0]:r[-1], k[0]:k[-1], :3]; h = (r[-1] - r[0]) / (k[-1] - k[0]); fig, a = plt.subplots(figsize=(9.8, 4.5), layout="constrained"); x0, x1, y0 = 0.6, 9.2, 0.0; L = x1 - x0; a.imshow(shot, extent=(x0, x1, y0, y0 + h * L), interpolation="lanczos", zorder=1); pos = lambda p: (x0 + at(p)[0] * L, y0 + (h - at(p)[1]) * L); act, sen = pos(X[i] + (0, 0, 28)), pos(X[j] + (0, 0, 8)); yb = y0 + h * L + 0.75
-    a.add_patch(P.FancyBboxPatch((4.0, yb), 2.4, 0.95, boxstyle="round,pad=0.08", fc=pal.LEVER, ec=pal.INK)); a.text(5.2, yb + 0.47, "controller with\nreduced model", ha="center", va="center"); line = dict(lw=2.6, solid_capstyle="round", zorder=2); a.plot([4.0 - 0.08, act[0], act[0]], [yb + 0.47, yb + 0.47, act[1] + 0.5], color=pal.LOAD, **line); a.annotate("", (act[0], act[1] + 0.05), (act[0], act[1] + 0.6), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.6, mutation_scale=18, shrinkA=0, shrinkB=0)); a.plot([sen[0], sen[0], 7.0], [sen[1], yb + 0.47, yb + 0.47], color=pal.RED, **line); a.annotate("", (6.5, yb + 0.47), (7.1, yb + 0.47), arrowprops=dict(arrowstyle="-|>", color=pal.RED, lw=2.6, mutation_scale=18, shrinkA=0, shrinkB=0)); a.text(act[0] - 0.15, yb - 0.25, "force $u$", color=pal.LOAD, ha="right"); a.text(sen[0] - 0.15, yb - 0.25, "measured\ndisplacement $y$", color=pal.RED, ha="right", va="center"); piv = pos((0, 0, 0)); a.text(piv[0] + 0.25, piv[1] - 0.55, "clamped pivot"); m = pos((170, 0, 0)); a.text(m[0] + 0.15, m[1] - 0.4, "%s unknowns, of which the controller sees one" % "{:,}".format(A.n)); a.set(xlim=(0.2, 9.9), ylim=(-0.75, yb + 1.15), aspect="equal"); a.axis("off"); save(fig, "ch09_loop.pdf")
+    real_figures.main(["arm"])
     m = c.reductions(8); top = np.abs(H); fig, a = plt.subplots(figsize=(9.8, 5.4), layout="constrained"); a.semilogy(w, top, color="k", lw=4, alpha=0.3, label="full model, %s states" % "{:,}".format(2 * A.n)); a.semilogy(w, np.abs(m["low"](w)), "--", color=GOLD, lw=2, label="four lowest modes, 8 states"); a.semilogy(w, np.abs(m["bt"](w)), color=BLUE, lw=1.6, label="balanced truncation, 8 states"); a.set(xlabel="frequency / first natural frequency", ylabel="displacement at the sensor / force (mm/N)", ylim=(1.5e-7, 60), xlim=(-0.8, 31.5)); place = {0: (2.2, 1.6), 1: (3.4, 1.2e-5), 2: (8.6, 1.6), 3: (12.6, 5e-6), 4: (15.6, 0.35), 6: (26.2, 0.05)}
     for q, (x, y) in place.items():
         U = np.zeros(X.size); U[A.free] = A.V[:, q]; U = U.reshape(-1, 3); seen = s["peak"][q] / s["peak"].max() > 1e-6; pc = cut(body(X + 34 * U / np.abs(U).max(), pal.UPPER if seen else "#d5d8df")); g = f[q]; v = np.interp(g, w, top); a.annotate("", (g, (1.35 if seen else 0.75) * v), (x, y / 3.2 if seen else 4.2 * y), arrowprops=dict(arrowstyle="-", color=pal.INK if seen else "0.6", lw=1.1, ls="-" if seen else ":")); a.add_artist(AnnotationBbox(OffsetImage(pc, zoom=0.068), (x, y), frameon=False)); a.text(x, y * 6.0 if seen else y / 9, "mode %d%s" % (q + 1, "" if seen else ", unseen"), ha="center", fontsize=11, color="k" if seen else "0.45")
@@ -329,14 +323,7 @@ def ch11():
     for q, v, t in zip(ax, (u, us, add), ("Mode of the assembly, %.0f Hz" % f[j], "Interfaces move, parts follow", "Each part vibrates by itself")):
         pic = Picture((1200, 900)); body(pic, v, 0.0, 1.0, 90.0, v[:, 2]); pic.view(VIEW); show(q, pic, t, pad=(20, 20, 20, 20)); q.title.set_fontsize(12.5)
     fig.text(0.342, 0.45, "=", fontsize=26, ha="center"); fig.text(0.668, 0.45, "+", fontsize=26, ha="center"); save(fig, "ch11_opening.pdf"); (c.TAB / "numbers_ch11_opening.tex").write_text("\\newcommand{\\ccwOpen}{%.0f\\xspace}\n\\newcommand{\\ccwOpenAdd}{%.0f\\xspace}\n" % (f[j], 100 * abs(add).max()))
-    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.7), layout="constrained", width_ratios=[1.35, 1]); pic = Picture((1500, 1000)); cols = (pal.UPPER, pal.LOWER, pal.PLATE); gap = 60
-    for p in range(3):
-        q = viz.to_pyvista(Mesh(up(X) + [0, -gap * p, 0], E[P == p][:, :8], 3)); pic.pl.add_mesh(q.extract_surface(algorithm="dataset_surface"), color=cols[p])
-    face = np.array([[0, 1, 2, 3], [4, 5, 6, 7]])
-    for z, sh in ((0.0, 0), (0.0, -gap), (-40.0, -gap), (-40.0, -2 * gap)):
-        k = 1 if (z == 0.0) else 0; q = E[P == 1][:, face[k]]; q = q[np.isclose(X[q][:, :, 2], z).all(axis=1)]; pts = up(X)[q.ravel()] + [0, sh + (0.4 if sh in (0, -gap) and z == 0 and sh == 0 else 0.4), 0]; pic.pl.add_mesh(pv.PolyData(pts, np.c_[np.full(len(q), 4), np.arange(4 * len(q)).reshape(-1, 4)].ravel()), color=pal.RED)
-    pic.pl.add_mesh(pv.Box((-25, 0, -40, 50, -15, 265)), color=pal.STEEL); pic.view(VIEW); show(ax[0], pic, "Parts and interfaces", pad=(20, 20, 130, 30)); measure(ax[0], pic, (0, 75, 0), (800, 75, 0), "800 mm", (0, -45)); [ax[0].text(*pic.at(q), t, fontsize=12.5, ha="center", va="center") for q, t in (((560, 12, 140), "wing"), ((345, -80, 130), "pylon"), ((420, -205, 90), "engine"))]
-    pic = Picture((1200, 1000)); coloured(pic, Mesh(up(X), E[:, :8], 3), P, cols); pic.view((-0.5, -0.35, 1.0)); cam = pic.pl.camera; d = np.array([-0.5, -0.35, 1.0]); o = np.array([275.0, -40.0, 120.0]); cam.focal_point = tuple(o); cam.position = tuple(o + 900 * d); cam.parallel_scale = 125; show(ax[1], pic, "Mesh at the pylon, from below", pad=(0, 0, 0, 0)); save(fig, "ch11_meshes.pdf")
+    real_figures.main(["wing"])
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained"); R = a.rigid(); fr = c.kept("free_wing", lambda: free_wing(a))
     for q, v, t in zip(ax, (C[0].T[:, :a.maps[0].size] @ R[a.maps[0], 2], C[0].T[:, a.maps[0].size], fr), ("Interface lifted", "First mode, interface held", "First mode, interface free")):
         z = np.zeros(3 * len(X)); z[a.dofs[0]] = v; z = z.reshape(-1, 3); z /= z[np.argmax(abs(z[:, 2])), 2]; pic = Picture((1200, 800)); g = viz.to_pyvista(Mesh(up(X + 110 * z), E[P == 0][:, :8], 3)); g.point_data["s"] = z[:, 2]; pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface"), scalars="s", clim=(-1, 1), cmap=cm, show_scalar_bar=False); n = a.cut[0][::3] // 3; pic.pl.add_mesh(pv.PolyData(up(X + 110 * z)[n]), color=pal.RED, point_size=9, render_points_as_spheres=True); pic.view(VIEW); show(q, pic, t, pad=(20, 20, 20, 20)); q.title.set_fontsize(12.5)
@@ -399,7 +386,6 @@ def ch14():
 def ch02():
     """Fuselage window: corner refined with new nodes on the chords and on the arc, peak stress; geometry and meshes; seam that does not match."""
     import ch02_assets as c
-    from mesh_pictures import by_size, measure
     cw = c.cw; g = c.refined(); P = c.reference()[0]
     def field(m, v, size, focus, half, top, edges=True, width=1.0, cmap="turbo"):
         pic = Picture(size); q = viz.to_pyvista(m); q.cell_data["s"] = v; pic.pl.add_mesh(q, scalars="s", clim=(0, top), cmap=cmap, show_scalar_bar=False, lighting=False, show_edges=edges, edge_color=pal.INK, line_width=width); flat_view(pic, focus, half); return pic
@@ -412,13 +398,7 @@ def ch02():
     for k, col, m, t in (("chord", RED, "d-", "refined by the error estimate, new nodes on the chords"), ("arc", BLUE, "o-", "the same, new nodes on the arc")):
         q.semilogx([v["dofs"] for v in g[k]], [v["peak"] for v in g[k]], m, color=col, lw=2.2, ms=7, label=t)
     q.axhline(P, color=GREY, ls="--", lw=1.4); q.text(60, P + 0.2, "correct value", fontsize=11.5, color="0.35"); q.set(xlabel="unknowns", ylabel="largest stress / applied stress", ylim=(2, 10.5)); q.legend(loc="upper left"); save(fig, "ch02_opening.pdf"); print({k: (v["dofs"], v["peak"], v["at"]) for k, v in o.items()})
-    fig, ax = plt.subplots(1, 4, figsize=(9.8, 3.1), layout="constrained", width_ratios=[1.25, 1, 1, 1]); pic = field(full, np.zeros(len(full.elements)), (1000, 1000), (0, 0), 780, 1.0, False, cmap=[pal.UPPER, pal.LOWER]); a = ax[0]; show(a, pic, "Skin", True, (120, 120, 130, 60)); go = lambda x, d: a.annotate("", pic.at((*(np.array(x) + d), 0)), pic.at((*x, 0)), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=1.7, mutation_scale=10, shrinkA=0, shrinkB=0), annotation_clip=False)
-    for y in (-450, -150, 150, 450):
-        [go((y, h * 610), (0, h * 150)) for h in (-1, 1)]; [go((h * 610, y), (h * 80, 0)) for h in (-1, 1)]
-    a.text(*pic.at((0, 0, 0)), "422 mm\n$\\times$ 356", ha="center", va="center", fontsize=10.5); a.text(*pic.at((0, -330, 0)), "corner radius\n76 mm", ha="center", va="center", fontsize=10.5); a.text(*pic.at((0, 400, 0)), "1200 mm wide", ha="center", va="center", fontsize=10.5); best = min(g["arc"], key=lambda v: abs(v["dofs"] - 650))["mesh"]
-    for a, m, t in zip(ax[1:], (cw.triangles(12, 24), cw.triangles(12, 24, ("power", 2.0)), best), ("uniform", "graded", "refined")):
-        pic = Picture((620, 620)); by_size(pic, m); flat_view(pic, (300, 300), 302); show(a, pic, "%s, %d" % (t, m.nodes.size), True, (4, 4, 4, 4)); print(t, m.nodes.size)
-    save(fig, "ch02_meshes.pdf")
+    real_figures.main(["window"])
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 2.5), layout="constrained")
     for a, n, k, t in ((ax[0], (4, 6), 0.0, "as drawn, 4 / 6 elements"), (ax[1], (4, 6), 0.25, "loaded"), (ax[2], (16, 17), 0.1, "loaded, 16 / 17 elements")):
         m = c.seam(*n); s, u = c.tension(m, n[1])[1:]; Y = Mesh(m.nodes + k * u.reshape(-1, 2), m.elements, 2); pic = field(Y, s[:, 0] if k else 0 * s[:, 0], (900, 480), Y.nodes.mean(axis=0), 0.72, 2.0, True, 1.4, "turbo" if k else [pal.UPPER, pal.UPPER]); show(a, pic, t, True, (10, 10, 10, 10))
@@ -428,17 +408,9 @@ def ch02():
 def ch06():
     """Leaf spring under load and the time of its analysis in four versions; block with its pressed area; order of nested dissection and factors."""
     import ch06_assets as c
-    from mesh_pictures import by_size
     import scipy.sparse.linalg as sl
-    cl = c.cl; o = c.stored("leaf", c.run_leaf); r, u, s = cl.analyse((30, 4, 2), True, True); m = s.mesh; X, E = m.nodes, m.elements; up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]]
-    vm = np.zeros(len(E)); el = s._blocks[0][1]
-    for k, e in enumerate(E):                                                   # stress of the centre of each element, Cauchy
-        dN = el.shape_and_derivs((0.0, 0.0, 0.0))[1]; J = dN @ X[e]; g = np.linalg.solve(J, dN); F = np.eye(3) + (g @ u[e]).T; G = 0.5 * (F.T @ F - np.eye(3)); v = cl.STEEL @ np.r_[np.diag(G), 2 * G[0, 1], 2 * G[1, 2], 2 * G[2, 0]]; S = np.array([[v[0], v[3], v[5]], [v[3], v[1], v[4]], [v[5], v[4], v[2]]]); T = F @ S @ F.T / np.linalg.det(F); d = T - np.eye(3) * np.trace(T) / 3; vm[k] = np.sqrt(1.5 * (d * d).sum())
-    print("largest centre stress", vm.max(), "tip", r["tip"]); fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; pic = Picture((1500, 1100)); g0 = viz.to_pyvista(Mesh(up(X), E, 3)); pic.pl.add_mesh(g0.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=2), color="#d5d8df", opacity=0.55); g1 = viz.to_pyvista(Mesh(up(X + u), E, 3)); g1.cell_data["s"] = vm; pic.pl.add_mesh(g1.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=2), scalars="s", clim=(0, 800), cmap="turbo", show_scalar_bar=False); pic.pl.add_mesh(pv.Box((-70, 0, -45, 45, -75, 75)), color=pal.STEEL); tip = up(X + u)[np.argmax(X[:, 0])]; pic.view((-0.28, 0.35, 1.0)); show(a, pic, "Leaf spring under 6 kN", pad=(20, 60, 60, 120)); q = pic.at(tip); a.annotate("", q, (q[0], q[1] + 230), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=3, mutation_scale=20)); fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 800), "turbo"), ax=a, location="bottom", shrink=0.6, aspect=28, label="stress in the element centres (MPa)")
-    a = ax[1]; names = ("loop,\nfull matrix", "batched,\nfull matrix", "batched,\nsparse matrix"); left = np.zeros(3); R = [o[k] for k in ("loop", "batched", "sparse")]
-    for key, t, col in ((("tangent", "force"), "assembly", BLUE), (("solve",), "equations", RED), (None, "rest", GREY)):
-        v = np.array([sum(q[k] for k in key) if key else q["total"] - q["tangent"] - q["force"] - q["solve"] for q in R]); a.barh(range(3), v, left=left, color=col, edgecolor="k", lw=0.6, label=t); left += v
-    [a.text(l + 1.5, i, "%.0f s" % l if l > 10 else "%.1f s" % l, va="center", fontsize=12) for i, l in enumerate(left)]; a.set_yticks(range(3), names); a.invert_yaxis(); a.set(xlabel="time (s)", title="One analysis, 30 systems of 4680 equations", xlim=(0, 125)); a.legend(loc="lower right"); a.grid(axis="y", visible=False); save(fig, "ch06_opening.pdf")
+    cl = c.cl; m = cl.analyse((30, 4, 2), True, True)[2].mesh; X, E = m.nodes, m.elements; up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]]
+    ch06_aircraft.main()
     fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.1), layout="constrained", width_ratios=[1.5, 1, 1]); pic = Picture((1500, 900)); k = np.linspace(0, 1, len(E)); coloured(pic, Mesh(up(X), E[:, :8], 3), np.arange(len(E)) % 2 * 0, (pal.UPPER, pal.UPPER)); pic.pl.add_mesh(pv.Box((-70, 0, -45, 45, -75, 75)), color=pal.STEEL); pic.view((-0.28, 0.35, 1.0)); show(ax[0], pic, "Leaf, 240 elements with 20 nodes", pad=(20, 20, 20, 20)); b = cl.block(14); Y, Q = b.mesh.nodes, b.mesh.elements; cen = Y[Q].mean(axis=1); hot = (cen[:, 2] > 92.8) & (cen[:, 0] < 50) & (cen[:, 1] < 50); pic = Picture((900, 900)); coloured(pic, Mesh(up(Y), Q, 3), hot, (pal.PLATE, pal.LOAD)); pic.pl.add_mesh(pv.Box((-14, 114, -12, 0, -114, 14)), color=pal.STEEL); pic.view((-0.6, 0.75, 1.0)); show(ax[1], pic, "Block, 2744 with 8 nodes", pad=(20, 20, 20, 20)); w = b.solve_static(method="ordered").reshape(-1, 3); print("block", w[:, 2].min()); size = np.linalg.norm(w, axis=1); g = viz.to_pyvista(Mesh(up(Y + 600 * w), Q, 3)); g.point_data["s"] = size; pic = Picture((900, 900)); pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface"), scalars="s", cmap="turbo", show_scalar_bar=False, lighting=False); pic.view((-0.6, 0.75, 1.0)); show(ax[2], pic, "its displacement, enlarged", pad=(20, 20, 20, 20)); [a.title.set_fontsize(12) for a in ax]; save(fig, "ch06_meshes.pdf")
     # orders of a small sheet
     m = c.rectangle_mesh(1.0, 1.0, 18, 18); T = np.asarray(m.elements); A = c.sp.csr_matrix((np.ones(T.size), (np.repeat(np.arange(len(T)), 4), T.ravel())), (len(T), len(m.nodes))); G = c.node_graph((A.T @ A).tocsr()); nd = c.choose_ordering((A.T @ A).tocsr(), points=m.nodes, methods=["nested dissection"]).perm

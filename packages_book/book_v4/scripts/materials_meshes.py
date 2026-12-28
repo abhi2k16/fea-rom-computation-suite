@@ -197,18 +197,10 @@ def ch03():
 
 # ---------------------------------------------------------------- Chapter 4
 def ch04():
-    """Bracket with an equipment box: geometry, mesh and the first four modes."""
+    """Bracket with an equipment box: the box on its shaker, mesh and the first four modes."""
     import ch04_assets as c4
-    d = c4.bracket(); up = lambda x: np.c_[x[:, 0], x[:, 2], -x[:, 1]] * 1e3; X, el, kind = d["X"], d["el"], d["kind"]; view = (0.75, 0.45, 1.0); fig, ax = plt.subplots(2, 3, figsize=(9.8, 6.4), layout="constrained")
-
-    def bolts(pic):
-        for y in (0, 48):
-            pic.pl.add_mesh(pv.Box((30, 56, -8, 0, -y - 12, -y)), color=STEEL)
-    pic = Picture((1100, 1000)); coloured(pic, Mesh(up(X), el, 3), kind, (UPPER, LOWER), edges=False); bolts(pic); arrow(pic, (100, -4, -30), (1, 0, 0), 26); arrow(pic, (72, -4, -30), (-1, 0, 0), 26) if False else None; pic.view(view); show(ax[0, 0], pic, "Bracket and box of 1 kg", pad=(20, 60, 40, 90)); measure(ax[0, 0], pic, (74, 0, 0), (74, 110, 0), "110 mm", (110, 0))
-    pic = Picture((1100, 1000)); by_size(pic, Mesh(up(X), el, 3)); bolts(pic); pic.view(view); show(ax[0, 1], pic, "Mesh: %d bricks" % len(el), pad=(20, 20, 40, 90))
-    for a, i in zip((ax[0, 2], ax[1, 0], ax[1, 1], ax[1, 2]), range(4)):
-        u = d["Phi"][:, i].reshape(-1, 3); s = 0.016 / np.abs(u).max(); m = Mesh(up(X + s * u), el, 3); pic = Picture((1100, 1000)); viz.plot_field(m, np.linalg.norm(u, axis=1) / np.linalg.norm(u, axis=1).max(), cmap="plasma", clim=(0, 1), show_edges=True, edge_color=INK, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl); [pic.pl.remove_scalar_bar(n) for n in list(pic.pl.scalar_bars.keys())]; bolts(pic); pic.view(view); show(a, pic, "Mode %d: %.0f Hz" % (i + 1, d["f"][i]), pad=(20, 20, 40, 60))
-    save(fig, "ch04_meshes.pdf"); num("cdyBrNodes", count(len(X)))
+    import real_figures
+    real_figures.main(["bracket"]); num("cdyBrNodes", count(len(c4.bracket()["X"])))
 
 
 # ---------------------------------------------------------------- Chapter 5
