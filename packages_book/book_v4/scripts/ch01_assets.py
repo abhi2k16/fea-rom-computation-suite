@@ -272,8 +272,8 @@ print("deflection (mm):", round(-1e3 * U[0][::2].min(), 3), round(-1e3 * V[-1][:
 
 system.assemble_stiffness({"rail": EI, "bed": Ballast(K_BED), "settled": Ballast(K_BED)})
 system.assemble_mass(rho)
-f, _ = system.solve_modal(n_modes=3)                 # another one, for a bed that touches everywhere
-print("frequencies (Hz):", f.round(2))
+f, _ = system.solve_modal(n_modes=1)                 # another one, for a bed that touches everywhere
+print("lowest frequency (Hz):", f.round(3), " rigid rail:", round((K_BED / 310.0) ** 0.5 / 6.283185, 3))
 '''
     (TAB / "ch01_lst_use_v4.py").write_text(use, encoding="utf-8")
     r = subprocess.run([sys.executable, "-c", use], capture_output=True, text=True, cwd=HERE, env=dict(__import__("os").environ, PYTHONPATH=str(ROOT / "fea_engine/src")))

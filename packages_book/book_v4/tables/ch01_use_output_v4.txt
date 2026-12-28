@@ -1,0 +1,2 @@
+deflection (mm): 3.751 3.751  rounds: [9]
+lowest frequency (Hz): [49.511]  rigid rail: 49.511
