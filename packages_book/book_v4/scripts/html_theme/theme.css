@@ -465,6 +465,7 @@ mjx-container { color: inherit; }
   .wy-nav-content { padding: 3em 1em 3em; }
   :target, h1, h2, h3, .book-toc, .page-toc { scroll-margin-top: 3.2em; }
   .wy-nav-content-wrap { overflow-x: clip; }
+  .rst-content .anchor { white-space: normal; overflow-wrap: anywhere; }
   mjx-container.wide { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 }
 
