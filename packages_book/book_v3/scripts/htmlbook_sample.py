@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html as htmlmod
 import re
+import subprocess
 import zlib
 from pathlib import Path
 
@@ -30,6 +31,11 @@ SAMPLE = {
     "ch07": ("chapter", "6"),
     "appE": ("glossary", "E"),
 }
+
+REPO = "https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/"
+SCRIPT = re.compile(r"(?<![\w./*-])[\w./-]*\w\.py\b")
+# where a script name is looked up, in this order
+SCRIPT_ROOTS = ("fea_engine/", "rom_engine/", "packages_book/book_v3/")
 
 MATH = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
 NUM = re.compile(r"(?:\d+|[A-E])(?:\.\d+)*(?=\)?$)")
@@ -55,6 +61,8 @@ CSS = """
 .rst-content h2 { color: var(--c-section); border-bottom-color: var(--c-section-rule); }
 .rst-content h3 { color: var(--c-subsection); font-style: italic; }
 a.xref { color: var(--c-xref); }
+a.script { color: var(--c-xref); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+a.script:hover { color: #a5d0ff; text-decoration: underline; }
 .cites, a.cite, ol.references .bibnum { color: var(--c-cite); }
 .cites, a.cite, ol.references .bibnum { font-weight: 400; }
 a.xref:hover { color: #a5d0ff; }
@@ -128,6 +136,51 @@ def load_numbers() -> dict[str, str]:
         for lab, num in re.findall(r"\\newlabel\{([^}@]+)\}\{\{([^{}]*)\}", text):
             out[lab] = num
     return out
+
+
+def repo_scripts() -> list[str]:
+    """Python files on the pushed main branch, so a link never points to a file that is only local."""
+    out = subprocess.run(["git", "ls-tree", "-r", "--name-only", "--full-tree", "origin/main"],
+                         cwd=BOOK, capture_output=True, text=True, check=True).stdout
+    return [f for f in out.splitlines() if f.endswith(".py")]
+
+
+def find_script(name: str, files: list[str]) -> str | None:
+    """Path in the repository of a script named in the text; None if absent or not unique."""
+    if name in files:
+        return name
+    for root in SCRIPT_ROOTS:
+        hits = [f for f in files if f.startswith(root) and f.endswith("/" + name)]
+        if hits:
+            return hits[0] if len(hits) == 1 else None
+    return None
+
+
+def link_scripts(soup, root: Tag, files: list[str]) -> tuple[int, list[str]]:
+    """Link every script name outside listings and existing links to its file on GitHub."""
+    done, missed = 0, []
+    for text in root.find_all(string=SCRIPT):
+        if text.find_parent(["a", "pre"]):
+            continue
+        parts, pos, hit = [], 0, False
+        for m in SCRIPT.finditer(text):
+            path = find_script(m.group(0), files)
+            if path is None:
+                missed.append(m.group(0))
+                continue
+            a = soup.new_tag("a", href=REPO + path, title="Open the script on GitHub: " + path)
+            a["class"] = "script"
+            a.string = m.group(0)
+            parts += [NavigableString(text[pos:m.start()]), a]
+            pos, hit = m.end(), True
+            done += 1
+        if not hit:
+            continue
+        parts.append(NavigableString(text[pos:]))
+        for q in parts:
+            text.insert_before(q)
+        text.extract()
+    return done, missed
 
 
 def escape_math(raw: str) -> tuple[str, int]:
@@ -376,6 +429,9 @@ def convert(name: str, numbers: dict[str, str], report: dict) -> str:
             li.insert_before(dd)
             li.decompose()
 
+    # links to scripts ---------------------------------------------------------
+    stats["scripts linked"], stats["not found"] = link_scripts(soup, content, report["files"])
+
     # component wrapper and nested sections ------------------------------------
     crumbs = content.select_one("div.breadcrumbs")
     foot = content.select_one("div.prev-next")
@@ -452,7 +508,7 @@ def main() -> None:
     numbers = load_numbers()
     OUT.mkdir(exist_ok=True)
     (OUT / "sample.css").write_text(CSS.lstrip(), encoding="utf-8")
-    report: dict = {}
+    report: dict = {"files": repo_scripts()}
     for name in SAMPLE:
         text = convert(name, numbers, report)
         (OUT / f"{name}.html").write_text(text, encoding="utf-8")
