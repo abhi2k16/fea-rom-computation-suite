@@ -11,19 +11,19 @@ touched.
 """
 from __future__ import annotations
 
-import zipfile
-import urllib.request
-import urllib.parse
-import tarfile
-import io
 import hashlib
 import html as htmlmod
+import io
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unicodedata
+import urllib.parse
+import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
