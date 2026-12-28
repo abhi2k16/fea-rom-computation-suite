@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html as htmlmod
 import re
+import zlib
 from pathlib import Path
 
 from bs4 import BeautifulSoup, NavigableString, Tag
@@ -409,7 +410,7 @@ def convert(name: str, numbers: dict[str, str], report: dict) -> str:
             s.decompose()
     link = soup.find("link", rel="stylesheet")
     link["href"] = "../html/_static/theme.css"
-    extra = soup.new_tag("link", rel="stylesheet", href="sample.css")
+    extra = soup.new_tag("link", rel="stylesheet", href=f"sample.css?v={zlib.crc32(CSS.encode()):08x}")
     soup.head.append(extra)
     for img in soup.find_all("img"):
         if img["src"].startswith("_images/"):
