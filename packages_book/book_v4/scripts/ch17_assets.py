@@ -261,7 +261,7 @@ def part_verify():
     ax[0].set(title="Ply cell", xlabel="element size / fibre radius", ylabel="error (%)"); ax[0].legend(); ax[0].set_xticks(hs, ["1/2", "1/4", "1/8", "1/16"]); ax[0].minorticks_off()
     a = np.array(list(HOLES)); E = np.array([1 / np.linalg.inv(UnitCell(fibre_cell_mesh(np.pi * v * v / 4, "square", h=0.06 / v, hole=True)[0], Material(1.0, 0.3), kind="plane stress").solve())[0, 0] for v in a])
     b = np.linspace(0.02, 0.85, 25); f = np.pi * b * b / 4
-    ax[1].plot(a, E, "-", color=BLUE, label="unit cell"); ax[1].plot(a, list(HOLES.values()), "o", mfc="none", color=RED, label="published"); ax[1].plot(b, 1 - f, ":", color=GREY, label="uniform strain, $1-f$")
+    ax[1].plot(a, E, "-", color=BLUE, label="unit cell"); ax[1].plot(a, list(HOLES.values()), "o", mfc="none", color=RED, label="published"); ax[1].plot(b, 1 - f, ":", color=GREY, label="uniform strain")
     ax[1].set(title="Sheet with holes", xlabel="hole radius / half cell size", ylabel="modulus / modulus of the sheet"); ax[1].legend(loc="lower left")
     save(fig, "ch17_verify.pdf")
     d = abs(E - np.array(list(HOLES.values()))); num("choHoles", "%.4f" % np.delete(d, 3).max()); num("choHoleOdd", "%.4f" % d[3])
