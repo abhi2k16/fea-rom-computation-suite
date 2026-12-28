@@ -34,13 +34,17 @@ from .mesh import Mesh, MultiBlockMesh
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
-__all__ = ["read_mesh_file", "UnsupportedMeshFile"]
+__all__ = ["read_mesh_file", "UnsupportedMeshFile", "IncompleteMeshFile"]
 
 _DIM = {"line2": 1, "tri3": 2, "quad4": 2, "tri6": 2, "quad8": 2, "tet4": 3, "hex8": 3, "tet10": 3, "hex20": 3}
 
 
 class UnsupportedMeshFile(ValueError):
     """The file is of a kind this reader does not know (another format, a binary file)."""
+
+
+class IncompleteMeshFile(UnsupportedMeshFile):
+    """The file makes nodes or elements by commands, so any reader of its tables would return only a part of the mesh."""
 
 
 # ------------------------------------------------------------------------------------------------ common part
@@ -205,7 +209,7 @@ def _abaqus(path):
     parts, instances, here, late = {}, {}, top, []
     for key, opt, data in _abaqus_blocks(path):
         if key in _INCOMPLETE:
-            raise UnsupportedMeshFile(f"{path}: *{key} creates nodes or elements while the file is read; export the finished mesh instead")
+            raise IncompleteMeshFile(f"{path}: *{key} creates nodes or elements while the file is read; export the finished mesh instead")
         if key == "PART":
             here = parts[opt["NAME"].upper()] = _Part()
         elif key == "INSTANCE":

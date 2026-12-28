@@ -2135,6 +2135,9 @@ class Converter:
             return f"<strong>{self.inline(g)}</strong>", j
         if name in ("texttt", "path", "verb"):
             g, j = parse_group(s, j)
+            if name == "texttt":  # \\path and \\code print their text as it is
+                g = re.sub(r"\\allowbreak\s*|\{\}", "", g)
+                g = re.sub(r"\\([#%&$])", r"\1", g).replace("~", " ")
             cleaned = g.replace("\\_", "_")
             return f"<code>{htmlmod.escape(cleaned)}</code>", j
         if name == "code":

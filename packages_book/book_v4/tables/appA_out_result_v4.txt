@@ -1,0 +1,6 @@
+node 86 unknowns 258 to 260
+by unknown: [ 2.304e-02 -7.670e-02  5.000e-05]
+by node:    [ 2.304e-02 -7.670e-02  5.000e-05]
+uy at the end: -0.0767 to -0.07586
+largest stress 62.8 MPa at [10.8  0.   6.7]
+force at the clamp: 4000.0 N

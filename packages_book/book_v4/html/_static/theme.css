@@ -530,8 +530,8 @@ table.docutils caption { caption-side: top; margin: 0; padding: 0 0 0.5em; }
 [data-type="example"] { margin: 1.2em 0; }
 [data-type="example"] .listing-caption { margin: 0 0 0.4em; }
 [data-type="example"] pre { margin: 0; }
-[data-type="example"] .highlight { padding: 0; }
-[data-type="example"] .highlight pre { border: 0; }
+.rst-content .highlight { padding: 0; }
+.rst-content .highlight pre { border: 0; }
 [data-type="example"] .listing-output { margin-top: 0.4em; }
 [data-type="equation"] { overflow-x: auto; overflow-y: hidden; }
 nav[data-type="toc"] ol { list-style: none; padding-left: 0; margin: 0.1em 0 0.15em; }

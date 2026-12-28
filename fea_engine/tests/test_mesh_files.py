@@ -85,6 +85,8 @@ def test_abaqus_problems_are_reported(tmp_path):
     assert "1 x C3D6" in str(seen[0].message) and "W" in str(seen[1].message) and len(m.nodes) == 8
     with pytest.raises(UnsupportedMeshFile, match="NGEN"):
         read_mesh_file(write(tmp_path / "g.inp", "*NODE\n1, 0., 0.\n11, 1., 0.\n*NGEN\n1, 11, 1\n"), 1)
+    with pytest.raises(UnsupportedMeshFile, match="NGEN"):                    # also when another reader is installed
+        read_mesh(write(tmp_path / "n.inp", PLATE.replace("*Element", "*NGEN\n1, 2, 1\n*Element", 1)), 2)
     with pytest.raises(RuntimeError, match="no element of dimension 3"):
         read_mesh_file(write(tmp_path / "p.inp", PLATE), 3)
     with pytest.raises(ValueError, match="does not have 4 nodes"):

@@ -49,7 +49,8 @@ def sample_over_line(mesh, field, point_a, point_b, n_samples=200, U=None, scale
 
     Returns a dict: ``points`` ``(n, 3)``, ``distance`` arc length from ``point_a``, ``values`` the sampled
     scalars, ``length`` the segment length, ``title`` the field name. ``n_samples`` is the number of points
-    (PyVista's ``resolution`` is ``n_samples - 1``)."""
+    (PyVista's ``resolution`` is ``n_samples - 1``). Points outside the mesh, in a hole for example, have the
+    value NaN."""
     if n_samples < 2:
         raise ValueError("n_samples must be >= 2")
     a, b = np.asarray(_point3(point_a), dtype=float), np.asarray(_point3(point_b), dtype=float)
@@ -58,7 +59,9 @@ def sample_over_line(mesh, field, point_a, point_b, n_samples=200, U=None, scale
         raise ValueError("point_a and point_b must be distinct")
     mesh, formulation, grid, name, heading = _attach(mesh, field, U, scale, component, formulation)
     sampled = grid.sample_over_line(tuple(a), tuple(b), resolution=int(n_samples) - 1)
-    values = np.asarray(sampled[name], dtype=float).reshape(-1)
+    values = np.array(sampled[name], dtype=float).reshape(-1)
+    if "vtkValidPointMask" in sampled.point_data:                       # VTK writes 0 for points outside the mesh
+        values[np.asarray(sampled.point_data["vtkValidPointMask"]) == 0] = np.nan
     points = np.asarray(sampled.points, dtype=float)
     dist = np.linalg.norm(points - a, axis=1)
     return {"points": points, "distance": dist, "values": values, "length": length, "title": name,

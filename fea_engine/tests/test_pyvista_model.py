@@ -180,3 +180,13 @@ class TestScreenshots:
         from PIL import Image
         img = np.asarray(Image.open(out).convert("RGB"))
         assert img.size > 0 and len(np.unique(img.reshape(-1, 3), axis=0)) > 10
+
+
+def test_line_through_a_hole_gives_nan_inside_it():
+    from fea_engine.mesh import box_with_hole_mesh
+    from fea_engine.visualization import sample_over_line
+    m = box_with_hole_mesh(2.0, 1.0, 0.4, 0.5, 4, 6, 2)
+    out = sample_over_line(m, m.nodes[:, 0], (-1.9, 0.01, 0.25), (1.9, 0.01, 0.25), n_samples=39)
+    x = -1.9 + out["distance"]
+    assert np.isnan(out["values"][abs(x) < 0.35]).all()
+    np.testing.assert_allclose(out["values"][abs(x) > 0.45], x[abs(x) > 0.45], atol=1e-6)

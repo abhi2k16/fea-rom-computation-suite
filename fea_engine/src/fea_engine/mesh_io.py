@@ -70,7 +70,7 @@ import warnings
 
 import numpy as np
 from .mesh import Mesh, MultiBlockMesh
-from .mesh_files import UnsupportedMeshFile, read_mesh_file
+from .mesh_files import IncompleteMeshFile, UnsupportedMeshFile, read_mesh_file
 
 try:
     import meshio
@@ -248,6 +248,8 @@ def read_mesh(filepath, dim, **kwargs):
     if not kwargs:
         try:
             return read_mesh_file(filepath, dim)
+        except IncompleteMeshFile:                # another reader would silently return a part of the mesh
+            raise
         except UnsupportedMeshFile as why:
             if not _HAS_MESHIO:
                 raise ImportError(f"{why}.  Other formats need the optional package: pip install meshio") from None
