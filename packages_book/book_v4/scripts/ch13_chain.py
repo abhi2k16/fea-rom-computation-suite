@@ -69,14 +69,14 @@ NI.update(chyNZeroCols=str(len(zero)), chyNReqSel=str(len(set(sel) & set(req))),
           chyResTolHigh=sci(res[0]), chyResFour=sci(res[3]), chyResEight=sci(res[5]), chyUnseenTolHigh=sci(eu[0]),
           chyOutLoads=" and ".join(f"{p[0]:g}" for p in out), chyOutDepths=" and ".join(f"{-p[1]:g}" for p in out),
           chyTolHigh="10^{-1}", chyTolFour="10^{-4}", chyTolEight="10^{-8}", chyProjRes=sci(projres), chyRankTol="10^{-10}", chyNHeld={2: "two", 3: "three", 4: "four", 5: "five"}[len(held)], chfDepthTrainMax=f"{max(-g for _, g in train):g}")
-fig, ax = plt.subplots(1, 3, figsize=(9.8, 4.2))
+fig, ax = plt.subplots(1, 3, figsize=(9.8, 4.2), gridspec_kw=dict(width_ratios=[1.2, 1, 1.6]))
 a = ax[0]; a.axvspan(min(req) - .5, max(req) + .5, color="0.85", label="at the obstacle")
 a.plot(range(nel), np.ones(nel), ".", color="0.55", ms=5, label=f"all {nel}, weight 1")
 a.vlines(sel, 0, w4[sel], color=BLUE); a.plot(sel, w4[sel], "o", color=BLUE, ms=5, label=f"ECSW: {len(sel)} elements")
-a.set_ylim(0, 15); a.set_xlabel("element"); a.set_ylabel("weight"); a.set_title("selected elements"); a.legend(loc="upper right")
+a.set_ylim(0, 15); a.set_xlabel("element"); a.set_ylabel("weight"); a.set_title("selected elements"); a.legend(loc="upper right", handlelength=1.0, handletextpad=0.5, borderaxespad=0.3)
 b_ = ax[1]; b_.plot(rs, [nel] * len(rs), "k--", label="naive"); b_.plot(rs, cnt, "o-", color=BLUE, label=r"ECSW, tol. $10^{-4}$"); b_.set_ylim(0, 72)
 for x, y in zip(rs, cnt): b_.annotate(str(y), (x, y), textcoords="offset points", xytext=(0, 4), ha="center")
-b_.set_xlabel("reduced unknowns $r$"); b_.set_ylabel("elements evaluated per force"); b_.set_title("cost of one force"); b_.legend(loc="center right")
+b_.set_xlabel("reduced unknowns $r$"); b_.set_ylabel("elements evaluated per force"); b_.set_title("cost of one force"); b_.legend(loc="center right", handlelength=1.2, handletextpad=0.5, borderaxespad=0.3)
 c = ax[2]; c.loglog(tols, res, "s-", color=RED, ms=5, label="training residual"); c.loglog(tols, eu, "o-", color=BLUE, ms=5, label="unseen states"); c.loglog(tols, eo, "^--", color=GOLD, ms=5, label="out of range")
 c.set_ylim(1e-9, 1e3); c.invert_xaxis(); c.set_xlabel("tolerance"); c.set_ylabel("relative error"); c.set_title("tolerance", pad=8); c.legend(loc="upper right")
 sx = c.secondary_xaxis("top"); sx.set_xticks(tols); sx.set_xticklabels([str(n_) for n_ in nsel]); sx.minorticks_off()

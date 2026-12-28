@@ -26,10 +26,10 @@ THEME = {
     "dark": dict(bg="#141414", ink="#e8edf4", soft="#a3b0c0", line="#66768a", el="#15293a", el_e="#5ab0e6", so="#142e29", so_e="#4fc9ac",
                  mid="#2a2413", mid_e="#e3b341", pill="#1b1b1b", new="#38220f", new_e="#ff9a3c"),
 }
-CW, CH = 30.5, 6.6                                   # size of a card
+CW, CH = 32.5, 6.6                                   # size of a card
 YS = [40.2, 31.7, 23.2, 14.7, 6.2]                 # centres of the cards
 ROWS = [("sizes", "nodes, unknowns", 38.6), ("stiffness", r"$\mathbf{K}_e$", 31.2), ("mass", r"$\mathbf{M}_e$", 24.9),
-        ("force and tangent", r"$\mathbf{f}_e,\ \mathbf{K}_{T,e}$", 18.6), ("memory", "of the material", 9.9), ("many at once", "for speed", 4.6)]
+        ("force and tangent", r"$\mathbf{f}_e,\mathbf{K}_{T,e}$", 18.6), ("memory", "of the material", 9.9), ("many at once", "for speed", 4.6)]
 
 
 def icon(a, name, x, y, c):
@@ -75,7 +75,7 @@ def icon(a, name, x, y, c):
 
 def draw(name, file):
     c = THEME[name]
-    fig, a = plt.subplots(figsize=(10.4, 5.5)); fig.patch.set_facecolor(c["bg"]); a.set(xlim=(0, 111), ylim=(-0.6, 51.5), aspect="equal"); a.axis("off")
+    fig, a = plt.subplots(figsize=(10.4, 5.5)); fig.patch.set_facecolor(c["bg"]); a.set(xlim=(0, 116), ylim=(-0.6, 51.5), aspect="equal"); a.axis("off")
     box = lambda x, y, w, h, fc, ec, z=3, **k: a.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.1", fc=fc, ec=ec, zorder=z, **k))
 
     def curve(p, q, new, arrow):
@@ -87,27 +87,27 @@ def draw(name, file):
 
     text = lambda x, y, t, s=11, col=None, **k: a.text(x, y, t, fontsize=s, color=col or c["ink"], va="center", zorder=6, **k)
     # heads
-    text(CW / 2 + 1, 49.6, "Elements answer", 13, c["el_e"], ha="center"); text(55.5, 49.6, "The questions", 13, c["mid_e"], ha="center"); text(110 - CW / 2, 49.6, "Solution methods ask", 13, c["so_e"], ha="center")
-    for x, t in ((CW / 2 + 1, "how they do it stays inside"), (55.5, "the interface: all that either side knows"), (110 - CW / 2, "which element replies, they never see")):
+    text(CW / 2 + 1, 49.6, "Elements answer", 13, c["el_e"], ha="center"); text(57.5, 49.6, "The questions", 13, c["mid_e"], ha="center"); text(115 - CW / 2, 49.6, "Solution methods ask", 13, c["so_e"], ha="center")
+    for x, t in ((CW / 2 + 1, "how they do it stays inside"), (57.5, "all that either side knows"), (115 - CW / 2, "who replies, they never see")):
         text(x, 46.6, t, 9, c["soft"], ha="center", style="italic")
     # the questions
-    box(38.5, 1, 34, 43, c["mid"], c["mid_e"], lw=1.4)
+    box(40, 1, 35, 43, c["mid"], c["mid_e"], lw=1.4)
     for i, (t, s, y) in enumerate(ROWS):
         opt = i > 3; h = 4.4 if opt else (5.4 if i else 5.6)
-        box(40, y - h / 2, 31, h, c["pill"], c["mid_e"], 4, lw=1.0, ls=(0, (4, 2.5)) if opt else "-", alpha=1)
-        text(41.5, y, t, 10 if opt else 10.8); text(69.6, y, s, 8.4 if i in (0, 4, 5) else 11.5, c["soft"] if i in (0, 4, 5) else None, ha="right")
-    text(55.5, 13.6, "optional", 9, c["soft"], ha="center", style="italic")
+        box(41, y - h / 2, 33, h, c["pill"], c["mid_e"], 4, lw=1.0, ls=(0, (4, 2.5)) if opt else "-", alpha=1)
+        text(42.3, y, t, 10 if opt else 10.8); text(73.2, y, s, 8.4 if i in (0, 4, 5) else 11.5, c["soft"] if i in (0, 4, 5) else None, ha="right")
+    text(57.5, 13.6, "optional", 9, c["soft"], ha="center", style="italic")
     # elements: every one answers the same questions, so they share one line into the interface
     for (t, ic), y in zip((("plane, solid", "plane"), ("beam, truss", "beam"), ("plate, shell", "shell"), ("contact, interface", "contact"), ("bed of the rail", "bed")), YS):
         new = ic == "bed"; box(1, y - CH / 2, CW, CH, c["new" if new else "el"], c["new_e" if new else "el_e"], lw=1.8 if new else 1.1)
-        icon(a, ic, 6.2, y, c["new_e" if new else "el_e"]); text(11.2, y, t, 11); curve((1 + CW, y), (38.5, 23.2), new, y == 23.2 or new)
+        icon(a, ic, 6.2, y, c["new_e" if new else "el_e"]); text(11.2, y, t, 11); curve((1 + CW, y), (40, 23.2), new, y == 23.2 or new)
     # solution methods: each asks only what it needs
     asks = (("static, modal", "static", (1, 2)), ("frequency, random", "freq", (1, 2)), ("time steps", "time", (1, 2, 3)), ("Newton, arc length", "newton", (3,)), ("passage of a load", "passage", (3,)))
     for (t, ic, qs), y in zip(asks, YS):
-        new = ic == "passage"; box(110 - CW, y - CH / 2, CW, CH, c["new" if new else "so"], c["new_e" if new else "so_e"], lw=1.8 if new else 1.1)
-        icon(a, ic, 84.7, y, c["new_e" if new else "so_e"]); text(89.7, y, t, 10.6)
+        new = ic == "passage"; box(115 - CW, y - CH / 2, CW, CH, c["new" if new else "so"], c["new_e" if new else "so_e"], lw=1.8 if new else 1.1)
+        icon(a, ic, 86.8, y, c["new_e" if new else "so_e"]); text(91.1, y, t, 10.6)
         for q in qs:
-            curve((110 - CW, y + (0.9 * (np.mean(qs) - q) if len(qs) > 1 else 0)), (72.5, ROWS[q][2]), new, True)
+            curve((115 - CW, y + (0.9 * (np.mean(qs) - q) if len(qs) > 1 else 0)), (75, ROWS[q][2]), new, True)
     fig.savefig(FIG / file, bbox_inches="tight", facecolor=c["bg"]); plt.close(fig)
 
 

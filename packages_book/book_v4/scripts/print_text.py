@@ -119,7 +119,10 @@ _save = Figure.savefig
 def savefig(self, fname, *a, **k):
     s = None if hasattr(fname, "write") else smallest(self, Path(str(fname)).stem)
     if s:
-        enlarge(self, s); place_legends(self, Path(str(fname)).stem)
+        enlarge(self, s)
+        if k.get("bbox_inches") == "tight":                                      # labels beyond the edge make the picture wider and its print smaller
+            enlarge(self, s * max(1.0, self.get_tightbbox(self.canvas.get_renderer()).width / self.get_figwidth()))
+        place_legends(self, Path(str(fname)).stem)
     return _save(self, fname, *a, **k)
 
 
