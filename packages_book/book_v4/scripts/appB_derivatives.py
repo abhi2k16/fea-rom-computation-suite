@@ -185,14 +185,13 @@ def truth(t):
 
 def identify():
     t = Track(); k = truth(t); places = np.arange(3.0, 33.01, 0.3); noise = 0.02e-3; d = t.deflection(k, places) + noise * np.random.default_rng(3).standard_normal(len(places)); o = dict(places=places.tolist(), data=d.tolist(), k=k.tolist(), start=t.deflection(np.full(t.m, 30e6), places).tolist())
-    B = sp.csr_matrix(R.Bed().internal_force(np.array([[0.0], [t.h]]), np.array([-1e-3, 2e-4, -2e-3, 1e-4]), R.Ballast(30e6))[None]).toarray()[0]; z = np.zeros(t.nd); z[:4] = [-1e-3, 2e-4, -2e-3, 1e-4]; o["same"] = float(abs((t.HT @ (30e6 * t.weight * (t.H @ z < 0) * (t.H @ z)))[:4] - B).max() / abs(B).max())
     D = np.diff(np.eye(t.m), axis=0)
-    for alpha in (0.3, 1.0, 3.0, 10.0):
+    for alpha in (1.0, 10.0):
         hist = []
 
         def f(y):
             L, g = t.loss(1e6 * np.exp(y), places, d, noise); hist.append(L); s = D @ y; return L + 0.5 * alpha * s @ s, g * 1e6 * np.exp(y) + alpha * D.T @ s
-        t0 = time.perf_counter(); r = minimize(f, np.full(t.m, np.log(30.0)), jac=True, method="L-BFGS-B", options=dict(maxiter=400, maxfun=500)); o["a%g" % alpha] = dict(k=(1e6 * np.exp(r.x)).tolist(), misfit=float(2 * t.loss(1e6 * np.exp(r.x), places, d, noise, False)[0] / len(places)), runs=len(hist), seconds=time.perf_counter() - t0, fit=t.deflection(1e6 * np.exp(r.x), places).tolist(), hist=hist)
+        t0 = time.perf_counter(); r = minimize(f, np.full(t.m, np.log(30.0)), jac=True, method="L-BFGS-B", options=dict(maxiter=400, maxfun=500, ftol=1e-5)); o["a%g" % alpha] = dict(k=(1e6 * np.exp(r.x)).tolist(), misfit=float(2 * t.loss(1e6 * np.exp(r.x), places, d, noise, False)[0] / len(places)), runs=len(hist), seconds=time.perf_counter() - t0, fit=t.deflection(1e6 * np.exp(r.x), places).tolist(), hist=hist)
         print(alpha, o["a%g" % alpha]["misfit"], len(hist), o["a%g" % alpha]["seconds"], flush=True)
     return o
 
@@ -203,6 +202,7 @@ def gradients():
     for e in np.logspace(-8, -1, 15):
         p, m = k.copy(), k.copy(); p[j] *= 1 + e; m[j] *= 1 - e; o["steps"].append(e); o["err"].append(abs((t.loss(p, places, d, 2e-5, False)[0] - t.loss(m, places, d, 2e-5, False)[0]) / (2 * e * k[j]) / g[j] - 1))
     F = t.load(18.0); u, A, on = t.state(k, F, np.zeros(t.nd) - 1e-6); K = (t.K + t.HT @ sp.diags(k[t.bay] * t.weight * on) @ t.H).toarray(); c = -(F - t.q) / R.WHEEL
+    z = np.array([-1e-3, 2e-4, -2e-3, 1e-4]); B = R.Bed().internal_force(np.array([[0.0], [t.h]]), z, R.Ballast(30e6)); H = t.H[:4, :4].toarray(); o["same"] = float(abs(H.T @ (30e6 * t.weight[:4] * (H @ z < 0) * (H @ z)) - B).max() / abs(B).max())
     a = adjoint_gradient(K, c, lambda lam: np.bincount(t.bay, t.weight * on * (t.H @ u) * (t.H @ lam), minlength=t.m)); lam = A.solve(-c); b = np.bincount(t.bay, t.weight * on * (t.H @ u) * (t.H @ lam), minlength=t.m); o["package"] = float(abs(a - b).max() / abs(a).max())
     for bay in (12.0, 6.0, 3.0, 1.2, 0.6, 0.3):
         q = Track(bay=bay); kk = np.full(q.m, 30e6); best = lambda f: min((lambda s: (f(), time.perf_counter() - s)[1])(time.perf_counter()) for _ in range(3)); plain = best(lambda: q.loss(kk, places, d, 2e-5, False)); adj = best(lambda: q.loss(kk, places, d, 2e-5)); o["cost"].append([q.m, plain, adj])
@@ -238,7 +238,7 @@ def correction():
     n = [int(np.flatnonzero(np.array(h) < 1e-10)[0]) for h in out]; num("ItWith", n[0]); num("ItWithout", n[1])
     # explicit calibration: a constant force per unknown is the gap at the reference state
     s, mat, F = truss(); ref = _newton_equilibrium(s, (1.1 * 210e9, 2e-4), None, F.copy(), tol=1e-12)[1]; w = np.zeros(s.n_dof); w[s.free_dofs] = ref; gap = (F - s.assemble_internal_force(w, mat))[s.free_dofs]
-    c = Linear(0.0, np.zeros((2, 2))); c.value = lambda u: gap; c.jacobian = lambda u: np.zeros((2, 2)); got = _newton_equilibrium(s, mat, c, F.copy(), tol=1e-12)[1]; num("GapErr", sci(abs(got - ref).max() / abs(ref).max()))
+    c = Linear(0.0, np.zeros((2, 2))); c.value = lambda u: gap; c.jacobian = lambda u: np.zeros((2, 2)); got = _newton_equilibrium(s, mat, c, F.copy(), tol=1e-12)[1]; assert abs(got - ref).max() < 1e-12 * abs(ref).max()
     s.F[:] = F2 = 0.5 * F; ref2 = _newton_equilibrium(s, (1.1 * 210e9, 2e-4), None, F2.copy(), tol=1e-12)[1]; got2 = _newton_equilibrium(s, mat, c, F2.copy(), tol=1e-12)[1]; plain2 = _newton_equilibrium(s, mat, None, F2.copy(), tol=1e-12)[1]
     num("GapHalf", "%.0f\\,\\%%" % (100 * np.linalg.norm(got2 - ref2) / np.linalg.norm(ref2))); num("PlainHalf", "%.0f\\,\\%%" % (100 * np.linalg.norm(plain2 - ref2) / np.linalg.norm(ref2))); return out
 
@@ -264,7 +264,7 @@ def epoxy():
 def figures(tr, gr, tap, corr, ep):
     a0 = tr[BEST]; x = np.array(tr["places"]); m = len(tr["k"]); edge = np.arange(m + 1) * 0.6
     fig, ax = plt.subplots(2, 1, figsize=(9.8, 5.4), layout="constrained", sharex=True); a = ax[0]
-    a.plot(x, 1e3 * np.array(tr["data"]), "o", ms=4, mfc="none", color="k", label="measured"); a.plot(x, 1e3 * np.array(tr["start"]), "--", color=GREY, lw=1.8, label="uniform bed"); a.plot(x, 1e3 * np.array(a0["fit"]), color=RED, lw=2, label="bed that was found"); a.set_ylabel("deflection under\nthe wheel (mm)"); a.legend(ncol=3, loc="upper right"); a.set_ylim(0.8, 5.6)
+    a.plot(x, -1e3 * np.array(tr["data"]), "o", ms=4, mfc="none", color="k", label="measured"); a.plot(x, -1e3 * np.array(tr["start"]), "--", color=GREY, lw=1.8, label="uniform bed"); a.plot(x, -1e3 * np.array(a0["fit"]), color=RED, lw=2, label="bed that was found"); a.set_ylabel("deflection under\nthe wheel (mm)"); a.legend(ncol=3, loc="upper right"); a.set_ylim(0.8, 5.6)
     a = ax[1]; a.stairs(1e-6 * np.array(tr["k"]), edge, color="k", lw=1.6, label="true"); a.stairs(1e-6 * np.array(a0["k"]), edge, color=RED, lw=2, label="found"); a.axhline(30, color=GREY, ls="--", lw=1.8, label="start"); a.axvspan(9, 12.6, color=pal.PLIES[90], alpha=0.35, lw=0); a.axvspan(21, 27, color=pal.PLIES[0], alpha=0.3, lw=0); a.set(xlabel="along the track (m)", ylabel="stiffness of the\nbed (MN/m$^2$)", xlim=(3, 33), ylim=(0, 95)); a.legend(ncol=3, loc="upper right"); a.text(10.8, 40, "soft", ha="center"); a.text(24, 12, "small bridge", ha="center")
     save(fig, "appB_track_v4.pdf")
     hs, err, tape = tap; fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.9), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; a.axis("off"); a.set(xlim=(0, 60), ylim=(0, 40))
@@ -284,7 +284,7 @@ def figures(tr, gr, tap, corr, ep):
         q = ep[name]; a.plot(100 * np.array(q["e"]), q["y"], color="k", lw=2.2, label="stress")
         for (k, v), cc, ls in zip(q["d"].items(), (BLUE, RED, GOLD, pal.PLIES[-45]), ("-", "-", "-", "-")):
             a.plot(100 * np.array(q["e"]), v, ls, color=cc, lw=1.8, label=LABEL[k])
-        a.set(xlabel="strain (%)", title=t, ylim=(-48, 120)); a.set_ylabel("MPa") if name == "fast" else a.legend(fontsize=8.8, loc="upper left", ncol=1, handlelength=1.2)
+        a.set(xlabel="strain (%)", title=t, ylim=(-6, 120)); a.set_ylabel("MPa") if name == "fast" else a.legend(fontsize=8.8, loc="upper left", ncol=1, handlelength=1.2)
     save(fig, "appB_epoxy_v4.pdf")
 
 
@@ -328,7 +328,7 @@ print("difference:      ", f"{(solve(theta + h)[0][1] - solve(theta - h)[0][1]) 
     num("TapeLines", sum(bool(q.strip()) for q in (TAB / "appB_lst_tape_v4.py").read_text().splitlines()))
 
 
-BEST = "a1"
+BEST = "a10"
 
 
 def main():
@@ -336,7 +336,7 @@ def main():
     b = tr[BEST]; k, f = np.array(tr["k"]), np.array(b["k"]); c = (np.arange(len(k)) + 0.5) * 0.6; use = (c > 3) & (c < 33)
     for n, s in (("Soft", (c > 9.6) & (c < 12)), ("Stiff", (c > 21.6) & (c < 26.4)), ("Sound", use & ((c < 8) | (c > 28)))):
         num(n, "%.0f" % (1e-6 * f[s].mean())); num(n + "Lo", "%.0f" % (1e-6 * f[s].min())); num(n + "Hi", "%.0f" % (1e-6 * f[s].max()))
-    num("Bays", len(k)); num("Places", len(tr["places"])); num("Runs", b["runs"]); num("Seconds", "%.0f" % b["seconds"]); num("Misfit", "%.1f" % b["misfit"]); num("Same", sci(tr["same"])); num("Rms", "%.3f" % (1e3 * np.sqrt(np.mean((np.array(b["fit"]) - np.array(tr["data"])) ** 2))))
+    num("Bays", len(k)); num("Places", len(tr["places"])); num("Runs", b["runs"]); num("Seconds", "%.0f" % b["seconds"]); num("Misfit", "%.1f" % b["misfit"]); num("Same", sci(gr["same"])); num("Rms", "%.3f" % (1e3 * np.sqrt(np.mean((np.array(b["fit"]) - np.array(tr["data"])) ** 2))))
     num("GradBest", sci(min(gr["err"]))); num("Package", sci(gr["package"])); num("FdSeconds", "%.1f" % gr["fd_seconds"]); q = dict((int(a), (p, d)) for a, p, d in gr["cost"]); num("AdjSeconds", "%.2f" % q[60][1]); num("PlainSeconds", "%.2f" % q[60][0]); num("AdjMore", "%.0f\\,\\%%" % (100 * (q[60][1] / q[60][0] - 1))); num("AdjGain", "%.0f" % (gr["fd_seconds"] / q[60][1])); num("FdDiff", sci(gr["fd_diff"]))
     num("EpoxyErr", sci(max(max(v["err"].values()) for v in ep.values()))); num("EpoxyFast", "%.0f" % ep["fast"]["y"][-1]); num("EpoxySlow", "%.0f" % ep["slow"]["y"][-1])
     figures(tr, gr, tap, corr, ep)

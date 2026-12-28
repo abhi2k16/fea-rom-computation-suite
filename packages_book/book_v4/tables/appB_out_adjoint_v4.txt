@@ -1,0 +1,3 @@
+deflection (mm):  -102.8607
+adjoint:          6.81145329e-09
+difference:       6.81145330e-09
