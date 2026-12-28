@@ -504,6 +504,7 @@ a.cite:hover { color: #ff9c9c; }
 .rst-content code { color: var(--c-mark-soft); }
 .anchor, .rst-content .anchor code { color: var(--c-anchor); font-weight: 400; }
 .rst-content pre code { color: inherit; }
+.tag-known, .tag-checked, .tag-you { font-weight: 400; }
 .tag-known { color: var(--c-known); }
 .tag-checked { color: var(--c-checked); }
 .tag-you { color: var(--c-you); }
@@ -543,11 +544,12 @@ nav[data-type="toc"] ol ol { padding-left: 1.35em; }
 .book-toc li.toc-part > ol { font-weight: 400; margin-top: 0.2em; }
 .run-in { margin-right: 0.35em; }
 dl[data-type="glossary"] dt { margin-top: 1em; font-weight: 400; }
-section[data-type="glossary"] h1 { font-weight: 400; }
-dl[data-type="glossary"] dfn { font-style: normal; font-weight: 400; color: var(--c-mark); }
+section[data-type="glossary"] h1 { font-weight: 400; font-style: italic; }
+dl[data-type="glossary"] dfn { font-style: italic; font-weight: 400; color: var(--c-mark); }
 dl[data-type="glossary"] dd { margin: 0.15em 0 0 1.2em; }
 dl[data-type="glossary"] dd p { margin: 0; }
 :target { scroll-margin-top: 0.8em; }
 td.cell-yes { background: #1d4a33 !important; }
 .rst-content code, .rst-content a { overflow-wrap: break-word; }
 .rst-content .admonition.limits li strong { color: inherit; }
+.rst-content .tag-known code, .rst-content .tag-checked code, .rst-content .tag-you code { color: inherit; }

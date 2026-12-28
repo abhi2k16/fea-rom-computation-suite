@@ -2812,9 +2812,15 @@ TAGS = {"Checked here": "tag-checked", "Known": "tag-known", "Check yourself": "
 
 
 def colour_tags(html: str) -> str:
-    """The three tags of the limits boxes, each in its colour and in normal weight."""
-    return re.sub(r"(<strong>)?\[(Checked here|Known|Check yourself)\](?(1)</strong>)",
-                  lambda m: f'<span class="{TAGS[m.group(2)]}">[{m.group(2)}]</span>', html)
+    """The three tags of the limits boxes, each in its colour; the title after a tag takes the same colour."""
+
+    def repl(m: re.Match) -> str:
+        cls = TAGS[m.group(2)]
+        title = f' <span class="{cls}">{m.group(3)}</span>' if m.group(3) else ""
+        return f'<span class="{cls}">[{m.group(2)}]</span>{title}'
+
+    return re.sub(r"(<strong>)?\[(Checked here|Known|Check yourself)\](?(1)</strong>)"
+                  r"(?:\s*<strong>(.*?)</strong>)?", repl, html, flags=re.S)
 
 
 def page_kind(page: Page) -> tuple[str, str | None]:
