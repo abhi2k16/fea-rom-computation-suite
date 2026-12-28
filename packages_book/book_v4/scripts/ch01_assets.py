@@ -211,17 +211,8 @@ def fig_opening(p):
 
 def fig_wall():
     """Elements on the left, solution methods on the right, the few questions between them."""
-    fig, a = plt.subplots(figsize=(9.8, 4.9), layout="constrained"); a.axis("off"); a.set(xlim=(0, 98), ylim=(0, 49))
-    box = lambda x, y, w, h, c, t, fs=11.5, **k: (a.add_patch(matplotlib.patches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.25,rounding_size=1.1", fc=c, ec=pal.INK, lw=1.1)), a.text(x + w / 2, y + h / 2, t, ha="center", va="center", fontsize=fs, **k))
-    left = [("plane, solid", pal.UPPER), ("beam, truss", pal.UPPER), ("plate, shell", pal.UPPER), ("contact, interface", pal.UPPER), ("bed of the rail", pal.DAMPER)]
-    right = [("static, modal", pal.PLATE), ("time steps", pal.PLATE), ("Newton, arc length", pal.PLATE), ("frequency, random", pal.PLATE), ("passage of a load", pal.DAMPER)]
-    for i, ((l, cl), (r, cr)) in enumerate(zip(left, right)):
-        y = 36.5 - 8.4 * i; box(1, y, 23, 5.6, cl, l); box(74, y, 23, 5.6, cr, r)
-        a.annotate("", (37, 21.5 + (y + 2.8 - 21.5) * 0.45), (25.2, y + 2.8), arrowprops=dict(arrowstyle="-", color=pal.INK, lw=1.1)); a.annotate("", (72.8, y + 2.8), (61, 21.5 + (y + 2.8 - 21.5) * 0.45), arrowprops=dict(arrowstyle="-", color=pal.INK, lw=1.1))
-    a.add_patch(matplotlib.patches.FancyBboxPatch((37, 8), 24, 28, boxstyle="round,pad=0.3,rounding_size=1.2", fc=pal.PLIES[45], ec=pal.INK, lw=1.4))
-    a.text(49, 32.7, "the interface", ha="center", fontsize=12.5, weight="bold"); a.text(49, 20.3, "sizes:\nnodes, unknowns per node\n\nanswers:\nstiffness, mass\nforce and tangent\n\noptional:\nmemory, many at once", ha="center", va="center", fontsize=11, linespacing=1.12)
-    a.text(12.5, 46.2, "elements", ha="center", fontsize=12.5, weight="bold"); a.text(85.5, 46.2, "solution methods", ha="center", fontsize=12.5, weight="bold")
-    save(fig, "ch01_interface.pdf")
+    import ch01_interface
+    ch01_interface.main()
 
 
 def fig_material(p, mo):

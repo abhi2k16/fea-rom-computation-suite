@@ -510,6 +510,9 @@ def resolve_graphics(path: str) -> str | None:
         else:
             return None
     dest_name = cand.name
+    dark = cand.with_name(f"{cand.stem}_dark.pdf")
+    if dark.exists():  # a version drawn for the dark pages
+        cand = dark
     if cand.suffix.lower() == ".pdf":
         dest_name = cand.stem + ".png"
         dest = IMAGES / dest_name
