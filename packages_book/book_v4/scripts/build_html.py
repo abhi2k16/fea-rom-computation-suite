@@ -1807,7 +1807,7 @@ class Converter:
                 imgs.append(im.group(1))
         else:
             imgs_html = "".join(
-                f'<img src="{u}" alt="{htmlmod.escape(re.sub("<[^>]+>", "", cap)[:80])}">'
+                f'<img src="{u}" alt="">'  # html_semantic.py writes the text; a caption cut here could end inside a formula
                 for u in imgs
             )
         cap_plain = re.sub(r"<[^>]+>", "", cap)
@@ -1844,7 +1844,7 @@ class Converter:
             self.figures.append(
                 FigureRec(self.page.slug, hid, cap_plain or hid, img, self.page.title, self.page.part)
             )
-            img_html = f'<img src="{img}" alt="{htmlmod.escape(cap_plain[:80])}">'
+            img_html = f'<img src="{img}" alt="">'
         else:
             img_html = f"<p><em>TikZ figure {htmlmod.escape(name)}</em></p>"
         return (
@@ -2670,7 +2670,10 @@ def gallery_body(figures: list[FigureRec], prefix: str = "../") -> str:
             chunks.append(f'<p class="part-lead"><strong>{htmlmod.escape(ch)}</strong></p>')
             chunks.append('<div class="sphx-glr-thumbnails">')
             for f in chfigs:
-                cap = htmlmod.escape(f.caption[:90] + ("…" if len(f.caption) > 90 else ""))
+                full = htmlmod.unescape(f.caption); cap = full[:90]
+                if cap.count("\\(") > cap.count("\\)"):  # not inside a formula
+                    cap = cap[: cap.rindex("\\(")].rstrip()
+                cap = htmlmod.escape(cap + ("…" if len(full) > len(cap) else ""))
                 chunks.append(
                     f'<a class="sphx-glr-thumbcontainer" href="{prefix}{f.page}.html#{f.label}">'
                     f'<img src="{prefix}{f.img}" alt="{cap}">'
