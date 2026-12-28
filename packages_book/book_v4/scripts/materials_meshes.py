@@ -16,6 +16,7 @@ import pyvista as pv
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import print_text  # noqa: F401  (no text below 7.5 pt in print)
 
 BOOK = Path(__file__).resolve().parents[1]
 EX = BOOK.parents[1] / "fea_engine" / "examples"

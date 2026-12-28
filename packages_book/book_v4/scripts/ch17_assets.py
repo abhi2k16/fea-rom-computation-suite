@@ -22,6 +22,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import print_text  # noqa: F401  (no text below 7.5 pt in print)
 
 from fea_engine import Material
 from fea_engine.homogenization import (UnitCell, engineering_constants, fibre_cell_mesh, hashin_shtrikman, laminate_stiffness, orthotropic_solid,

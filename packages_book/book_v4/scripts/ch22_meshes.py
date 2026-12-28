@@ -21,6 +21,7 @@ from mesh_pictures import FIBRE_C, FRAME, INK, LOAD, LOWER, RED, RESIN_C, UPPER,
 from fea_engine.mesh import Mesh, box_mesh, extrude_mesh
 from fea_engine.phase_field_sharp_interface import _sharp_mesh
 import matplotlib.pyplot as plt
+import print_text  # noqa: F401  (no text below 7.5 pt in print)
 
 NUM = {}
 TESTS = {"AS4/PEEK": (mt.AS4_PEEK, {"dcb": ("DCB", 32.9, None), "mmb": ("MMB 50%", 34.1, 42.2), "enf": ("ENF", 39.3, None)}, 0.33, {"dcb": 4.0, "mmb": 4.0, "enf": 6.0}),
