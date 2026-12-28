@@ -1753,7 +1753,8 @@ Mesh containers and structured mesh generators (lines, rectangles, boxes), node 
 Own reader for Abaqus `.inp`, Gmsh `.msh` (text 2.2 and 4.1) and Ansys `.cdb` files, with named sets. How to use it: [User Guide](USER_GUIDE.md#s-12).
 
 - **`read_mesh_file(path, dim)`** returns a `Mesh` or `MultiBlockMesh` with `node_sets` and `element_sets`; the format is recognised from the content.
-- **`UnsupportedMeshFile`**: raised for other formats, binary files and files that generate nodes or elements by command.
+- **`UnsupportedMeshFile`**: raised for other formats and binary files; `read_mesh` then tries `meshio`.
+- **`IncompleteMeshFile`** (a kind of `UnsupportedMeshFile`): raised for files that generate nodes or elements by command (`*NGEN`, ...); never passed on to `meshio`.
 
 <a id="mod-mesh-io-py"></a>
 
