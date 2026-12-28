@@ -1,15 +1,15 @@
 /* Colours. Change them here only. */
 :root {
-  --c-section: #ff5f5f;      /* section heading: red */
-  --c-section-rule: #6b2a2a;
-  --c-subsection: #5aa9ff;   /* sub-section heading: blue */
-  --c-mark: #6fd08c;         /* other highlights: green */
+  --c-section: #6cb6ff;      /* section heading: blue */
+  --c-section-rule: #2c4a6b;
+  --c-subsection: #ff5f5f;   /* sub-section heading: red */
+  --c-head: #8cc4ff;         /* other headings: blue italic */
+  --c-mark: #6fd08c;         /* key terms: green */
   --c-mark-soft: #9adbb0;    /* inline code, code references */
-  --c-mark-panel: #16241c;
-  --c-mark-bar: #1d4a33;
-  --c-mark-line: #3f8f5f;
-  --c-caption: #f2b0b0;      /* caption: light red */
-  --c-caption-num: #ff9292;
+  --c-box-panel: #17212e;
+  --c-box-bar: #1f4468;
+  --c-box-line: #4a7fb5;
+  --c-caption: #4f8fe6;      /* caption: dark blue italic, as dark as stays readable here */
   --c-cite: #ff5f5f;         /* citation: red */
   --c-xref: #5aa9ff;         /* cross-reference: blue */
 }
@@ -27,25 +27,27 @@ a.cite:hover { color: #ff9c9c; }
 .rst-content pre code { color: inherit; }
 .tag-checked, .tag-known, .tag-you { color: var(--c-mark); }
 table.docutils td.section, table.docutils th.section,
-table.docutils tr:nth-child(even) td.section { background: var(--c-mark-panel); color: var(--c-mark); }
+table.docutils tr:nth-child(even) td.section { background: var(--c-box-panel); color: var(--c-head); font-style: italic; }
 .admonition.sidenote, .admonition.implnote, .admonition.limits, .admonition.codebox,
 .admonition.algbox, .admonition.chopen, .admonition.studycard {
-  background: var(--c-mark-panel); border-color: var(--c-mark-line);
+  background: var(--c-box-panel); border-color: var(--c-box-line);
 }
-.rst-content .admonition .admonition-title, .algo .kw { color: var(--c-mark); }
-.admonition.chopen .admonition-title, .admonition.studycard .admonition-title {
-  background: var(--c-mark-bar); color: #e3f6e9;
+.rst-content .run-in, .rst-content h4,
+.rst-content .admonition .admonition-title { color: var(--c-head); font-style: italic; }
+.rst-content .admonition.chopen .admonition-title, .rst-content .admonition.studycard .admonition-title {
+  background: var(--c-box-bar); color: #e6f1ff;
 }
 .rst-content .admonition-title strong { color: inherit; }
-.listing-caption, .sphx-glr-thumbcontainer .caption { color: var(--c-caption); }
+.algo .kw { color: var(--c-mark); }
+.listing-caption, .sphx-glr-thumbcontainer .caption { color: var(--c-caption); font-style: italic; }
 .rst-content figcaption strong, .rst-content caption strong,
-.rst-content .listing-caption strong { color: var(--c-caption-num); }
+.rst-content .listing-caption strong { color: inherit; }
 
 /* Additions to theme.css for the semantic elements. */
 figure { margin: 1.4em 0; text-align: center; }
 figure img { max-width: 100%; height: auto; border: 1px solid #3a3a3a; background: #fff; }
 figcaption, table.docutils caption {
-  font-size: 0.92em; color: var(--c-caption); margin: 0.4em 0 1em; text-align: left;
+  font-size: 0.92em; color: var(--c-caption); font-style: italic; margin: 0.4em 0 1em; text-align: left;
 }
 table.docutils caption { caption-side: top; margin: 0; padding: 0 0 0.5em; }
 [data-type="example"] { margin: 1.2em 0; }
