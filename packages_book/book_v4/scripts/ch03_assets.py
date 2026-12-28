@@ -193,12 +193,12 @@ def exp_plate():
         for nx, a, b, c in rows:
             fh.write(f"{nx} & {a:.3f} & {b:.3f} & {c:.3f} \\\\\n")
         fh.write("\\bottomrule\n\\end{tabular}\n")
-    guess = [1 / (1 + 5 / 6 * (1 - mat.nu) / 2 * (L / q[0] / h) ** 2) for q in rows]; num("cecPlateHand", ", ".join(f"{q[1] * g:.3f}" for q, g in zip(rows, guess))); num("cecPlateHandWorst", f"{100 * max(abs(q[1] * g / q[2] - 1) for q, g in zip(rows, guess)):.0f}"); num("cecPlateHandFour", f"{1 / guess[0]:.0f}")
+    guess = [1 / (1 + 5 / 6 * (1 - mat.nu) / 2 * (L / q[0] / h) ** 2) for q in rows]; num("cecPlateHand", ", ".join(f"{g:.3f}" for g in guess)); num("cecPlateHandWorst", f"{100 * max(abs(g / q[2] - 1) for q, g in zip(rows, guess)):.0f}"); num("cecPlateHandFour", f"{1 / guess[0]:.0f}")
     res, hand = BEND; fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained"); a = ax[0]
     for name, col, mk in (("Quad8PlaneStress", GOLD, "D"), ("Tri6PlaneStress", GREY, "s"), ("Quad4PlaneStress", BLUE, "o"), ("Tri3PlaneStress", RED, "^")):
         a.semilogx(*res[name], mk + "-", color=col, mfc="none" if mk == "D" else col, ms=9 if mk == "D" else 6, label=name.replace("PlaneStress", ""))
     a.semilogx((4, 8, 16, 32), hand, "k+", ms=13, mew=1.6, label="Quad4 by hand"); a.set_xticks([4, 8, 16, 32], ["4", "8", "16", "32"]); a.minorticks_off(); a.set(xlabel="elements along the beam", ylabel="deflection / exact", title="Plane beam in pure bending", ylim=(0, 1.08)); a.legend(loc="lower right")
-    a = ax[1]; n = [q[0] for q in rows]; a.semilogx(n, [q[1] for q in rows], "o-", color=BLUE, label="one point for shear"); a.semilogx(n, [q[2] for q in rows], "^-", color=RED, label="full integration"); a.semilogx(n, [q[1] * g for q, g in zip(rows, guess)], "k+", ms=13, mew=1.6, label="full, by hand"); a.set_xticks(n, [str(v) for v in n]); a.minorticks_off(); a.set(xlabel="elements along the strip", title="Thin strip of plate elements", ylim=(0, 1.2)); a.legend(loc="center left"); save(fig, "ch03_bending.pdf")
+    a = ax[1]; n = [q[0] for q in rows]; a.semilogx(n, [q[1] for q in rows], "o-", color=BLUE, label="one point for shear"); a.semilogx(n, [q[2] for q in rows], "^-", color=RED, label="full integration"); a.semilogx(n, guess, "k+", ms=13, mew=1.6, label="full, by hand"); a.set_xticks(n, [str(v) for v in n]); a.minorticks_off(); a.set(xlabel="elements along the strip", title="Thin strip of plate elements", ylim=(0, 1.2)); a.legend(loc="center left"); save(fig, "ch03_bending.pdf")
     num("cecPlateSriFine", f"{rows[-1][1]:.3f}"); num("cecPlateFullCoarse", f"{rows[0][2]:.3f}")
     num("cecPlateFullFine", f"{rows[-1][2]:.3f}"); num("cecPlateShellFine", f"{rows[-1][3]:.3f}")
     num("cecPlateSriCoarse", f"{rows[0][1]:.3f}"); num("cecPlateShellCoarse", f"{rows[0][3]:.3f}")
