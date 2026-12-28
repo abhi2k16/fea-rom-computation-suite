@@ -2,6 +2,7 @@
 """HTML edition of the book, from the LaTeX sources.
 
     python packages_book/book_v4/scripts/build_html.py          writes book_v4/html/index.html
+    python packages_book/book_v4/scripts/build_html.py --zip    also packs it into book_v4/dist/ to pass on
 
 Needs pdflatex and bibtex, PyMuPDF, Pygments and BeautifulSoup. The chapters and their order are read from
 main.tex. The numbers of figures, tables and equations come from a LaTeX run of the whole book in a folder outside
@@ -10,6 +11,11 @@ touched.
 """
 from __future__ import annotations
 
+import zipfile
+import urllib.request
+import urllib.parse
+import tarfile
+import io
 import hashlib
 import html as htmlmod
 import re
@@ -62,7 +68,6 @@ class Page:
 
 
 ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
-NOT_IN_HTML = {"copyright"}
 
 
 def read_site_map() -> list[Page]:
@@ -78,7 +83,7 @@ def read_site_map() -> list[Page]:
         elif m.group(2):
             part = f"{ROMAN[n]}. {m.group(2)}"
             n += 1
-        elif m.group(3) not in NOT_IN_HTML:
+        else:
             source = f"chapters/{m.group(3)}.tex"
             text = (BOOK / source).read_text(encoding="utf-8")
             t = re.search(r"\\chapter\*?(?:\[[^\]]*\])?\{", text)
@@ -169,9 +174,9 @@ def load_simple_macros() -> dict[str, str]:
     macros["machine"] = "the reference setup of this book"
     macros["KKT"] = r"\mathrm{KKT}"
     macros["repourl"] = "https://github.com/abhi2k16/fea-rom-computation-suite"
-    macros["lchk"] = r"\textbf{[Checked here]} "
-    macros["lknown"] = r"\textbf{[Known]} "
-    macros["lyou"] = r"\textbf{[Check yourself]} "
+    macros["lchk"] = "[Checked here] "
+    macros["lknown"] = "[Known] "
+    macros["lyou"] = "[Check yourself] "
     return macros
 
 
@@ -927,8 +932,7 @@ SKIP_CMDS = {
     "maketitle", "tableofcontents", "listoffigures", "listoftables",
     "frontmatter", "mainmatter", "backmatter", "appendix", "twocolumn",
     "onecolumn", "and", "quad", "qquad", "allowbreak", "nobreak",
-    "addcontentsline", "markboth", "markright", "thispagestyle",
-    "pagestyle", "bibliographystyle", "bibliography",
+    "addcontentsline", "bibliographystyle", "bibliography",
     "hypersetup", "captionsetup", "setlist", "lstset", "tcbset",
     "begingroup", "endgroup", "linewidth", "textwidth", "textheight",
     "columnwidth",
@@ -936,7 +940,8 @@ SKIP_CMDS = {
 
 # layout commands with this many arguments and nothing to show
 LAYOUT_ARGS = {"vspace": 1, "hspace": 1, "needspace": 1, "Needspace": 1, "setlength": 2, "addtolength": 2,
-               "setcounter": 2, "renewcommand": 2, "enlargethispage": 1, "pagebreak": 0, "label*": 1}
+               "setcounter": 2, "renewcommand": 2, "enlargethispage": 1, "pagebreak": 0, "label*": 1,
+               "thispagestyle": 1, "pagestyle": 1, "markboth": 2, "markright": 1}
 
 MATH_ENVS = {
     "equation", "equation*", "align", "align*", "gather", "gather*",
@@ -1306,6 +1311,8 @@ class Converter:
         if s.startswith("\\label", k):
             label, j = parse_group(s, k + 6)
             hid = slugify_label(label)
+        if name == "chapter" and self.headings:
+            name = "section"  # a second chapter in one file, as on the copyright page
         if name == "chapter":
             self.title = title_plain or self.page.title
             if hid is None:
@@ -1438,15 +1445,11 @@ class Converter:
         if name == "limitsbox":
             title = opt or "Limits, as measured"
             lead = (
-                "<p><small><strong>Checked here:</strong> shown by a measurement in this chapter. "
-                "<strong>Known:</strong> follows from the method or the documented design. "
-                "<strong>Check yourself:</strong> not examined here; verify it on your model.</small></p>"
+                "<p><small><span class='tag-checked'>Checked here:</span> shown by a measurement in this chapter. "
+                "<span class='tag-known'>Known:</span> follows from the method or the documented design. "
+                "<span class='tag-you'>Check yourself:</span> not examined here; verify it on your model.</small></p>"
             )
             body, _ = self.flow(inner, 0, len(inner))
-            # highlight tags already expanded to [Checked here] etc.
-            body = body.replace("[Checked here]", '<span class="tag-checked">[Checked here]</span>')
-            body = body.replace("[Known]", '<span class="tag-known">[Known]</span>')
-            body = body.replace("[Check yourself]", '<span class="tag-you">[Check yourself]</span>')
             return (
                 f'<div class="admonition limits"><p class="admonition-title">'
                 f"{htmlmod.escape(title)}</p>{lead}{body}</div>\n"
@@ -2269,6 +2272,7 @@ class Converter:
             "eg": "e.g.",
             "nbsp": "&nbsp;",
             "textmu": "µ",
+            "textcopyright": "©",
         }
         if name in simple:
             return simple[name], j
@@ -2369,10 +2373,11 @@ window.MathJax = {
       argmin: '\\\\operatorname{arg\\\\,min}',
       KKT: '\\\\mathrm{KKT}'
     }
-  }
+  },
+  svg: {fontCache: 'global'}
 };
 </script>
-<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<script defer src="@PREFIX@_static/mathjax/tex-svg-full.js"></script>
 """
 
 PYGMENTS_CSS = HtmlFormatter(style="monokai").get_style_defs(".highlight") if highlight else ""
@@ -2509,7 +2514,7 @@ def wrap_page(
         "<style>",
         PYGMENTS_CSS,
         "</style>\n",
-        MATHJAX,
+        MATHJAX.replace("@PREFIX@", prefix),
         "\n</head>\n<body>\n",
         """<a class="skip-link" href="#content">Skip to content</a>\n"""
         """<button class="menu-toggle" type="button" aria-label="Open contents" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')">☰</button>\n""",
@@ -2742,6 +2747,37 @@ physics or ROM chapter from the gallery.</p>
 # Build
 # ---------------------------------------------------------------------------
 
+MATHJAX_URL = "https://registry.npmjs.org/mathjax/-/mathjax-3.2.2.tgz"
+
+
+def add_mathjax() -> None:
+    """Copy MathJax into the book, so that formulas show without the internet. Downloaded once, then kept."""
+    kept = CACHE / "mathjax"
+    names = {"package/es5/tex-svg-full.js": "tex-svg-full.js", "package/LICENSE": "LICENSE"}
+    if not all((kept / n).exists() for n in names.values()):
+        print("Downloading MathJax…")
+        kept.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(MATHJAX_URL, timeout=120) as r:
+            with tarfile.open(fileobj=io.BytesIO(r.read())) as tar:
+                for member, n in names.items():
+                    (kept / n).write_bytes(tar.extractfile(member).read())
+    shutil.copytree(kept, STATIC / "mathjax", dirs_exist_ok=True)
+
+
+def make_zip(pages: list[Path]) -> Path:
+    """The book in one file to pass on: the pages and what they use, without the working files."""
+    used = {*pages, HTML / "search.js", *STATIC.rglob("*")}
+    for p in pages:
+        for ref in re.findall(r'(?:src|href)="([^"#:]+)"', p.read_text(encoding="utf-8")):
+            used.add((p.parent / urllib.parse.unquote(ref)).resolve())
+    out = BOOK / "dist" / "Implementing-ROM-html.zip"  # dist/ is ignored by git
+    out.parent.mkdir(exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(f for f in used if f.is_file()):
+            z.write(f, "Implementing-ROM-html/" + f.relative_to(HTML).as_posix())
+    return out
+
+
 def latex_numbers() -> dict[str, str]:
     """Numbers of all labels, after a LaTeX run of the whole book when a chapter is newer than the last run."""
     build_chapter.WORK = AUX
@@ -2757,6 +2793,15 @@ def latex_numbers() -> dict[str, str]:
         for _ in range(2):
             build_chapter.latex("main")
     return html_semantic.load_numbers(AUX / "chapters")
+
+
+TAGS = {"Checked here": "tag-checked", "Known": "tag-known", "Check yourself": "tag-you"}
+
+
+def colour_tags(html: str) -> str:
+    """The three tags of the limits boxes, each in its colour and in normal weight."""
+    return re.sub(r"(<strong>)?\[(Checked here|Known|Check yourself)\](?(1)</strong>)",
+                  lambda m: f'<span class="{TAGS[m.group(2)]}">[{m.group(2)}]</span>', html)
 
 
 def page_kind(page: Page) -> tuple[str, str | None]:
@@ -2796,6 +2841,9 @@ def build() -> None:
     STATIC.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
     shutil.copy2(THEME / "theme.css", STATIC / "theme.css")
+    # The pages and search.js hold the text of the book, which the repository leaves out.
+    (HTML / ".gitignore").write_text("*\n", encoding="utf-8")
+    add_mathjax()
 
     results: dict[str, ConvertResult] = {}
     chapter_counter = 0
@@ -2815,7 +2863,7 @@ def build() -> None:
         print(f"Converting {page.slug}…")
         conv = Converter(macros, page, ch_no, ch_disp)
         conv.prepare_bibliography()
-        body = conv.convert_file(page.source)
+        body = colour_tags(conv.convert_file(page.source))
         results[page.slug] = ConvertResult(
             html=body,
             title=conv.title or page.title,
@@ -2936,6 +2984,9 @@ window.bookSearch = function(q) {
     print("Commands without a rule:", UNKNOWN)
     print(f"\nDone. Open {HTML / 'index.html'}")
     print(f"  {len(PAGES)} pages, {len(all_figures)} gallery figures")
+    if "--zip" in sys.argv:
+        out = make_zip(pages)
+        print(f"  {out} ({out.stat().st_size / 1e6:.0f} MB)")
 
 
 if __name__ == "__main__":

@@ -316,9 +316,6 @@ table.docutils tr:nth-child(even) td.section { background: #2a3548; }
 .admonition.algbox { background: #17241f; border-color: #3d9b86; }
 .admonition.algbox .admonition-title { color: #7dcea0; }
 .admonition.codebox { background: #1a2430; border-color: #4a90c8; }
-.tag-checked { color: var(--hteal); font-weight: 700; }
-.tag-known { color: var(--hdeep); font-weight: 700; }
-.tag-you { color: var(--hamber); font-weight: 700; }
 
 .admonition.algbox { overflow-x: auto; }
 .algo {
@@ -484,6 +481,9 @@ mjx-container { color: inherit; }
   --c-caption: #4f8fe6;      /* caption: dark blue italic, as dark as stays readable here */
   --c-cite: #ff5f5f;         /* citation: red */
   --c-xref: #5aa9ff;         /* cross-reference: blue */
+  --c-known: #6fd08c;        /* [Known]: green */
+  --c-checked: #f0cf4a;      /* [Checked here]: yellow */
+  --c-you: #ff5f5f;          /* [Check yourself]: red */
 }
 .rst-content h1 { border-bottom-color: var(--c-section); }
 .rst-content h2 { color: var(--c-section); border-bottom-color: var(--c-section-rule); }
@@ -502,7 +502,9 @@ a.cite:hover { color: #ff9c9c; }
 .rst-content code { color: var(--c-mark-soft); }
 .anchor, .rst-content .anchor code { color: var(--c-anchor); font-weight: 400; }
 .rst-content pre code { color: inherit; }
-.tag-checked, .tag-known, .tag-you { color: var(--c-mark); }
+.tag-known { color: var(--c-known); }
+.tag-checked { color: var(--c-checked); }
+.tag-you { color: var(--c-you); }
 table.docutils td.section, table.docutils th.section,
 table.docutils tr:nth-child(even) td.section { background: var(--c-box-panel); color: var(--c-head); font-style: italic; }
 .admonition.sidenote, .admonition.implnote, .admonition.limits, .admonition.codebox,
@@ -538,8 +540,9 @@ nav[data-type="toc"] ol { list-style: none; padding-left: 0; margin: 0.1em 0 0.1
 nav[data-type="toc"] ol ol { padding-left: 1.35em; }
 .book-toc li.toc-part > ol { font-weight: 400; margin-top: 0.2em; }
 .run-in { margin-right: 0.35em; }
-dl[data-type="glossary"] dt { margin-top: 1em; }
-dl[data-type="glossary"] dfn { font-style: normal; font-weight: 700; color: var(--c-mark); }
+dl[data-type="glossary"] dt { margin-top: 1em; font-weight: 400; }
+section[data-type="glossary"] h1 { font-weight: 400; }
+dl[data-type="glossary"] dfn { font-style: normal; font-weight: 400; color: var(--c-mark); }
 dl[data-type="glossary"] dd { margin: 0.15em 0 0 1.2em; }
 dl[data-type="glossary"] dd p { margin: 0; }
 :target { scroll-margin-top: 0.8em; }
