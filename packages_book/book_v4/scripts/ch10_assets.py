@@ -77,7 +77,7 @@ def panel():
 def reference():
     """Full solutions at the 99 test frequencies for both loads, (99, n, 2)."""
     f = Path(tempfile.gettempdir()) / "ch10_reference.npy"
-    if not f.exists():
+    if not f.exists() or not (CACHE / "ch10_sweep_time.json").exists():
         p = panel(); t = time.perf_counter(); X = np.array([p.solve(2 * np.pi * q, np.c_[p.shake, p.push]) for q in FREQ]); stored("sweep_time", lambda: (time.perf_counter() - t) / len(FREQ)); np.save(f, X)
     return np.load(f)
 
