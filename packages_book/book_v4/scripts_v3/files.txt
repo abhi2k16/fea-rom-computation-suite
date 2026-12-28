@@ -33,7 +33,6 @@ figures/ch14_geom_fdpinn.pdf
 figures/ch14_geom_frino.pdf
 figures/ch14_geom_rope.pdf
 figures/ch14_hyb.pdf
-tables/ch01_registry.tex
 tables/ch02_generators.tex
 tables/ch02_import.tex
 tables/ch02_meshio.tex
@@ -51,7 +50,6 @@ tables/ch07_order.tex
 tables/ch07_scaling.tex
 tables/numbers_appA.tex
 tables/numbers_appa_viz.tex
-tables/numbers_ch01.tex
 tables/numbers_ch02.tex
 tables/numbers_ch02_figs.tex
 tables/numbers_ch02_import.tex

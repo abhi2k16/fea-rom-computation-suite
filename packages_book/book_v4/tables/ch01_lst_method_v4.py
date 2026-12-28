@@ -1,7 +1,7 @@
 from scipy.sparse.linalg import spsolve
 
 def pass_over(system, mat, loads, tol=1e-9, max_iter=50):
-    """Equilibrium for a sequence of loads; each solution is the first guess for the next."""
+    """Equilibrium for a sequence of loads."""
     u, free, out, rounds = np.zeros(system.n_dof), system.free_dofs, [], []
     for F in loads:
         for it in range(max_iter):

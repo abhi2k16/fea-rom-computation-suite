@@ -11,10 +11,10 @@ __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import numpy as np
 
 class Ballast:
-    """Pressure (N/m) of a bed that cannot pull; it touches the rail after the settlement `gap`."""
+    """Bed that cannot pull and touches after the settlement `gap`."""
     def __init__(self, k, gap=0.0):
         self.k, self.gap = k, gap
-    def response(self, u):                                   # u: deflection, positive upwards
+    def response(self, u):               # u: deflection, upwards
         depth = -u - self.gap
         return (self.k * depth, self.k) if depth > 0 else (0.0, 0.0)
 # [end]
@@ -26,20 +26,20 @@ class Winkler(Ballast):
         return -self.k * u, self.k
 
 
-def hermite(s, L):
-    """Deflection of a beam element at s in 0..1, from the deflections and rotations of its two nodes."""
-    return np.array([1 - 3 * s**2 + 2 * s**3, L * (s - 2 * s**2 + s**3), 3 * s**2 - 2 * s**3, L * (s**3 - s**2)])
-
-
 # [element]
 from fea_engine.elements import Element, ELEMENT_REGISTRY, gauss_legendre
 
+def hermite(s, L):
+    """The four functions of a beam element at s = 0..1."""
+    return np.array([1 - 3*s**2 + 2*s**3, L * (s - 2*s**2 + s**3),
+                     3*s**2 - 2*s**3, L * (s**3 - s**2)])
+
 class Bed(Element):
-    """Supports a beam element from below; the material says how it answers a deflection."""
+    """Supports a beam element from below."""
     n_nodes, dofs_per_node, dim, gauss_order = 2, 2, 1, 4
     dof_names = ("uy", "rz")
 
-    def _sum(self, X, term):                                 # integral over the length of the element
+    def _sum(self, X, term):             # integral over the length
         L = X[1, 0] - X[0, 0]; s, w = gauss_legendre(self.gauss_order)
         return sum(term(hermite((1 + si) / 2, L)) * wi * L / 2 for si, wi in zip(s, w))
 
@@ -49,7 +49,7 @@ class Bed(Element):
     def tangent_stiffness(self, X, u, mat, **kw):
         return self._sum(X, lambda H: mat.response(H @ u)[1] * np.outer(H, H))
 
-    def stiffness(self, X, mat, **kw):                       # linear solvers: contact everywhere
+    def stiffness(self, X, mat, **kw):   # linear solvers: contact everywhere
         return self._sum(X, lambda H: mat.k * np.outer(H, H))
 
     def mass(self, X, rho, **kw):
@@ -61,7 +61,7 @@ ELEMENT_REGISTRY["bed"] = Bed
 
 # [load]
 class MovingWheels:
-    """Forces P that run along a beam; `x0` are their places at time 0."""
+    """Forces P that run along a beam from the places `x0`."""
     def __init__(self, x_nodes, P, speed, x0):
         self.x, self.P, self.v, self.x0 = x_nodes, P, speed, np.atleast_1d(x0)
 
@@ -79,7 +79,7 @@ class MovingWheels:
 from scipy.sparse.linalg import spsolve
 
 def pass_over(system, mat, loads, tol=1e-9, max_iter=50):
-    """Equilibrium for a sequence of loads; each solution is the first guess for the next."""
+    """Equilibrium for a sequence of loads."""
     u, free, out, rounds = np.zeros(system.n_dof), system.free_dofs, [], []
     for F in loads:
         for it in range(max_iter):

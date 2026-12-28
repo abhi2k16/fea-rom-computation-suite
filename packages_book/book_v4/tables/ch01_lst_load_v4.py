@@ -1,5 +1,5 @@
 class MovingWheels:
-    """Forces P that run along a beam; `x0` are their places at time 0."""
+    """Forces P that run along a beam from the places `x0`."""
     def __init__(self, x_nodes, P, speed, x0):
         self.x, self.P, self.v, self.x0 = x_nodes, P, speed, np.atleast_1d(x0)
 
