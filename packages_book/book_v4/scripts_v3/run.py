@@ -23,7 +23,7 @@ BOOK, ROOT = HERE.parent, HERE.parents[2]
 KEEP = {q for q in (HERE / "files.txt").read_text().split("\n") if q and not q.startswith("#")}
 ALL = """ch03_beams ch03_dmatrix_check ch03_listings ch03_strain_fig
 ch03_strongweak_fig ch06_multicore_fig ch07_assets ch07_complementarity ch07_hertz ch09_math ch11_assets ch13_assets
-ch14_geom ch14_intro ch14_more appA_assets appB_figures""".split()                # not here: ch06_torch_assets (PyTorch, graphics card), ch14_assets (saved results of the nine studies)
+ch14_geom ch14_intro ch14_more""".split()                # not here: ch06_torch_assets (PyTorch, graphics card), ch14_assets (saved results of the nine studies)
 
 
 def files():
