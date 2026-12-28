@@ -340,7 +340,10 @@ def pdf_to_png(pdf: Path, png: Path, zoom: float = 2.0, crop: bool = False) -> b
     try:
         doc = fitz.open(pdf)
         page = doc[0]
-        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+        clip = page.rect
+        if pdf.stem.endswith("_dark"):  # whole pixels only; a half covered last one would show as a light line
+            clip = fitz.Rect(0, 0, int(clip.width * zoom) / zoom, int(clip.height * zoom) / zoom)
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, clip=clip)
         if crop:
             _crop_white(pix, png)
         else:

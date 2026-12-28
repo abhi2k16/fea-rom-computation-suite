@@ -565,3 +565,5 @@ td.cell-yes { background: #1d4a33 !important; }
 .rst-content code, .rst-content a { overflow-wrap: break-word; }
 .rst-content .admonition.limits li strong { color: inherit; }
 .rst-content .tag-known code, .rst-content .tag-checked code, .rst-content .tag-you code { color: inherit; }
+/* figures drawn for the dark page need no frame */
+figure img[src$="_dark.png"] { border: 0; background: none; }
