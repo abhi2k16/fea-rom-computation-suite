@@ -23,8 +23,8 @@ sys.path[:0] = [str(BOOK / "scripts"), str(EX / "delamination_3d"), str(EX / "ph
 
 from fea_engine import visualization as viz
 from fea_engine.homogenization import fibre_cell_mesh
-from fea_engine.mesh import Mesh, extrude_mesh, rectangle_mesh, rectangle_mesh_from_partitions
-from mesh_pictures import (CRACK, FIBRE_C, FRAME, INK, LEVER, LOAD, LOWER, PLATE, PLIES, RED, RESIN_C, STEEL, UPPER, Picture, arrow, by_size, coloured,
+from fea_engine.mesh import Mesh
+from mesh_pictures import (CRACK, FRAME, INK, LEVER, LOWER, PLATE, PLIES, RED, RESIN_C, STEEL, UPPER, Picture, arrow, by_size, coloured,
                            flat_view, measure, pointer, show)
 
 NUM = {}
@@ -47,73 +47,22 @@ def outline(mesh2d, elements):
     return s, s.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False)
 
 
-def curved_edges(pic, x, el, edges, n=7):
-    """Element edges of quadratic elements as curves; ``edges``: (end, middle, end) in element node numbers."""
-    tri = np.unique(np.concatenate([np.where((el[:, [a]] < el[:, [c]]), el[:, [a, b, c]], el[:, [c, b, a]]) for a, b, c in edges]), axis=0); s = np.linspace(-1, 1, n)
-    N = np.c_[s * (s - 1) / 2, 1 - s * s, s * (s + 1) / 2]; pts = np.einsum("nk,ekd->end", N, x[tri]).reshape(-1, 3); k = np.arange(len(pts)).reshape(-1, n)
-    line = pv.PolyData(pts, lines=np.c_[np.full(len(k), n), k].ravel()); pic.pl.add_mesh(line, color=INK, line_width=1.8)
-
-
 # ---------------------------------------------------------------- Chapter 8
 def ch17():
-    fig, ax = plt.subplots(2, 3, figsize=(9.6, 6.6), layout="constrained")
-    mesh, phase = fibre_cell_mesh(0.59, "hexagonal"); size = np.ptp(mesh.nodes, axis=0); pic = Picture((1200, 1000)); depth = 1.3 * size[1]
-    for k, c in ((0, RESIN_C), (1, FIBRE_C)):
-        s, _ = outline(mesh, mesh.elements[phase == k]); pic.pl.add_mesh(s.triangulate().extrude((0, 0, -depth), capping=True), color=c)
-    m = size / 2; arrow(pic, (size[0] * 1.75, m[1], -depth / 2), (1, 0, 0), 1.3); arrow(pic, (m[0], size[1] + 1.5, -depth / 2), (0, 1, 0), 1.3); arrow(pic, (m[0], m[1], 2.3), (0, 0, 1), 1.9, RED)
-    pic.view((0.8, 0.5, 1.0)); a = ax[0, 0]; show(a, pic, "Cell of the model ply", pad=(60, 70, 60, 20))
-    for p, s, c, d in (((size[0] * 1.75, m[1], -depth / 2), "2", LOAD, (35, 10)), ((m[0], size[1] + 1.5, -depth / 2), "3", LOAD, (30, -10)), ((m[0], m[1], 2.3), "1", RED, (-30, 25))):
-        a.text(*(pic.at(p) + d), s, fontsize=13, color=c, ha="center", va="center")
-    # laminate: four plies with their fibres
-    pic = Picture((1200, 1000)); a = ax[0, 1]
-    for i, (ang, c) in enumerate(PLIES.items()):
-        y = -1.0 * i; pic.pl.add_mesh(pv.Box((0, 6, y - 1, y, 0, 6)), color=c, show_edges=False); d = np.array([np.cos(np.radians(ang)), 0, -np.sin(np.radians(ang))])
-        for off in np.arange(-8, 8.1, 0.75):                                          # a few fibres on the front, right and top faces
-            for plane, at in ((2, 6.0), (0, 6.0)):
-                n = d[plane]
-                if abs(n) > 0.1:
-                    c0 = np.array([3, y - 0.5, 3]) + off * np.array([d[2], 0, -d[0]]); p = c0 + (at - c0[plane]) / n * d
-                    if 0.2 < p[2 - plane] < 5.8:
-                        pic.pl.add_mesh(pv.Disc(center=p + 0.01 * np.eye(3)[plane], inner=0, outer=0.2, normal=np.eye(3)[plane], c_res=24), color=INK)
-        if i == 0:
-            for z in np.arange(0.5, 6, 0.75):
-                pic.pl.add_mesh(pv.Line((0, 0.01, z), (6, 0.01, z)), color=INK, line_width=3)
-    pic.view((0.8, 0.6, 1.0)); show(a, pic, "Laminate of four plies", pad=(20, 110, 20, 20))
-    for i, t in enumerate(("0°", "45°", "90°", "−45°")):
-        a.text(*(pic.at((6, -i - 0.5, 0)) + [60, 0]), t, fontsize=12, va="center", ha="center")
-    # flat layers
-    lay = rectangle_mesh(1, 1, 10, 3); pic = Picture((900, 900)); coloured(pic, lay, (lay.nodes[lay.elements].mean(axis=1)[:, 0] < 0.3), (RESIN_C, FIBRE_C)); flat_view(pic, (0.5, 0.5), 0.54); show(ax[0, 2], pic, "Flat layers", True)
-    for x, (m2, ph, title) in zip(ax[1], ((mesh, phase, "Hexagonal pattern"), (*fibre_cell_mesh(0.59, "random", n_fibres=30, seed=3, h=0.2), "30 random fibres"), (*fibre_cell_mesh(np.pi * 0.36 / 4, "square", h=0.1, hole=True), "Sheet with a hole"))):
-        pic = Picture((1000, 1000)); coloured(pic, m2, ph, (RESIN_C, FIBRE_C)); b = np.ptp(m2.nodes, axis=0); flat_view(pic, m2.nodes.min(axis=0) + b / 2, 0.54 * b.max()); show(x, pic, title, True)
-        num("choMesh" + {"H": "Hex", "3": "Random", "S": "Hole"}[title[0]], count(len(m2.elements)))
-    save(fig, "ch17_meshes.pdf")
+    """Cells, plies and layers of the chapter on homogenization."""
+    import real_materials
+    real_materials.main(["cells"])
+    for k, m in (("Hex", fibre_cell_mesh(0.59, "hexagonal")), ("Random", fibre_cell_mesh(0.59, "random", n_fibres=30, seed=3, h=0.2)), ("Hole", fibre_cell_mesh(np.pi * 0.36 / 4, "square", h=0.1, hole=True))):
+        num("choMesh" + k, count(len(m[0].elements)))
 
 
 # ---------------------------------------------------------------- Chapter 9
 def ch18():
+    """Bolted joint cut open, the computed quarter and the thick tube."""
     import ch18_assets as c18
     import fea_15_viscoplasticity as g15
-    x, el, ph, side, rmax = c18.joint_mesh(); P = x[:, [0, 2, 1]] * [1, 1, -1]                       # thickness upwards in the picture
-    grid = lambda part: viz.to_pyvista(Mesh(P, el[ph == part], 3)).extract_surface(algorithm="dataset_surface", nonlinear_subdivision=4)
-    order = c18.corner_order(); brick = [(order.index(tuple(0 if v == 1 else v for v in c)), k, order.index(tuple(2 if v == 1 else v for v in c))) for k, c in enumerate(order) if 1 in c]
-    fig = plt.figure(figsize=(9.6, 6.6), layout="constrained"); gs = fig.add_gridspec(2, 2, width_ratios=[1.25, 1]); a = [fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[:, 1])]
-    pic = Picture((1700, 900))
-    for part, c in ((1, PLATE), (0, STEEL)):
-        g = grid(part)
-        for turn in (90, 180, 270):
-            for up in (1, -1):
-                q = g.rotate_y(turn, inplace=False); q = q if up > 0 else q.scale((1, -1, 1), inplace=False); pic.pl.add_mesh(q, color=c, show_edges=False)
-    pic.view((0.9, 0.75, 1.0)); show(a[0], pic, "Bolted joint, one quarter removed", pad=(20, 20, 60, 20)); pointer(a[0], pic, (0, 11, 0), (-14, 17, 0), "bolt", "k"); pointer(a[0], pic, (-17, 6, 8), (-20, 14, 20), "plate, 12 mm", "k")
-    pic = Picture((1700, 900))
-    for part, c in ((1, PLATE), (0, STEEL)):
-        pic.pl.add_mesh(grid(part), color=c, show_edges=False); curved_edges(pic, P, el[ph == part], brick)
-    pic.view((-0.9, 0.7, 1.0)); show(a[1], pic, "Computed quarter above the middle plane", pad=(20, 20, 20, 20))
-    num("ctmMeshJoint", count(len(el)))
-    (xy, q8), f, fixed = g15.ring(1.0, 2.0, 8, 5); pic = Picture((1000, 1000)); m = Mesh(xy, q8, 2); pic.pl.add_mesh(viz.to_pyvista(m).extract_surface(algorithm="dataset_surface", nonlinear_subdivision=4), color=PLATE); curved_edges(pic, np.c_[xy, np.full(len(xy), 0.002)], q8, [(0, 4, 1), (1, 5, 2), (2, 6, 3), (3, 7, 0)])
-    for t in np.radians([12, 33, 57, 78]):
-        n = np.array([np.cos(t), np.sin(t), 0]); arrow(pic, 0.98 * n, n, 0.32)
-    flat_view(pic, (1.0, 1.0), 1.1); show(a[2], pic, "Quarter of the thick tube", True, pad=(20, 20, 20, 60)); a[2].text(*pic.at((0.42, 0.42, 0)), "pressure", color=LOAD, fontsize=11.5, ha="center"); measure(a[2], pic, (1, -0.06, 0), (2, -0.06, 0), "wall", (0, 32))
-    num("ctmMeshTube", count(len(q8))); save(fig, "ch18_meshes.pdf")
+    import real_materials
+    real_materials.main(["bolt"]); num("ctmMeshJoint", count(len(c18.joint_mesh()[1]))); num("ctmMeshTube", count(len(g15.ring(1.0, 2.0, 8, 5)[0][1])))
 
 
 # ---------------------------------------------------------------- Chapter 10
@@ -273,34 +222,15 @@ def ch13():
 
 def ch13b():
     """Roller and pad of Chapter 18: geometry, mesh with the solution, elements that carry weight when the pad deforms strongly."""
-    import ch13b_assets as c
-    P = c.pad()["P"]; X, E = P.mesh.nodes, P.mesh.elements; fig, ax = plt.subplots(3, 1, figsize=(9.8, 8.6), layout="constrained"); size, foc, half = (2400, 1000), (60, 21, 0), 26
-    def roller(pic, x0, d, z=0.0):
-        pic.pl.add_mesh(pv.Disc(center=(x0, 30 - d + c.RAD, z), inner=0, outer=c.RAD, normal=(0, 0, 1), c_res=120), color=STEEL)
-    pic = Picture(size); pic.pl.add_mesh(pv.Box((0, 120, 0, 30, -1, 0)), color=UPPER); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, 60, 0); arrow(pic, (60, 33, 2), (0, -1, 0), 11); flat_view(pic, foc, half); show(ax[0], pic, "Pad, 120 mm x 30 mm, fixed below; roller of radius 20 mm at any position", True)
-    q = c.TEST[1]; u, l = P.solve(*q); U = np.zeros(2 * len(X)); U[P.free] = u; Y = X + U.reshape(-1, 2); pic = Picture(size); coloured(pic, Mesh(Y, E, 2), np.zeros(len(E)), (LOWER, LOWER)); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, *q, -0.5); t = P.top[l > 0]; pic.pl.add_mesh(pv.PolyData(np.c_[Y[t], np.full(len(t), 1.0)]), color=RED, point_size=13, render_points_as_spheres=True); flat_view(pic, foc, half); show(ax[1], pic, "Full solution at %.1f mm, %.1f mm deep; %d of %d top nodes touch (red)" % (*q, len(t), P.m), True)
-    s = c.padtl(); e = c.weights(np.arange(len(c.TRAIN_TL)), 1e-2, False); q = c.TEST_TL[1]; z = None
-    for k in (0.34, 0.67, 1.0):
-        r = c.solve_reduced_contact_newton(e, P.f, s["V"], P.B, P.c(q[0], q[1] * k), U_lam=s["W"], q0=z, tol=1e-8); z = r.q
-    U = s["P"].lift(r.u); Y = X + U.reshape(-1, 2); pic = Picture(size); coloured(pic, Mesh(Y, E, 2), np.where(e.weights > 0, 1, 0), (PLATE, RED)); pic.pl.add_mesh(pv.Box((-3, 123, -4, 0, -1, 0)), color=STEEL); roller(pic, *q, -0.5); flat_view(pic, foc, half); show(ax[2], pic, "Large displacements, %.1f mm deep, computed from %d elements (red)" % (q[1], e.n_selected), True); save(fig, "ch13b_meshes.pdf")
+    import real_tests
+    real_tests.main(["roller"])
 
 
 def ch08():
     """Plate with a hole and a repaired region of Chapter 12: regions, mesh, stress of one case and error of the reduced model."""
     import ch08_assets as c
-    s = c.plate(); P, q = s["P"], (1.0, 3.0, 0.0); X, E = P.X, P.E; cols = (UPPER, LOWER, PLATE); fig, ax = plt.subplots(2, 2, figsize=(9.8, 9.4), layout="constrained"); size = (1500, 1500)
-    pic = Picture(size); g = np.linspace(-np.pi / 2, np.pi / 2, 90); pic.pl.add_mesh(pv.Box((-100, 100, -100, 100, -1, 0)), color=UPPER)
-    for sgn, col in ((-1, LOWER), (1, PLATE)):
-        o = np.c_[sgn * np.cos(g), np.sin(g), 0 * g + 0.05]; p = np.r_[50 * o, 20 * o[::-1]]; p[:, 2] = 0.05; n = len(g); f = np.array([[4, i, i + 1, 2 * n - 2 - i, 2 * n - 1 - i] for i in range(n - 1)]); pic.pl.add_mesh(pv.PolyData(p, f.ravel()), color=col)
-    pic.pl.add_mesh(pv.Disc(center=(0, 0, 0.1), inner=0, outer=20, normal=(0, 0, 1), c_res=90), color="white")
-    for y in (-60, 0, 60):
-        arrow(pic, (124, y, 0), (1, 0, 0), 22); arrow(pic, (-124, y, 0), (-1, 0, 0), 22)
-    flat_view(pic, (0, 0), 128); show(ax[0, 0], pic, "Plate 200 mm x 200 mm, repair of radius 50 mm", True)
-    pic = Picture(size); coloured(pic, Mesh(X, E, 2), P.region, cols); flat_view(pic, (0, 0), 62); show(ax[0, 1], pic, "Mesh around the hole", True)
-    u = P.solve(q); M = c.Reduced(P, s["V"][:, :c.PICK]); w = M.V @ M.solve(q); B = P.strain_rows(range(len(E)), P.D); a, b = P.stress(u, B, np.arange(len(E))), P.stress(w, B, np.arange(len(E)))
-    for x, v, cm, lim, t in ((ax[1, 0], a, "turbo", (0, a.max()), "Stress, left half 1, right half 3 times as thick"), (ax[1, 1], np.log10(np.abs(a - b) / a.max() + 1e-9), "magma", (-5, -1), "Error of %d modes (dark: $10^{-5}$, bright: $10^{-1}$)" % c.PICK)):
-        pic = Picture(size); viz.plot_field(Mesh(X, E, 2), v, cmap=cm, clim=lim, show_edges=False, scalar_bar_title=" ", title=" ", show=False, plotter=pic.pl); [pic.pl.remove_scalar_bar(k) for k in list(pic.pl.scalar_bars.keys())]; flat_view(pic, (0, 0), 62); show(x, pic, t, True)
-    num("cprMeshPeak", "%.1f" % a.max()); save(fig, "ch08_meshes.pdf")
+    import real_materials
+    P = c.plate()["P"]; e = np.arange(len(P.E)); real_materials.main(["patch"]); num("cprMeshPeak", "%.1f" % P.stress(P.solve((1.0, 3.0, 0.0)), P.strain_rows(range(len(P.E)), P.D), e).max())
 
 
 def main():

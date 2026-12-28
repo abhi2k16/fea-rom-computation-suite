@@ -250,70 +250,9 @@ def save(fig, name):
 
 # ------------------------------------------------------------------------------------------------ the parts of the chapter
 def part_places():
-    """Sketches of the places where delamination starts, and the strain at which a delaminated layer buckles."""
-    ply, dark = [pal.PLIES[k] for k in (0, 45, 90, -45)], pal.INK
-    fig, axs = plt.subplots(2, 3, figsize=(9.0, 4.8), layout="constrained")
-    ax = axs.ravel()
-
-    def band(a, x, lo, hi, n):
-        a.fill_between(x, lo, hi, color=ply[n % 4], ec=dark, lw=0.6)
-
-    def crack(a, x, y):
-        a.plot(x, y, color=pal.RED, lw=3, solid_capstyle="round")
-
-    def arrow(a, p, q, c=pal.LOAD):
-        a.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color=c, lw=2.2, mutation_scale=16))
-
-    x = np.array([0.0, 8.0])
-    for i in range(4):
-        band(ax[0], x, i, i + 1, i)
-    crack(ax[0], [6.0, 8.0], [2, 2]); ax[0].text(8.2, 1.7, "free edge", fontsize=10.5)
-    for u in (1.5, 3.5):
-        ax[0].plot(u, 2.5 if u > 2 else 1.5, "o", mfc="w", mec=pal.LOAD, mew=1.8, ms=9); ax[0].plot(u, 2.5 if u > 2 else 1.5, ".", color=pal.LOAD, ms=5)
-    ax[0].set_title("(a) free edge or hole")
-
-    x = np.linspace(0, 10, 200); s = np.clip((x - 4) / 2.2, 0, 1); drop = 1.2 * (1 - s)
-    band(ax[1], x, 0, 1, 0); ax[1].fill_between(x[x <= 5.0], 1, 2.2, color=ply[1], ec=dark, lw=0.6); ax[1].fill_between(x, 1 + np.where(x <= 5, 1.2, 1.2 * np.clip((6.6 - x) / 1.6, 0, 1)), 2 + np.where(x <= 5, 1.2, 1.2 * np.clip((6.6 - x) / 1.6, 0, 1)), color=ply[0], ec=dark, lw=0.6)
-    ax[1].fill([5, 6.6, 5], [1, 1, 2.2], color=pal.RESIN_C, ec=dark, lw=0.6)
-    crack(ax[1], [2.6, 5.0], [2.2, 2.2]); crack(ax[1], [6.6, 8.2], [1, 1])
-    arrow(ax[1], (-0.1, 1.6), (-1.5, 1.6)); arrow(ax[1], (10.1, 1.0), (11.5, 1.0)); ax[1].set_title("(b) ply that ends inside")
-
-    w = np.linspace(0, np.pi / 2, 60)
-    for i in range(4):
-        r0, r1 = 2.4 + 0.6 * i, 3.0 + 0.6 * i
-        X = lambda r: np.r_[-3, -r * np.sin(w[::-1]) * 0 - 0, 0]
-        px = np.r_[-3.2, r0 * np.sin(w), r0, r1, r1 * np.sin(w[::-1]), -3.2]
-        py = np.r_[r0, r0 * np.cos(w), -1.6, -1.6, r1 * np.cos(w[::-1]), r1]
-        ax[2].fill(px, py, color=ply[i % 4], ec=dark, lw=0.6)
-    v = np.linspace(0.45, 1.12, 30); crack(ax[2], 3.6 * np.sin(v), 3.6 * np.cos(v))
-    arrow(ax[2], (-3.0, 5.0), (-3.0, 6.3)); arrow(ax[2], (5.0, -1.4), (6.3, -1.4)); ax[2].set_title("(c) curved part, bent open")
-
-    x = np.array([0.0, 10.0])
-    for i, (lo, hi) in zip((0, 2, 0), ((0, 1), (1, 3), (3, 4))):
-        band(ax[3], x, lo, hi, i)
-    ax[3].plot([5, 5], [1, 3], color="k", lw=1.6); crack(ax[3], [3.9, 6.1], [3, 3]); crack(ax[3], [3.9, 6.1], [1, 1])
-    arrow(ax[3], (-0.1, 2), (-1.5, 2)); arrow(ax[3], (10.1, 2), (11.5, 2)); ax[3].text(5.2, 1.75, "ply crack", fontsize=10.5); ax[3].set_title("(d) crack inside a ply")
-
-    for i in range(5):
-        band(ax[4], x, i, i + 1, i)
-    for i, half in ((4, 0.7), (3, 1.3), (2, 1.9), (1, 2.5)):
-        crack(ax[4], [5 - half, 5 - 0.25], [i, i]); crack(ax[4], [5 + 0.25, 5 + half], [i, i])
-        for sg in (-1, 1):
-            ax[4].plot([5 + sg * half, 5 + sg * (half + 0.55)], [i, i - 1], color="k", lw=1.1)
-    arrow(ax[4], (5, 7.0), (5, 5.1)); ax[4].set_title("(e) impact")
-
-    for i in range(3):
-        band(ax[5], x, i, i + 1, i)
-    x = np.linspace(0, 10, 300); bump = np.where(abs(x - 5) < 2.6, 0.75 * (1 + np.cos(np.pi * (x - 5) / 2.6)), 0.0)
-    band(ax[5], x, 3 + bump, 3.7 + bump, 3); k = abs(x - 5) <= 2.6
-    ax[5].plot(x[k], 3 + 0 * x[k], color=pal.RED, lw=2.6); ax[5].plot(x[k], 3 + bump[k], color=pal.RED, lw=2.6)
-    arrow(ax[5], (-1.5, 1.8), (-0.1, 1.8)); arrow(ax[5], (11.5, 1.8), (10.1, 1.8)); ax[5].set_title("(f) consequence: buckling")
-    for a in ax:
-        a.axis("off"); a.title.set_fontsize(12); a.set_aspect("equal")
-    lim = ((-1, 11, -0.6, 4.6), (-1.8, 11.8, -1, 4.2), (-4, 7.5, -2.2, 6.6), (-1.8, 11.8, -0.6, 4.6), (-1, 11, -0.4, 7.2), (-1.8, 11.8, -0.4, 5.6))
-    for a, q in zip(ax, lim):
-        a.set_xlim(q[:2]); a.set_ylim(q[2:])
-    save(fig, "ch19_places.pdf")
+    """Places where delamination starts, and the strain at which a delaminated layer buckles."""
+    import real_materials
+    real_materials.main(["places"])
     t, whole, length = 0.5, 4.0, 40.0
     num("cczBucT", "%g" % t); num("cczBucH", "%g" % whole); num("cczBucL", "%g" % length); num("cczBucEps", "%.2f" % (100 * np.pi ** 2 / 3 * (t / length) ** 2)); num("cczBucRatio", "%.0f" % (whole / t) ** 2)
 

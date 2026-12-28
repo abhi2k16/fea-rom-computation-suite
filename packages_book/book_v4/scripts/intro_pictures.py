@@ -19,7 +19,7 @@ ch14_opening.pdf, ch14_tests.pdf, ch14_panel.pdf   sheet with a hole, correct an
 ch12_opening.pdf, ch12_modes.pdf   panel under a pressure pulse, mesh and modes
 ch11_opening.pdf, ch11_meshes.pdf, ch11_shapes.pdf   wing, pylon and engine: a mode and its contributions, parts, shapes of the wing
 ch10_opening.pdf, ch10_meshes.pdf   panel without and with a damping layer; its layers and mesh
-The figures ch02_meshes, ch03_opening, ch06_opening, ch09_loop and ch11_meshes are drawn by real_figures.py and ch06_aircraft.py.
+The figures ch02_meshes, ch03_opening, ch06_opening, ch09_loop and ch11_meshes are drawn by real_figures.py and ch06_aircraft.py, ch10_meshes by real_materials.py.
 Run from the repository root:
     OMP_NUM_THREADS=1 PYTHONPATH=fea_engine/src:rom_engine/src xvfb-run -a python packages_book/book_v4/scripts/intro_pictures.py [ch08 ch09]
 """
@@ -39,6 +39,7 @@ from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 import ch06_aircraft
 import palette as pal
 import real_figures
+import real_materials
 from ch17_assets import BLUE, FIG, GOLD, GREY, RED                                # also sets the figure style
 from fea_engine import visualization as viz
 from fea_engine.mesh import Mesh
@@ -285,7 +286,6 @@ def ch10():
     import ch10_assets as c
     import scipy.sparse as sp
     import scipy.sparse.linalg as sl
-    from mesh_pictures import by_size, measure, pointer
     cp = c.cp; p = c.panel(); X = p.mesh.nodes; E = p.mesh.elements; cache = c.CACHE / "ch10_opening.npz"
     if not cache.exists():
         from fea_engine import D_solid3d, FESystem, Hex20Solid3D, Material
@@ -297,13 +297,7 @@ def ch10():
     for z, w, at in zip(q["S"], q["peaks"], ((0.30, 0.86), (0.575, 0.84))):
         top = Mesh(np.c_[X[:, 0], X[:, 2] * 0 + 55 * z / abs(z).max(), -X[:, 1]], E[p.layer == 2], 3); pic = Picture((1100, 700)); g = viz.to_pyvista(top); g.point_data["s"] = z / abs(z).max(); pic.pl.add_mesh(g.extract_surface(algorithm="dataset_surface", nonlinear_subdivision=2), scalars="s", clim=(-1, 1), cmap=cm, show_scalar_bar=False, smooth_shading=True); pic.view((0.5, 0.75, 1.0)); f = w / 2 / np.pi; ax.add_artist(AnnotationBbox(OffsetImage(cut(pic), zoom=0.13), (f, np.interp(f, q["f"], q["damped"])), xybox=at, xycoords="data", boxcoords="axes fraction", frameon=False, arrowprops=dict(arrowstyle="-", color=BLUE, lw=1.2))); ax.text(at[0] + 0.0, at[1] - 0.135, "%.0f Hz" % f, transform=ax.transAxes, ha="center", fontsize=12)
     save(fig, "ch10_opening.pdf"); a = q["bare"].max(), q["damped"].max(); (c.TAB / "numbers_ch10_opening.tex").write_text("\\newcommand{\\cfdPeakBare}{%.0f\\xspace}\n\\newcommand{\\cfdPeakDamped}{%.0f\\xspace}\n\\newcommand{\\cfdPeakOne}{%.0f\\xspace}\n\\newcommand{\\cfdPeakTwo}{%.0f\\xspace}\n\\newcommand{\\cfdMeshEl}{%d\\xspace}\n" % (*a, q["peaks"][0] / 2 / np.pi, q["peaks"][1] / 2 / np.pi, len(E)))
-    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.5), layout="constrained"); up = lambda x, k=1.0: np.c_[x[:, 0], k * x[:, 2], -x[:, 1]]; pic = Picture((1500, 900)); z = np.r_[0, np.cumsum(cp.T)] * 9
-    for k, (cut_, col) in enumerate(((0.0, pal.PLATE), (0.33, pal.RESIN_C), (0.55, pal.UPPER))):
-        pic.pl.add_mesh(pv.Box((0, cp.A * (1 - cut_), z[k], z[k + 1], -cp.B, 0)), color=col)
-    for b in ((-12, 0, -14, 40, -cp.B - 12, 0), (0, cp.A, -14, 40, -cp.B - 12, -cp.B), (cp.A, cp.A + 12, -14, 40, -cp.B - 12, 0)):
-        pic.pl.add_mesh(pv.Box(b), color=pal.STEEL)
-    pic.view((0.35, 0.75, 1.0)); show(ax[0], pic, "Layers, front clamp removed", pad=(60, 40, 20, 150)); measure(ax[0], pic, (0, -30, 0), (cp.A, -30, 0), "400 mm", (0, 55)); [ax[0].text(*pic.at((x, y, -150)), t, ha="center", va="center", fontsize=11.5) for x, y, t in ((90, z[3], "sheet"), (223, z[2], "polymer"), (333, z[1], "panel"))]
-    pic = Picture((1500, 900)); W = X.copy(); W[:, 2] = np.interp(X[:, 2], np.r_[0, np.cumsum(cp.T)], [0, 18, 24, 32]); coloured(pic, Mesh(up(W), E[:, :8], 3), p.layer, (pal.PLATE, pal.RESIN_C, pal.UPPER)); pic.view((0.35, 0.75, 1.0)); show(ax[1], pic, "Mesh", pad=(40, 40, 20, 150)); pointer(ax[1], pic, (0.3 * cp.A, 32, -0.375 * cp.B), (0.12 * cp.A, 120, -0.6 * cp.B), "point force", pal.LOAD); save(fig, "ch10_meshes.pdf")
+    real_materials.main(["panel"])
 
 
 def ch11():

@@ -17,7 +17,7 @@ import pyvista as pv
 import ch22_assets as base                                                      # paths to the examples, figure style
 from ch22_assets import TAB, mt, save, table
 from fea_engine import visualization as viz
-from mesh_pictures import FIBRE_C, FRAME, INK, LEVER, LOAD, LOWER, PLATE, RED, RESIN_C, STEEL, UPPER, Picture, arrow, by_size, measure, show
+from mesh_pictures import FIBRE_C, FRAME, INK, LOAD, LOWER, RED, RESIN_C, UPPER, Picture, arrow, by_size, show
 from fea_engine.mesh import Mesh, box_mesh, extrude_mesh
 from fea_engine.phase_field_sharp_interface import _sharp_mesh
 import matplotlib.pyplot as plt
@@ -39,38 +39,10 @@ def specimen(lam, kind):
     return nodes, el, layer, t
 
 
-def beam(kind, lam="AS4/PEEK"):
-    """Three-dimensional view: the side-view mesh drawn out over the width of the specimen, with loads, supports and lever."""
-    nodes, el, layer, t = specimen(lam, kind); mat, tests, *_ = TESTS[lam]; W, a, c, h = mat["width"], tests[kind][1], tests[kind][2], mat["arm_thickness"]; H = h + t / 2
-    pic = Picture((1900, 860)); y = nodes[el].mean(axis=1)[:, 1]
-    for part, col in ((y > 0, UPPER), (y < 0, LOWER)):
-        viz.plot_mesh(extrude_mesh(Mesh(nodes, el[part], 2), W, 4), color=col, show_edges=False, show=False, plotter=pic.pl)
-    pic.pl.add_mesh(pv.Box((0, a, -t / 2, t / 2, -0.02, W + 0.02)), color=RED)
-    roll = lambda x, yy: pic.pl.add_mesh(pv.Cylinder((x, yy, W / 2), (0, 0, 1), 1.6, W + 3), color=STEEL)
-    end = nodes[:, 0].max()
-    if kind == "dcb":
-        for s, col in ((1, LOAD), (-1, LOAD)):
-            arrow(pic, (0.8, s * (H + 10), W / 2 if s > 0 else W), (0, s, 0), 9.5)
-        pic.pl.add_mesh(pv.Box((end, end + 2.5, -5, 5, -2, W + 2)), color=STEEL)
-    else:
-        L = end / 2; roll(1.0, -H - 1.6); roll(end - 1.0, -H - 1.6); roll(L, H + 1.6)
-        if kind == "mmb":
-            pic.pl.add_mesh(pv.Box((-1, L + c + 4, H + 7.5, H + 10.5, W / 2 - 4, W / 2 + 4)), color=LEVER); pic.pl.add_mesh(pv.Box((-0.2, 2.2, H, H + 7.5, W / 2 - 4, W / 2 + 4)), color=LEVER); pic.pl.add_mesh(pv.Box((L - 1.2, L + 1.2, H + 2.8, H + 7.5, W / 2 - 4, W / 2 + 4)), color=LEVER); arrow(pic, (L + c, H + 10.7, W / 2), (0, -1, 0), 10.0)
-        else:
-            arrow(pic, (L, H + 3.4, W / 2), (0, -1, 0), 10.0)
-    pic.view((0.35, 0.42, 1.0), zoom=1.6 if kind != "mmb" else 1.5)
-    return pic, dict(end=end, W=W, H=H, a=a, c=c)
-
-
 def fig_specimens():
-    fig, ax = plt.subplots(3, 1, figsize=(8.6, 8.2), layout="constrained")
-    for x, (kind, title) in zip(ax, (("dcb", "Opening: double cantilever beam"), ("mmb", "Mixed: bending with a lever (50% sliding)"), ("enf", "Sliding: three-point bending"))):
-        pic, g = beam(kind); show(x, pic, title, pad=(20, 190, 40 if kind != "mmb" else 70, 130)); z, y = g["W"], -g["H"]
-        measure(x, pic, (0, y - 5, z), (g["a"], y - 5, z), "crack %.1f mm" % g["a"], (-20, 40), RED); measure(x, pic, (0, y - 13, z), (g["end"], y - 13, z), "%.0f mm" % g["end"], (0, 42))
-        e = g["end"] + (6 if kind == "dcb" else 3); measure(x, pic, (e, y - 1, 0), (e, y - 1, z), "%.1f mm" % z, (100, 25))
-        if kind == "mmb":
-            L = g["end"] / 2; measure(x, pic, (L, g["H"] + 13, z / 2 + 4), (L + g["c"], g["H"] + 13, z / 2 + 4), "$c=%.1f$ mm" % g["c"], (10, -42))
-    save(fig, "ch22_specimens.pdf")
+    """The three tests with their fixtures."""
+    import real_tests
+    real_tests.main(["specimens"])
 
 
 def fig_tipmesh():

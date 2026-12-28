@@ -140,19 +140,8 @@ def turn(C, degrees):
 
 
 def part_scales():
-    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained")
-    for i, a in enumerate((0, 90, 45, -45, 90, 0)):
-        ax[0].add_patch(plt.Rectangle((0, i), 9, 1, fc=pal.PLIES[a], ec=pal.INK)); ax[0].text(4.5, i + 0.5, r"$%d^\circ$" % a, ha="center", va="center", fontsize=12)
-    ax[0].add_patch(plt.Rectangle((7.5, 0.1), 0.9, 0.8, fc="none", ec=pal.FRAME, lw=2.4)); ax[0].set(xlim=(-0.2, 9.2), ylim=(-0.2, 6.2), aspect="equal", title="Laminate: millimetres")
-    m, phase = fibre_cell_mesh(VF, "random", n_fibres=30, seed=3, h=0.2)
-    ax[1].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C]))
-    c = m.nodes.max(axis=0) / 2; ax[1].add_patch(plt.Rectangle(c - [1.25, 2.1], 2.5, 4.2, fc="none", ec=pal.FRAME, lw=2.4)); ax[1].set(aspect="equal", title="Ply: 0.1 millimetre")
-    m, phase = fibre_cell_mesh(VF, "hexagonal", h=0.25)
-    ax[2].tripcolor(m.nodes[:, 0], m.nodes[:, 1], m.elements[:, :3], facecolors=1.0 * phase, cmap=matplotlib.colors.ListedColormap([pal.RESIN_C, pal.FIBRE_C]), edgecolors=pal.INK, lw=0.3)
-    ax[2].set(aspect="equal", title="Cell: 0.01 millimetre")
-    for a in ax:
-        a.axis("off")
-    save(fig, "ch17_scales.pdf")
+    import real_materials
+    real_materials.main(["scales"])
     d = 0.0076; per = VF / (np.pi * d ** 2 / 4) * 125.0                                       # fibres in a section 1 m x 0.125 mm
     cell, _ = ply(); nodes = len(cell.nodes)
     num("choFibres", "%.1f" % (per / 1e6)); num("choNodesPly", "%.1f" % (per * nodes / 2 / 1e9))

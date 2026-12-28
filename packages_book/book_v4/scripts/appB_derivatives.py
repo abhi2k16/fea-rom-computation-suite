@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "fea_engine" / "src"), str(ROOT / "fea_engine" / "tests")]
 import palette as pal
 import ch01_rail as R
-from ch17_assets import BLUE, CACHE, FIG, GOLD, GREY, RED, TAB
+from ch17_assets import BLUE, CACHE, FIG, GOLD, RED, TAB
 from fea_engine import elements as elmod
 from fea_engine.differentiable import AdditiveCorrection, _newton_equilibrium, adjoint_gradient, corrected_residual, corrected_tangent
 from fea_engine.elements.nonlinear_solids import Tet4NeoHookean
@@ -262,11 +262,8 @@ def epoxy():
 
 # ------------------------------------------------------------------------------------------------ figures and listings
 def figures(tr, gr, tap, corr, ep):
-    a0 = tr[BEST]; x = np.array(tr["places"]); m = len(tr["k"]); edge = np.arange(m + 1) * 0.6
-    fig, ax = plt.subplots(2, 1, figsize=(9.8, 5.4), layout="constrained", sharex=True); a = ax[0]
-    a.plot(x, -1e3 * np.array(tr["data"]), "o", ms=4, mfc="none", color="k", label="measured"); a.plot(x, -1e3 * np.array(tr["start"]), "--", color=GREY, lw=1.8, label="uniform bed"); a.plot(x, -1e3 * np.array(a0["fit"]), color=RED, lw=2, label="bed that was found"); a.set_ylabel("deflection under\nthe wheel (mm)"); a.legend(ncol=3, loc="upper right"); a.set_ylim(0.8, 5.6)
-    a = ax[1]; a.stairs(1e-6 * np.array(tr["k"]), edge, color="k", lw=1.6, label="true"); a.stairs(1e-6 * np.array(a0["k"]), edge, color=RED, lw=2, label="found"); a.axhline(30, color=GREY, ls="--", lw=1.8, label="start"); a.axvspan(9, 12.6, color=pal.PLIES[90], alpha=0.35, lw=0); a.axvspan(21, 27, color=pal.PLIES[0], alpha=0.3, lw=0); a.set(xlabel="along the track (m)", ylabel="stiffness of the\nbed (MN/m$^2$)", xlim=(3, 33), ylim=(0, 95)); a.legend(ncol=3, loc="upper right"); a.text(10.8, 40, "soft", ha="center"); a.text(24, 12, "small bridge", ha="center")
-    save(fig, "appB_track_v4.pdf")
+    import real_tests
+    real_tests.main(["track"])
     hs, err, tape = tap; fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.9), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; a.axis("off"); a.set(xlim=(0, 60), ylim=(0, 40))
     node = dict(x=(5, 30, "$x$\n2", pal.UPPER), y=(5, 8, "$y$\n3", pal.UPPER), a=(25, 20, "$a=xy$\n6", pal.LOWER), b=(25, 34, "$b=x^2$\n4", pal.LOWER), f=(48, 27, "$f=a+b$\n10", pal.PLATE))
     for p, q, s, c in (("x", "a", "3", (0, 1.6)), ("y", "a", "2", (0, -2.2)), ("x", "b", "4", (0, 1.8)), ("a", "f", "1", (0, -2.4)), ("b", "f", "1", (0, 2.2))):
