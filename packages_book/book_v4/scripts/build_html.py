@@ -174,9 +174,9 @@ def load_simple_macros() -> dict[str, str]:
     macros["machine"] = "the reference setup of this book"
     macros["KKT"] = r"\mathrm{KKT}"
     macros["repourl"] = "https://github.com/abhi2k16/fea-rom-computation-suite"
-    macros["lchk"] = "[Checked here] "
-    macros["lknown"] = "[Known] "
-    macros["lyou"] = "[Check yourself] "
+    macros["lchk"] = r"\limittag{Checked here} "
+    macros["lknown"] = r"\limittag{Known} "
+    macros["lyou"] = r"\limittag{Check yourself} "
     return macros
 
 
@@ -778,6 +778,7 @@ def bib_latex_to_html(tex: str) -> str:
                 out.append(f"<code>{htmlmod.escape(inner)}</code>")
             elif name == "url":
                 inner, j = _bib_group(tex, j)
+                inner = inner.replace("\u00a0", "~")
                 href = htmlmod.escape(inner, quote=True)
                 out.append(f'<a href="{href}"><code>{htmlmod.escape(inner)}</code></a>')
             elif name == "doi":
@@ -2227,6 +2228,9 @@ class Converter:
             else:
                 g, j = s[j:j + 1], j + 1
             return unicodedata.normalize("NFC", self.inline(g) + _ACCENT[name]), j
+        if name == "limittag":
+            g, j = parse_group(s, j)
+            return f"[{g}]", j
         if name == "texorpdfstring":
             g, j = parse_group(s, j)
             _, j = parse_group(s, j)
@@ -2374,7 +2378,16 @@ window.MathJax = {
       KKT: '\\\\mathrm{KKT}'
     }
   },
-  svg: {fontCache: 'global'}
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
 };
 </script>
 <script defer src="@PREFIX@_static/mathjax/tex-svg-full.js"></script>

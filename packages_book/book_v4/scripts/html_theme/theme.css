@@ -464,6 +464,8 @@ mjx-container { color: inherit; }
   .menu-toggle { display: block; }
   .wy-nav-content { padding: 3em 1em 3em; }
   :target, h1, h2, h3, .book-toc, .page-toc { scroll-margin-top: 3.2em; }
+  .wy-nav-content-wrap { overflow-x: clip; }
+  mjx-container.wide { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 }
 
 /* Colours of headings, captions, links and boxes. Change them here only. */
@@ -547,3 +549,5 @@ dl[data-type="glossary"] dd { margin: 0.15em 0 0 1.2em; }
 dl[data-type="glossary"] dd p { margin: 0; }
 :target { scroll-margin-top: 0.8em; }
 td.cell-yes { background: #1d4a33 !important; }
+.rst-content code, .rst-content a { overflow-wrap: break-word; }
+.rst-content .admonition.limits li strong { color: inherit; }
