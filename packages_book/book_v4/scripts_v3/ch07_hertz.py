@@ -46,8 +46,11 @@ TAB = os.path.join(BOOK, "tables")
 os.makedirs(FIG, exist_ok=True)
 os.makedirs(TAB, exist_ok=True)
 
-plt.rcParams.update({"font.size": 8, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
-BLUE, ORANGE, RED, GREY = "#2b6cb0", "#dd8a2f", "#c0392b", "0.45"
+sys.path.insert(0, os.path.join(BOOK, "scripts"))
+import palette as pal  # noqa: E402
+
+plt.rcParams.update({"font.size": 12.5, "axes.titlesize": 13, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
+BLUE, ORANGE, RED, GREY = "#2b6cb0", "#dd8a2f", pal.RED, pal.INK
 NUM: dict[str, str] = {}
 
 from fea_engine.contact_hertz import (  # noqa: E402
@@ -204,13 +207,14 @@ def _draw_block(ax, res, xlim, ylim, title, show_legend, show_open=True):
     )
     quads = (mesh.nodes + MAG * U)[mesh.elements]
     ax.add_collection(
-        PolyCollection(quads, facecolor="#d6e4f0", edgecolors="0.40", linewidths=0.2)
+        PolyCollection(quads, facecolor=pal.PLATE, edgecolors=pal.INK, linewidths=0.35)
     )
     top_y = float(np.max(mesh.nodes[:, 1]))
     xs = np.linspace(xlim[0], xlim[1], 400)
     xs = xs[xs >= 0.0]
     punch = top_y - res.delta + xs ** 2 / (2.0 * R)
-    ax.plot(xs, top_y + MAG * (punch - top_y), color="k", lw=1.15, label="rigid cylinder")
+    ax.fill_between(xs, top_y + MAG * (punch - top_y), ylim[1], color=pal.STEEL, lw=0, zorder=0.5)
+    ax.plot(xs, top_y + MAG * (punch - top_y), color=pal.INK, lw=1.8, label="rigid cylinder")
     active = res.lam > 1e-8 * max(float(res.lam.max()), 1.0)
     top = np.asarray(mesh.nodes_on_line(1, top_y))
     node_of = {round(float(mesh.nodes[n, 0]), 12): int(n) for n in top}
@@ -228,7 +232,7 @@ def _draw_block(ax, res, xlim, ylim, title, show_legend, show_open=True):
             keep_x.append(x)
             ys_n.append(mesh.nodes[n, 1] + MAG * U[n, 1])
         if keep_x:
-            ax.plot(keep_x, ys_n, marker, ms=3.0, color=color, label=label, linestyle="none")
+            ax.plot(keep_x, ys_n, marker, ms=6.0 if show_open else 4.0, color=color, label=label, linestyle="none")
     ax.set_aspect("equal")
     ax.set_xlim(*xlim)
     ax.set_ylim(*ylim)
@@ -236,12 +240,12 @@ def _draw_block(ax, res, xlim, ylim, title, show_legend, show_open=True):
     ax.set_ylabel("y (mm)")
     ax.set_title(title)
     if show_legend:
-        ax.legend(fontsize=6.5, loc="upper left", frameon=False)
+        ax.legend(loc="lower right", framealpha=0.95)
 
 
 def plot_block(cyl):
     res = cyl["res"]
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 3.15))
+    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.7))
     _draw_block(
         axes[0],
         res,
@@ -256,7 +260,7 @@ def plot_block(cyl):
         res,
         (-0.04, 1.15),
         (H - 0.85, H + 0.55),
-        "contact patch, same magnification",
+        "contact patch",
         True,
     )
     fig.tight_layout()
@@ -265,25 +269,25 @@ def plot_block(cyl):
 
 
 def plot_pressure(cyl, wed):
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.8))
+    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.0))
     res = cyl["res"]
     a = cyl["a"]
     xx = np.linspace(0.0, 1.35 * a, 400)
-    axes[0].plot(xx, hertz_line_pressure(xx, res.P, R, e_star(E, NU)), color="k", lw=1.1, label="Hertz")
-    axes[0].plot(res.x, res.pressure, "o", ms=2.6, color=BLUE, label="nodes")
+    axes[0].plot(xx, hertz_line_pressure(xx, res.P, R, e_star(E, NU)), color="k", lw=1.8, label="Hertz")
+    axes[0].plot(res.x, res.pressure, "o", ms=5.0, color=BLUE, label="nodes")
     axes[0].axvline(a, color=GREY, lw=0.7, ls=":")
     axes[0].set_xlim(0.0, 1.35 * a)
     axes[0].set_xlabel("x (mm)")
     axes[0].set_ylabel("pressure (N/mm$^2$)")
     axes[0].set_title("cylinder")
-    axes[0].legend(fontsize=7, frameon=False)
+    axes[0].legend(frameon=False)
 
     wres = wed["res"]
     aw = wed["a"]
     xw = np.linspace(max(wed["x1"], 1e-4), 1.35 * aw, 400)
     off = wres.x > 0.0
-    axes[1].plot(xw, wedge_pressure(xw, aw, THETA, e_star(E, NU)), color="k", lw=1.1, label="wedge")
-    axes[1].plot(wres.x[off], wres.pressure[off], "o", ms=2.6, color=ORANGE, label="nodes, $x>0$")
+    axes[1].plot(xw, wedge_pressure(xw, aw, THETA, e_star(E, NU)), color="k", lw=1.8, label="wedge")
+    axes[1].plot(wres.x[off], wres.pressure[off], "o", ms=5.0, color=ORANGE, label="nodes, $x>0$")
     axes[1].axvline(aw, color=GREY, lw=0.7, ls=":")
     axes[1].set_xlim(0.0, 1.35 * aw)
     ymax = max(float(np.max(wres.pressure[off])), float(wed["p_th_x1"]))
@@ -291,7 +295,7 @@ def plot_pressure(cyl, wed):
     axes[1].set_xlabel("x (mm)")
     axes[1].set_ylabel("pressure (N/mm$^2$)")
     axes[1].set_title("wedge, apex omitted")
-    axes[1].legend(fontsize=7, frameon=False)
+    axes[1].legend(frameon=False)
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "ch07_hertz_pressure.pdf"))
     plt.close(fig)

@@ -444,7 +444,7 @@ def exp_impact():
         fh.write("\\bottomrule\n\\end{tabular}\n")
     r = res[0.002]; E0 = r["Eb"][0]
     fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.7))
-    ax[0].plot(r["t"], r["L2"], label="two-step"); ax[0].plot(r["t"], r["Lb"], label="BDF2")
+    ax[0].plot(r["t"], r["Lb"], color="C1", lw=1.0, label="BDF2"); ax[0].plot(r["t"], r["L2"], color="C0", lw=1.6, label="two-step"); ax[0].axhline(1, color="k", lw=0.8, ls=":", label="exact, during contact")
     ax[0].set_xlim(0, 0.4); ax[0].set_xlabel("t"); ax[0].set_ylabel("wall force"); ax[0].legend(); ax[0].set_title(r"contact force, $\Delta t=0.002$")
     ax[1].plot(r["t"], r["E2"] / E0, label="two-step"); ax[1].plot(r["t"], r["Eb"] / E0, label="BDF2"); ax[1].axhline(1, color="k", lw=0.8)
     ax[1].set_xlabel("t"); ax[1].set_ylabel("energy / initial energy"); ax[1].legend(); ax[1].set_title("energy")
@@ -458,6 +458,9 @@ def exp_impact():
         num("ctcFreeBdf" + tag, f"{fd[0]:.4f}"); num("ctcFreeTwo" + tag, f"{fd[1]:.4f}")
         num("ctcFreeBdfPct" + tag, f"{100 * fd[0]:.0f}"); num("ctcFreeTwoPct" + tag, f"{100 * fd[1]:.0f}")
         num("ctcImpBdfGain" + tag, f"{100 * (q['Eb'].max() / E0 - 1):.2f}")
+    # the largest force belongs to the first contact step: mass of the end node x speed / step.  The mean force is that of the exact solution, 1
+    num("ctcImpNodeForce", ", ".join(f"{1 / 78 / h:.1f}" for h in list(res)[:-1]) + f" and {1 / 78 / list(res)[-1]:.1f}"); num("ctcImpTwoForceAll", ", ".join(f"{res[h]['L2'].max():.1f}" for h in list(res)[:-1]) + f" and {res[list(res)[-1]]['L2'].max():.1f}")
+    late = [q[k][(q["t"] > 0.02) & (q["t"] < 1.45)].mean() for q in res.values() for k in ("L2", "Lb")]; num("ctcImpMeanErr", f"{100 * max(abs(v - 1) for v in late):.1f}"); num("ctcImpTwoLate", f"{max(q['L2'][q['t'] > 0.04].max() for q in res.values()):.2f}")
     gains = [100 * (res[h]["Eb"].max() / res[h]["Eb"][0] - 1) for h in res]
     for i in range(3):
         num("ctcImpBdfInc" + "ABC"[i], f"{gains[i + 1] - gains[i]:.2f}")
