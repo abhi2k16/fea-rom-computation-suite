@@ -688,9 +688,13 @@ def grid_prolongation(fine_points, coarse_points):
     ``box_mesh``; the fine points must lie inside.  For a curved body pass the coordinates of the undeformed regular grid."""
     F, C = np.asarray(fine_points, float), np.asarray(coarse_points, float)
     F, C = (x[:, None] if x.ndim == 1 else x for x in (F, C))
-    axes = [np.unique(np.round(c, 10)) for c in C.T]
+    axes, position = [], []
+    for c in C.T:                                                               # equal up to 1e-9 of the size
+        _, first, back = np.unique(np.round((c - c.min()) / (np.ptp(c) or 1.0), 9), return_index=True, return_inverse=True)
+        axes.append(c[first])
+        position.append(np.ravel(back))
     shape = [len(a) for a in axes]
-    place = np.ravel_multi_index([np.searchsorted(a, np.round(c, 10)) for a, c in zip(axes, C.T)], shape)
+    place = np.ravel_multi_index(position, shape)
     if np.prod(shape) != len(C) or len(np.unique(place)) != len(C):
         raise ValueError("coarse_points are not a complete regular grid")
     number = np.empty(len(C), int)

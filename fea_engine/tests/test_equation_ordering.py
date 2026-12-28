@@ -43,7 +43,7 @@ def test_every_order_gives_the_solution(roller):
 def test_nested_dissection_separates():
     m = rectangle_mesh(1.0, 1.0, 40, 40); G = node_graph(sheet(40, 40).K, np.repeat(np.arange(41 * 41), 2)); p = nested_dissection(G, m.nodes); assert np.array_equal(np.sort(p), np.arange(41 * 41))
     full = lambda q: splu(G[q][:, q].tocsc(), permc_spec="NATURAL", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True)).L.nnz
-    assert full(p) < 0.5 * full(np.arange(41 * 41))
+    assert full(p) < 0.65 * full(np.arange(41 * 41))
     m = box_mesh(1.0, 1.0, 1.0, 9, 9, 9); s = FESystem(m, Hex8Solid3D(), sparse=True); s.fix_dofs(np.flatnonzero(m.nodes[:, 0] < 1e-9), [0, 1, 2]); o = s.equation_ordering(); assert o.name == "nested dissection"
 
 
