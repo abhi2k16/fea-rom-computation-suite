@@ -1,0 +1,25 @@
+/* Additions to theme.css for the semantic elements. */
+figure { margin: 1.4em 0; text-align: center; }
+figure img { max-width: 100%; height: auto; border: 1px solid #3a3a3a; background: #fff; }
+figcaption, table.docutils caption {
+  font-size: 0.92em; color: var(--hsec); margin: 0.4em 0 1em; text-align: left;
+}
+table.docutils caption { caption-side: top; margin: 0; padding: 0 0 0.5em; }
+figcaption strong, table.docutils caption strong { color: #8ec8f0; }
+[data-type="example"] { margin: 1.2em 0; }
+[data-type="example"] .listing-caption { margin: 0 0 0.4em; }
+[data-type="example"] pre { margin: 0; }
+[data-type="example"] .highlight { padding: 0; }
+[data-type="example"] .highlight pre { border: 0; }
+[data-type="example"] .listing-output { margin-top: 0.4em; }
+[data-type="equation"] { overflow-x: auto; overflow-y: hidden; }
+nav[data-type="toc"] ol { list-style: none; padding-left: 0; margin: 0.1em 0 0.15em; }
+nav[data-type="toc"] ol ol { padding-left: 1.35em; }
+.book-toc li.toc-part > ol { font-weight: 400; margin-top: 0.2em; }
+.run-in { color: var(--hamber); margin-right: 0.35em; }
+dl[data-type="glossary"] dt { margin-top: 1em; }
+dl[data-type="glossary"] dfn { font-style: normal; font-weight: 700; color: var(--hsec); }
+dl[data-type="glossary"] dd { margin: 0.15em 0 0 1.2em; }
+dl[data-type="glossary"] dd p { margin: 0; }
+.sample-note { color: var(--muted); font-size: 0.85em; margin: 0 0 1em; }
+:target { scroll-margin-top: 0.8em; }
