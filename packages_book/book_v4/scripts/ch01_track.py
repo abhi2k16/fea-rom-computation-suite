@@ -161,7 +161,7 @@ def draw(p, name, file):
     tag = dict(ha="center", va="center", fontsize=11.5, color="#ffffff", zorder=13, path_effects=[pe.withStroke(linewidth=2.6, foreground="#2b2118")])
     a.text(13.6, -1.2, "sound bed", **tag); a.text(18.0, -1.2, "settled by 2 mm", **tag)
     up = x[(w(x) < 0) & (x > 18.9)]; lift = -w(up).min(); mid = up[np.argmin(w(up))]
-    a.annotate("rail lifts off by %.2f mm" % lift, (mid, RAIL + 0.02 + E * lift), (mid, 0.78), ha="center", fontsize=11.5, color=c["ink"], zorder=13, arrowprops=dict(arrowstyle="-|>", color=c["ink"], lw=1.1, shrinkB=0))
+    a.annotate("rail lifts off", (mid, RAIL + 0.02 + E * lift), (mid, 0.78), ha="center", fontsize=11.5, color=c["ink"], zorder=13, arrowprops=dict(arrowstyle="-|>", color=c["ink"], lw=1.1, shrinkB=0))
     img.set_clip_on(True); a.set(xlim=(X0, X1), ylim=(DEEP, top), aspect="equal"); a.set_yticks([RAIL - E * v for v in (0, 2, 4)], ["0", "2", "4"]); a.set_xticks(range(13, 23))
     a.set_xlabel("along the rail (m)"); a.set_ylabel("deflection (mm)"); a.yaxis.set_label_coords(-0.035, (RAIL - 0.2 - DEEP) / (top - DEEP))
 
