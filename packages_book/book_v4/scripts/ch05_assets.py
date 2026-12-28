@@ -399,6 +399,7 @@ def exp_elastica():
         nm = {10: "Ten", 20: "Twenty", 40: "Forty"}[ne]
         num(f"cnlEl{nm}W", sci(ew)); num(f"cnlEl{nm}S", sci(es))
         print(f"elastica n={ne}: w/L {w:.6f} (ref {w_ref:.6f}) err {ew:.1e}; shortening/L {sh:.6f} (ref {sh_ref:.6f}) err {es:.1e}", flush=True)
+    num("cnlElFloor", sci(rows[2][3] - (rows[1][3] - rows[2][3]) / 3))      # part of the error that does not fall with the element length; proportional to 1 / (EA L^2 / EI)
     with open(os.path.join(TAB, "ch05_elastica.tex"), "w") as fh:
         fh.write("\\begin{tabular}{rrrrr}\n\\toprule\nelements & $w/L$ & shortening$/L$ & error in $w$ & error in shortening \\\\\n\\midrule\n")
         for ne, w, sh, ew, es in rows:
@@ -653,10 +654,10 @@ def exp_transient():
         fh.write("check & reference & measured \\\\\n\\midrule\n")
         fh.write(f"linear limit & linear Newmark of Chapter~\\ref{{ch:dyn}} on dynamics & relative difference {sci(lin[0])}, {sci(lin[1])} and {sci(lin[2])} at loads of $10^{{-6}}$, $10^{{-3}}$ and $10^{{-2}}$ of $P_{{max}}$ \\\\\n")
         fh.write(f"energy & initial strain energy, release from $0.3\\,h_0$, 20 periods & largest relative deviation {sci(en[0])}, {sci(en[1])} and {sci(en[2])} at $\\Delta t=T/20$, $T/50$ and $T/100$ \\\\\n")
-        fh.write(f"dynamic snap-through & closed-form step load $P_{{dyn}}$ of equation~\\eqref{{eq:nl-pdyn}} & relative error of the critical step load {sci(errs[0])}, {sci(errs[1])}, {sci(errs[2])} and {sci(errs[3])} at $\\Delta t=T/50$, $T/100$, $T/200$ and $T/400$ \\\\\n")
+        fh.write(f"dynamic snap-through & closed-form step load $P_{{dyn}}$ of Equation~\\eqref{{eq:nl-pdyn}} & relative error of the critical step load {sci(errs[0])}, {sci(errs[1])}, {sci(errs[2])} and {sci(errs[3])} at $\\Delta t=T/50$, $T/100$, $T/200$ and $T/400$ \\\\\n")
         fh.write(f"explicit amplitude & turning point of the energy argument & relative error {sci(abs(amp[0.99] - turn) / turn)} at $0.99$ times the lumped limit \\\\\n")
         fh.write(f"explicit stability & $2/\\omega_{{max}}$ of the lumped system & largest deflection {amp[0.9]*1e3:.2f} mm at $0.9$ and {amp[0.99]*1e3:.2f} mm at $0.99$ times the limit; {'not finite' if not np.isfinite(amp[1.01]) else f'{amp[1.01]:.2f} m'} at $1.01$ times \\\\\n")
-        fh.write(f"displacement control & equation~\\eqref{{eq:nl-vm}} & error relative to $P_{{max}}$ {sci(dcerr['Fast'])} and {sci(dcerr['Med'])} for ramps of $T/2$ and $2T$ (undamped), {sci(dcerr['Slow'])} for a ramp of $500\\,T$ with heavy damping \\\\\n")
+        fh.write(f"displacement control & Equation~\\eqref{{eq:nl-vm}} & error relative to $P_{{max}}$ {sci(dcerr['Fast'])} and {sci(dcerr['Med'])} for ramps of $T/2$ and $2T$ (undamped), {sci(dcerr['Slow'])} for a ramp of $500\\,T$ with heavy damping \\\\\n")
         fh.write("\\bottomrule\n\\end{tabularx}\n")
     # ---- figures
     import warnings, re as _re2
