@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Reselect rules using cached condensed operators from cubature_release_panel.py.
 
 Usage: python cubature_budgets.py CACHE SETUP_JSON 449 673 785

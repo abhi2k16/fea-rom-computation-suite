@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Benchmark both selectors on identical moment matrices from cubature_scaling_scan."""
 from time import perf_counter
 import tracemalloc

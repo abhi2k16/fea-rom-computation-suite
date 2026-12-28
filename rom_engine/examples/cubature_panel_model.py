@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Local 48 x 48 panel fixture for the empirical cubature examples.
 
 The geometry, assembly, condensation and mass orthogonalization routines

@@ -6,28 +6,25 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
-### Changed (rom_engine)
-- `ecsw_weights` and `ecsw_weights_with_required` give a `RuntimeWarning` when the fit stops above the requested tolerance, and report it as `info["converged"]`. Before, the method `"lh"` could stop near 1e-8 without notice. The weights are unchanged.
+## fea_engine 1.2.0
 
-### Fixed (rom_engine)
-- **`free_interface_cms(method="macneal")` was plain modal truncation.** The residual flexibility was eliminated although the neighbour's force at the interface acts through it. The model now has the coordinates [interface displacements, modes] and a mass matrix that is zero for the interface; `K`, `M`, `T` and the size differ from before. `torch_free_interface_cms` changed in the same way (not run yet: no PyTorch in the test environment).
-- `soar_basis` and `arnoldi_basis` drop a dependent vector by a tolerance relative to its own size. The absolute one depended on the units: for a stiff structure and a unit force `soar_basis` returned 1 vector of 4. Both now give a `RuntimeWarning` if they return fewer vectors than requested.
-
-### Fixed (fea_engine)
-- `visualization.sample_over_line` and `plot_over_line` give NaN instead of 0 for points outside the mesh, for example where the line crosses a hole.
-- **`read_mesh` returned a part of the mesh** for an Abaqus file with `*NGEN`, `*ELGEN` or similar commands if `meshio` was installed: the error of the package's own reader was caught and the file handed to `meshio`. The new `IncompleteMeshFile` error is passed on.
-- **Nonlinear time integration of a system built with `sparse=True`** failed (`LinAlgError`) in `solve_nonlinear_transient`, `solve_transient_displacement_control` and `solve_transient_explicit_nonlinear`, because the mass matrix was treated as dense. All three now give the same result as for a dense system; `sparse_tangent=True` keeps the matrices sparse. Text of `boundary.py` corrected: the nonlinear drivers do include springs and foundations. 5 tests in `tests/test_nonlinear_transient_sparse.py`.
-- **`assemble_stiffness(vectorized=True)` was hardly faster than the loop.** The product of four arrays was evaluated in one `einsum`; as two matrix products the element matrices of 4,096 bricks take 0.05 s instead of 4 s. Same result to rounding.
-- **`backend="auto"` without PyTorch** raised an `ImportError` above 5,000 unknowns; now SciPy solves the system, also for prescribed non-zero displacements. The test for a positive definite matrix no longer makes a dense copy of a sparse matrix, and it rejects a body that can move freely.
-
-### Added (fea_engine)
+### Added
 - **Order of the equations** (new module `equation_ordering`): `system.equation_ordering()` tries nested dissection, minimum degree and an order by columns on the graph of the nodes and keeps the one with the least work. For `solve_static(method="ordered")` and, as `lu_ordering=`, for the nonlinear solvers. Factorization of a cube of 26,460 unknowns: 4 s instead of 13 s; slender parts: about as before.
 - `MultigridPreconditioner` and `grid_prolongation` (module `iterative_solvers`): conjugate gradients in 12 to 14 steps on any size of regular mesh, 2-D and 3-D, one or several unknowns per node. 11 tests in `tests/test_equation_ordering.py`.
 - **Refinement along the true outline.** `refine_triangle_mesh_longest_edge`, `adaptive_refine_solve` and `optimize_mesh` accept `boundary=`, a function that places new nodes of the outline; `arc_boundary([(center, radius), ...])` makes one for circular arcs. Without it (default, unchanged) a curved outline stays a polygon, and refinement drives the stress at its corners up without limit.
 - `swap_edges`: better triangles from the same nodes, before any refinement; `split_quads_to_tri3(..., diagonal="short")`. `make_zz_criterion` and `zz_relative_error`: the classical error estimate in the energy norm for `optimize_mesh`; the number of `zz1_error` is close to its square, now said in its docstring. `grading.geometric_partition` and `grading.partition_from_density`. 7 tests in `tests/test_mesh_on_curves.py`.
 - `convergence.three_mesh_estimate`: order and limit from three meshes without a known solution. `convergence.manufactured_body_force` and `convergence.body_load`: load for a chosen exact displacement field, for quadrilaterals and bricks, any elastic constants. 11 tests in `tests/test_code_verification.py`.
 
-### Added (rom_engine)
+### Fixed
+- `visualization.sample_over_line` and `plot_over_line` give NaN instead of 0 for points outside the mesh, for example where the line crosses a hole.
+- **`read_mesh` returned a part of the mesh** for an Abaqus file with `*NGEN`, `*ELGEN` or similar commands if `meshio` was installed: the error of the package's own reader was caught and the file handed to `meshio`. The new `IncompleteMeshFile` error is passed on.
+- **Nonlinear time integration of a system built with `sparse=True`** failed (`LinAlgError`) in `solve_nonlinear_transient`, `solve_transient_displacement_control` and `solve_transient_explicit_nonlinear`, because the mass matrix was treated as dense. All three now give the same result as for a dense system; `sparse_tangent=True` keeps the matrices sparse. Text of `boundary.py` corrected: the nonlinear drivers do include springs and foundations. 5 tests in `tests/test_nonlinear_transient_sparse.py`.
+- **`assemble_stiffness(vectorized=True)` was hardly faster than the loop.** The product of four arrays was evaluated in one `einsum`; as two matrix products the element matrices of 4,096 bricks take 0.05 s instead of 4 s. Same result to rounding.
+- **`backend="auto"` without PyTorch** raised an `ImportError` above 5,000 unknowns; now SciPy solves the system, also for prescribed non-zero displacements. The test for a positive definite matrix no longer makes a dense copy of a sparse matrix, and it rejects a body that can move freely.
+
+## rom_engine 0.4.0
+
+### Added
 - `StoredOutputs` and `von_mises_plane_stress` (new module `stored_outputs`): stresses and reactions of a reduced model from products stored for the basis, also with parameter-dependent stiffness. No return to the full mesh in a query. 3 tests in `tests/test_stored_outputs.py`.
 - `LoewnerROM.fit_damped`: identification in s = i omega with conjugate data and optional truncation (`order`). Exact for viscous damping, where `LoewnerROM.fit` (in omega^2) is not: 30 of 30 instead of 24 of 30 trials on the cantilever test, and usable with noisy samples. `fit` is unchanged.
 - `full_displacement` and `static_remainder` (module `membrane_expansion`): complete displacement of a fitted modal model, with stretching and the static part of the modes left out.
@@ -38,6 +35,13 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 - `KrylovROM.from_MCK`, `SOARROM.from_MCK`, `soar_basis` and `to_state_space(form="E")` accept scipy sparse matrices; one sparse factorization, no dense copy.
 - `undamped_krylov_basis(M, K, B, k, s0=0.0, tol=1e-12)` and `SOARROM.from_MCK(..., basis="undamped")`: second-order Krylov vectors without the damping, more accurate than SOAR for light and for Rayleigh damping, and passive for the same reason. 10 tests in `tests/test_krylov_sparse.py`.
 - `AffineDecomposition` and `GalerkinROM` accept scipy sparse matrices, so large meshes need no dense copy. The projected matrices stay dense arrays; results for dense input are the same to round-off.
+
+### Changed
+- `ecsw_weights` and `ecsw_weights_with_required` give a `RuntimeWarning` when the fit stops above the requested tolerance, and report it as `info["converged"]`. Before, the method `"lh"` could stop near 1e-8 without notice. The weights are unchanged.
+
+### Fixed
+- **`free_interface_cms(method="macneal")` was plain modal truncation.** The residual flexibility was eliminated although the neighbour's force at the interface acts through it. The model now has the coordinates [interface displacements, modes] and a mass matrix that is zero for the interface; `K`, `M`, `T` and the size differ from before. `torch_free_interface_cms` changed in the same way (not run yet: no PyTorch in the test environment).
+- `soar_basis` and `arnoldi_basis` drop a dependent vector by a tolerance relative to its own size. The absolute one depended on the units: for a stiff structure and a unit force `soar_basis` returned 1 vector of 4. Both now give a `RuntimeWarning` if they return fewer vectors than requested.
 
 ## fea_engine 1.1.1
 

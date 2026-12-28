@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Cubature scaling study on a clamped shallow Quad4Marguerre panel. Usage: python cubature_scaling_scan.py n NS r [r ...]"""
 import json, os, sys, time
 import numpy as np, scipy.sparse as sp

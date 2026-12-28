@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """16-release panel force timing through the package call (roadmap item 218).
 
 Wraps the bundled 'direct' point operators in ``rom_engine.cubature.EmpiricalCubature``

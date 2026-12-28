@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Build a nested HTML gallery for mesh_optimization (package docs, not the book).
 
 Run from anywhere:

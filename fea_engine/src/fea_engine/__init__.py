@@ -272,4 +272,4 @@ __all__ = [
     "perturb_interior_nodes", "optimize_mesh", "swap_edges", "zz_relative_error", "make_zz_criterion",
 ]
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"

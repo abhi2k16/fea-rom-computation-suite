@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Exploratory 48x48 release check. Uses bundled panel inputs.
 
 Use the existing ranked16 transverse basis and static in-plane condensation.

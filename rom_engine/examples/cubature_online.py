@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Time condensed panel forces on the same release data and DOP853 grid.
 
 First use cubature_release_panel.py setup.json --prepare <directory>. Run this script

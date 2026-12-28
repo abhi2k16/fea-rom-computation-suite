@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Compare online projected forces on a shallow panel. Run with both packages installed."""
 from timeit import repeat
 

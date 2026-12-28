@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Compare ECSW point-selection methods on the 48 x 48 Marguerre panel (roadmap item 219).
 
 Reports, per tolerance and method, the selected-element count, selection time and the held-out relative force error.

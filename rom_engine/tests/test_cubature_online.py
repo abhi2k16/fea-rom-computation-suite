@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Small algebraic checks for the panel timing example, no sibling data needed."""
 from pathlib import Path
 from runpy import run_path

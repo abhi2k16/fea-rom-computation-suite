@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
 """Plot the results written by system_driven_bases_timing.py.
 
 Usage: python plot_system_driven_bases_timing.py [results_dir] [out.png]
