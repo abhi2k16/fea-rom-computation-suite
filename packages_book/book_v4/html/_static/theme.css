@@ -526,6 +526,7 @@ table.docutils tr:nth-child(even) td.section { background: var(--c-box-panel); c
 }
 .rst-content .admonition-title strong { color: inherit; }
 .rst-content .admonition.algbox .admonition-title { font-weight: 400; }
+.algo { font-style: italic; }
 .algo .kw { font-weight: 400; }
 .algo .io { color: var(--c-algo-io); font-style: italic; }
 .algo .loop { color: var(--c-algo-loop); }

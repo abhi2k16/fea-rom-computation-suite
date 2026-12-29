@@ -116,7 +116,7 @@ def part_model():
     ax[1].barh(range(len(lab)), val, color=[RESIN] * 5 + [EDGE, BLUE], edgecolor=EDGE); ax[1].set_yticks(range(len(lab)), lab); ax[1].invert_yaxis(); ax[1].set(xlabel="effect on the load (%)", title="What the inputs allow")
     save(fig, "ch22_model.pdf")
     num("cexDcbPeak", "%.1f" % r["P"].max()); num("cexDcbCoh", "%.1f" % c[:, 1].max()); num("cexDcbTest", "%.1f" % P); num("cexDcbBeam", "%.1f" % load(a0)); num("cexDcbErr", "%.1f" % abs(100 * (r["P"].max() / P - 1))); num("cexDcbCohErr", "%.1f" % abs(100 * (c[:, 1].max() / P - 1)))
-    num("cexChi", "%.1f" % (chi * h)); num("cexBudget", "%.0f" % tot); num("cexBudgetG", "%.1f" % items[0][1]); num("cexBudgetE", "%.1f" % items[1][1]); num("cexBudgetH", "%.1f" % items[2][1]); num("cexBudgetA", "%.1f" % items[3][1])
+    num("cexChi", "%.1f" % (chi * h)); num("cexBudget", "%.1f" % tot); num("cexBudgetG", "%.1f" % items[0][1]); num("cexBudgetE", "%.1f" % items[1][1]); num("cexBudgetH", "%.1f" % items[2][1]); num("cexBudgetA", "%.1f" % items[3][1])
     num("cexModels", "%.0f" % (100 * abs(r["P"].max() / c[:, 1].max() - 1)))
 
 
@@ -289,9 +289,11 @@ def part_all():
         groups.setdefault(g, []).append((v, q))
     fig, ax = plt.subplots(figsize=(9.4, 3.9), layout="constrained"); order = ("stiffness", "strength, delamination", "creep, speed", "energy loss")
     for i, g in enumerate(order):
-        v = np.sort([a for a, _ in groups[g]]); ax.plot(v, i + 0.22 * np.linspace(-1, 1, len(v)) if len(v) > 1 else [i], "o", color=(BLUE, RED, GOLD, EDGE)[i], ms=7, alpha=0.8)
+        z = sorted(groups[g], key=lambda t: t[0]); y = i + 0.22 * np.linspace(-1, 1, len(z)); col = (BLUE, RED, GOLD, EDGE)[i]; [ax.plot(a, b, "o", color=col, mfc="white" if q[0] == "AS4/PEEK" or q[1] in ("compression strength", "shear strength") else col, mew=1.6, ms=7, alpha=0.85) for (a, q), b in zip(z, y)]
     ax.axvspan(-10, 10, color="0.9"); ax.axvline(0, color="k", lw=0.8); ax.set_yticks(range(4), order); ax.invert_yaxis(); ax.set(xlabel="model relative to test (%)", xlim=(-78, 32), title="All predictions of this part of the book"); ax.grid(axis="y", visible=False); save(fig, "ch22_all.pdf")
     num("cexCount", "%d" % len(e)); num("cexInside", "%d" % (np.abs(e) <= 10).sum()); num("cexMedian", "%.0f" % np.median(np.abs(e))); num("cexLow", "%d" % (e < 0).sum()); num("cexWorst", "%.0f" % np.abs(e).max()); num("cexOutside", "%d" % (np.abs(e) > 10).sum())
+    # strict sense: a decision was made after a first comparison (softening law of case 1; failure model and friction of case 4)
+    late = np.array([q[0] == "AS4/PEEK" or q[1] in ("compression strength", "shear strength") for q in p]); s = e[~late]; num("cexLate", "%d" % late.sum()); num("cexStrict", "%d" % len(s)); num("cexStrictIn", "%d" % (np.abs(s) <= 10).sum()); num("cexStrictMed", "%.0f" % np.median(np.abs(s))); num("cexStrictLow", "%d" % (s < 0).sum()); print("strict", len(s), (np.abs(s) <= 10).sum(), np.median(np.abs(s)))
     print("\n".join("%-24s %-28s %8.1f %%" % (q[0], q[1], v) for v, q in sorted(zip(e, p), key=lambda t: t[0])))
 
 
