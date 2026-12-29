@@ -29,6 +29,7 @@ BOOK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BOOK / "scripts")); sys.path.insert(0, str(BOOK.parents[1] / "rom_engine" / "examples"))
 
 import palette as pal                                                           # sketches; plots keep the colours of ch17_assets
+import print_text  # noqa: F401  (no text below 7.5 pt in print)
 from ch08_plate import Plate, Reduced, cases
 from ch17_assets import BLUE, CACHE, FIG, GOLD, GREY, RED, TAB                    # also sets the figure style
 from rom_engine import GalerkinROM, PodBasis
@@ -252,13 +253,31 @@ def fig_frame():
 
 # ---------------------------------------------------------------- sketches
 def fig_springs():
-    fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.6), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; a.add_patch(plt.Rectangle((-0.3, -0.5), 0.3, 1.0, fc=pal.STEEL, ec=pal.INK))
-    for x0, c, l in ((0, pal.UPPER, "$k_1$"), (2.6, pal.LOWER, "$k_2$")):
-        t = np.linspace(x0, x0 + 2.4, 16); z = np.r_[0, [0.22 * (-1) ** k for k in range(14)], 0]; a.plot(t, z, color=c, lw=4); a.text(x0 + 1.2, 0.5, l, ha="center"); a.add_patch(plt.Circle((x0 + 2.5, 0), 0.14, fc=pal.INK))
-    arr(a, (5.25, 0), (6.3, 0), pal.LOAD, 3.0); a.text(5.8, 0.25, "$P=1$", ha="center", color=pal.LOAD); arr(a, (2.5, -0.55), (3.3, -0.55), pal.RED, 2.0, size=12); a.text(2.9, -0.95, "$u_1$", ha="center", color=pal.RED); arr(a, (5.1, -0.55), (5.9, -0.55), pal.RED, 2.0, size=12); a.text(5.5, -0.95, "$u_2$", ha="center", color=pal.RED); a.set(xlim=(-0.5, 6.6), ylim=(-1.6, 1.4), aspect="equal"); a.axis("off"); a = ax[1]; v = np.array([1.0, 2.0]); a.plot(*np.array([0 * v, 1.75 * v]).T, color=pal.UPPER, lw=5, zorder=1); a.text(0.85, 1.3, "basis $\\mathbf{v}$", color=pal.UPPER); g = 4 / 3 * v; e = 7 / 5 * v; u = np.array([1, 3.0]); a.plot(*np.array([u, g]).T, color=pal.LOAD, lw=2.4); a.plot(*np.array([u, e]).T, "--", color=pal.RED, lw=2.4)
-    for p, c, t, d in ((v, pal.INK, "training", (0.1, -0.12)), (u, pal.INK, "exact", (-0.62, -0.05)), (g, pal.LOAD, "Galerkin", (0.12, -0.12)), (e, pal.RED, "nearest", (0.1, 0.05))):
-        a.plot(*p, "o", ms=9, color=c, zorder=5); a.text(p[0] + d[0], p[1] + d[1], t, color=c)
-    a.set(xlabel="$u_1$", ylabel="$u_2$", xlim=(-0.1, 2.9), ylim=(1.0, 3.4), aspect="equal"); save(fig, "ch08_springs.pdf")
+    """Galerkin solution of the two springs: energy contours, and the energy along the basis line."""
+    K = np.array([[1.5, -0.5], [-0.5, 0.5]]); f = np.array([0.0, 1.0])
+    energy = lambda u1, u2: 0.5 * (1.5 * u1 * u1 - u1 * u2 + 0.5 * u2 * u2) - u2
+    along = lambda q: 0.75 * q * q - 2.0 * q
+    fig, axes = plt.subplots(1, 2, figsize=(10.6, 4.7), layout="constrained")
+    a = axes[0]
+    u1 = np.linspace(0.35, 2.05, 320); u2 = np.linspace(1.55, 3.55, 320); U1, U2 = np.meshgrid(u1, u2); Z = energy(U1, U2)
+    a.contour(U1, U2, Z, levels=[-1.45, -1.15, -0.95, -0.70], colors="#b7c6d2", linewidths=1.0)
+    a.contour(U1, U2, Z, levels=[-4 / 3], colors=["#4e6578"], linewidths=1.9)
+    q = np.linspace(0.70, 1.74, 2); a.plot(q, 2 * q, color=pal.UPPER, lw=2.8, zorder=3)
+    g = np.array([4 / 3, 8 / 3]); u = np.array([1.0, 3.0]); rho = f - K @ g; tip = g + 0.40 * rho / np.linalg.norm(rho)
+    a.annotate("", tip, g, arrowprops=dict(arrowstyle="-|>", color=pal.RED, lw=1.8, mutation_scale=12))
+    a.plot(*u, "o", ms=7.5, color=pal.INK, zorder=4); a.plot(*g, "o", ms=8, color=pal.LOAD, zorder=4)
+    a.annotate("exact solution", u, xytext=(-8, 10), textcoords="offset points", color=pal.INK, ha="right", va="bottom", fontsize=9)
+    a.annotate("Galerkin solution", g, xytext=(10, -16), textcoords="offset points", color=pal.LOAD, ha="left", va="top", fontsize=9)
+    a.annotate("residual", tip, xytext=(-8, 8), textcoords="offset points", color=pal.RED, ha="right", va="bottom", fontsize=9)
+    a.text(1.62, 3.38, "basis line", color=pal.UPPER, fontsize=9, ha="left")
+    a.text(0.52, 1.78, "curves of equal\npotential energy", color="#4e6578", fontsize=9, ha="left")
+    a.set(xlabel="$u_1$", ylabel="$u_2$", xlim=(0.42, 2.02), ylim=(1.68, 3.52), aspect="equal")
+    a = axes[1]; q = np.linspace(0.72, 1.98, 220); a.plot(q, along(q), color=pal.INK, lw=2.2)
+    a.plot([4 / 3], [along(4 / 3)], "o", ms=8, color=pal.LOAD, zorder=3); a.plot([1.0], [along(1.0)], "o", ms=7, color=pal.UPPER, zorder=3)
+    a.annotate("Galerkin solution,  $q=4/3$", (4 / 3, along(4 / 3)), xytext=(1.42, -1.18), color=pal.LOAD, fontsize=9, arrowprops=dict(arrowstyle="-", color=pal.LOAD, lw=0.8))
+    a.annotate("training amplitude,  $q=1$", (1.0, along(1.0)), xytext=(0.76, -1.02), color="#1a7eae", fontsize=9, arrowprops=dict(arrowstyle="-", color=pal.UPPER, lw=0.8))
+    a.set(xlabel="amplitude $q$", ylabel="potential energy", xlim=(0.70, 2.0), ylim=(-1.42, -0.88))
+    save(fig, "ch08_springs.pdf")
 
 
 def fig_designs():
