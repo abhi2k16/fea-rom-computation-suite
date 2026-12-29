@@ -154,13 +154,28 @@ def part_check():
     big = ex.condensed("beam", 2.0, size=0.3, layers=2); num("crdBigM", count(big["interface"])); num("crdBigOff", "%.0f" % big["offline"]); num("crdPlateM", count(ex.condensed("plate", 2.0)["interface"])); num("crdPlateRep", ex.condensed("plate", 2.0)["repeats"]); num("crdBeamRep", ex.condensed("beam", 2.0)["repeats"]); num("crdPlateSum", "%.0f" % (ex.condensed("plate", 2.0)["offline"] + ex.condensed("plate", 2.0)["online"]))
 
 
+def peaks():
+    """First peak of the load for the 24 interfaces.  The largest load of the whole run is not the same: with a weak bond the crack comes near the clamp
+    before the last step, and the load rises beyond the peak again."""
+    f_ = CACHE / "ch21_study_peak.json"
+    if not f_.exists():
+        first, *rest = ex.beam(); c = CondensedDelamination(first, *rest[:3]); out = []
+        for G in (0.15, 0.2, 0.28, 0.4, 0.55, 0.75):
+            for s in (15.0, 20.0, 30.0, 40.0):
+                rows = ex.drive(c.restart(ex.beam(G=G, strength=s)[0]), ex.OPEN, rest[3])[0]; P = rows[:, 1]; k = np.flatnonzero(P < 0.95 * np.maximum.accumulate(P)); n = int(P[:k[0] if len(k) else len(P)].argmax()); out.append([G, s, float(rows[n, 0]), float(P[n]), float(P.max()), float(rows[P.argmax(), 0]), int(rows[-1, 4])])
+        f_.write_text(json.dumps(out))
+    return np.array(json.loads(f_.read_text()))
+
+
 def part_study():
-    s = ex.study(); r = np.array(s["rows"]); fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.8), layout="constrained")
-    for t, col in zip(np.unique(r[:, 1]), (GREY, GOLD, BLUE, RED)):
-        z = r[r[:, 1] == t]; ax[0].plot(z[:, 0], z[:, 2], "o-", color=col, label="%.0f MPa" % t); ax[1].plot(z[:, 0], z[:, 2] / z[:, 0] ** 0.5, "o-", color=col)
-    ax[0].set(xlabel="toughness (N/mm)", ylabel="largest load (N)", title="24 interfaces, arms reduced once"); ax[0].legend(title="strength"); ax[1].set(xlabel="toughness (N/mm)", ylabel=r"largest load / $\sqrt{G_c}$", title="Departure from the square root"); save(fig, "ch21_study.pdf")
+    s = ex.study(); r = np.array(s["rows"]); p = peaks(); fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.8), layout="constrained")
+    for t, col in zip(np.unique(p[:, 1]), (GREY, GOLD, BLUE, RED)):
+        z = p[p[:, 1] == t]; ax[0].plot(z[:, 0], z[:, 3], "o-", color=col, label="%.0f MPa" % t); ax[1].plot(z[:, 0], z[:, 3] / z[:, 0] ** 0.5, "o-", color=col)
+    ax[0].set(xlabel="toughness (N/mm)", ylabel="peak load (N)", title="24 interfaces, arms reduced once"); ax[0].legend(title="strength"); ax[1].set(xlabel="toughness (N/mm)", ylabel=r"peak load / $\sqrt{G_c}$", title="Departure from the square root"); save(fig, "ch21_study.pdf")
     num("crdStudy", "%.0f" % r[:, 4].sum()); num("crdStudyOff", "%.0f" % s["offline"]); num("crdStudyOne", "%.0f" % r[:, 4].mean()); num("crdStudyFull", "%.1f" % (24 * 0.5 * (ex.full("beam", True, size=0.5, layers=2)["rows"][:, 3].sum() + ex.full("beam", size=0.5, layers=2, G=0.4)["rows"][:, 3].sum()) / 3600))
-    z = r[r[:, 1] == 30]; q = z[:, 2] / np.sqrt(z[:, 0]); num("crdStudyDrop", "%.0f" % (100 * (1 - q[-1] / q[0]))); num("crdStudyCheck", "%.4f" % (100 * abs(z[z[:, 0] == 0.4][0, 2] / ex.full("beam", size=0.5, layers=2, G=0.4)["rows"][:, 1].max() - 1)))
+    for t, k in ((30, ""), (15, "Weak")):
+        z = p[p[:, 1] == t]; q = z[:, 3] / np.sqrt(z[:, 0]); num("crdStudyDrop" + k, "%.0f" % (100 * (1 - q[-1] / q[0])))
+    num("crdStudyLate", int((p[:, 4] > 1.001 * p[:, 3]).sum())); z = r[r[:, 1] == 30]; num("crdStudyCheck", "%.4f" % (100 * abs(z[z[:, 0] == 0.4][0, 2] / ex.full("beam", size=0.5, layers=2, G=0.4)["rows"][:, 1].max() - 1)))
 
 
 # ---------------------------------------------------------------- damage in the volume of a unit cell
