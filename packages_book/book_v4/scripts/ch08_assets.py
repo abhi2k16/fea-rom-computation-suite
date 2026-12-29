@@ -258,16 +258,16 @@ def fig_springs():
     energy = lambda u1, u2: 0.5 * (1.5 * u1 * u1 - u1 * u2 + 0.5 * u2 * u2) - u2
     along = lambda q: 0.75 * q * q - 2.0 * q
     fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.5), layout="constrained", width_ratios=[1.12, 1]); a = axes[0]
-    U1, U2 = np.meshgrid(np.linspace(-0.4, 2.6, 400), np.linspace(1.5, 4.3, 400)); Z = energy(U1, U2)
+    U1, U2 = np.meshgrid(np.linspace(-0.4, 2.7, 400), np.linspace(1.5, 4.3, 400)); Z = energy(U1, U2)
     a.contour(U1, U2, Z, levels=[-1.45, -1.15, -0.95, -0.70], colors="#c3d0da", linewidths=1.0, linestyles="solid")
     a.contour(U1, U2, Z, levels=[-4 / 3], colors=[GREY_T], linewidths=1.9, linestyles="solid")
     q = np.linspace(0.75, 2.10, 2); a.plot(q, 2 * q, color=pal.UPPER, lw=3.2, zorder=3)
     g = np.array([4 / 3, 8 / 3]); u = np.array([1.0, 3.0]); rho = f - K @ g; tip = g + 0.45 * rho / np.linalg.norm(rho); arr(a, g, tip, pal.RED, 2.0, size=13)
     a.plot(*u, "o", ms=8, color=pal.INK, zorder=4); a.plot(*g, "o", ms=8, color=pal.LOAD, zorder=4); box = dict(fc="white", ec="none", pad=1.0)
-    for x, y, t, c, h in ((1.0, 3.14, "exact", pal.INK, "center"), (0.88, 2.78, "residual", pal.RED, "right"), (1.46, 2.60, "Galerkin", pal.LOAD, "left"), (1.86, 3.50, "basis line", BLUE_T, "left"), (0.72, 1.79, "lowest curve that\nthe line reaches", GREY_T, "right")):
+    for x, y, t, c, h in ((1.0, 3.14, "exact", pal.INK, "center"), (0.98, 2.61, "residual", pal.RED, "center"), (1.46, 2.60, "Galerkin", pal.LOAD, "left"), (1.86, 3.45, "basis line", BLUE_T, "left"), (0.72, 1.79, "lowest curve that\nthe line reaches", GREY_T, "right")):
         a.text(x, y, t, color=c, ha=h, va="center", bbox=box, zorder=6)
     a.annotate("", (0.52, 2.06), (0.42, 1.93), arrowprops=dict(arrowstyle="-", color=GREY_T, lw=0.9))
-    a.set(xlabel="$u_1$", ylabel="$u_2$", xlim=(-0.35, 2.4), ylim=(1.6, 4.12), aspect="equal", title="Potential energy, seen from above"); a.grid(False)
+    a.set(xlabel="$u_1$", ylabel="$u_2$", xlim=(-0.35, 2.55), ylim=(1.6, 4.12), aspect="equal", title="Potential energy, seen from above"); a.grid(False)
     a = axes[1]; q = np.linspace(0.62, 2.05, 220); a.plot(q, along(q), color=pal.UPPER, lw=3.2); a.plot(4 / 3, along(4 / 3), "o", ms=8, color=pal.LOAD, zorder=4); a.plot(1.0, along(1.0), "o", ms=8, color=pal.INK, zorder=4)
     a.text(4 / 3, -1.24, "Galerkin\n$q=4/3$", color=pal.LOAD, ha="center", va="center"); a.text(0.95, -1.30, "training\n$q=1$", color=pal.INK, ha="right", va="center")
     a.set(xlabel="amplitude $q$", ylabel="potential energy", xlim=(0.6, 2.07), ylim=(-1.40, -0.92), title="Energy along the basis line"); a.grid(False); save(fig, "ch08_springs.pdf")
