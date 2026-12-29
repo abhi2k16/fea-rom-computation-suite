@@ -182,6 +182,21 @@ def exp_oscillator():
     fig.legend(*ax[0].get_legend_handles_labels(), loc="outside lower center", ncols=2); save(fig, "ch09_balance.pdf")
 
 
+def fig_two():
+    """Two masses, force on the first, sensor at the second: modes, and the response from both modes, one mode, one mode with the static part."""
+    K, b, cc = np.array([[2.0, -1], [-1, 2]]), np.array([1.0, 0]), np.array([0, 1.0]); lam, V = np.linalg.eigh(K); R = (cc @ V) * (b @ V); assert np.allclose(lam, (1, 3)) and np.allclose(R, (0.5, -0.5)) and np.isclose(cc @ np.linalg.solve(K, b), 1 / 3)
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained", width_ratios=[1.12, 1]); a = ax[0]; at = np.array([3.0, 6.6]); end = 9.6
+    for y, m, name in ((4.4, (0, 0), ""), (2.2, (0.75, 0.75), "mode 1: together, $\\omega_1^2=1$"), (0, (0.75, -0.75), "mode 2: against each other, $\\omega_2^2=3$")):
+        x = at + m; [a.add_patch(plt.Rectangle((p, y - 0.62), 0.3, 1.24, fc=pal.STEEL, ec=pal.INK, lw=1.0)) for p in (-0.3, end)]
+        for p, q in ((0, x[0] - 0.5), (x[0] + 0.5, x[1] - 0.5), (x[1] + 0.5, end)):
+            s = np.linspace(p + 0.18, q - 0.18, 12); a.plot(np.r_[p, s, q], y + np.r_[0, 0, [0.2 * (-1) ** k for k in range(10)], 0, 0], color=pal.INK, lw=1.4)
+        [a.add_patch(plt.Rectangle((q - 0.5, y - 0.45), 1.0, 0.9, fc=col, ec=pal.INK, lw=1.2, zorder=3)) for q, col in zip(x, (pal.UPPER, pal.LOWER))]
+        if m[0]:
+            [a.annotate("", (q, y + 0.72), (p, y + 0.72), arrowprops=dict(arrowstyle="-|>", color=pal.RED, lw=1.8, mutation_scale=12, shrinkA=0, shrinkB=0)) for p, q in zip(at, x)]; a.text(4.8, y - 0.98, name, ha="center", va="center")
+    a.annotate("", (3.0, 4.95), (1.6, 4.95), arrowprops=dict(arrowstyle="-|>", color=pal.LOAD, lw=2.4, mutation_scale=15, shrinkA=0, shrinkB=0)); a.text(1.5, 4.98, "force $u$", color=pal.LOAD, ha="right", va="center"); a.plot([6.6, 6.6], [4.85, 5.3], color=pal.RED, lw=1.8); a.text(6.75, 5.2, "sensor $y$", color=pal.RED, ha="left", va="center"); a.set(xlim=(-0.6, 10.2), ylim=(-1.4, 5.6), aspect="equal"); a.axis("off")
+    a = ax[1]; w = np.linspace(0, 2.2, 2201); h = lambda *q: sum(R[i] / (lam[i] - w ** 2 + 0.01j * w) for i in q); a.semilogy(w, abs(h(0, 1)), color="k", lw=5, alpha=0.25, label="both modes"); a.semilogy(w, abs(h(0)), "--", color=GOLD, lw=2, label="first mode"); a.semilogy(w, abs(h(0) + R[1] / lam[1]), color=BLUE, lw=2, label="with static part"); a.set(xlabel="frequency $\\omega$", title="Response at the sensor", ylim=(1e-2, 3e3)); a.legend(loc="upper right"); save(fig, "ch09_two.pdf")
+
+
 # ---------------------------------------------------------------- sketches
 def listing():
     """Run the listing of the chapter and store its output."""
@@ -190,7 +205,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (exp_oscillator, exp_moments, exp_beam, exp_rank, exp_arm, exp_local, exp_cost, exp_control, listing):
+    for part in (fig_two, exp_oscillator, exp_moments, exp_beam, exp_rank, exp_arm, exp_local, exp_cost, exp_control, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:
