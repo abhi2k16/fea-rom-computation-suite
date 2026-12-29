@@ -192,14 +192,20 @@ def exp_beam():
         h = GalerkinROM(V[:, :r]).reduce_system(K, M).solve_modal(n_modes=5)[0] * 2 * np.pi; rows.append([r] + [h[i] / w[i] - 1 if i < len(h) else None for i in (0, 1, 2, 4)])
     with open(TAB / "ch08_modal_v4.tex", "w") as fh:
         fh.write("\\begin{tabular}{@{}rrrrr@{}}\n\\toprule\nvectors $r$ & 1st frequency & 2nd & 3rd & 5th \\\\\n\\midrule\n" + "".join(f"{q[0]} & " + " & ".join("--" if v is None else pct(abs(v)) + "\\,\\%" if v > 1e-4 else "$<0.01$\\,\\%" for v in q[1:]) + " \\\\\n" for q in rows) + "\\bottomrule\n\\end{tabular}\n")
-    print("modal", rows); num("cprModalFive", pct(rows[-1][4])); fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.4), layout="constrained"); x = ax[0]; [x.semilogy(range(1, 25), np.maximum(s[:24], 1e-16), "o-", ms=4, color=c, label=l) for s, c, l in zip(sv, (BLUE, RED), ("load at the tip", "load at any place"))]; x.set(xlabel="index", title="Singular values of the beam", ylim=(1e-12, 10)); x.legend(loc="lower left"); x = ax[1]; t = np.linspace(0, 1, n // 2 + 1); [x.plot(t, np.r_[0, V[::2, i]] * np.sign(V[::2, i][np.abs(V[::2, i]).argmax()]), color=c, label="vector %d" % (i + 1)) for i, c in enumerate(("k", BLUE, RED, GOLD))]; x.set(xlabel="position / length", title="Deflection of the first vectors"); x.legend(loc="upper left", fontsize=10.5); save(fig, "ch08_beam.pdf")
+    print("modal", rows); num("cprModalFive", pct(rows[-1][4]))
 
 
 # ---------------------------------------------------------------- when a small basis exists
 def exp_width():
     """Relative mean error of the best r shapes for three sets of solutions: a thickness that varies, a load that moves, a jump that moves."""
     def run():
-        s = plate(); P = s["P"]; t = np.geomspace(0.2, 5, 60); Kb = P.stiffness((1.0, 1.0)); U = np.array([P.solve((a, a, 0.0)) for a in t]).T; G = U.T @ (Kb @ U); w, Q = np.linalg.eigh((G + G.T) / 2); o = np.argsort(-w); w, Q = np.maximum(w[o], 0), Q[:, o]; a = np.sqrt(w)[:, None] * Q.T; n = np.sqrt((a ** 2).sum(axis=0)); rel = a / n
+        s = plate(); P = s["P"]; t = np.geomspace(0.2, 5, 60); Kb = P.stiffness((1.0, 1.0)); U = np.array([P.solve((a, a, 0.0)) for a in t]).T; B, R = [], np.zeros((len(t), len(t)))
+        for j, u in enumerate(U.T):                                                 # orthonormal in the energy of the reference, twice, so that small errors are not lost in round-off
+            for _ in (0, 1):
+                for i, v in enumerate(B):
+                    h = v @ (Kb @ u); R[i, j] += h; u = u - h * v
+            R[j, j] = np.sqrt(u @ (Kb @ u)); B.append(u / R[j, j])
+        z = np.linalg.svd(R)[0]; a = z.T @ R; n = np.sqrt((a ** 2).sum(axis=0)); rel = a / n
         return dict(mean=[float(np.sqrt((rel[r:] ** 2).sum(axis=0).mean())) for r in range(12)], worst=[float(np.sqrt((rel[r:] ** 2).sum(axis=0)).max()) for r in range(12)])
     d = stored("width", run); c = (np.sqrt(25) - 1) / (np.sqrt(25) + 1); r = np.arange(1, 13); bound = 2 * c ** r
     N = 800; x = (np.arange(N) + 0.5) / N; A, X = np.meshgrid(x, x); m = np.minimum(A, X); Gb = m ** 2 * (3 * np.maximum(A, X) - m) / 6; _, sb, Wt = np.linalg.svd(Gb / N); f = lambda b: np.cos(b) * np.cosh(b) + 1
@@ -241,7 +247,7 @@ def fig_frame():
     for i in range(nx):
         for j in range(ny):
             f = lambda x: 0.028 * x ** 1.9; w = pick.get((i, j)); z = np.array([(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)], float); z[:, 1] += f(z[:, 0]); a.add_patch(plt.Polygon(z, fc=pal.CRACK if w else "#eaf4fb", ec="#8fa3b5", lw=0.8, alpha=1.0)); w and a.text(*z.mean(axis=0), "$w_%d$" % (list(pick).index((i, j)) + 1), ha="center", va="center", color="k")
-    a.add_patch(plt.Rectangle((-0.7, -0.6), 0.7, 6.2, fc=pal.STEEL, ec=pal.INK)); arr(a, (12.1, 7.0), (12.1, 9.2), pal.LOAD, 2.6); a.set(xlim=(-1, 13), ylim=(-2.2, 10.5), aspect="equal"); save(fig, "ch08_frame.pdf")
+    a.add_patch(plt.Rectangle((-0.7, -0.6), 0.7, 6.2, fc=pal.STEEL, ec=pal.INK)); arr(a, (12.1, 7.0), (12.1, 9.2), pal.LOAD, 2.6); a.set(xlim=(-1, 13), ylim=(-1.2, 9.6), aspect="equal"); [q.set_anchor("N") for q in ax]; save(fig, "ch08_frame.pdf")
 
 
 # ---------------------------------------------------------------- sketches
