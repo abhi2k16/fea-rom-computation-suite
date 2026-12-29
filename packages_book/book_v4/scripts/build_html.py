@@ -545,6 +545,7 @@ def resolve_graphics(path: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 def strip_comments(tex: str) -> str:
+    tex = re.sub(r"\\input\{tables/ch16_compact_(?:on|off)\}", "", tex)   # page make-up, print only
     out = []
     for line in tex.splitlines(True):
         if line.lstrip().startswith("%"):
