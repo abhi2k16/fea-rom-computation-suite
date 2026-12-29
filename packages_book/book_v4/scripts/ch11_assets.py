@@ -202,6 +202,38 @@ def run_cause():
     err = lambda S: float(np.max(np.abs(m.reduce_interface(shapes=S).solve_modal(NF)[0] / f[:NF] - 1))); u = lambda A: np.linalg.qr(A)[0]; return dict(alone=err(u(S)), together=err(u(np.c_[R, S])), only=err(u(R)))
 
 
+def run_shape():
+    """The ten modes of the full model against the modes of the same shape in the reduced ones.  The tenth and the eleventh frequency lie 3 Hz apart
+    and change places when few modes are kept.  Shapes are compared by the displacements of the interfaces, which every model contains, and for
+    the Craig-Bampton models also by all displacements, weighted with the mass."""
+    a = wing(); f, P, K, M, _ = a.full(16); at = np.searchsorted(a.free, a.gamma); Pb = P[at] / np.linalg.norm(P[at], axis=0); C = [part(p, "cb")[0] for p in range(3)]; R = [part(p, "rubin")[0] for p in range(3)]; w = json.loads((CACHE / "ch11_wing.json").read_text()); out = dict(f=f.tolist(), rows={})
+
+    def match(q, whole=False):
+        v, X = q.solve_modal(20); B = X[:a.nb] / np.linalg.norm(X[:a.nb], axis=0); mac = (Pb.T @ B) ** 2
+        if whole:
+            U = np.zeros((a.n, 20))
+            for j in range(20):
+                u = np.zeros(3 * len(a.X))
+                for p in range(3):
+                    u[a.dofs[p]] = q.expand(p, X[:, j])
+                U[:, j] = u[a.free]
+            mac = (P.T @ (M @ U)) ** 2 / np.einsum("ij,ij->j", U, M @ U)
+        k = mac[:NF].argmax(axis=1); return dict(error=(v[k] / f[:NF] - 1).tolist(), place=(k + 1).tolist(), mac=mac[np.arange(NF), k].tolist(), order=(v[:NF] / f[:NF] - 1).tolist(), f=v[:12].tolist(), tenth=int(mac[:, 9].argmax()) + 1)
+    cb = lambda n: a.join([cw.truncate(c, k) for c, k in zip(C, n)]); fr = lambda n, how="rubin": a.join([fewer(r, k, how) for r, k in zip(R, n)])
+    for c in ("1.0", "1.5", "2.0", "3.0", "4.0", "6.0"):
+        out["rows"]["cut " + c] = match(cb(w["cuts"][c]["cb"]), True)
+    for n in ((20, 0, 3), (24, 0, 2), (15, 0, 5), (19, 0, 1), (20, 0, 5)):
+        out["rows"]["cb %d %d %d" % n] = match(cb(n), True)
+    out["rows"]["cut 1.5 interface only"] = match(cb(w["cuts"]["1.5"]["cb"]))
+    for n in ((8, 6, 6), (12, 6, 6), (16, 8, 8), (20, 10, 10), (30, 16, 16)):
+        out["rows"]["same cb %d %d %d" % n] = match(cb(n), True); out["rows"]["same cb %d %d %d interface only" % n] = match(cb(n))
+        for how in ("rubin", "macneal"):
+            out["rows"]["same %s %d %d %d" % (how, *n)] = match(fr(n, how))
+    for n in ((8, 12, 12), (9, 6, 6), (10, 6, 6), (12, 6, 6)):
+        out["rows"]["rubin %d %d %d" % n] = match(fr(n))
+    return out
+
+
 def run_beam():
     out = {}
     for name, fl in (("clamped", False), ("floating", True)):
@@ -228,16 +260,19 @@ def exp_wing():
         num("ccw" + k, v)
     num("ccwNthree", "%d, %d and %d" % tuple(w["n3"])); num("ccwRthree", "%d, %d and %d" % tuple(w["r3"])); num("ccwSumThree", sum(w["n3"])); num("ccwCthree", sci(big(w["cuts"]["3.0"]["cberr"]))); num("ccwRuThree", sci(big(w["cuts"]["3.0"]["ruerr"]))); num("ccwRuOneFive", sci(big(w["cuts"]["1.5"]["ruerr"]))); num("ccwCOneFive", sci(big(w["cuts"]["1.5"]["cberr"])))
     s = w["shapes"]; num("ccwSten", sci(big(s["10"][0]))); num("ccwStwelve", sci(big(s["12"][0]))); num("ccwSsix", sci(big(s["6"][0]))); num("ccwSalone", pct(big(s["12"][2]))); num("ccwSaloneMax", pct(big(s["60"][2]))); num("ccwSown", pct(big(s["12"][1]))); num("ccwRuS", sci(m["rubin_shapes"]["12"])); num("ccwRuSthirty", sci(m["rubin_shapes"]["30"])); num("ccwRuSn", 12 + m["r_size"])
-    rows = [["interfaces only (Guyan)", "0", "%d" % nb, "%.2f" % big(w["guyan"])]]
-    for c in ("1.0", "1.5", "2.0", "3.0", "6.0"):
-        q = w["cuts"][c]; rows.append(["Craig--Bampton, modes up to $%g\\,f_{10}$" % float(c), " + ".join(map(str, q["cb"])), "%d" % (nb + sum(q["cb"])), sci(big(q["cberr"]))])
-    table("ch11_cutoff_v4.tex", "@{}llrr@{}", "Reduced model & modes of wing + pylon + engine & unknowns & largest error", rows)
+    sh = stored("shape", run_shape)["rows"]; top = lambda k: big(sh[k]["error"]); rows = [["interfaces only (Guyan)", "0", "%d" % nb, "%.2f" % big(w["guyan"]), "--"]]
+    for c in ("1.0", "1.5", "2.0", "3.0", "4.0", "6.0"):
+        q = w["cuts"][c]; rows.append(["Craig--Bampton, modes up to $%g\\,f_{10}$" % float(c), " + ".join(map(str, q["cb"])), "%d" % (nb + sum(q["cb"])), sci(big(q["cberr"]), 1), sci(top("cut " + c), 1)])
+    table("ch11_cutoff_v4.tex", "@{}llrrr@{}", r"Reduced model & \shortstack[l]{modes of wing\\+ pylon + engine} & unknowns & \shortstack[r]{largest error,\\by number} & \shortstack[r]{largest error,\\by shape}", rows)
     rows = []
     for k in ("(8, 6, 6)", "(12, 6, 6)", "(16, 8, 8)", "(20, 10, 10)", "(30, 16, 16)"):
         n = [int(v) for v in re.findall(r"\d+", k)]; q = [big(v) for v in w["same"][k]]; rows.append([" + ".join(map(str, n)), "%d" % (nb + sum(n))] + [sci(v, 1) for v in q])
-    table("ch11_methods_v4.tex", "@{}lrrrr@{}", "Modes of wing + pylon + engine & unknowns & Craig--Bampton & MacNeal & Rubin", [r[:3] + [r[4], r[3]] for r in rows]); a, b = w["same"]["(30, 16, 16)"][:2]; num("ccwGain", "%.0f" % (big(a) / big(b)))
-    rows = [["%d" % (j + 1), "%.0f" % f[j], sci(w["true15"][j], 1), sci(w["est_modes"][j], 1), sci(w["est_res"][j], 1)] for j in range(NF)]; table("ch11_estimate_v4.tex", "@{}rrrrr@{}", r"mode & frequency (Hz) & true error & \shortstack[r]{from the modes\\left out} & \shortstack[r]{from the\\residual}", rows)
-    t = np.array(w["true15"]); r = np.array(w["est_modes"]) / t; r2 = np.array(w["est_res"]) / t; num("ccwEstLo", "%.2f" % r[:9].min()); num("ccwEstHi", "%.2f" % r[:9].max()); num("ccwEstTen", "%.2f" % r[9]); num("ccwResLo", "%.2f" % r2[:9].min()); num("ccwResHi", "%.2f" % r2[:9].max()); num("ccwResTen", "%.2f" % r2[9])
+    table("ch11_methods_v4.tex", "@{}lrrrrr@{}", r"\shortstack[l]{Modes of wing\\+ pylon + engine} & unknowns & \shortstack[r]{Craig--Bampton,\\by number} & \shortstack[r]{Craig--Bampton,\\by shape} & MacNeal & Rubin", [r[:3] + [sci(top("same cb " + r[0].replace(" + ", " ")), 1), r[4], r[3]] for r in rows]); a, b = w["same"]["(30, 16, 16)"][:2]; num("ccwGain", "%.0f" % (big(a) / big(b)))
+    rows = [["%d" % (j + 1), "%.0f" % f[j], sci(w["true15"][j], 1), sci(w["est_modes"][j], 1), sci(w["est_res"][j], 1)] for j in range(NF)]; swap = sh["cut 1.5"]["f"][9] / f[10] - 1; rows[9][0] += ", by number"; rows.append(["10, by shape", "%.0f" % f[10], sci(swap, 1), rows[9][3], rows[9][4]]); table("ch11_estimate_v4.tex", "@{}rrrrr@{}", r"mode & frequency (Hz) & true error & \shortstack[r]{from the modes\\left out} & \shortstack[r]{from the\\residual}", rows)
+    t = np.array(w["true15"]); r = np.array(w["est_modes"]) / t; r2 = np.array(w["est_res"]) / t; num("ccwEstLo", "%.2f" % r[:9].min()); num("ccwEstHi", "%.2f" % r[:9].max()); num("ccwEstTen", "%.2f" % r[9]); num("ccwResLo", "%.2f" % r2[:9].min()); num("ccwResHi", "%.2f" % r2[:9].max()); num("ccwResTen", "%.2f" % r2[9]); num("ccwEstEl", "%.2f" % (w["est_modes"][9] / swap)); num("ccwResEl", "%.2f" % (w["est_res"][9] / swap))
+    num("ccwFel", "%.0f" % f[10]); num("ccwSwOne", "%.0f" % sh["cut 1.5"]["f"][9]); num("ccwSwTwo", "%.0f" % sh["cut 1.5"]["f"][10]); num("ccwEngThird", count(round(w["fixed"][2][2], -1))); num("ccwFreeNine", "%.0f" % w["free"][0][8]); num("ccwFreeTen", count(round(w["free"][0][9], -1)))
+    for k, r in (("COneFiveS", "cut 1.5"), ("CthreeS", "cut 3.0"), ("ThirdOn", "cb 20 0 3"), ("ThirdOff", "cb 24 0 2"), ("PickS", "cb 15 0 5"), ("PickFrS", "cb 19 0 1"), ("CfewS", "same cb 8 6 6"), ("RfewS", "same rubin 8 6 6"), ("RnineS", "rubin 8 12 12")):
+        num("ccw" + k, pct(top(r)) if top(r) >= 0.01 else sci(top(r)))
     q = m["chosen"]["20"]; num("ccwPickN", "%d, %d and %d" % tuple(q[0])); num("ccwPick", sci(q[1])); num("ccwPickFr", sci(q[3])); q = m["chosen"]["10"]; num("ccwPickTen", sci(q[1])); num("ccwPickTenFr", sci(q[3]))
     for k, v in m["engine"].items():
         print(k, np.array(v).round(5))
