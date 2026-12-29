@@ -166,6 +166,18 @@ def run_rom():
     return dict(n=p.n, r=r, sizes=res, new=new, t_snap=t_snap, t_basis=t_basis)
 
 
+def run_ring():
+    """The load that was not trained: error of the strain energy of the ring with all shapes, and error of the stress at the hole with six shapes."""
+    p = panel(); V = np.load(CACHE / "ch14_rom.npz")["V"]; g = p.top[0]; f = p.traction(lambda x, n: np.outer(1 - (x[:, 1] / cp.W) ** 2, [1.0, 0.0]) * (n[0] > 0.5)); out = dict(ring=0.0, six=0.0)
+    for s in np.linspace(*S_RANGE, 7):
+        u = p.solve(s, f); d = [u - B @ np.linalg.solve(B.T @ (p.K(s) @ B), B.T @ f) for B in (V, V[:, :6])]; e = lambda x: float(np.sqrt(x @ (p.K1 @ x))); out["ring"] = max(out["ring"], e(d[0]) / e(u)); out["six"] = max(out["six"], float(abs(g @ d[1]) / abs(g @ u)))
+    return out
+
+
+def exp_ring():
+    o = stored("ring", run_ring); num("NewRing", sci(o["ring"])); num("NewSix", pc(o["six"])); print(o)
+
+
 def run_cost(m=6):
     """One query: displacement, stress of the skin at all nodes, reaction at the plane of symmetry; medians."""
     p = panel(); d = np.load(CACHE / "ch14_rom.npz"); V, k1, f = d["V"][:, :m], d["k1"][:m, :m], d["f"][:m]; s, l = DESIGN; field = lambda u: np.asarray(stress(p.fe, p.full(u), D=cp.DMAT)).reshape(-1, 3); left = 2 * np.flatnonzero(p.mesh.nodes[:, 0] < 1e-7); Ka, Kr = (K[left] for K in p.K_all); one = lambda A: (lambda u: np.array([(A @ p.full(u)).sum()]))
@@ -238,7 +250,7 @@ def listing():
 
 
 def main():
-    todo = sys.argv[1:] or ["exp_hand", "exp_opening", "exp_faults", "exp_panel", "listing"]
+    todo = sys.argv[1:] or ["exp_hand", "exp_opening", "exp_faults", "exp_panel", "exp_ring", "listing"]
     for f in todo:
         globals()[f](); print(f, flush=True)
     if not sys.argv[1:]:
