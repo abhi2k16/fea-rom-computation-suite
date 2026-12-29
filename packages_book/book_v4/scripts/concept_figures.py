@@ -47,12 +47,12 @@ def krylov():
     z = [A.lu.solve(A.b)]; [z.append(A.lu.solve(A.M @ z[-1])) for _ in range(2)]; V = undamped_krylov_basis(A.M, A.K, A.b, 3); cols = (GREY, GOLD, RED); fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained", width_ratios=[1, 1, 1.25])
     for a, vec, t in ((ax[0], z, "As computed"), (ax[1], V.T, "What each one adds")):
         for k, (v, col) in enumerate(zip(vec, cols)):
-            y = np.r_[0, v[row]]; y = y / y[np.argmax(abs(y))] * (np.sign(y[-1] / y[np.argmax(abs(y))]) or 1); a.plot(x, y, color=col, lw=2.4, label=("first", "second", "third")[k])
+            y = np.r_[0, v[row]]; y = y / y[np.argmax(abs(y))] * (np.sign(y[-1] / y[np.argmax(abs(y))]) or 1); a.plot(x, y, color=col, lw=(2.4, 6.0, 2.0)[k] if a is ax[0] else 2.4, label=("first", "second", "third")[k])
         a.axhline(0, color="0.6", lw=0.8); a.set(xlabel="along the arm (mm)", title=t, ylim=(-1.15, 1.9), xticks=[0, 100, 200, 300]); a.legend(loc="upper left")
     ax[0].set_ylabel("vertical displacement / largest"); a = ax[2]; k = w <= 16; a.semilogy(w[k], abs(H[k]), color="k", lw=5, alpha=0.25, label="full model")
     for n, col in zip((1, 2, 3), cols):
         B = V[:, :n]; m = [B.T @ (q @ B) for q in (A.M, A.C, A.K)]; f, g = B.T @ A.b, B.T @ A.c; h = np.array([g @ np.linalg.solve(m[2] + 1j * q * A.w1 * m[1] - (q * A.w1) ** 2 * m[0], f) for q in w]); e = abs(h - H) / abs(H); print("krylov", n, "within 5 % up to", w[np.argmax(e > 0.05)], "peaks", (np.sqrt(la.eigh(m[2], m[0], eigvals_only=True)) / A.w1).round(2)); a.semilogy(w[k], abs(h[k]), color=col, lw=1.9, label="%d vector%s" % (n, "s" * (n > 1)))
-    print("true peaks", (np.sqrt(A.lam[:5]) / A.w1).round(2)); a.set(xlabel="frequency / first natural frequency", title="Response at the sensor (mm/N)", ylim=(1e-7, 60)); a.legend(loc="upper right", ncols=2, columnspacing=1.0, handlelength=1.4); save(fig, "ch09_krylov.pdf")
+    print("true peaks", (np.sqrt(A.lam[:5]) / A.w1).round(2)); a.set(xlabel="frequency / first natural frequency", title="Response at the sensor (mm/N)", ylim=(1e-6, 60)); a.legend(loc="upper right", ncols=2, columnspacing=1.0, handlelength=1.4); save(fig, "ch09_krylov.pdf")
 
 
 def force():
@@ -87,8 +87,8 @@ def pylon():
         u = np.zeros(3 * len(X)); u[a.dofs[1]] = C[1].T[:, :g] @ z; u = u.reshape(-1, 3); size = np.linalg.norm(u, axis=1); u *= np.sign(u[use][np.argmax(size[use])] @ (1, 1, 1)) / size[use].max(); size = size / size[use].max(); pic = ip.Picture((1100, 1100)); rest = viz.to_pyvista(Mesh(up(X), sel, 3)).extract_surface(algorithm="dataset_surface"); d = viz.to_pyvista(Mesh(up(X + 14 * u), sel, 3)); d.point_data["s"] = size
         pic.pl.add_mesh(rest.extract_feature_edges(40), color="#6b7384", line_width=3); f = d.extract_surface(algorithm="dataset_surface"); pic.pl.add_mesh(f, scalars="s", clim=(0, 1), cmap=cm, show_scalar_bar=False, show_edges=True, edge_color=pal.INK, line_width=1.2)
         for part in (0, 1):
-            n = a.cut[part][::3] // 3; pic.pl.add_mesh(pv.PolyData(up(X + 14 * u)[n]), color=pal.RED, point_size=9, render_points_as_spheres=True)
-        pic.view((-0.8, 0.45, 1.0)); ip.show(q, pic, t, pad=(20, 20, 20, 20))
+            n = a.cut[part][::3] // 3; pic.pl.add_mesh(pv.PolyData(up(X + 14 * u)[n]), color=pal.RED, point_size=20, render_points_as_spheres=True)
+        pic.view((-0.8, 0.45, 1.0)); ip.show(q, pic, t, pad=(20, 20, 20, 20)); q.set_anchor("N")
     fig.colorbar(matplotlib.cm.ScalarMappable(matplotlib.colors.Normalize(0, 1), cm), ax=ax, shrink=0.7, label="displacement / largest"); save(fig, "ch11_pylon.pdf")
 
 
@@ -107,13 +107,14 @@ def learn():
 
 def cone():
     """Each spring gives (a^2, a^4) to the coefficients of q and q^3; the full sum as a sum of two weighted arrows."""
-    T = np.array([[1, 1], [4, 16], [9, 81]], float); S = T.sum(axis=0); cols = (pal.UPPER, "#e0a100", "#d8487a"); fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.3), layout="constrained"); a = ax[0]; far = 40; a.fill([0, far, far], [0, far, 9 * far], color=pal.PLATE, alpha=0.18, lw=0); a.plot([0, far], [0, far], ":", color=cols[0], lw=1.4); a.plot([0, far], [0, 4 * far], ":", color=cols[1], lw=1.4); a.plot([0, far], [0, 9 * far], ":", color=cols[2], lw=1.4)
+    T = np.array([[1, 1], [4, 16], [9, 81]], float); S = T.sum(axis=0); cols = (pal.UPPER, "#e0a100", "#d8487a"); fig, ax = plt.subplots(1, 4, figsize=(9.8, 4.0), layout="constrained", width_ratios=[1.35, 1, 1, 1]); a = ax[0]; far = 40; a.fill([0, far, far], [0, far, 9 * far], color=pal.PLATE, alpha=0.18, lw=0)
     for v, col in zip(T, cols):
-        arr(a, (0, 0), v, col, 3.2, 16)
-    arr(a, (0, 0), S, pal.INK, 3.2, 18); [a.text(x, y, t, color=col, ha=h, va="center") for x, y, t, col, h in ((1.6, -5.5, "spring 1", cols[0], "left"), (5.0, 14, "spring 2", cols[1], "left"), (7.4, 84, "spring 3", cols[2], "right"), (14.6, 99, "all three", pal.INK, "left"), (15.2, 42, "positive\nweights", "#1d7f69", "center"))]; a.set(xlim=(-0.6, 19.5), ylim=(-11, 118), xlabel="part of the force that grows with $q$", ylabel="part that grows with $q^3$", title="The springs as arrows"); a.grid(False); a = ax[1]
-    for i, j, wi, wj, ls in ((0, 2, 3.5, 7 / 6, "-"), (1, 2, 1.4, 14 / 15, "-"), (1, 0, 7.0, -14.0, "--")):
-        p = wi * T[i]; assert np.allclose(p + wj * T[j], S); arr(a, (0, 0), p, cols[i], 2.8, 15, ls=ls); arr(a, p, S, cols[j], 2.8, 15, ls=ls)
-    a.plot(*S, "o", ms=10, color=pal.INK, zorder=6); [a.text(x, y, t, color=col, ha=h, va="center") for x, y, t, col, h in ((4.4, 1.5, "$\\frac{7}{2}\\times$ spring 1", cols[0], "left"), (7.6, 52, "$\\frac{7}{6}\\times$ spring 3", cols[2], "right"), (7.0, 20, "$\\frac{7}{5}\\times$ spring 2", cols[1], "left"), (10.9, 57, "$\\frac{14}{15}\\times$ spring 3", cols[2], "left"), (21.5, 76, "$7\\times$ spring 2", cols[1], "left"), (21.5, 115, "$-14\\times$ spring 1", cols[0], "center"), (12.7, 101, "all three", pal.INK, "right"))]; a.set(xlim=(-0.8, 31), ylim=(-11, 126), xlabel="part of the force that grows with $q$", title="Three ways to the same sum"); a.grid(False); save(fig, "ch13_cone.pdf")
+        a.plot([0, far * v[0]], [0, far * v[1]], ":", color=col, lw=1.4); arr(a, (0, 0), v, col, 3.2, 16)
+    arr(a, (0, 0), S, pal.INK, 3.2, 18); [a.text(x, y, t, color=col, ha=h, va="center") for x, y, t, col, h in ((1.8, -5.5, "spring 1", cols[0], "left"), (5.2, 13, "spring 2", cols[1], "left"), (7.6, 86, "spring 3", cols[2], "right"), (14.6, 100, "all\nthree", pal.INK, "left"), (15.4, 41, "positive\nweights", "#1d7f69", "center"))]; a.set(xlim=(-0.6, 20.5), ylim=(-12, 128), xlabel="grows with $q$", ylabel="grows with $q^3$", title="The springs as arrows")
+    W = ((0, 2, 3.5, 7 / 6, "-", "Springs 1 and 3", ("$\\frac{7}{2}\\times$ spring 1", 5.5, 1), ("$\\frac{7}{6}\\times$ spring 3", 10.5, 46)), (1, 2, 1.4, 14 / 15, "-", "Springs 2 and 3", ("$\\frac{7}{5}\\times$ spring 2", 7.5, 13), ("$\\frac{14}{15}\\times$ spring 3", 11.5, 52)), (1, 0, 7.0, -14.0, "--", "Springs 1 and 2", ("$7\\times$ spring 2", 14.5, 40), ("$-14\\times$ spring 1", 30.5, 120)))
+    for a, (i, j, wi, wj, ls, t, one, two) in zip(ax[1:], W):
+        p = wi * T[i]; assert np.allclose(p + wj * T[j], S); arr(a, (0, 0), p, cols[i], 2.8, 15, ls=ls); arr(a, p, S, cols[j], 2.8, 15, ls=ls); a.plot(*S, "o", ms=9, color=pal.INK, zorder=6); a.text(one[1], one[2], one[0], color=cols[i], va="center"); a.text(two[1], two[2], two[0], color=cols[j], va="center", ha="right" if two[1] > 30 else "left"); a.set(xlim=(-1, 32), ylim=(-12, 128), xlabel="grows with $q$", title=t); a.tick_params(labelleft=False)
+    [a.grid(False) for a in ax]; save(fig, "ch13_cone.pdf")
 
 
 def gap():
@@ -121,7 +122,7 @@ def gap():
     import ch13b_assets as c
     s = c.pad(); P = s["P"]; q = c.TEST[1]; fig, ax = plt.subplots(2, 2, figsize=(9.8, 4.7), layout="constrained", height_ratios=[1, 2.1], sharex=True); full = P.solve(*q); print("full gap", (P.B @ full[0] - P.c(*q)).min())
     for j, k in enumerate((16, 31)):
-        W = c.hats(P.x, k); r = c.ContactROM(P.K, P.B, np.linalg.qr(P.static_modes(W))[0], W).solve(P.f, P.c(*q)); g = np.asarray(r.gap); on = np.flatnonzero(r.lam_r > 1e-9 * r.lam_r.max()); print(k, "hats: averages", (W[:, on].T @ g).round(10), "deepest", -g.min(), "active", on, "largest gap below them", g[(W[:, on] > 0).any(axis=1)].max()); a = ax[0, j]; [a.fill_between(P.x, 0, W[:, i], color=pal.UPPER, alpha=0.35, lw=0) for i in on]; [a.plot(P.x, W[:, i], color=pal.UPPER, lw=1.8) for i in on]; a.set(title="Hats %d mm apart" % round(c.L / (k - 1)), ylim=(0, 1.15), yticks=[0, 1]); a.grid(False); b = ax[1, j]; x = np.linspace(0, c.L, 4801); y = np.interp(x, P.x, g); b.fill_between(x, 0, np.minimum(y, 0), color=pal.RED, alpha=0.4, lw=0, label="inside the roller"); b.fill_between(x, 0, np.maximum(y, 0), color=pal.PLATE, alpha=0.4, lw=0, label="apart"); b.plot(P.x, g, "o-", color=pal.INK, ms=4.5, lw=1.2); b.axhline(0, color=pal.INK, lw=1.2); b.set(xlabel="position on the pad (mm)", xlim=(q[0] - 14, q[0] + 14), ylim=(-0.75, 1.15))
+        W = c.hats(P.x, k); r = c.ContactROM(P.K, P.B, np.linalg.qr(P.static_modes(W))[0], W).solve(P.f, P.c(*q)); g = np.asarray(r.gap); on = np.flatnonzero(r.lam_r > 1e-9 * r.lam_r.max()); print(k, "hats: averages", (W[:, on].T @ g).round(10), "deepest", -g.min(), "active", on, "largest gap below them", g[(W[:, on] > 0).any(axis=1)].max()); a = ax[0, j]; [a.fill_between(P.x, 0, W[:, i], color=pal.UPPER, alpha=0.35, lw=0) for i in on]; [a.plot(P.x, W[:, i], color=pal.UPPER, lw=1.8) for i in on]; a.set(title="Hats %d mm apart" % round(c.L / (k - 1)), ylim=(0, 1.15), yticks=[0, 1]); a.grid(False); b = ax[1, j]; x = np.linspace(0, c.L, 4801); y = np.interp(x, P.x, g); b.fill_between(x, 0, np.minimum(y, 0), color=pal.RED, alpha=0.4, lw=0, label="inside the roller"); b.fill_between(x, 0, np.maximum(y, 0), color=pal.PLATE, alpha=0.4, lw=0, label="apart"); b.plot(P.x, g, "o-", color=pal.INK, ms=4.5, lw=1.2); b.axhline(0, color=pal.INK, lw=1.2); b.set(xlabel="position on the pad (mm)", xlim=(q[0] - 14, q[0] + 14), ylim=(-0.6, 1.7))
     ax[0, 0].set_ylabel("force\nvector"); ax[1, 0].set_ylabel("gap (mm)"); ax[1, 1].legend(loc="upper center"); save(fig, "ch13b_gap.pdf")
 
 
@@ -131,7 +132,7 @@ def shapes():
     s = c.pad(); P, La = s["P"], s["La"]; V, W, H = c.svd_dual_basis(La, 30), c.nonneg_dual_basis(La, 30).U, c.hats(P.x, 31); used = La.max(axis=1) > 0; edge = P.x[used][[0, -1]]; print("training forces from", edge, "largest trained vector outside", W[~used].max(), W.max()); fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.5), layout="constrained"); a = ax[0]
     for k, col in zip(range(3), (BLUE, RED, GOLD)):
         v = V[:, k] * np.sign(V[np.argmax(abs(V[:, k])), k]); a.plot(P.x, v / abs(v).max(), color=col, lw=2)
-    a.fill_between([0, c.L], -1.15, 0, color=pal.PINK, alpha=0.25, lw=0); a.text(4, -1.04, "pulling", va="bottom"); a.set(title="Signed: three of 30", ylabel="force / largest"); a = ax[1]; at = np.argmax(W, axis=0); order = np.argsort(at); pick = order[np.linspace(0, 29, 6).round().astype(int)]
+    a.fill_between([0, c.L], -1.15, 0, color=pal.PINK, alpha=0.25, lw=0); a.text(3, -0.2, "pull", va="center"); a.set(title="Signed: three of 30", ylabel="force / largest"); a = ax[1]; at = np.argmax(W, axis=0); order = np.argsort(at); pick = order[np.linspace(0, 29, 6).round().astype(int)]
     for k, col in zip(pick, (BLUE, RED, GOLD, pal.PLATE, "#6a51a3", GREY)):
         a.plot(P.x, W[:, k] / W[:, k].max(), color=col, lw=2)
     [a.axvspan(*v, color="0.88", lw=0) for v in ((0, edge[0]), (edge[1], c.L))]; [a.text(v, 1.22, "no\nforce", ha="center", va="center") for v in (edge[0] / 2, (edge[1] + c.L) / 2)]; a.set(title="Non-negative: six of 30"); a = ax[2]; [a.plot(P.x, H[:, k], color=BLUE, lw=1.7) for k in range(31)]; a.set(title="Hat functions, all 31")
