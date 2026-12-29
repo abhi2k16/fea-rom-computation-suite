@@ -150,7 +150,7 @@ def exp_rank():
         V = p.V[:, :r]; Q = np.abs(V.T @ p.U.T).max(axis=1)[:, None] * rng.uniform(-1, 1, (r, 80)); G, b = ecsw_training_matrix_batched(V, V @ Q, p.dofs, p.ef); s = np.linalg.svd(G, compute_uv=False); w, i = ecsw_weights(G, b, tol=1e-9); out.append([r, comb(r + 4, 4) - 1 - r, int((s > 1e-9 * s[0]).sum()), i["n_selected"], i["residual"]])
     G, b = p.matrix(p.Q); s = np.linalg.svd(G, compute_uv=False); num("chpRankEq", int((s > 1e-10 * s[0]).sum())); num("chpRows", G.shape[0]); num("chpRankOne", out[0][2]); num("chpRankOneSel", out[0][3]); num("chpRankOneRes", sci(out[0][4])); num("chpBoundFive", comb(9, 4) - 6); print("rank", out)
     with open(TAB / "ch13_rank.tex", "w") as fh:
-        fh.write("\\begin{tabular}{@{}rrrr@{}}\n\\toprule\nmodes $r$ & bound of equation~\\eqref{eq:hy-rank} & rank found & elements selected \\\\\n\\midrule\n" + "".join("%d & %d & %d & %d \\\\\n" % tuple(q[:4]) for q in out) + "\\bottomrule\n\\end{tabular}\n")
+        fh.write("\\begin{tabular}{@{}rrrr@{}}\n\\toprule\nmodes $r$ & bound of Equation~\\eqref{eq:hy-rank} & rank found & elements selected \\\\\n\\midrule\n" + "".join("%d & %d & %d & %d \\\\\n" % tuple(q[:4]) for q in out) + "\\bottomrule\n\\end{tabular}\n")
 
 
 def exp_estimate():
@@ -159,7 +159,7 @@ def exp_estimate():
     for tol in (1e-2, 1e-3, 1e-4, 1e-6):
         e = E[tol] = p.ecsw(G, b, tol); qh = p.newton(e.reduced_force, e.reduced_tangent, held); act = p.tip(qg - qh); est = np.array([np.linalg.solve(e.reduced_tangent(q), e.reduced_force(q) - p.force(q)) @ p.V[p.k] for q in qh]); rows.append([tol, e.n_selected, e.info["residual"], np.abs(act / p.tip(qg)).max(), np.abs(est / p.tip(qg)).max(), np.abs(est / act - 1).max()]); low.append(min(np.linalg.eigvalsh(e.reduced_tangent(q))[0] / np.linalg.eigvalsh(p.tangent(q))[0] for q in qg))
     with open(TAB / "ch13_estimate.tex", "w") as fh:
-        fh.write("\\begin{tabular}{@{}rrrrr@{}}\n\\toprule\ntolerance $\\varepsilon$ & \\shortstack[r]{elements\\\\selected} & \\shortstack[r]{residual\\\\of the fit} & \\shortstack[r]{error of the tip,\\\\measured} & \\shortstack[r]{error of the tip,\\\\equation~\\eqref{eq:hy-errq}} \\\\\n\\midrule\n" + "".join("$10^{%d}$ & %d & %s & %s & %s \\\\\n" % (round(np.log10(q[0])), q[1], sci(q[2], 1), sci(q[3], 2), sci(q[4], 2)) for q in rows) + "\\bottomrule\n\\end{tabular}\n")
+        fh.write("\\begin{tabular}{@{}rrrrr@{}}\n\\toprule\ntolerance $\\varepsilon$ & \\shortstack[r]{elements\\\\selected} & \\shortstack[r]{residual\\\\of the fit} & \\shortstack[r]{error of the tip,\\\\measured} & \\shortstack[r]{error of the tip,\\\\Equation~\\eqref{eq:hy-errq}} \\\\\n\\midrule\n" + "".join("$10^{%d}$ & %d & %s & %s & %s \\\\\n" % (round(np.log10(q[0])), q[1], sci(q[2], 1), sci(q[3], 2), sci(q[4], 2)) for q in rows) + "\\bottomrule\n\\end{tabular}\n")
     num("chpEstWorst", f"{100 * max(q[5] for q in rows):.1f}"); num("chpEigLow", f"{min(low):.2f}"); num("chpEigHigh", f"{max(low):.2f}"); one = np.zeros(len(p.dofs)); one[0] = 1.0; K = ECSW(p.V, p.dofs, None, one, None, {}, elem_forces_fn=p.ef, elem_tangents_fn=p.et).reduced_tangent(np.zeros(R)); w = np.linalg.eigvalsh(K); num("chpOneEl", int((w > 1e-9 * w[-1]).sum())); mid = np.flatnonzero(p.mesh.nodes[p.mesh.elements].mean(axis=1)[:, 0] > L - L / 160)[:1]; print("one element eig", w / w[-1])
     lv = np.array([0.5, 0.75, 1.0, 1.1, 1.2, 1.35, 1.5, 1.75, 2.0]); q = p.newton(p.force, p.tangent, np.r_[np.linspace(0.1, 0.4, 4), lv])[4:]; rel = lambda a, c: np.linalg.norm(a - c) / np.linalg.norm(c); err = [rel(E[1e-3].reduced_force(v), p.force(v)) for v in q]; ind = [rel(E[1e-3].reduced_force(v), E[1e-6].reduced_force(v)) for v in q]; num("chpOutOne", sci(err[2])); num("chpOutTwo", f"{100 * err[-1]:.0f}"); num("chpIndWorst", f"{100 * max(abs(a / c - 1) for a, c in zip(ind, err)):.0f}"); num("chpIndLoose", E[1e-3].n_selected); num("chpIndTight", E[1e-6].n_selected)
     # Newton iterates: training on equilibria, on equilibria and iterates; test at the iterates for other loads
@@ -201,6 +201,51 @@ def exp_energy():
     num("chpEnOwn", sci(max(span(d[n]["own"]) for n in names if "ECSW" in n))); num("chpEnLoose", f"{100 * span(d[names[1]]['true']):.0f}"); num("chpEnStop", f"{d[names[3]]['t'][len(d[names[3]]['tip']) - 1]:.1f}"); num("chpEnEight", f"{100 * span(d[names[4]]['true']):.0f}"); num("chpEnTwelveEl", d[names[5]]["ne"]); num("chpEnTightEl", d[names[2]]["ne"])
 
 
+def exp_floor():
+    """Error of the whole field at four unseen loads: nearest state in the basis, projected model, hyper-reduced models of several tolerances, for 1 to 5 modes."""
+    def run():
+        lv = np.linspace(0, 1, 41)[1:]; ix = [11, 21, 31, 38]; p = plate(80, 4, R); _, U = nls.solve_nonlinear_static(p.f, D, load_factors=lv, tol=1e-9, sparse_tangent=True, thickness=T); full = np.asarray(U)[-40:][ix]; E = lambda Y: float(max(np.linalg.norm(y - u) / np.linalg.norm(u) for y, u in zip(Y, full))); out = {}
+        for r in range(1, R + 1):
+            p = plate(80, 4, r); lev = np.sort(np.unique(np.r_[p.levels, lv[ix]])); at = [int(np.argmin(abs(lev - v))) for v in lv[ix]]; go = lambda F, K: E((p.V @ p.newton(F, K, lev)[at].T).T); G, b = p.matrix(p.Q); fits = []
+            for tol in 10.0 ** np.arange(-1, -9.6, -0.5):
+                e = p.ecsw(G, b, tol)
+                try:
+                    fits.append([e.n_selected, go(e.reduced_force, e.reduced_tangent), float(tol)])
+                except (RuntimeError, np.linalg.LinAlgError):
+                    fits.append([e.n_selected, None, float(tol)])
+            out[r] = dict(best=E((p.V @ (p.V.T @ full.T)).T), projected=go(p.force, p.tangent), fits=fits); print(r, out[r], flush=True)
+        return out
+    d = stored("floor", run); word = ("One", "Two", "Three", "Four", "Five")
+    for r, w in zip(d, word):
+        num("chpBest" + w, sci(d[r]["best"], 1)); num("chpProjE" + w, sci(d[r]["projected"], 1)); num("chpFac" + w, "%.0f" % (d[r]["projected"] / d[r]["best"])); z = [q for q in d[r]["fits"] if q[1] and q[1] < 1.1 * d[r]["projected"]]; num("chpFloorN" + w, min([q[0] for q in z], default=0))
+    fig, a = plt.subplots(figsize=(6.6, 4.1), layout="constrained")
+    for r, col in zip("2345", (GREY, GOLD, BLUE, RED)):
+        z = sorted({q[0]: q[1] for q in d[r]["fits"] if q[1]}.items()); a.semilogy([q[0] for q in z], [q[1] for q in z], "o-", color=col, ms=5, label=r + " modes"); a.axhline(d[r]["projected"], color=col, ls="--", lw=1.2)
+    a.set(xlabel="elements selected", ylabel="error of the displacement", ylim=(1e-8, 1)); a.legend(loc="upper right"); save(fig, "ch13_floor.pdf")
+
+
+def exp_deim():
+    """Interpolated force of the vibrating plate (3 modes): constant of the error bound, measured ratio, constants of random points, and the work on a closed path."""
+    def run():
+        from scipy.integrate import solve_ivp
+        p = Plate(40, 4, 3); r = 3; f = p.f; f.assemble_mass(2700 * np.eye(2), thickness=T); M = p.V.T @ (f.M @ p.V); iM = np.linalg.inv(M); fr = np.asarray(f.free_dofs); T1 = 2 * np.pi / np.sqrt(np.linalg.eigvals(iM @ p.tangent(np.zeros(r))).real.min()); y0 = np.r_[p.Q[:, -1], np.zeros(r)]
+        Q = solve_ivp(lambda t, y: np.r_[y[r:], -iM @ p.force(y[:r])], (0, T1), y0, method="DOP853", rtol=1e-8, atol=1e-12, t_eval=np.linspace(0, T1, 81)).y[:r]; S = np.zeros((len(p.V), 81))
+        for i, q in enumerate(Q.T):
+            S[fr, i] = np.asarray(f.assemble_internal_force(p.V @ q, D, thickness=T))[fr]
+        tr, te = S[:, ::2], S[:, 1::2]; fine = solve_ivp(lambda t, y: np.r_[y[r:], -iM @ p.force(y[:r])], (0, T1), y0, method="DOP853", rtol=1e-10, atol=1e-13, t_eval=np.linspace(0, T1, 401)).y[:r]; k = 200 + int(np.argmin(np.linalg.norm(fine[:, 200:] - fine[:, :1], axis=0))); path = np.c_[fine[:, :k + 1], fine[:, :1]]; gap = float(np.linalg.norm(fine[:, k] - fine[:, 0]) / np.linalg.norm(fine[:, 0]))   # one period, closed by a straight piece
+        gx, gw = np.polynomial.legendre.leggauss(4); q0 = p.Q[:, -1]; W0 = sum(0.5 * w * p.force((x + 1) / 2 * q0) @ q0 for x, w in zip(gx, gw)); work = lambda F: float(sum(0.5 * w * F((1 - x) / 2 * a + (1 + x) / 2 * b) @ (b - a) for a, b in zip(path.T[:-1], path.T[1:]) for x, w in zip(gx, gw)) / W0); rng = np.random.default_rng(0); Phi = np.linalg.svd(tr, full_matrices=False)[0]
+        out = dict(rows=[], projected=work(p.force), ecsw=[], gap=gap, steps=k); G, b = p.matrix(Q[:, ::2])
+        for tol in (1e-2, 1e-4):
+            e = p.ecsw(G, b, tol); out["ecsw"].append([e.n_selected, work(e.reduced_force)])
+        for n in (4, 6, 8, 10, 12, 16):
+            d = DEIM.from_snapshots(tr, n_points=n); U = Phi[:, :n]; con = lambda i: float(1 / np.linalg.svd(U[i], compute_uv=False).min()); A = p.V.T @ d.interp; F = lambda q: A @ np.asarray(f.assemble_internal_force(p.V @ q, D, thickness=T))[d.indices]; e = np.array([[np.linalg.norm(d.interp @ g[d.indices] - g), np.linalg.norm(g - U @ (U.T @ g)), np.linalg.norm(g)] for g in te.T])
+            out["rows"].append(dict(n=n, constant=con(d.indices), best=float((e[:, 1] / e[:, 2]).max()), error=float((e[:, 0] / e[:, 2]).max()), ratio=float((e[:, 0] / e[:, 1]).max()), random=[con(rng.choice(fr, n, replace=False)) for _ in range(200)], work=work(F))); print({k: v for k, v in out["rows"][-1].items() if k != "random"}, np.median(out["rows"][-1]["random"]), flush=True)
+        return out
+    d = stored("deim", run); print(d["projected"], d["ecsw"]); sel = [q for q in d["rows"] if q["n"] in (4, 8, 12, 16)]
+    (TAB / "ch13_deim_v4.tex").write_text("\\begin{tabular}{@{}rrrrrr@{}}\n\\toprule\npoints & \\shortstack[r]{constant,\\\\points of DEIM} & \\shortstack[r]{constant,\\\\random points} & \\shortstack[r]{best error\\\\in $\\bm U$} & \\shortstack[r]{error of the\\\\interpolation} & \\shortstack[r]{work on the\\\\closed path} \\\\\n\\midrule\n" + "".join("%d & %.0f & %s & %s & %s & %s \\\\\n" % (q["n"], q["constant"], sci(np.median(q["random"])), sci(q["best"], 1), sci(q["error"], 1), ("%.0f\\,\\%%" % (100 * q["work"]) if abs(q["work"]) > 0.02 else sci(q["work"]))) for q in sel) + "\\bottomrule\n\\end{tabular}\n")
+    num("chpDmCLo", "%.0f" % min(q["constant"] for q in d["rows"])); num("chpDmCHi", "%.0f" % max(q["constant"] for q in d["rows"])); num("chpDmRLo", "%.1f" % min(q["ratio"] for q in d["rows"])); num("chpDmRHi", "%.1f" % max(q["ratio"] for q in d["rows"])); num("chpDmEcsw", sci(max(abs(q[1]) for q in d["ecsw"])))
+
+
 # ---------------------------------------------------------------- sketches
 def fig_springs():
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.4), layout="constrained", width_ratios=[1.35, 1]); a = ax[0]
@@ -211,7 +256,7 @@ def fig_springs():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_springs, exp_springs, exp_mesh, exp_rank, exp_estimate, exp_energy):
+    for part in (fig_springs, exp_springs, exp_mesh, exp_rank, exp_estimate, exp_energy, exp_floor, exp_deim):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:

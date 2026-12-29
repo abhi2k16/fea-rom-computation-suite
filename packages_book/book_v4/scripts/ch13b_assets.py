@@ -158,6 +158,38 @@ def exp_vectors():
     b.set(xlabel="position of the roller (mm)", ylabel="error of the displacement", title="Depth 2 mm; grey: trained positions", ylim=(1e-3, 20)); b.legend(loc="upper center", fontsize=10.5, ncols=1); save(fig, "ch13b_vectors.pdf")
 
 
+def exp_beta():
+    """Stability constant beta of the force vectors with several displacement bases: beta^2 is the smallest ratio of reduced to exact compliance."""
+    from scipy.linalg import eigh
+    s = pad(); P, S, X = s["P"], s["S"], s["X"]; M = {k: (U, W) for _, U, W, k in models()}; Ub = np.linalg.svd(X, full_matrices=False)[0]; ref = {q: P.solve(*q) for q in TEST}; W = M["nmf"][1]; rows = []; en = lambda v: float(np.sqrt(v @ (P.K @ v))); fo = lambda v: float(np.sqrt(v @ S @ v))
+    for name, U, V in (("trained, 25 displacement modes", Ub[:, :25], W), ("trained, 30 displacement modes", Ub[:, :30], W), ("trained, 39 displacement modes", Ub[:, :39], W), ("trained, static modes", *M["nmfs"]), ("hat functions, static modes", *M["hat"]), ("signed, 30 displacement modes", *M["signed"])):
+        Br = V.T @ (P.B @ U); C = Br @ np.linalg.solve(U.T @ (P.K @ U), Br.T); b = float(np.sqrt(max(eigh((C + C.T) / 2, V.T @ S @ V, eigvals_only=True)[0], 0))); rank = int(np.linalg.matrix_rank(Br)); eu, el, used = [], [], []
+        if rank == V.shape[1]:
+            from scipy.optimize import nnls
+            Ls = np.linalg.cholesky(S)
+            for q in TEST:
+                u, l = answer(U, V, q); r = ref[q]; eu.append(rel(u, r[0])); el.append(rel(l, r[1])); best = V @ nnls(Ls.T @ V, Ls.T @ r[1])[0]; used.append(fo(best - l) / ((en(r[0] - u) + fo(r[1] - best)) / b))
+        rows.append([name, U.shape[1], V.shape[1], rank, b, max(eu) if eu else None, max(el) if el else None, max(used) if used else None]); print(rows[-1], flush=True)
+    (TAB / "ch13b_beta.tex").write_text("\\begin{tabular}{@{}lrrrrrr@{}}\n\\toprule\nforce vectors, basis of the body & $p$ & $p_\\lambda$ & \\shortstack[r]{rank\\\\of $\\bm B_r$} & $\\beta$ & \\shortstack[r]{displace-\\\\ment (\\%)} & \\shortstack[r]{contact\\\\forces (\\%)} \\\\\n\\midrule\n" + "".join("%s & %d & %d & %d & %s & %s & %s \\\\\n" % (r[0], r[1], r[2], r[3], "0" if r[3] < r[2] else "%.2f" % r[4], *(("--" if v is None else pct(v)) for v in r[5:7])) for r in rows) + "\\bottomrule\n\\end{tabular}\n")
+    num("croBetaPod", "%.2f" % rows[1][4]); num("croBetaMore", "%.2f" % rows[2][4]); num("croBetaSigned", "%.2f" % rows[-1][4]); num("croBetaUsed", "%.2f" % max(r[7] for r in rows if r[7] is not None))
+
+
+def fig_cone():
+    """The two springs of the hand calculation in the plane of the two forces: the answer is the admissible force nearest to c."""
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.7), layout="constrained")
+    cases = (("Exact", (3, -3), (3, 0), [(0, 0), (9, 0), (9, 9), (0, 9)]), ("Signed vectors", (3, -3), (3, -3), [(0, 0), (9, 9), (9, -9)]), ("One averaged vector", (2, 0), (1, 1), None))
+    for a, (name, c, l, area) in zip(ax, cases):
+        a.add_patch(plt.Rectangle((-9, -9), 18, 9, fc=pal.PINK, alpha=0.22, lw=0)); a.add_patch(plt.Rectangle((-9, 0), 9, 9, fc=pal.PINK, alpha=0.22, lw=0))
+        if area:
+            a.add_patch(plt.Polygon(area, fc=pal.LOAD, alpha=0.22, lw=0))
+        for v in {"Exact": ((1, 0), (0, 1)), "Signed vectors": ((1, 1), (1, -1)), "One averaged vector": ((1, 1),)}[name]:
+            a.plot([0, 9 * v[0]], [0, 9 * v[1]], color=pal.LOAD, lw=2.4); arr(a, (0, 0), (1.25 * v[0], 1.25 * v[1]), pal.INK, 2.2, size=13)
+        if c != l:
+            a.plot([c[0], l[0]], [c[1], l[1]], "--", color=pal.INK, lw=1.4)
+        a.plot(*c, "s", color=GREY, ms=9, zorder=5); a.plot(*l, "o", color=RED, ms=9, zorder=6); a.annotate("$c$", c, xytext=(9, -13 if c != l else 8), textcoords="offset points"); a.annotate("$\\lambda$", l, xytext=(-16, 6), textcoords="offset points", color=RED); a.axhline(0, color="0.5", lw=0.8); a.axvline(0, color="0.5", lw=0.8); a.set(xlim=(-1.6, 4.6), ylim=(-4.2, 3.4), xlabel="$\\lambda_1$", title=name); a.set_aspect("equal")
+    ax[0].set_ylabel("$\\lambda_2$"); ax[0].text(0.3, -3.8, "pulling"); save(fig, "ch13b_cone.pdf")
+
+
 def exp_width():
     """Singular values of forces and displacements; error and penetration against the number of vectors; the bound of the averaged gap."""
     s = pad(); P, La, X = s["P"], s["La"], s["X"]; sv = lambda A: (lambda z: z / z[0])(np.linalg.svd(A, compute_uv=False)); ref = [P.solve(*q) for q in TEST]; res = {}
@@ -341,7 +373,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_two, fig_zones, exp_two, fig_signorini, exp_vectors, exp_width, exp_cost, exp_tl, exp_time, exp_greedy, listing):
+    for part in (fig_two, fig_zones, exp_two, fig_signorini, exp_vectors, exp_beta, fig_cone, exp_width, exp_cost, exp_tl, exp_time, exp_greedy, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:
