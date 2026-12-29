@@ -176,6 +176,7 @@ __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import copy
 import warnings
 import functools
+import threading
 import numpy as np
 from scipy.linalg import lu_factor, lu_solve, eigh
 import scipy.sparse as _sp
@@ -282,6 +283,48 @@ def _extra_convergence_ok(R_free, du_free, u_free, F_ext_free, F_int_free,
         ref_w = max(w_ext, w_int, 1e-30)
         energy_ok = abs(du_free @ R_free) <= energy_tol * ref_w
     return du_ok, energy_ok
+
+
+# Convergence test of all drivers.  A residual is accepted relative to the load, or absolutely (tol in units of force).  The second test is
+# needed where there is no load to compare with, but it accepts any state if the whole load is about as small as tol: a load of 5e-9 N gave
+# the displacement zero.  Each driver runs inside _reporting_absolute_acceptance (applied near the end of this module), which compares the
+# largest residual accepted only absolutely with the largest reference force of the run and warns if the balance of forces is poor.
+_ACCEPTED = threading.local()
+_POOR_BALANCE = 1e-4                                 # unbalanced force relative to the reference force of the run
+
+
+def _small(Rn, tol, ref, relative=True):
+    """True if the residual norm ``Rn`` is below ``tol * ref`` or below ``tol``; notes when only the second holds."""
+    ref = float(ref)
+    run = getattr(_ACCEPTED, "runs", None)
+    if run:
+        run[-1][0] = max(run[-1][0], ref if ref > 1e-30 else 0.0)
+    if relative and Rn < tol * ref:
+        return True
+    if not Rn < tol:
+        return False
+    if run:
+        run[-1][1] = max(run[-1][1], float(Rn))
+    return True
+
+
+def _reporting_absolute_acceptance(driver):
+    @functools.wraps(driver)
+    def wrapper(*args, **kwargs):
+        runs = _ACCEPTED.__dict__.setdefault("runs", [])
+        runs.append([0.0, 0.0])
+        try:
+            out = driver(*args, **kwargs)
+        finally:
+            ref, worst = runs.pop()
+        if ref > 0.0 and worst > _POOR_BALANCE * ref:
+            warnings.warn(
+                f"{driver.__name__}: a state was accepted only because its unbalanced force ({worst:.1e}) is below the absolute tolerance. "
+                f"The largest force of this analysis is only {ref:.1e}, so the balance is wrong by up to {100.0 * min(worst / ref, 1.0):.2g} % of it. "
+                "Give a smaller `tol`. If the analysis then fails, the load is too small for the stiffness in double precision, and a linear "
+                "analysis is sufficient.", RuntimeWarning, stacklevel=2)
+        return out
+    return wrapper
 
 
 def _armijo_line_search_step(residual_fn, u_free, du_newton, Rn, tol, ref,
@@ -440,7 +483,7 @@ def solve_contact_lagrange_static(fesystem, mat, contact_node, n_hat, g0,
             F_int = fesystem.assemble_internal_force(u_trial, mat, **kwargs)
             R = F_ext - F_int
             Rn = np.linalg.norm(R[free])
-            if Rn < tol * ref or Rn < tol:
+            if _small(Rn, tol, ref):
                 converged = True
                 break
             K_T = fesystem.assemble_tangent_stiffness(u_trial, mat, **kwargs)
@@ -466,7 +509,7 @@ def solve_contact_lagrange_static(fesystem, mat, contact_node, n_hat, g0,
                 Rn = np.sqrt(np.linalg.norm(R_u) ** 2 + R_lam ** 2)
                 if verbose:
                     print(f"  step {step:3d} [active] it {it:2d}  |R|={Rn:.3e}")
-                if Rn < tol * max(ref, 1.0):
+                if _small(Rn, tol, ref):
                     converged2 = True
                     break
                 K_T = fesystem.assemble_tangent_stiffness(u_c, mat, **kwargs)
@@ -619,7 +662,7 @@ def solve_contact_augmented_lagrange_static(fesystem, mat, contact_node, n_hat, 
                 F_int[contact_dofs] += f_c
                 R = F_ext - F_int
                 Rn = np.linalg.norm(R[free])
-                if Rn < tol * ref or Rn < tol:
+                if _small(Rn, tol, ref):
                     converged = True
                     break
                 K_T = fesystem.assemble_tangent_stiffness(u, mat, **kwargs)
@@ -756,7 +799,7 @@ def solve_nonlinear_static(fesystem, mat, n_steps=10, tol=1e-8, max_iter=30,
                 if verbose:
                     tag = " [line search]" if mode == "line_search" else ""
                     print(f"  step {step:3d} it {it:2d}{tag}  |R|={Rn:.3e}")
-                residual_ok = Rn < tol * ref or Rn < tol
+                residual_ok = _small(Rn, tol, ref)
                 if residual_ok and du_tol is None and energy_tol is None:
                     converged = True
                     break
@@ -877,7 +920,7 @@ def solve_nonlinear_displacement_control(fesystem, mat, control_dof,
                 if verbose:
                     tag = " [line search]" if mode == "line_search" else ""
                     print(f"  step {i:3d} it {it:2d}{tag}  |R|={Rn:.3e}")
-                residual_ok = Rn < tol
+                residual_ok = _small(Rn, tol, np.linalg.norm(F_int), relative=False)
                 if residual_ok and du_tol is None and energy_tol is None:
                     converged = True
                     break
@@ -1063,7 +1106,7 @@ def solve_nonlinear_arc_length(fesystem, mat, delta_L, n_steps=50, tol=1e-8,
                 if verbose:
                     tag = " [line search]" if mode == "line_search" else ""
                     print(f"  step {step:3d} it {it:2d}{tag}  lambda={lam_local:.6f}  |R|={Rn:.3e}")
-                residual_ok = Rn < tol * ref or Rn < tol
+                residual_ok = _small(Rn, tol, ref)
                 if residual_ok and du_tol is None and energy_tol is None:
                     converged = True
                     break
@@ -1479,7 +1522,7 @@ def solve_nonlinear_koiter_newton(fesystem, mat, delta_L, n_steps=50, tol=1e-8,
                 Rn = np.linalg.norm(R[free])
                 if verbose:
                     print(f"    it {it:2d}  lambda={lam_c:.6f}  |R|={Rn:.3e}")
-                residual_ok = Rn < tol * ref or Rn < tol
+                residual_ok = _small(Rn, tol, ref)
                 if residual_ok and du_tol is None and energy_tol is None:
                     return True, u_c, lam_c, Rn
 
@@ -2051,7 +2094,7 @@ def solve_nonlinear_koiter_newton_generic(fesystem, mat, delta_L, n_steps=50, to
                     Rn = np.linalg.norm(R[free])
                     if verbose:
                         print(f"    it {it:2d}  lambda={lam_c:.6f}  |R|={Rn:.3e}")
-                    if Rn < tol * ref or Rn < tol:
+                    if _small(Rn, tol, ref):
                         return True, u_c, lam_c, Rn
                     rhs3 = np.zeros(nf + 1)
                     rhs3[:nf] = R[free]
@@ -2222,7 +2265,7 @@ def solve_nonlinear_koiter_newton_generic(fesystem, mat, delta_L, n_steps=50, to
                             print(f"    it {it:2d}  lambda={lam_c:.6f}  |R|={Rn:.3e}")
                         if not np.isfinite(Rn):
                             return False, u_c, lam_c, Rn, a1_used
-                        if Rn < tol * ref or Rn < tol:
+                        if _small(Rn, tol, ref):
                             return True, u_c, lam_c, Rn, a1_used
                         K_c = fesystem.assemble_tangent_stiffness(u_c, mat, **kwargs)[np.ix_(free, free)]
                         A_c = np.zeros((nf + 1, nf + 1))
@@ -2529,7 +2572,7 @@ def solve_nonlinear_static_koiter_newton(fesystem, mat, tol=1e-8, max_iter=30,
                         tag = {"line_search": " [line search]",
                                "full_tangent": " [full tangent]"}.get(mode, "")
                         print(f"    it {it:2d}{tag}  |R|={Rn:.3e}")
-                    residual_ok = Rn < tol * ref_ext or Rn < tol
+                    residual_ok = _small(Rn, tol, ref_ext)
                     if residual_ok and du_tol is None and energy_tol is None:
                         converged = True
                         break
@@ -3018,7 +3061,7 @@ def solve_nonlinear_transient(fesystem, mat, load, T_total, dt, beta=0.25, gamma
                     tag = {"trust_region": " [trust region]",
                            "line_search": " [line search]", "plain": ""}[mode]
                     print(f"  step {step:4d} it {it:2d}{tag}  |R|={Rn:.3e}")
-                if Rn < tol * ref or Rn < tol:
+                if _small(Rn, tol, ref):
                     converged = True
                     break
 
@@ -3643,7 +3686,7 @@ def solve_transient_displacement_control(fesystem, mat, control_dof, u_target_fn
                     tag = {"trust_region": " [trust region]",
                            "line_search": " [line search]", "plain": ""}[mode]
                     print(f"  step {step:4d} it {it:2d}{tag}  |R|={Rn:.3e}")
-                if Rn < tol * ref or Rn < tol:
+                if _small(Rn, tol, ref):
                     converged = True
                     break
 
@@ -3800,4 +3843,12 @@ def _eliminating_constraints(driver):
 
 for _name in ("solve_nonlinear_static", "solve_nonlinear_arc_length"):
     globals()[_name] = _eliminating_constraints(globals()[_name])
+
+# Outermost, so that the warning points to the line of the caller.
+for _name in ("solve_contact_lagrange_static", "solve_contact_augmented_lagrange_static",
+              "solve_nonlinear_static", "solve_nonlinear_displacement_control",
+              "solve_nonlinear_arc_length", "solve_nonlinear_koiter_newton",
+              "solve_nonlinear_koiter_newton_generic", "solve_nonlinear_static_koiter_newton",
+              "solve_nonlinear_transient", "solve_transient_displacement_control"):
+    globals()[_name] = _reporting_absolute_acceptance(globals()[_name])
 del _name
