@@ -431,9 +431,9 @@ def part_mesh():
     num("cczErrMany", "%.1f" % (100 * np.abs(mean[many] - 1).max())); num("cczRangeMany", "%.0f" % (100 * np.maximum(hi - 1, 1 - lo)[many].max())); num("cczRangeSeven", "%.0f" % (100 * np.maximum(hi - 1, 1 - lo)[pts > 7].max()))
     for t, s, w in ((15, 0.25, "Low"), (30, 0.25, "Mid"), (60, 0.125, "High")):
         q = growth("mesh_%g_%g" % (t, s))
-        num("cczZone" + w, "%.1f" % q["zone"]); num("cczZoneThin" + w, "%.1f" % ((E * GI / t ** 2) ** 0.25 * H ** 0.75)); num("cczZoneBody" + w, "%.0f" % (E * GI / t ** 2)); num("cczPeak" + w, "%.2f" % q["o"][:, 1].max())
+        num("cczZone" + w, "%.1f" % q["zone"]); num("cczZoneThin" + w, "%.1f" % ((E * GI / t ** 2) ** 0.25 * H ** 0.75)); num("cczZoneBody" + w, "%.0f" % (E * GI / t ** 2)); num("cczZoneLarge" + w, "%.2g" % (E * GI / t ** 2 / (2 * np.pi))); num("cczPeak" + w, "%.2f" % q["o"][:, 1].max())
     z = [growth("mesh_%g_%g" % (t, s))["zone"] / ((E * GI / t ** 2) ** 0.25 * H ** 0.75) for t, s in ((15, 0.25), (30, 0.25), (60, 0.125))]
-    num("cczZoneRatioMin", "%.1f" % min(z)); num("cczZoneRatioMax", "%.1f" % max(z))
+    num("cczZoneShrink", "%.1f" % (growth("mesh_15_0.25")["zone"] / growth("mesh_60_0.125")["zone"])); num("cczZoneRatioMin", "%.1f" % min(z)); num("cczZoneRatioMax", "%.1f" % max(z))
     q = growth("mesh_60_0.125"); num("cczFineJumps", q["jumps"]); num("cczFineFree", "%.1f" % max(0, 100 * q["free"]))
     q = growth("mesh_60_1"); num("cczCoarseFree", "%.0f" % (100 * q["free"]))
     last, msg = no_jump(); num("cczNoJump", "%.1f" % last)
@@ -555,6 +555,7 @@ def part_3d():
         q = res[n]; s = q["v"] >= 2.2; num("cczWide" + k + "Lo", "%.3f" % (q["P"][s] / cf.dcb_theory(q["v"][s], stiff=cf.E / (1 - cf.NU ** 2))).mean()); num("cczWide" + k + "Hi", "%.3f" % (q["P"][s] / cf.dcb_theory(q["v"][s])).mean())
     f = res["dcb, 0.375 mm"]["front"][1]; num("cczFrontLag", "%.1f" % (f[0] - f[-1])); f = res["dcb, nu = 0"]["front"][1]; num("cczFrontFlat", "%.1f" % (f.max() - f.min())); num("cczFlatJumps", int(res["dcb, nu = 0"]["jumped"]))
     P = [res[n]["P"].max() for n in ("circle, 1 mm elements", "circle, 0.75 mm")]
+    q = res["circle, 0.75 mm"]; first = np.asarray(q["P"])[np.asarray(q["radius"]) > 12.1].min(); num("cczCircStart", "%.0f" % first); num("cczCircLowStart", "%.1f" % (100 - 100 * first / cf.circle_theory()))
     num("cczCircTheory", "%.0f" % cf.circle_theory()); num("cczCircFine", "%.0f" % P[1]); num("cczCircLow", "%.1f" % (100 - 100 * P[1] / cf.circle_theory())); num("cczCircMesh", "%.1f" % (100 * abs(P[0] / P[1] - 1))); num("cczCircR", "%.0f" % res["circle, 0.75 mm"]["radius"][-1])
 
 
