@@ -125,8 +125,9 @@ def run_solver(solver, tol=1e-6):
 
 
 def run_mesh(h, ell):
+    """The steps of the model problem: 0.1 um around the largest load, because 0.5 um change the load by 5 %, as much as mesh and length do."""
     m, held, unit = plate(h=h, ell=ell)
-    r = drive(m, held, unit, FEW, stop=reach)
+    r = drive(m, held, unit, SHEAR, stop=reach)
     return dict(rows=r[0], d=r[1][-1:], x=m.nodes, el=m.elems)
 
 
@@ -226,7 +227,7 @@ def run_fibre(angle, ratio):
 
 CASES = dict(model=(run_model,), pull=(run_pull,), split_none=(run_split, "none"), split_amor=(run_split, "amor"), split_spectral=(run_split, "spectral"),
              alternate=(run_solver, "staggered"), coupled=(run_solver, "monolithic"),
-             mesh_a=(run_mesh, 0.02, 0.06), mesh_b=(run_mesh, 0.01, 0.06))
+             fine_a=(run_mesh, 0.02, 0.06), fine_b=(run_mesh, 0.01, 0.06), fine_c=(run_mesh, 0.015, 0.045))
 CASES.update({"surf_%s_%d" % (q, n): (run_surf, q, n) for q in ("AT1", "AT2") for n in (2, 3, 4)})
 CASES.update({"size_%g" % a: (run_size, a) for a in (0, 0.5, 1, 2, 4, 8, 16)})
 CASES.update({"cut_%g" % a: (run_size, a, 1 / 3, False) for a in (0.5, 1, 2, 4, 8, 16)})
@@ -458,7 +459,7 @@ def part_solver():
     table("ch20_solver.tex", "lrrr", "solver & iterations & time (s) & load at the end (N/mm)", [["alternating", "%d" % A[:, 5].sum(), "%.0f" % A[:, 6].sum(), "%.1f" % A[-1, 1]], ["coupled", "%d" % B[:, 5].sum(), "%.0f" % B[:, 6].sum(), "%.1f" % B[-1, 1]]])
     num("cpfSolRatio", "%.1f" % (A[:, 6].sum() / B[:, 6].sum())); num("cpfSolDiff", "%.1f" % (100 * np.abs(A[:, 1] / B[:, 1] - 1).max())); num("cpfSolWorst", "%d" % A[:, 5].max()); num("cpfSolWorstC", "%d" % B[:, 5].max())
     rows = []
-    for n, h, l in (("mesh_a", 0.02, 0.06), ("mesh_b", 0.01, 0.06), ("coupled", 0.015, 0.045), ("model", 0.01, 0.03)):
+    for n, h, l in (("fine_a", 0.02, 0.06), ("fine_b", 0.01, 0.06), ("fine_c", 0.015, 0.045), ("model", 0.01, 0.03)):
         q = case(n); o = q["rows"]
         rows.append(["%g" % l, "1/%.0f" % (l / h), "%.0f" % o[:, 1].max(), "%.1f" % (1e3 * o[np.argmax(o[:, 1]), 0]), "%.2f" % o[-1, 3]])
     table("ch20_mesh.tex", "rrrrr", "$\\ell$ & $h/\\ell$ & largest load & at displacement & crack energy at $14\\,\\mu$m \\\\\n(mm) & & (N/mm) & ($\\mu$m) & (N mm/mm)", rows)
