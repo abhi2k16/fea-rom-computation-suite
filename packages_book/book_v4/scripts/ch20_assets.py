@@ -462,6 +462,7 @@ def part_solver():
     for n, h, l in (("fine_a", 0.02, 0.06), ("fine_b", 0.01, 0.06), ("fine_c", 0.015, 0.045), ("model", 0.01, 0.03)):
         q = case(n); o = q["rows"]
         rows.append(["%g" % l, "1/%.0f" % (l / h), "%.0f" % o[:, 1].max(), "%.1f" % (1e3 * o[np.argmax(o[:, 1]), 0]), "%.2f" % o[-1, 3]])
+    top = {n: case(n)["rows"][:, 1].max() for n in ("fine_a", "fine_b", "model")}; num("cpfMeshHalf", "%.0f" % (100 * (1 - top["fine_b"] / top["fine_a"]))); num("cpfEllHalf", "%.0f" % (100 * (1 - top["model"] / top["fine_a"]))); num("cpfMeshFormula", "%.0f" % (100 * (1 - np.sqrt((1 + 3 / 8 / 6) / (1 + 3 / 8 / 3)))))
     table("ch20_mesh.tex", "rrrrr", "$\\ell$ & $h/\\ell$ & largest load & at displacement & crack energy at $14\\,\\mu$m \\\\\n(mm) & & (N/mm) & ($\\mu$m) & (N mm/mm)", rows)
 
 
