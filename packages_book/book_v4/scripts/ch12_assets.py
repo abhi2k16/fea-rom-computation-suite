@@ -215,6 +215,84 @@ def run_backbone():
     return out
 
 
+# ---------------------------------------------------------------- curved set of states, inertia of the stretching, loss of symmetry
+def run_curved():
+    """Modal derivatives of the four modes: stretching without any nonlinear solution, and the cubic stiffness of the first mode."""
+    from rom_engine.modal_derivatives import static_modal_derivatives
+    p, m = panel(), Fitted(); V = m.V; t = time.perf_counter(); d = static_modal_derivatives(p.K, V, tangent_fn=p.tangent, length_scale=1.0, step=1e-4 / abs(V).max()); out = dict(seconds=time.perf_counter() - t, tangents=int(d.n_tangent_evals), asym=float(d.asymmetry), rows=[]); T = d.theta; flat = p.free % 5 < 2
+    for q0 in (1e3, 5e3, 2e4, 5e4):
+        u = p.static(q0 * p.pressure, 8); q = V.T @ (p.M @ u); r = (u - V @ q)[flat]; a = 0.5 * np.einsum("aij,i,j->a", T, q, q)[flat]; b = m.mem.predict(q)[flat] if hasattr(m.mem, "predict") else (full_displacement(V, q, m.mem) - V @ q)[flat]; out["rows"].append([q0, float(u[p.mid] / H), float(np.linalg.norm(a - r) / np.linalg.norm(r)), float(np.linalg.norm(b - r) / np.linalg.norm(r))]); print(out["rows"][-1], flush=True)
+    v = V[:, 0]; th = T[:, 0, 0]; out["cubic"] = []
+    for z in (0.05, 0.25, 0.5, 1.0):                                            # amplitude / thickness
+        s = z * H / abs(v[p.mid]); flat_ = v @ (p.force(s * v) - s * (p.K @ v)) / s ** 3; u = s * v + 0.5 * s * s * th; curved = ((v + s * th) @ p.force(u) - s * m.lam[0]) / s ** 3; u = p.static(s * (p.K @ v)); q = v @ (p.M @ u); static = m.lam[0] * (s - q) / q ** 3; out["cubic"].append([z, float(flat_ / static), float(curved / static)])
+    side = int(np.searchsorted(p.free, 5 * np.argmin(((p.xy - [cp.LX / 4, cp.LY / 2]) ** 2).sum(axis=1)))); w = V[p.mid, :2] / H; out["side"] = dict(theta=(T[side, :2, :2] / np.outer(w, w) / H).tolist(), points=[])   # sideways displacement of the point (Lx/4, Ly/2)
+    for a in np.linspace(-1.4, 1.4, 5):
+        for b in (-0.5, 0.0, 0.5):
+            if a == b == 0:                                                     # no load, no displacement
+                continue
+            u = p.static(p.K @ (V[:, 0] * a / w[0] * (1 + 0.55 * a * a) + V[:, 1] * b / w[1] * (1 + 0.55 * a * a)), 12); q = V.T @ (p.M @ u); out["side"]["points"].append([float(q[0] * w[0]), float(q[1] * w[1]), float(u[side] / H)])
+    i = np.flatnonzero(flat); import scipy.sparse.linalg as sl; out["plane"] = float(np.sqrt(sl.eigsh(p.K[i][:, i], 1, p.M[i][:, i], sigma=0, return_eigenvectors=False)[0]) / 2 / np.pi); print(out["cubic"], out["plane"]); return out
+
+
+def run_inertia():
+    """Two modes, w'' + w + 2 b w s + c w^3 = 0 and s'' + r^2 s + b w^2 = 0 (static: s = -b w^2 / r^2).  Shift of the frequency of the first mode with the
+    inertia of the second, relative to the shift with a static second mode: formula and integration in time at a small amplitude."""
+    from scipy.integrate import solve_ivp
+    from scipy.optimize import brentq
+    from scipy.optimize import least_squares
+    out = dict(points=[]); a = 0.02
+    for r in (2.3, 2.6, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0, 20.0):
+        b, c = r, 0.0                                                           # the static shift is then the same for every ratio: -3/2 b^2/r^2 with c = 0
+
+        def f(t, y):
+            w, s, v, z = y; return [v, z, -w - 2 * b * w * s - c * w ** 3, -r * r * s - b * w * w]
+
+        def back(x):                                                           # periodic motion that starts at rest: period and s(0)
+            T, s0 = x; y = solve_ivp(f, (0, T / 2), [a, s0 * a * a, 0, 0], rtol=1e-11, atol=1e-15).y[:, -1]; return [y[2] / a, y[3] / a ** 2]
+        s0 = -b / 2 * (1 / r ** 2 + 1 / (r ** 2 - 4)); x = least_squares(back, [2 * np.pi, s0], xtol=1e-14, ftol=1e-14, gtol=1e-14); om2 = (2 * np.pi / x.x[0]) ** 2; dyn = -b * b * (1 / r ** 2 + 1 / (2 * (r ** 2 - 4))); out["points"].append([r, float((om2 - 1) / a ** 2 / (-1.5)), float(dyn / (-1.5)), float(abs(x.fun).max())]); print(out["points"][-1], flush=True)
+    return out
+
+
+def odd_branch(m, top=2.7, step=0.05):
+    """Free vibration of the fitted model that is the same up and down: odd multiples 1, 3, 5, 7 only, cubic terms only.  For each amplitude of the
+    first mode the frequency, the largest deflection of the centre and the growth rate of a small disturbance (from half a period)."""
+    from scipy.integrate import solve_ivp
+    from scipy.optimize import fsolve
+    A, lam = m.A, m.lam; odd = np.array([1, 3, 5, 7]); n = 64; C = np.cos(np.outer(np.arange(n) * 2 * np.pi / n, odd)); w0 = np.sqrt(lam[0]); S = H / abs(m.w)
+    g = lambda q: np.einsum("rijk,ni,nj,nk->nr", A, q, q, q, optimize=True); J = lambda q: np.einsum("rijk,j,k->ri", A, q, q) + np.einsum("rijk,i,k->rj", A, q, q) + np.einsum("rijk,i,j->rk", A, q, q)
+
+    def rest(x, a):
+        X = x.reshape(4, 4).copy(); w = X[0, 0] * w0; X[0, 0] = a; q = X * S; return (((lam - np.outer((odd * w) ** 2, np.ones(4))) * q + 2 / n * C.T @ g(C @ q)) / S / lam[0]).ravel()
+    x = np.zeros(16); x[0] = 1.0; out = []
+    for a in np.arange(step, top, step):
+        x = fsolve(rest, x, args=(a,), xtol=1e-12); X = x.reshape(4, 4).copy(); w = X[0, 0] * w0; X[0, 0] = a; q = X * S; T = 2 * np.pi / w
+
+        def var(t, y):
+            P = y.reshape(8, 8); return np.r_[P[4:].ravel(), (-(np.diag(lam) + J(np.cos(t * w * odd) @ q)) @ P[:4]).ravel()]
+        mu = np.linalg.eigvals(solve_ivp(var, (0, T / 2), np.eye(8).ravel(), rtol=1e-8, atol=1e-10).y[:, -1].reshape(8, 8)); out.append([float(a), float(w / 2 / np.pi), float(abs(q.sum(axis=0) @ m.w) / H), float(np.log(abs(mu).max()) / (T / 2)), q.sum(axis=0).tolist()])
+    return out
+
+
+def run_branch():
+    """The backbone: branch with equal motion to both sides, its stability, and the second branch, which harmonic balance follows on its own."""
+    from rom_engine.nnm import _newton_fixed_amplitude
+    p, m = panel(), Fitted(); O = odd_branch(m, step=0.025); out = dict(odd=O, second=[], free=[]); nh = 9; hb = HarmonicBalanceSystem(m.lam, n_harmonics=nh, n_time_samples=144); s = H / abs(m.w[0]); free = np.array([i for i in range(hb.n_coeffs * 4) if i not in (4, 8)]); z, om = np.zeros(len(free)), np.sqrt(m.lam[0]); x = np.linspace(0, 2 * np.pi, 721)
+    for a in 2.6 * np.arange(0.05, 1.0, 0.0025):
+        z, om, ok = _newton_fixed_amplitude(hb, m.ice, a * s, z, om, 0, "q_nl", "auto", 1e-9, 40)
+        if not ok:
+            print("stopped at", a); break
+        Z = np.zeros(hb.n_coeffs * 4); Z[free] = z; Z[4] = a * s; Z = Z.reshape(-1, 4); y = (Z[0] + sum(np.outer(np.cos(h * x), Z[2 * h - 1]) + np.outer(np.sin(h * x), Z[2 * h]) for h in range(1, nh + 1))) @ m.w / H; out["second"].append([float(a), float(om / 2 / np.pi), float(y.max()), float(-y.min()), (Z[0] * m.w / H).tolist(), (Z[3] * m.w / H).tolist()])
+    # the full model, started on the branch at 274 Hz (stable) and at 301 Hz (unstable) with a small push to one side
+    for a in (1.6, 1.95):
+        q = np.array(O[int(np.argmin([abs(o[0] - a) for o in O]))][4]); hz = O[int(np.argmin([abs(o[0] - a) for o in O]))][1]; dt = 5e-5; n = 2400; row = dict(a=a, hz=hz)
+        for tag, e in (("push", 0.01),):
+            q1 = q + np.array([e * s, 0, 0, 0]) * np.sign(q[0] or 1); q1 = q.copy(); q1[1] += e * H / abs(m.w[1]); u = full_displacement(m.V, q1, m.mem); y = p.motion(np.zeros(n), dt, u0=u, damped=False) / H; f = m.motion(np.zeros((n, 1)), dt, 0.0, q0=q1)[:, 0] @ m.w / H
+            for name, h in (("full", y), ("ice", f)):
+                k = np.arange(1, len(h) - 1); up = [h[i] for i in k if h[i] > h[i - 1] and h[i] >= h[i + 1] and h[i] > 0.8]; dn = [-h[i] for i in k if h[i] < h[i - 1] and h[i] <= h[i + 1] and h[i] < -0.8]; win = int(round(1 / hz / dt)); mean = np.convolve(h, np.ones(win) / win, "valid"); row[name] = [float(abs(mean[int(j * 200):int(j * 200) + 200]).max()) for j in range(11)]; row[name + "_curve"] = h[::4].tolist(); print(a, hz, name, np.round(row[name], 4), flush=True)
+        out["free"].append(row)
+    return out
+
+
 # ---------------------------------------------------------------- the beam and the chain of version 3
 def run_identify():
     """Steel cantilever of version 3: 14 or 100 samples of the response at the tip."""
@@ -285,7 +363,25 @@ def exp_panel():
     x = np.array([v["p"] for v in s["rows"]]) / 1e3; a.plot(P / 1e3, w, color=BLUE, lw=2.2, label="fitted, 4 modes"); a.plot(P / 1e3, P / 1e3 * R[1000]["lin"], color=GREY, label="linear"); a.plot(np.r_[0, x], np.r_[0, [v["gal"][0] for v in s["rows"]]], "^--", color=GOLD, label="exact force, 4 modes"); a.plot(x, [v["full"] for v in s["rows"]], "o", color=RED, ms=8, label="full model"); a.set(xlabel="pressure (kPa)", ylabel="deflection / thickness", ylim=(0, 3.6), title="Centre of the panel"); a.legend(loc="lower right", fontsize=11)
     a = ax[1]; z = np.array([1, -1]); [a.plot(e[i, :2], z, ls, color=c, lw=2.2, ms=7, label=t) for i, c, ls, t in ((0, RED, "o-", "full model"), (2, BLUE, "s--", "fitted, with stretching"), (1, GOLD, "^-", "fitted, modes only"))]; a.axvline(0, color="k", lw=0.8); a.set(xlabel="strain ($10^{-6}$)", yticks=[-1, 0, 1], yticklabels=["bottom", "middle", "top"], title="Through the thickness, 20 kPa", ylim=(-1.3, 1.9)); a.legend(loc="upper left", fontsize=11); save(fig, "ch12_static.pdf")
     q = r["4000"]; f, A, B, C = map(np.array, q["psd"]); fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained"); a = ax[0]; k = (f > 10) & (f < 1500); a.semilogy(f[k], C[k], color=GREY, label="linear"); a.semilogy(f[k], A[k], color=RED, lw=3, alpha=0.6, label="full model"); a.semilogy(f[k], B[k], color=BLUE, lw=1.4, label="fitted"); a.set(xlabel="frequency (Hz)", ylabel="spectrum of deflection / thickness (1/Hz)", title="Pressure of %d dB" % round(20 * np.log10(4000 / 2e-5))); a.legend(); L = np.array(r["level"]); a = ax[1]; a.loglog(L[:, 0], L[:, 2], color=GREY, label="linear"); a.loglog(L[:, 0], L[:, 1], color=BLUE, lw=2.2, label="fitted"); a.loglog([1000, 4000], [np.mean(r[k_]["full"]["rms"]) for k_ in ("1000", "4000")], "o", color=RED, ms=8, label="full model"); a.set(xlabel="rms pressure (Pa)", ylabel="rms deflection / thickness", title="Louder is not proportionally worse"); a.legend(); save(fig, "ch12_random.pdf")
-    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1.1, 1]); a = ax[0]; o = np.array([b["hz"], b["amp"]]); a.plot(o[0], o[1], color=BLUE, lw=2.2, label="fitted model, harmonic balance"); a.plot(np.array(b["full"])[:, 1], np.array(b["full"])[:, 0], "o", color=RED, ms=8, label="full model, released"); a.axvline(s["hz"][0], color=GREY, ls="--", lw=1); a.set(xlabel="frequency of free vibration (Hz)", ylabel="amplitude / thickness", ylim=(0, 3.3), title="Frequency rises with amplitude"); a.legend(loc="upper left", fontsize=11); a = ax[1]; q = u["split"]; v = [q["modes"]["representability"], q["modes"]["dynamics"], q["rich"]["total"], q["modes"]["total"]]; a.barh(range(4), v, color=[GREY, GOLD, GOLD, BLUE], edgecolor="k", lw=0.6); a.set_yticks(range(4), ["best with\nfour modes", "exact force,\nfour modes", "exact force, with\nstretching shapes", "fitted force,\nfour modes"]); a.invert_yaxis(); a.set(xscale="log", xlim=(5e-3, 1.5), xlabel="error over the pulse", title="Where the error comes from"); a.grid(axis="y", visible=False); save(fig, "ch12_backbone.pdf"); print({k: v for k, v in NUM.items()})
+    print({k: v for k, v in NUM.items()})
+
+
+def exp_curved():
+    """Figures and numbers of the curved set of states, the inertia of the stretching and the backbone with its two branches."""
+    d, n, b, u = (stored(k, globals()["run_" + k]) for k in ("curved", "inertia", "branch", "pulse")); s = stored("backbone", run_backbone); hz = stored("static", run_static)["hz"][0]
+    num("cbbMdT", d["tangents"]); num("cbbMdSec", "%.1f" % d["seconds"]); [num("cbbMd" + k, pc(q[2])) for k, q in zip(("Low", "Mid", "High"), d["rows"])]; [num("cbbFit" + k, pc(q[3])) for k, q in zip(("Low", "Mid", "High"), d["rows"])]; num("cbbCubFlat", pc(d["cubic"][0][1] - 1, 0)); num("cbbCubCurved", pc(d["cubic"][0][2] - 1, 2)); num("cbbCubHalf", pc(d["cubic"][2][2] - 1)); num("cbbCubOne", pc(d["cubic"][3][2] - 1)); num("cbbPlane", count(round(d["plane"], -2))); num("cbbPlaneR", "%.0f" % (d["plane"] / hz)); P = {q[0]: q for q in n["points"]}; r = d["plane"] / hz; form = lambda r: 2 / 3 * (1 + r ** 2 / (2 * (r ** 2 - 4))); num("cbbInThree", pc(P[3.0][1] - 1, 0)); num("cbbInSix", pc(P[6.0][1] - 1, 0)); num("cbbInTen", pc(P[10.0][1] - 1, 1)); num("cbbInPanel", pc(form(r) - 1, 2))
+    O = np.array([q[:4] for q in b["odd"]]); bad = O[:, 3] > 5; num("cbbUnLo", "%.0f" % O[bad, 1].min()); num("cbbUnHi", "%.0f" % O[bad, 1].max()); num("cbbUnRate", "%.0f" % O[:, 3].max()); num("cbbDampRate", "%.0f" % (0.02 * 2 * np.pi * hz)); F = {round(q["a"], 2): q for q in b["free"]}; g = F[1.95]; num("cbbAsLo", "%.2f" % g["full"][0]); num("cbbAsHi", "%.2f" % max(g["full"])); num("cbbAsSt", "%.3f" % max(F[1.6]["full"])); S = np.array([q[:4] for q in b["second"]]); q = min(b["second"], key=lambda q: abs(q[1] - 325)); num("cbbTwoAmp", "%.1f" % abs(q[5][1])); num("cbbTwoHz", "%.0f" % round(2 * S[np.argmax(np.abs(S[:, 2] - S[:, 3]) > 0.1), 1], -1))
+    # the curved set of states
+    fig = plt.figure(figsize=(9.6, 4.0), layout="constrained"); G = fig.add_gridspec(1, 2, width_ratios=[1, 1.25]); a = fig.add_subplot(G[0]); w = np.linspace(-0.3, 0.3, 61); a.plot(w, -4 / 3 * w ** 2, color=BLUE, lw=2.6, label="point may slide"); a.axhline(0, color=GOLD, lw=2.6, label="only up and down"); a.plot([0.2], [-4 / 3 * 0.04], "o", color=RED, ms=8); k = -8 / 3 * 0.2; a.annotate("", (0.29, -4 / 3 * 0.04 + 0.09 * k), (0.2, -4 / 3 * 0.04), arrowprops=dict(arrowstyle="-|>", color=RED, lw=2, mutation_scale=15)); a.text(0.13, -0.092, "tangent", color=RED); a.set(xlabel="upward displacement $w$", ylabel="sideways displacement $x$", title="String", ylim=(-0.125, 0.045)); a.legend(loc="upper center", ncol=1)
+    a = fig.add_subplot(G[1], projection="3d"); th = np.array(d["side"]["theta"]); x, y = np.meshgrid(np.linspace(-1.5, 1.5, 31), np.linspace(-0.6, 0.6, 21)); z = 0.5 * (th[0, 0] * x * x + 2 * th[0, 1] * x * y + th[1, 1] * y * y); a.plot_surface(x, y, 100 * z, cmap="YlGnBu", alpha=0.75, linewidth=0.2, edgecolor="0.5"); p = np.array(d["side"]["points"]); a.scatter(p[:, 0], p[:, 1], 100 * p[:, 2], color=RED, s=26, depthshade=False); a.set(xlabel="mode 1", ylabel="mode 2", title="Panel: sideways displacement (% of thickness)", xticks=(-1, 0, 1), yticks=(-0.5, 0, 0.5), zticks=(-0.5, 0, 0.5, 1)); a.xaxis.labelpad = a.yaxis.labelpad = 6; a.view_init(26, -62); a.set_box_aspect((1.3, 1, 0.8), zoom=0.86); save(fig, "ch12_surface.pdf"); print("surface: error of the points", np.abs(p[:, 2] - 0.5 * (th[0, 0] * p[:, 0] ** 2 + 2 * th[0, 1] * p[:, 0] * p[:, 1] + th[1, 1] * p[:, 1] ** 2)).max(), np.abs(p[:, 2]).max(), p.round(4).tolist())
+    # inertia
+    fig, a = plt.subplots(figsize=(6.2, 3.7), layout="constrained"); x = np.geomspace(2.05, 80, 300); a.semilogx(x, form(x), color=BLUE, lw=2.4, label="formula"); a.semilogx([q[0] for q in n["points"]], [q[1] for q in n["points"]], "o", color=RED, label="integration in time"); a.axhline(1, color=GREY, ls="--", label="static solutions"); a.axvline(2, color=GREY, ls=":", lw=1.2); a.plot([r], [form(r)], "D", color=GOLD, ms=9, mec="k", label="stretching of the panel"); a.set(xlabel="frequency of the second mode / frequency of the first", ylabel="softening / static value", ylim=(0.9, 2.6), xlim=(1.9, 90)); a.set_xticks([2, 3, 5, 10, 20, 50], ["2", "3", "5", "10", "20", "50"]); a.minorticks_off(); a.legend(loc="upper right"); save(fig, "ch12_inertia.pdf")
+    # backbone with both branches; growth of the asymmetry in the full model
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.9), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; y = np.where(bad, np.nan, O[:, 2]); a.plot(O[:, 1], y, color=BLUE, lw=2.4, label="same motion up and down"); a.plot(O[:, 1], np.where(np.convolve(bad, [1, 1, 1], "same") > 0, O[:, 2], np.nan), "--", color=BLUE, lw=1.8, label="the same, unstable"); k = np.argmax(np.abs(S[:, 2] - S[:, 3]) > 0.08); a.plot(S[k:, 1], np.maximum(S[k:, 2], S[k:, 3]), color=GOLD, lw=1.8, label="more to one side"); q = np.array(s["full"]); a.plot(q[:, 1], q[:, 0], "o", color=RED, ms=8, label="full model, released"); a.set(xlabel="frequency of free vibration (Hz)", ylabel="largest deflection / thickness", ylim=(0, 3.0), xlim=(195, 385), title="Frequency rises with amplitude"); a.legend(loc="lower right"); a = ax[1]; x = 10 * np.arange(11)
+    for z, c, l in ((1.95, RED, "301 Hz"), (1.6, BLUE, "274 Hz")):
+        a.semilogy(x, F[z]["full"], "o-", color=c, label="full model" if c == RED else None); a.semilogy(x, F[z]["ice"], "--", color=c, lw=1.4, label="fitted model" if c == RED else None); a.text(4, {RED: 0.032, BLUE: 0.0048}[c], "started at " + l, color=c)
+    a.set(xlabel="time (ms)", ylabel="mean deflection / thickness", title="A small push to one side", ylim=(8e-4, 1)); a.legend(loc="upper left"); save(fig, "ch12_backbone.pdf")
+    fig, a = plt.subplots(figsize=(6.4, 2.9), layout="constrained"); q = u["split"]; v = [q["modes"]["representability"], q["modes"]["dynamics"], q["rich"]["total"], q["modes"]["total"]]; a.barh(range(4), v, color=[GREY, GOLD, GOLD, BLUE], edgecolor="k", lw=0.6); a.set_yticks(range(4), ["best with four modes", "exact force, four modes", "exact force, with\nstretching shapes", "fitted force, four modes"]); a.invert_yaxis(); a.set(xscale="log", xlim=(5e-3, 1.5), xlabel="error over the pulse"); a.grid(axis="y", visible=False); save(fig, "ch12_split.pdf"); print({k: v for k, v in NUM.items()})
 
 
 def exp_identify():
@@ -322,7 +418,7 @@ def run_halfstep():
 
 
 def main():
-    todo = sys.argv[1:] or ["exp_hand", "exp_panel", "exp_identify", "exp_matrices", "listing"]
+    todo = sys.argv[1:] or ["exp_hand", "exp_panel", "exp_curved", "exp_identify", "exp_matrices", "listing"]
     for f in todo:
         globals()[f](); print(f, flush=True)
     if not sys.argv[1:]:
