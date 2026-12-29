@@ -210,7 +210,7 @@ def part_model():
     L = np.linalg.inv(layup(e, (0, 45, 90, -45)))
     rows = [["ply", "$E_1$", "%.0f" % e["E1"], "131"], ["", "$E_2$", "%.1f" % e["E2"], "13.0"], ["", "$G_{12}$", "%.1f" % e["G12"], "6.4"], ["", r"$\nu_{12}$", "%.2f" % e["nu12"], "0.34"],
             ["laminate", "in the plane", "%.1f" % (1 / L[0, 0]), "53.3"], ["", "through the thickness", "%.1f" % (1 / L[2, 2]), "14.3"]]
-    table("ch18_nasa.tex", "@{}llrr@{}", "& & here & report", rows)
+    table("ch18_nasa.tex", "@{}llrr@{}", "& & here & report", rows); num("ctmNasaDiff", "%.0f" % max(100 * abs(float(q[2]) / float(q[3]) - 1) for q in rows))
     # correspondence principle: transform of the time-stepped relaxation against elastic solves
     tt = np.r_[0, np.geomspace(1e-3, 1e11, 160)]; R = cell.relaxation(tt)[:, 0, 0]; sv = 10.0 ** np.arange(-7, 0)
     ex = np.exp(-np.outer(sv, tt)); lap = R[0] + ((np.diff(R) / np.diff(tt)) * (ex[:, :-1] - ex[:, 1:])).sum(axis=1) / sv
@@ -305,7 +305,7 @@ def part_joint():
     rows = [[n] + ["%.0f" % (100 * (1 - v)) for v in np.array(r[key])[k]] for n, key in (("laminate alone, thickness held", "free"), ("joint, bolt with head", "bolt"), ("joint, washer only", "washer"))] + [[r"report, finite elements"] + ["%d" % v for v in NASA]]
     table("ch18_joint.tex", "@{}lrrrr@{}", "Clamping force lost (\\%) & 1 day & 1 month & 1 year & 20 years", rows)
     num("ctmHollow", "%.0f" % (100 * r["hollow"][65])); num("ctmJointFit", "%.1f" % (100 * max(r[n + "_err"] for n in ("bolt", "washer", "hollow")))); num("ctmJointMesh", "%.1f" % (100 * np.abs(np.array(r["fine"]) - r["bolt"]).max())); num("ctmJointNodes", "{:,}".format(r["bolt_nodes"]).replace(",", "\\,"))
-    num("ctmJointTwenty", "%.0f" % (100 * (1 - r["bolt"][64]))); num("ctmFreeTwenty", "%.0f" % (100 * (1 - r["free"][64])))
+    num("ctmJointTwenty", "%.0f" % (100 * (1 - r["bolt"][64]))); num("ctmWasherTwenty", "%.0f" % (100 * (1 - r["washer"][64]))); num("ctmFreeTwenty", "%.0f" % (100 * (1 - r["free"][64])))
 
 
 # ---------------------------------------------------------------- viscoplasticity
@@ -390,6 +390,9 @@ def part_eyring():
         ax[2].semilogx(t, np.array(e) / e0, color=col, label="%d MPa" % s); num("ctmGrowth%s" % {5: "Five", 15: "Fifteen", 25: "TwentyFive"}[s], "%.2f" % (e[-1] / e0))
     ax[2].set(xlabel="time (s)", ylabel="strain / sudden strain", title="Creep of an epoxy"); ax[2].legend(loc="upper left")
     save(fig, "ch18_eyring.pdf")
+    def pull(i, q):                                                                   # q times 5 % at q times 0.01 per s
+        return ViscoplasticCell(POINT, m).run(np.linspace(0, 5, 81), strain=lambda t: [0.01 * q * t if j == i else np.nan for j in range(6)])[1][-1, i]
+    num("ctmRatioFive", "%.1f" % (pull(0, 1) / pull(3, 1))); num("ctmRatioEquiv", "%.1f" % (pull(0, 1) / pull(3, np.sqrt(3))))
     num("ctmRatio", "%.2f" % k); num("ctmDecade", "%.1f" % (np.log(10) * 1.934)); num("ctmTen", "%.0f" % (1 / (10 / np.sinh(10)))); num("ctmSigmaZero", "%.2f" % gv.FITTED["SR 1500"][3])
 
 
