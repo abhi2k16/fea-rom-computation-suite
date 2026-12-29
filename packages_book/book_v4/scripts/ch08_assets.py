@@ -253,11 +253,25 @@ def fig_frame():
 
 # ---------------------------------------------------------------- sketches
 def fig_springs():
-    """Galerkin solution of the two springs: energy contours, and the energy along the basis line."""
+    """Galerkin solution of the two springs: the springs at rest and loaded, energy contours, and the energy along the basis line."""
     K = np.array([[1.5, -0.5], [-0.5, 0.5]]); f = np.array([0.0, 1.0]); BLUE_T, GREY_T = "#1a7eae", "#4e6578"
     energy = lambda u1, u2: 0.5 * (1.5 * u1 * u1 - u1 * u2 + 0.5 * u2 * u2) - u2
     along = lambda q: 0.75 * q * q - 2.0 * q
-    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.5), layout="constrained", width_ratios=[1.12, 1]); a = axes[0]
+    fig, D = plt.subplot_mosaic([["s", "s"], ["l", "r"]], figsize=(9.8, 6.9), layout="constrained", width_ratios=[1.12, 1], height_ratios=[1, 1.95]); axes = [D["l"], D["r"]]; a = D["s"]; L = 4.0
+    for y, (u1, u2), name, col in ((2.5, (0, 0), "at rest", GREY_T), (1.25, (1, 3), "exact", pal.INK), (0, (4 / 3, 8 / 3), "reduced", pal.LOAD)):
+        x1, x2 = L + u1, 2 * L + u2; a.add_patch(plt.Rectangle((-0.3, y - 0.42), 0.3, 0.84, fc=pal.STEEL, ec=pal.INK, lw=1.0)); a.text(-0.55, y, name, color=col, ha="right", va="center")
+        for p, q, c, lab in ((0, x1, pal.UPPER, "$k_1=1$"), (x1, x2, pal.LOWER, "$k_2=1/2$")):
+            s = np.linspace(p + 0.35, q - 0.35, 14); z = np.r_[0, [0.21 * (-1) ** k for k in range(12)], 0]; a.plot(np.r_[p, s, q], y + np.r_[0, z, 0], color=c, lw=2.8, solid_joinstyle="round")
+            y == 2.5 and a.text((p + q) / 2, y + 0.52, lab, ha="center", va="center")
+        for x in (x1, x2):
+            a.plot(x, y, "o", ms=8, color=pal.INK, zorder=5)
+        if u2:
+            arr(a, (x2 + 0.12, y), (x2 + 1.25, y), pal.LOAD if col == pal.LOAD else pal.INK, 2.2, size=13); a.text(x2 + 1.4, y, "$P=1$", va="center", ha="left", color=col)
+            for r, x, t in ((L, x1, "$u_1=%s$" % ("1" if col == pal.INK else "1.33")), (2 * L, x2, "$u_2=%s$" % ("3" if col == pal.INK else "2.67"))):
+                arr(a, (r, y - 0.42), (x, y - 0.42), pal.RED, 1.5, size=10); a.text(x + 0.12, y - 0.44, t, color=pal.RED, va="center", ha="left")
+    for r in (L, 2 * L):
+        a.plot([r, r], [-0.62, 2.35], ":", color=GREY_T, lw=1.0, zorder=0)
+    a.set(xlim=(-2.2, 14.2), ylim=(-0.75, 3.3)); a.axis("off"); a = axes[0]
     U1, U2 = np.meshgrid(np.linspace(-0.4, 2.7, 400), np.linspace(1.5, 4.3, 400)); Z = energy(U1, U2)
     a.contour(U1, U2, Z, levels=[-1.45, -1.15, -0.95, -0.70], colors="#c3d0da", linewidths=1.0, linestyles="solid")
     a.contour(U1, U2, Z, levels=[-4 / 3], colors=[GREY_T], linewidths=1.9, linestyles="solid")
@@ -271,7 +285,7 @@ def fig_springs():
     a = axes[1]; q = np.linspace(0.62, 2.05, 220); a.plot(q, along(q), color=pal.UPPER, lw=3.2); a.plot(4 / 3, along(4 / 3), "o", ms=8, color=pal.LOAD, zorder=4); a.plot(1.0, along(1.0), "o", ms=8, color=pal.INK, zorder=4); a.axhline(-1.5, ls="--", color=GREY_T, lw=1.4); arr(a, (4 / 3, -1.5), (4 / 3, -1.345), GREY_T, 1.2, style="<|-|>", size=10)
     a.text(0.63, -1.485, "exact solution", color=GREY_T, ha="left", va="bottom"); a.text(1.37, -1.425, "gap $1/6$", color=GREY_T, ha="left", va="center")
     a.text(4 / 3, -1.24, "Galerkin\n$q=4/3$", color=pal.LOAD, ha="center", va="center"); a.text(0.95, -1.30, "training\n$q=1$", color=pal.INK, ha="right", va="center")
-    a.set(xlabel="amplitude $q$", ylabel="potential energy", xlim=(0.6, 2.07), ylim=(-1.55, -0.92), title="Energy along the basis line"); a.grid(False); save(fig, "ch08_springs.pdf")
+    a.set(xlabel="amplitude $q$", ylabel="potential energy", xlim=(0.6, 2.07), ylim=(-1.55, -0.92), title="Energy along the basis line"); a.grid(False); a.set_box_aspect(0.974); save(fig, "ch08_springs.pdf")
 
 
 def fig_designs():
