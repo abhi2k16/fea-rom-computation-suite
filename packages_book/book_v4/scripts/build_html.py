@@ -1410,6 +1410,13 @@ class Converter:
             return self.handle_list(name, inner), nxt
         if name == "table":
             return self.handle_table(inner), nxt
+        if name == "figure" and len(re.findall(r"\\captionof\{(?:figure|table)\}", inner)) > 1:   # side by side: two floats
+            html = []
+            for box in re.findall(r"\\begin\{minipage\}(?:\[[^\]]*\])?\{[^}]*\}(.*?)\\end\{minipage\}", inner, re.S):
+                kind = re.search(r"\\captionof\{(figure|table)\}", box).group(1)
+                box = box.replace("\\vspace{0pt}", "").replace("\\captionof{%s}{" % kind, "\\caption{", 1)
+                html.append(self.handle_table(box) if kind == "table" else self.handle_figure(box))
+            return "".join(html), nxt
         if name == "figure":
             return self.handle_figure(inner), nxt
         if name == "tikzpicture":
