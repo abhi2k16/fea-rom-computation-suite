@@ -3,6 +3,7 @@
 
     python packages_book/book_v4/scripts/build_html.py          writes book_v4/html/index.html
     python packages_book/book_v4/scripts/build_html.py --zip    also packs it into book_v4/dist/ to pass on
+    python packages_book/book_v4/scripts/build_html.py --serve  only shows it at http://localhost:8767
 
 Needs pdflatex and bibtex, PyMuPDF, Pygments and BeautifulSoup. The chapters and their order are read from
 main.tex. The numbers of figures, tables and equations come from a LaTeX run of the whole book in a folder outside
@@ -2786,11 +2787,42 @@ def add_mathjax() -> None:
     shutil.copytree(kept, STATIC / "mathjax", dirs_exist_ok=True)
 
 
+def add_versions(pages: list[Path]) -> None:
+    """Links to pictures, styles and scripts with a mark of their content, so that no browser shows an old copy."""
+    marks: dict[Path, str] = {}
+
+    def repl(m: re.Match) -> str:
+        path = (page.parent / urllib.parse.unquote(m.group(2))).resolve()
+        if not path.is_file():
+            return m.group(0)  # reported by the check of the links
+        if path not in marks:
+            marks[path] = hashlib.sha1(path.read_bytes()).hexdigest()[:8]
+        return f'{m.group(1)}="{m.group(2)}?v={marks[path]}"'
+
+    for page in pages:
+        html = page.read_text(encoding="utf-8")
+        page.write_text(re.sub(r'\b(src|href)="([^"#:?]+\.(?:png|jpe?g|svg|gif|css|js))"', repl, html), encoding="utf-8")
+
+
+def serve(port: int = 8767) -> None:
+    """The book at http://localhost:8767; the browser has to ask for every file whether it has changed."""
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(SimpleHTTPRequestHandler):
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
+    print(f"http://localhost:{port}/index.html")
+    ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(HTML))).serve_forever()
+
+
 def make_zip(pages: list[Path]) -> Path:
     """The book in one file to pass on: the pages and what they use, without the working files."""
     used = {*pages, HTML / "search.js", *STATIC.rglob("*")}
     for p in pages:
-        for ref in re.findall(r'(?:src|href)="([^"#:]+)"', p.read_text(encoding="utf-8")):
+        for ref in re.findall(r'(?:src|href)="([^"#:?]+)', p.read_text(encoding="utf-8")):
             used.add((p.parent / urllib.parse.unquote(ref)).resolve())
     out = BOOK / "dist" / "Implementing-ROM-html.zip"  # dist/ is ignored by git
     out.parent.mkdir(exist_ok=True)
@@ -3004,6 +3036,7 @@ window.bookSearch = function(q) {
     )
 
     pages = [HTML / f"{p.slug}.html" for p in PAGES] + [HTML / "index.html", HTML / "gallery" / "index.html"]
+    add_versions(pages)
     ids_of = {p.resolve(): set(re.findall(r'\bid="([^"]+)"', p.read_text(encoding="utf-8"))) for p in pages}
     problems = [f"{p.name}: {q}" for p in pages for q in html_semantic.check(p, ids_of)]
     print("\nLinks, ids and images:", "ok" if not problems else "")
@@ -3018,4 +3051,4 @@ window.bookSearch = function(q) {
 
 
 if __name__ == "__main__":
-    build()
+    serve() if "--serve" in sys.argv else build()

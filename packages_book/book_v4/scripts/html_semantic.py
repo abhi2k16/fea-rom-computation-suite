@@ -504,12 +504,12 @@ def check(page: Path, ids_of: dict[Path, set[str]]) -> list[str]:
             problems.append(f"dead link {a['href']}")
         elif not re.match(r"#|https?:|mailto:", a["href"]):
             target, _, frag = a["href"].partition("#")
-            path = (page.parent / target).resolve()
+            path = (page.parent / target.partition("?")[0]).resolve()
             if not path.exists():
                 problems.append(f"missing page {a['href']}")
             elif frag and frag not in ids_of.get(path, set()):
                 problems.append(f"missing anchor {a['href']}")
     for img in soup.find_all("img"):
-        if not (page.parent / img["src"]).resolve().exists():
+        if not (page.parent / img["src"].partition("?")[0]).resolve().exists():
             problems.append(f"missing image {img['src']}")
     return problems
