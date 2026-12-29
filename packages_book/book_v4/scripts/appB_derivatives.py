@@ -334,9 +334,10 @@ BEST = "a10"
 def main():
     tap = rubber(); tr = stored("track", identify); gr = stored("gradients", gradients); corr = correction(); ep = stored("epoxy", epoxy); listings()
     b = tr[BEST]; k, f = np.array(tr["k"]), np.array(b["k"]); c = (np.arange(len(k)) + 0.5) * 0.6; use = (c > 3) & (c < 33)
-    for n, s in (("Soft", (c > 9.6) & (c < 12)), ("Stiff", (c > 21.6) & (c < 26.4)), ("Sound", use & ((c < 8) | (c > 28)))):
+    for n, s in (("Soft", (c > 9) & (c < 12.6)), ("Stiff", (c > 21) & (c < 27)), ("Sound", use & ((c < 8) | (c > 28)))):
         num(n, "%.0f" % (1e-6 * f[s].mean())); num(n + "Lo", "%.0f" % (1e-6 * f[s].min())); num(n + "Hi", "%.0f" % (1e-6 * f[s].max()))
     num("Bays", len(k)); num("Places", len(tr["places"])); num("Runs", b["runs"]); num("Seconds", "%.0f" % b["seconds"]); num("Misfit", "%.1f" % b["misfit"]); num("Same", sci(gr["same"])); num("Rms", "%.3f" % (1e3 * np.sqrt(np.mean((np.array(b["fit"]) - np.array(tr["data"])) ** 2))))
+    weak = tr["a1"]; rms = lambda o: 1e3 * np.sqrt(np.mean((np.array(o["fit"]) - np.array(tr["data"])) ** 2)); bad = lambda o: "%.0f\\,\\%%" % (100 * np.mean(abs(np.array(o["k"]) / k - 1)[use])); num("RmsWeak", "%.3f" % rms(weak)); num("Err", bad(b)); num("ErrWeak", bad(weak))
     num("GradBest", sci(min(gr["err"]))); num("Package", sci(gr["package"])); num("FdSeconds", "%.1f" % gr["fd_seconds"]); q = dict((int(a), (p, d)) for a, p, d in gr["cost"]); num("AdjSeconds", "%.2f" % q[60][1]); num("PlainSeconds", "%.2f" % q[60][0]); num("AdjMore", "%.0f\\,\\%%" % (100 * (q[60][1] / q[60][0] - 1))); num("AdjGain", "%.0f" % (gr["fd_seconds"] / q[60][1])); num("FdDiff", sci(gr["fd_diff"]))
     num("EpoxyErr", sci(max(max(v["err"].values()) for v in ep.values()))); num("EpoxyFast", "%.0f" % ep["fast"]["y"][-1]); num("EpoxySlow", "%.0f" % ep["slow"]["y"][-1])
     figures(tr, gr, tap, corr, ep)
