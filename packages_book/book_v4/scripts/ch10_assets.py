@@ -238,6 +238,23 @@ def exp_panel():
     x, y = map(np.array, o["fine"]); fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.8), layout="constrained", width_ratios=[1.25, 1]); ax[0].semilogy(x, y, color=BLUE, label="centre of the panel"); ax[0].axhline(0.04, color=GREY, ls="--", label="shaker"); ax[0].set(xlabel="frequency (Hz)", ylabel="spectrum (g$^2$/Hz)", title="Acceleration"); ax[0].legend(loc="upper right"); ax[1].semilogy(nn, [o["rms_%d" % n][1] for n in nn], "o-", color=RED, label="bound of the error"); ref = o["rms_11"][0]; ax[1].semilogy(nn[:-1], [abs(o["rms_%d" % n][0] - ref) for n in nn[:-1]], "s-", color=BLUE, label="change against 11 solves"); ax[1].axhline(ref, color=GREY, ls="--"); ax[1].text(7.2, 1.6 * ref, "rms, %.1f g" % ref, color="0.35", ha="left"); ax[1].set(xlabel="full solves", ylabel="rms acceleration (g)", xticks=nn, title="Error of the rms", ylim=(1e-11, 3e2)); ax[1].legend(loc="lower left"); save(fig, "ch10_random.pdf"); num("cfdFine", count(len(x))); num("cfdGain", "%.0f" % (ref / np.sqrt(0.04 * (cp.F_HI - cp.F_LO)))); num("cfdIn", "%.1f" % np.sqrt(0.04 * (cp.F_HI - cp.F_LO))); num("cfdShare", "%.0f" % (100 * np.trapezoid(y[x < 220], x[x < 220]) / np.trapezoid(y, x)))
 
 
+def run_cancel():
+    """Forty modes (polymer at its state at 500 Hz) at two peaks: acceleration of the centre and loss factor of the shape, full and reduced."""
+    p = panel(); w, P = p.modes(40, (p.Ke + cp.modulus(2 * np.pi * 500.0).real * p.Kv).tocsr()); e = EnergyErrorBound(p.parts, cp.theta, P[:, :40], p.shake, p.K0); out = {}
+    for f in (160.0, 700.0):
+        q = 2 * np.pi * f; E = cp.modulus(q); s = []
+        for x in (p.solve(q, np.c_[p.shake])[:, 0], e.V @ e.solve(q)):
+            v = (x.conj() @ (p.Kv @ x)).real; s.append([float(abs(1.0 - q * q * (x @ p.centre) / cp.G_ACC)), float(E.imag * v / ((x.conj() @ (p.Ke @ x)).real + E.real * v))])
+        out["%.0f" % f] = s
+    return out
+
+
+def exp_cancel():
+    o = stored("cancel", run_cancel); (f1, m1), (f2, m2) = o["160"], o["700"]; print("full, 40 modes: acceleration, loss factor", o)
+    num("cfdCanF", "%.1f" % f1[0]); num("cfdCanM", "%.1f" % m1[0]); num("cfdCanFh", "%.1f" % f2[0]); num("cfdCanMh", "%.1f" % m2[0])
+    q = stored("panel", run_panel); num("cfdHierSeven", "%.0f" % (max(q["even_7"]["state"]) / max(q["hier_7"]["state"]))); num("cfdHierEleven", "%.0f" % (max(q["even_11"]["state"]) / max(q["hier_11"]["state"]))); print({k: v for k, v in NUM.items()})
+
+
 def exp_beam():
     o = stored("beam", run_beam); s = o["solves"]
     for k, v in dict(Bn=o["n"], Bgreedy=sci(s["greedy5"], 1), Beven=sci(s["even5"], 1), Bsplit=sci(s["split3"], 1), Bsplitfour=sci(s["split4"], 1), Bcomplex="%.1f" % s["complex3"], Bcfour=sci(s["complex4"], 1), Bnum=o["number"], Bfin=o["new"]["finite"], Bmed="%.2f" % o["new"]["ratio"][1], Bmax="%.2f" % o["new"]["ratio"][2], Brlo="%.2f" % o["new"]["res"][0], Bworst=sci(o["new"]["worst"]), Lip=o["lip"]["finite"], Lp=o["lp"]["finite"], LpMed=count(round(o["lp"]["med"], -2)), LipMed=count(round(o["lip"]["med"], -2)), Exact=count(round(o["exact"][1], -1)), Tip=sci(o["tip"]), State=sci(o["state"]), Gone="%.1f" % (100 * abs(o["grid"]["1500"] / o["grid"]["200000"] - 1)), Gtwo="%.1f" % (100 * abs(o["grid"]["3000"] / o["grid"]["200000"] - 1)), Lone="%.2f" % (100 * abs(o["lyap_1"] / o["grid"]["200000"] - 1)), Lthree="%.2f" % (100 * abs(o["lyap_3"] / o["grid"]["200000"] - 1))).items():
@@ -280,7 +297,7 @@ def listing():
 
 
 def main():
-    todo = sys.argv[1:] or ["exp_hand", "exp_panel", "exp_beam", "sketches", "listing"]
+    todo = sys.argv[1:] or ["exp_hand", "exp_panel", "exp_cancel", "exp_beam", "sketches", "listing"]
     for f in todo:
         globals()[f](); print(f, flush=True)
     if not sys.argv[1:]:
