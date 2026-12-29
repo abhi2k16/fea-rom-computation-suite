@@ -195,6 +195,55 @@ def exp_beam():
     print("modal", rows); num("cprModalFive", pct(rows[-1][4])); fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.4), layout="constrained"); x = ax[0]; [x.semilogy(range(1, 25), np.maximum(s[:24], 1e-16), "o-", ms=4, color=c, label=l) for s, c, l in zip(sv, (BLUE, RED), ("load at the tip", "load at any place"))]; x.set(xlabel="index", title="Singular values of the beam", ylim=(1e-12, 10)); x.legend(loc="lower left"); x = ax[1]; t = np.linspace(0, 1, n // 2 + 1); [x.plot(t, np.r_[0, V[::2, i]] * np.sign(V[::2, i][np.abs(V[::2, i]).argmax()]), color=c, label="vector %d" % (i + 1)) for i, c in enumerate(("k", BLUE, RED, GOLD))]; x.set(xlabel="position / length", title="Deflection of the first vectors"); x.legend(loc="upper left", fontsize=10.5); save(fig, "ch08_beam.pdf")
 
 
+# ---------------------------------------------------------------- when a small basis exists
+def exp_width():
+    """Relative mean error of the best r shapes for three sets of solutions: a thickness that varies, a load that moves, a jump that moves."""
+    def run():
+        s = plate(); P = s["P"]; t = np.geomspace(0.2, 5, 60); Kb = P.stiffness((1.0, 1.0)); U = np.array([P.solve((a, a, 0.0)) for a in t]).T; G = U.T @ (Kb @ U); w, Q = np.linalg.eigh((G + G.T) / 2); o = np.argsort(-w); w, Q = np.maximum(w[o], 0), Q[:, o]; a = np.sqrt(w)[:, None] * Q.T; n = np.sqrt((a ** 2).sum(axis=0)); rel = a / n
+        return dict(mean=[float(np.sqrt((rel[r:] ** 2).sum(axis=0).mean())) for r in range(12)], worst=[float(np.sqrt((rel[r:] ** 2).sum(axis=0)).max()) for r in range(12)])
+    d = stored("width", run); c = (np.sqrt(25) - 1) / (np.sqrt(25) + 1); r = np.arange(1, 13); bound = 2 * c ** r
+    N = 800; x = (np.arange(N) + 0.5) / N; A, X = np.meshgrid(x, x); m = np.minimum(A, X); Gb = m ** 2 * (3 * np.maximum(A, X) - m) / 6; _, sb, Wt = np.linalg.svd(Gb / N); f = lambda b: np.cos(b) * np.cosh(b) + 1
+    from scipy.optimize import brentq
+    be = np.array([brentq(f, (k - 0.5) * np.pi - 0.5, (k - 0.5) * np.pi + 0.5) for k in range(1, 401)][:12] + [(k - 0.5) * np.pi for k in range(13, 4000)]); tail = lambda s: np.sqrt(np.cumsum((s ** 2)[::-1])[::-1] / (s ** 2).sum())
+    load, jump = tail(be ** -4), tail(1 / (2 * np.arange(1, 200001) - 1.0)); dev = np.abs(sb[:8] * be[:8] ** 4 - 1).max(); assert dev < 2e-5
+    num("cprWidRate", "%.2f" % c); num("cprWidFive", sci(d["worst"][5])); num("cprWidFiveBound", "%.2f" % bound[4]); num("cprWidTen", sci(d["worst"][10])); q = np.array(d["worst"][1:9]); num("cprWidFall", "%.0f" % (q[0] / q[-1]) ** (1 / 7)); num("cprWidLoadTen", sci(load[10], 1)); num("cprWidLoadThree", sci(load[3])); num("cprWidJumpTen", "%.0f" % (100 * jump[10])); num("cprWidDev", sci(dev)); print("width", d, load[[1, 3, 5, 10]], jump[10], bound[:6], dev); assert all(np.array(d["worst"][1:10]) < bound[:9])
+    fig, ax = plt.subplots(1, 2, figsize=(9.8, 4.0), layout="constrained"); a = ax[0]
+    a.semilogy(r, jump[r], "s-", color=RED, ms=5, label="jump that moves"); a.semilogy(r, load[r], "o-", color=GOLD, ms=5, label="load that moves"); k = r[:-1]; a.semilogy(k, np.array(d["mean"])[k], "^-", color=BLUE, ms=5, label="thickness of the repair"); a.semilogy(r, bound, ":", color=BLUE, label="its bound"); a.set(xlabel="number of shapes $r$", ylabel="relative error", title="Best possible error", ylim=(1e-12, 30)); a.legend(loc="lower left"); a = ax[1]
+    for i, col in enumerate(("k", BLUE, RED, GOLD)):
+        b = be[i]; z = np.linspace(0, 1, 13)[1:]; sg = (np.cosh(b) + np.cos(b)) / (np.sinh(b) + np.sin(b)); phi = lambda y: np.cosh(b * y) - np.cos(b * y) - sg * (np.sinh(b * y) - np.sin(b * y)); v = Wt[i] / Wt[i][-1] * (-1) ** i; a.plot(x, v, color=col, label="shape %d" % (i + 1)); a.plot(z, phi(z) / phi(1.0) * (-1) ** i, "o", mfc="none", color=col, ms=5)
+    a.set(xlabel="position / length", title="Best shapes for a load that moves"); a.legend(loc="lower left"); save(fig, "ch08_width.pdf")
+
+
+# ---------------------------------------------------------------- projection near a resonance
+def exp_indefinite():
+    """Two masses that move together in the reduced model: projection, least squares in the energy norm, nearest vector."""
+    K, M, F, v = np.array([[2.0, -1], [-1, 1]]), np.eye(2), np.array([0.0, 1.0]), np.array([1.0, 1.0]); w = la.eigvalsh(K, M); iK = np.linalg.inv(K); nrm = lambda e: np.sqrt(e @ K @ e)
+    def one(w2):
+        A = K - w2 * M; x = np.linalg.solve(A, F); g = (v @ F) / (v @ A @ v); B = A @ v; l = (B @ iK @ F) / (B @ iK @ B); b = (v @ K @ x) / (v @ K @ v); return [nrm(q * v - x) / nrm(x) for q in (g, l, b)], np.abs(1 - w2 / w)
+    W = np.unique(np.r_[np.linspace(0.001, 0.9, 1200), np.linspace(0.36, 0.52, 1601)]); E = np.array([one(a)[0] for a in W]); C = np.array([(lambda q: q.max() / q.min())(one(a)[1]) for a in W]); assert np.all(E[:, 1] <= C * E[:, 2] * (1 + 1e-9)); e, s = one(0.49), one(0.1)
+    num("cprIndFull", "%.2f" % w[0]); num("cprIndRed", "%.2f" % ((v @ K @ v) / (v @ v))); [num("cprInd" + n + t, "%.2g" % y if y < 9.95 else "%.0f" % y) for t, z in (("Near", e[0]), ("Far", s[0])) for n, y in zip(("Gal", "Lsq", "Best"), z)]; print("indefinite", w, e, s, E.max(axis=0))
+    fig, a = plt.subplots(figsize=(6.4, 3.7), layout="constrained"); a.semilogy(W, np.minimum(E[:, 0], 1e3), color=RED, label="projection"); a.semilogy(W, E[:, 1], color=BLUE, label="least squares"); a.semilogy(W, E[:, 2], "--", color=GREY, label="nearest in the basis"); a.axvline(w[0], color=GREY, ls=":", lw=1.2); a.axvline(0.5, color=RED, ls=":", lw=1.2); a.text(w[0] - 0.012, 60, "resonance,\nfull model", ha="right", color=GREY); a.text(0.512, 60, "resonance,\nreduced model", ha="left", color=RED); a.set(xlabel=r"$\omega^2$", ylabel="relative error, energy norm", ylim=(1e-2, 300), xlim=(0, 0.9)); a.legend(loc="lower right"); save(fig, "ch08_indefinite.pdf")
+
+
+# ---------------------------------------------------------------- the common frame of the part
+def fig_frame():
+    """States that a reduced model allows: flat, curved; forces from a sample of the elements."""
+    fig, ax = plt.subplots(1, 3, figsize=(9.8, 3.9), layout="constrained", width_ratios=[1, 1, 1.15]); s = np.linspace(-0.05, 1.08, 200); true = lambda t: np.array([2.2 * t, 0.25 * t + 1.35 * t ** 2]); u = true(0.86)
+    for a, t in zip(ax, ("flat: $\\mathbf{u}=\\mathbf{V}\\mathbf{q}$", "curved: $\\mathbf{u}=\\mathbf{\\Gamma}(\\mathbf{q})$", "forces from a sample")):
+        a.set_title(t); a.axis("off")
+    for a in ax[:2]:
+        a.plot(*true(s), color=pal.STEEL, lw=3, zorder=1); a.set(xlim=(-0.25, 2.75), ylim=(-0.45, 1.75), aspect="equal"); arr(a, (-0.15, -0.3), (0.45, -0.3), pal.INK, 1.4, size=10); arr(a, (-0.15, -0.3), (-0.15, 0.3), pal.INK, 1.4, size=10); a.text(0.5, -0.36, "$u_1$"); a.text(-0.22, 0.36, "$u_2$")
+    a = ax[0]; d = np.array([2.2, 1.0]) / np.hypot(2.2, 1.0); a.plot(*np.outer(d, (-0.1, 2.75)), color=pal.UPPER, lw=5, zorder=0); b = d * (d @ u); g = b - 0.42 * d; a.plot(*np.array([u, b]).T, color=pal.RED, lw=2.2); a.plot(*np.array([b, g]).T + np.array([[0.05], [-0.11]]), color=pal.LOAD, lw=2.2)
+    for p, c, t, o, h in ((u, pal.INK, "solution", (-0.1, 0.09), "right"), (b, pal.RED, "nearest", (0.1, -0.12), "left"), (g, pal.LOAD, "computed", (0.0, -0.33), "center")):
+        a.plot(*p, "o", ms=8, color=c, zorder=5); a.text(*(p + o), t, color=c, ha=h)
+    a.text(0.62, 0.62, "set of all\nsolutions", color="#6b7480", ha="center"); a = ax[1]; c2 = lambda t: np.array([2.2 * t, 0.12 * t + 1.35 * t ** 2]); a.plot(*c2(np.linspace(-0.08, 1.12, 200)), color=pal.UPPER, lw=5, zorder=0); q = c2(0.86); a.plot(*u, "o", ms=8, color=pal.INK, zorder=5); a.plot(*(c2(0.835)), "o", ms=8, color=pal.LOAD, zorder=5); a.text(*(u + (-0.12, 0.1)), "solution", ha="right", color=pal.INK); a.text(*(c2(0.835) + (0.12, -0.2)), "computed", color=pal.LOAD); a.text(0.62, 0.62, "set of all\nsolutions", color="#6b7480", ha="center")
+    a = ax[2]; nx, ny = 12, 5; pick = {(1, 0): 0.9, (3, 4): 0.75, (6, 0): 0.6, (9, 3): 0.85, (10, 1): 0.5}
+    for i in range(nx):
+        for j in range(ny):
+            f = lambda x: 0.028 * x ** 1.9; w = pick.get((i, j)); z = np.array([(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)], float); z[:, 1] += f(z[:, 0]); a.add_patch(plt.Polygon(z, fc=pal.CRACK if w else "#eaf4fb", ec="#8fa3b5", lw=0.8, alpha=1.0)); w and a.text(*z.mean(axis=0), "$w_%d$" % (list(pick).index((i, j)) + 1), ha="center", va="center", color="k")
+    a.add_patch(plt.Rectangle((-0.7, -0.6), 0.7, 6.2, fc=pal.STEEL, ec=pal.INK)); arr(a, (12.1, 7.0), (12.1, 9.2), pal.LOAD, 2.6); a.set(xlim=(-1, 13), ylim=(-2.2, 10.5), aspect="equal"); save(fig, "ch08_frame.pdf")
+
+
 # ---------------------------------------------------------------- sketches
 def fig_springs():
     fig, ax = plt.subplots(1, 2, figsize=(9.8, 3.6), layout="constrained", width_ratios=[1.15, 1]); a = ax[0]; a.add_patch(plt.Rectangle((-0.3, -0.5), 0.3, 1.0, fc=pal.STEEL, ec=pal.INK))
@@ -224,7 +273,7 @@ def listing():
 
 def main():
     CACHE.mkdir(exist_ok=True)
-    for part in (fig_springs, fig_designs, exp_springs, exp_modes, exp_outside, exp_cost, exp_random, exp_training, exp_beam, listing):
+    for part in (fig_frame, fig_springs, fig_designs, exp_springs, exp_width, exp_indefinite, exp_modes, exp_outside, exp_cost, exp_random, exp_training, exp_beam, listing):
         if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
             t = time.time(); part(); print(part.__name__, "%.0f s" % (time.time() - t), flush=True)
     if len(sys.argv) > 1:
