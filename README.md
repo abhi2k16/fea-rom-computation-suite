@@ -12,6 +12,8 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-optional-ee4c2c?style=for-the-badge)
 ![license](https://img.shields.io/badge/license-MIT-16a34a?style=for-the-badge)
 
+[![Read the book online](https://img.shields.io/badge/%F0%9F%93%96_Read_the_book_online-1f3a5f?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/)
+
 [**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#s-2) &nbsp;|&nbsp; [🚀 Quick start](#s-3)
 
 </div>
@@ -24,26 +26,43 @@ Every result is checked against an independent reference: a closed-form
 solution, a second numerical method, or a conservation law. Nothing here is
 a wrapper around a commercial solver.
 
+<a id="book"></a>
+
+## 📖 The book
+
+> ### [Implementing Reduced-Order Modeling In Computational Mechanics](https://abhi2k16.github.io/fea-rom-computation-suite/)
+> **Theory, Algorithms, and From-Scratch Implementation in Python**, by Abhijeet Kumar
+>
+> The companion book to both packages, free to read online: 22 chapters and 5 appendices, from the design of a finite element code
+> to reduced models of contact and cracking, with verification and comparison with experiments.
+>
+> **👉 [abhi2k16.github.io/fea-rom-computation-suite](https://abhi2k16.github.io/fea-rom-computation-suite/)**
+>
+> [Getting started](https://abhi2k16.github.io/fea-rom-computation-suite/getting-started.html) · [Table of contents](https://abhi2k16.github.io/fea-rom-computation-suite/index.html#table-of-contents) · [Examples gallery](https://abhi2k16.github.io/fea-rom-computation-suite/gallery/index.html) · [Corrections](https://abhi2k16.github.io/fea-rom-computation-suite/corrections.html)
+
+The book is not under the MIT License; see [License](#s-11).
+
 ## 🧭 Contents
 
 | # | Section |
 |---|---|
-| 1 | 🎨 [At a glance](#glance) |
-| 2 | 📦 [Packages](#s-1) |
-| 3 | ⚙️ [Install](#s-2) |
-| 4 | 🚀 [Quick start](#s-3) |
-| 5 | 🔄 [A typical workflow](#s-4) |
-| 6 | 🧲 [Contact module](#contact) |
-| 7 | 💥 [Fracture and delamination](#fracture) |
-| 8 | 🖼️ [Example gallery](#gallery) |
-| 9 | 🧪 [Examples](#s-6) |
-| 10 | ⚡ [Important note: batched kernels and vectorised assembly](#batched) |
-| 11 | 🖥️ [CPU, multi-core and GPU](#s-5) |
-| 12 | 📚 [Documentation](#s-7) |
-| 13 | 🗂️ [Repository layout](#s-8) |
-| 14 | ✅ [Tests](#s-9) |
-| 15 | ⚠️ [Notes and limits](#s-10) |
-| 16 | 📄 [License](#s-11) |
+| 1 | 📖 [The book](#book) |
+| 2 | 🎨 [At a glance](#glance) |
+| 3 | 📦 [Packages](#s-1) |
+| 4 | ⚙️ [Install](#s-2) |
+| 5 | 🚀 [Quick start](#s-3) |
+| 6 | 🔄 [A typical workflow](#s-4) |
+| 7 | 🧲 [Contact module](#contact) |
+| 8 | 💥 [Fracture and delamination](#fracture) |
+| 9 | 🖼️ [Example gallery](#gallery) |
+| 10 | 🧪 [Examples](#s-6) |
+| 11 | ⚡ [Important note: batched kernels and vectorised assembly](#batched) |
+| 12 | 🖥️ [CPU, multi-core and GPU](#s-5) |
+| 13 | 📚 [Documentation](#s-7) |
+| 14 | 🗂️ [Repository layout](#s-8) |
+| 15 | ✅ [Tests](#s-9) |
+| 16 | ⚠️ [Notes and limits](#s-10) |
+| 17 | 📄 [License](#s-11) |
 
 ---
 
