@@ -704,3 +704,7 @@ describes the approach.
 MIT License, Copyright (c) 2026 Abhijeet. The full text is in [`LICENSE`](LICENSE) here and in
 [`fea_engine/LICENSE`](fea_engine/LICENSE) and [`rom_engine/LICENSE`](rom_engine/LICENSE); both packages declare `MIT` in their
 `pyproject.toml` and ship the file (`license-files = ["LICENSE"]`).
+
+The MIT License covers the code only, including the scripts in `packages_book`. The book (text, figures and tables in `packages_book`
+and in the [online version](https://abhi2k16.github.io/fea-rom-computation-suite/)) is copyright (c) 2026 Abhijeet Kumar, all rights
+reserved; see [`LICENSE-BOOK.txt`](packages_book/LICENSE-BOOK.txt) and the copyright page of the book.

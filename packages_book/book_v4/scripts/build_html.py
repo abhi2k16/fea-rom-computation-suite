@@ -2886,6 +2886,7 @@ def make_site(pages: list[Path]) -> Path:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(HTML / rel, out / rel)
     (out / ".nojekyll").write_text("", encoding="utf-8")  # else GitHub Pages leaves out _images and _static
+    shutil.copyfile(BOOK.parent / "LICENSE-BOOK.txt", out / "LICENSE-BOOK.txt")
     return out
 
 
