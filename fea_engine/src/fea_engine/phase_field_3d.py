@@ -149,13 +149,15 @@ class PhaseFieldFE3D:
                 raise ValueError("an element is turned inside out or flat (check the node order)")
             self.G[c], self.detw[c] = np.linalg.solve(J, np.broadcast_to(dN, J.shape[:2] + dN.shape[1:])), det * wq
         n = self.npe
-        pair = (np.repeat(self.elems, n, axis=1) * self.nn + np.tile(self.elems, (1, n))).ravel()     # node pairs, row-wise
+        wide = self.elems.astype(np.int64)                                            # nn^2 overflows the 32-bit default integer of Windows
+        pair = (np.repeat(wide, n, axis=1) * self.nn + np.tile(wide, (1, n))).ravel()  # node pairs, row-wise
         code, slot = np.unique(pair, return_inverse=True)
         self._slot = slot.reshape(self.ne, -1).astype(np.int32)
         self._col = (code % self.nn).astype(np.int32)
         self._row = np.r_[0, np.cumsum(np.bincount(code // self.nn, minlength=self.nn))].astype(np.int32)
-        self._diag = np.searchsorted(code, np.arange(self.nn) * (self.nn + 1))
-        self._diag[~np.isin(np.arange(self.nn) * (self.nn + 1), code)] = -1
+        own = np.arange(self.nn, dtype=np.int64) * (self.nn + 1)
+        self._diag = np.searchsorted(code, own)
+        self._diag[~np.isin(own, code)] = -1
         if (self._diag < 0).any():
             raise ValueError("%d nodes belong to no element" % (self._diag < 0).sum())
         self.U, self.d, self.iterations = np.zeros(3 * self.nn), np.zeros(self.nn), 0
