@@ -1,0 +1,5 @@
+# Corrections of the online book.  One line per correction, newest first, three fields separated by " | ":
+#     date | place | correction
+# Example:
+#     2027-01-15 | Chapter 5, Equation (5.12) | The sign of the last term is minus.
+# Lines that begin with # are not shown.  The page is made by scripts/build_html.py.

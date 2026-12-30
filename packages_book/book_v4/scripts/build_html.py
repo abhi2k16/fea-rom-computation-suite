@@ -3,10 +3,11 @@
 
     python packages_book/book_v4/scripts/build_html.py          writes book_v4/html/index.html
     python packages_book/book_v4/scripts/build_html.py --zip    also packs it into book_v4/dist/ to pass on
+    python packages_book/book_v4/scripts/build_html.py --site   also writes the folder book_v4/dist/site for a web server (GitHub Pages)
     python packages_book/book_v4/scripts/build_html.py --serve  only shows it at http://localhost:8767
 
 Needs pdflatex and bibtex, PyMuPDF, Pygments and BeautifulSoup. The chapters and their order are read from
-main.tex. The numbers of figures, tables and equations come from a LaTeX run of the whole book in a folder outside
+main.tex, the entries of the page "Corrections" from corrections.txt. The numbers of figures, tables and equations come from a LaTeX run of the whole book in a folder outside
 the repository; the run is repeated when a chapter is newer than the last one (about 3 minutes). main.pdf is not
 touched.
 """
@@ -2484,10 +2485,12 @@ def sidebar_html(
         parts.setdefault(p.part or "Book", []).append(p)
     gal_cur = ' class="current" aria-current="page"' if current == "gallery" else ""
     idx_cur = ' class="current" aria-current="page"' if current == "index" else ""
+    cor_cur = ' class="current" aria-current="page"' if current == "corrections" else ""
     blocks = [
         f'<a href="{prefix}index.html"{idx_cur}>Overview</a>',
         f'<a href="{prefix}index.html#table-of-contents">Table of contents</a>',
         f'<a href="{prefix}gallery/index.html"{gal_cur}>Examples gallery</a>',
+        f'<a href="{prefix}corrections.html"{cor_cur}>Corrections</a>',
     ]
     for part, pages in parts.items():
         blocks.append(f'<p class="caption">{htmlmod.escape(part)}</p>')
@@ -2774,6 +2777,36 @@ physics or ROM chapter from the gallery.</p>
 """
 
 
+ISSUES = "https://github.com/abhi2k16/fea-rom-computation-suite/issues"
+
+
+def corrections_body() -> str:
+    """The page of corrections, from the lines "date | place | correction" of corrections.txt."""
+    src = BOOK / "corrections.txt"
+    lines = [q.strip() for q in src.read_text(encoding="utf-8").splitlines()] if src.exists() else []
+    rows = []
+    for q in lines:
+        if q and not q.startswith("#"):
+            fields = [x.strip() for x in q.split(" | ", 2)]
+            if len(fields) != 3:
+                raise ValueError(f"corrections.txt: three fields separated by ' | ' expected: {q!r}")
+            rows.append("<tr>" + "".join(f"<td>{htmlmod.escape(x)}</td>" for x in fields) + "</tr>")
+    if rows:
+        body = ("<p>The pages of this site contain these corrections already. A PDF or a printed copy may not.</p>"
+                "<table><thead><tr><th>Date</th><th>Place</th><th>Correction</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+    else:
+        body = "<p>No corrections so far.</p>"
+    return f"""
+<h1>Corrections</h1>
+<p>This page lists the errors that were found in the book after its publication, the newest first.</p>
+{body}
+<h2>Reports of errors</h2>
+<p>Errors in the text, in an equation or in the code can be reported on the
+<a href="{ISSUES}">issues page</a> of the repository. The number of the
+chapter and of the equation, figure or table helps to find the place.</p>
+"""
+
+
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
@@ -2826,16 +2859,42 @@ def serve(port: int = 8767) -> None:
     ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(HTML))).serve_forever()
 
 
-def make_zip(pages: list[Path]) -> Path:
-    """The book in one file to pass on: the pages and what they use, without the working files."""
+def used_files(pages: list[Path]) -> list[Path]:
+    """The pages and what they use, without the working files."""
     used = {*pages, HTML / "search.js", *STATIC.rglob("*")}
     for p in pages:
         for ref in re.findall(r'(?:src|href)="([^"#:?]+)', p.read_text(encoding="utf-8")):
             used.add((p.parent / urllib.parse.unquote(ref)).resolve())
+    return sorted(f for f in used if f.is_file())
+
+
+def make_site(pages: list[Path]) -> Path:
+    """The folder dist/site for a web server. An existing .git folder in it is kept, so that a new state can be pushed."""
+    out = BOOK / "dist" / "site"
+    out.mkdir(parents=True, exist_ok=True)
+    files = {f.relative_to(HTML) for f in used_files(pages)}
+    for old in sorted(out.rglob("*"), reverse=True):
+        rel = old.relative_to(out)
+        if rel.parts[0] == ".git":
+            continue
+        if old.is_dir():
+            if not any(old.iterdir()):
+                old.rmdir()
+        elif rel not in files:
+            old.unlink()
+    for rel in files:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(HTML / rel, out / rel)
+    (out / ".nojekyll").write_text("", encoding="utf-8")  # else GitHub Pages leaves out _images and _static
+    return out
+
+
+def make_zip(pages: list[Path]) -> Path:
+    """The book in one file to pass on."""
     out = BOOK / "dist" / "Implementing-ROM-html.zip"  # dist/ is ignored by git
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(f for f in used if f.is_file()):
+        for f in used_files(pages):
             z.write(f, "Implementing-ROM-html/" + f.relative_to(HTML).as_posix())
     return out
 
@@ -3004,6 +3063,12 @@ def build() -> None:
         encoding="utf-8",
     )
 
+    cor = corrections_body()
+    (HTML / "corrections.html").write_text(
+        finish(wrap_page("corrections", "Corrections", cor), "corrections", "preface", None), encoding="utf-8"
+    )
+    search_index.append({"slug": "corrections", "title": "Corrections", "text": re.sub(r"<[^>]+>|\s+", " ", cor)[:4000], "headings": []})
+
     # search.js with embedded index
     import json
 
@@ -3043,7 +3108,7 @@ window.bookSearch = function(q) {
         encoding="utf-8",
     )
 
-    pages = [HTML / f"{p.slug}.html" for p in PAGES] + [HTML / "index.html", HTML / "gallery" / "index.html"]
+    pages = [HTML / f"{p.slug}.html" for p in PAGES] + [HTML / "index.html", HTML / "corrections.html", HTML / "gallery" / "index.html"]
     add_versions(pages)
     ids_of = {p.resolve(): set(re.findall(r'\bid="([^"]+)"', p.read_text(encoding="utf-8"))) for p in pages}
     problems = [f"{p.name}: {q}" for p in pages for q in html_semantic.check(p, ids_of)]
@@ -3053,6 +3118,9 @@ window.bookSearch = function(q) {
     print("Commands without a rule:", UNKNOWN)
     print(f"\nDone. Open {HTML / 'index.html'}")
     print(f"  {len(PAGES)} pages, {len(all_figures)} gallery figures")
+    if "--site" in sys.argv:
+        out = make_site(pages)
+        print(f"  {out} ({sum(f.stat().st_size for f in out.rglob('*') if f.is_file() and '.git' not in f.parts) / 1e6:.0f} MB)")
     if "--zip" in sys.argv:
         out = make_zip(pages)
         print(f"  {out} ({out.stat().st_size / 1e6:.0f} MB)")
