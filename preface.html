@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Preface — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a aria-current="page" class="current" href="preface.html">Preface</a>
+<a class="toc-h2" href="#purpose">Purpose</a>
+<a class="toc-h2" href="#readers">Readers</a>
+<a class="toc-h2" href="#scope">Scope</a>
+<a class="toc-h2" href="#outline">Outline</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Preface</div><section data-type="preface" id="preface">
+<header><h1>Preface</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#preface">Preface</a></p>
+<ol><li><a href="#purpose">Purpose</a></li><li><a href="#readers">Readers</a></li><li><a href="#scope">Scope</a></li><li><a href="#outline">Outline</a></li></ol>
+</nav>
+<p>Reduced-order models are usually introduced through a method: a basis, a projection, an error estimate. Their use on a real structure raises other questions. Where do the matrices come from, and in what form? What does the reduced model need from the finite element code? Which part of a run is paid once, and which part again for every query? How is a wrong answer of a reduced model recognised? This book is about those questions. It describes how a reduced-order modelling package, <code>rom_engine</code>, is built on top of a finite element package, <code>fea_engine</code>, for the analysis of structures, and it checks, one claim at a time, whether the two packages do what is said of them.</p>
+<section data-type="sect1" id="purpose"><h2>Purpose</h2>
+<p>Computational mechanics is learned well when three things are seen together: how a mathematical formulation becomes a numerical algorithm, how that algorithm is implemented, and how its results are verified. This book is organised around that connection. It develops finite element analysis (FEA) and reduced-order modelling (ROM) through the mathematics needed to follow each step, working Python implementations, structural mechanics examples, and a systematic examination of the numerical results.</p>
+ <p><strong class="run-in" id="from-mathematical-formulation-to-working">From mathematical formulation to working software.</strong> Finite element analysis is usually taught through weak forms, element matrices, assembly and solution algorithms, while reduced-order modelling is introduced separately through projection, modal truncation or data-driven approximation. Implementing both shows how they connect. The book follows one path from material properties, mesh and element formulation to global equilibrium, solution and post-processing, and on to snapshot generation, basis construction and reduced-order prediction. The accompanying packages, <code>fea_engine</code> and <code>rom_engine</code>, give concrete implementations through which readers can examine these connections instead of treating the software as a black box.</p>
+ <p><strong class="run-in" id="own-software-instead-of-established-tool">Own software instead of established tools.</strong> Established finite element and model-reduction libraries serve important purposes and may be the right choice for many engineering applications. This book does not replace them and claims no advantage in speed or breadth. It provides a compact implementation that readers can trace, inspect, test and extend, and that needs only Python, NumPy and SciPy, with PyTorch optional. The finite element and model-reduction parts are deliberately decoupled: <code>rom_engine</code> works on numerical arrays and does not import <code>fea_engine</code>, as <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a> shows and checks. This helps readers see which parts of a reduced-order workflow belong to a particular finite element solver and which can be applied to data and operators produced by other tools.</p>
+ <p><strong class="run-in" id="structural-mechanics-beyond-introductory">Structural mechanics beyond introductory examples.</strong> The book begins with the basic formulations and continues to the difficulties of real structures. Alongside elements, meshes and linear analysis, it covers large deflections, plasticity, contact, transient dynamics and computing time, then composites, creep, delamination and fracture, and reduced-order models for all of these. Each topic is treated with its assumptions, its implementation, the computed evidence and its limits.</p>
+ <p><strong class="run-in" id="verification-and-reproducibility">Verification and reproducibility.</strong> A numerical result is useful only if it is known how far it can be trusted. Checking is therefore a part of each method and not a final step. Depending on the problem, the evidence is an exact solution, an independent computation, the rate at which an error falls, or a case that was not used to build the model. For composites and epoxies the results are also compared with published tests. The numbers of the text come from scripts, so that a reader can repeat them. Where a method is limited, or was not examined, the text says so.</p>
+ <p><strong class="run-in" id="a-foundation-for-further-work">A foundation for further work.</strong> The purpose of the book is to help readers move from using numerical tools to understanding and developing them. Graduate students can use it to connect mathematical theory with computational practice, and engineering researchers can use it to study algorithms, reproduce examples, examine implementation decisions and lay the ground for new methods. The packages are working research software and learning tools, not a claim that every included method is universally applicable or production-ready.</p>
+</section><section data-type="sect1" id="readers"><h2>Readers</h2>
+<p>This book is not an introduction. It assumes that the reader has used the finite element method and knows what a stiffness matrix is, has met the idea of a reduced model, and reads Python and NumPy without effort. Nothing beyond that is taken for granted. Each chapter starts from a practical problem, works the main idea by hand on an example with one or two unknowns, and only then turns to the general equations. The emphasis is on the places where a plausible result can be wrong.</p>
+<p>The book is aimed at four kinds of reader. An engineer who has a finite element model and wants a fast surrogate of it will find which reduction suits which question, and what each costs offline and online. A developer who wants to build or extend a solver will find a structure in which a new element, load or solver is added without a change of the existing code, with the tests that belong to it. An engineer who works with composites or bonded joints will find how the stiffness of a ply, the slow creep of its resin and the growth of a delamination are computed, and how close the results come to tests. A researcher who wants to rebuild a published method will find ten such studies, including the ones that failed.</p>
+</section><section data-type="sect1" id="scope"><h2>Scope</h2>
+<p>The subject is the practical implementation of finite element analysis and of reduced-order models built on it, in structural mechanics. The full models are beams, plates, shells and solids, in linear and nonlinear statics and in dynamics, with frictionless contact, with materials that creep or flow, and with cracks that follow an interface or find their own path. The reduced models cover projection on snapshots, balanced truncation, frequency-domain models with error bounds, substructures, models fitted to a program whose matrices are not accessible, the sampling of elements, contact, and cracking. Both packages work with plain arrays, and the reduced models never import the finite element code.</p>
+<p>Several subjects are left out. The book does not cover fluid mechanics, friction in contact, heat conduction coupled to deformation, or the training of large neural networks. It does not compare the packages with other programs. Comparison with tests is limited to the composites and epoxies of <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>. PyTorch is optional, and the text says where it is needed. Meshes for simple shapes are made by the package; for complicated parts it reads the files of other programs.</p>
+<p>The book is tied to one release of the repository, <code>fea_engine</code> 1.2.0 and <code>rom_engine</code> 0.4.0 (<code>release-fea1.2.0-rom0.4.0</code>), so that listings, numbers and references to the code belong to the same program. Where the packages changed after it, the text says so.</p>
+</section><section data-type="sect1" id="outline"><h2>Outline</h2>
+<p>The book has six parts and five appendices.</p>
+<p>Part I, <em>Architectural foundations</em>, is about structure. <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a> shows the layers of <code>fea_engine</code> and how a new element is added without touching a solver. <a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a> asks what a mesh must satisfy, and where it has to be fine.</p>
+<p>Part II, <em>Full-order physics</em>, builds the models that will later be reduced. <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> goes from the deformation of a body to element matrices and explains why an element can be far too stiff. <a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a> covers vibration, time integration and random loads. <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> treats large deflections, plasticity and structures that snap through. <a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a> enforces contact exactly instead of with a stiff spring. <a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a> asks where the computing time goes.</p>
+<p>Part III, <em>Materials and fracture</em>, deals with composites and with cracks. <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> computes the stiffness of a ply from its fibres and its resin. <a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a> adds materials that creep, relax and flow. In <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> plies separate along a known surface, and in <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a> cracks find their own path.</p>
+<p>Part IV, <em>Reduced-order modelling</em>, is the centre of the book. <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> builds a small model from a few solutions of the large one. <a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a> keeps only what matters between an input and an output. <a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a> works at many frequencies and bounds the error at each. <a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a> reduces the parts of a structure separately and joins them again. <a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a> does without the matrices of the large model. <a class="xref" data-type="xref" href="ch13.html#ch-hyper">Chapter 17</a> evaluates nonlinear forces on a few elements only. <a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a> adds contact, and <a class="xref" data-type="xref" href="ch21.html#ch-crackrom">Chapter 19</a> asks what can still be reduced when a crack grows.</p>
+<p>Part V, <em>Verification and validation</em>, has two chapters. <a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a> shows which checks find which faults in a program and in a model. <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a> compares computed results with tests.</p>
+<p>Part VI, <em>Reproduction studies</em>, consists of <a class="xref" data-type="xref" href="ch16.html#ch-repro">Chapter 22</a>: ten published studies, rebuilt with the two packages. The outcomes are recorded as they came, including those that failed.</p>
+<p>The appendices describe the mesh tools (<a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a>), derivatives through a computation and the optional PyTorch layer (<a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>), conventions and tolerances (<a class="xref" data-type="xref" href="appC.html#ch-conv">Appendix C</a>), and the tests that belong to each chapter (<a class="xref" data-type="xref" href="appD.html#ch-map">Appendix D</a>). <a class="xref" data-type="xref" href="appE.html#ch-gloss">Appendix E</a> is a glossary.</p>
+<p>The book need not be read in order. The next chapter, <em>Getting started</em>, suggests three ways through it and explains the layout of a chapter. <em>How to read the numbers</em>, after that, says where the numbers come from and what they can show.</p>
+</section></section><div class="prev-next">
+<div><a href="about-author.html">← About the Author</a></div>
+<div><a href="getting-started.html">Getting started →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

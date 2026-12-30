@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Derivatives of a computation and PyTorch — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a aria-current="page" class="current" href="appB.html">Derivatives of a computation and PyTorch</a>
+<a class="toc-h2" href="#sec-df-uses">B.1 The problem</a>
+<a class="toc-h2" href="#sec-df-math">B.2 The derivative of a formula</a>
+<a class="toc-h3" href="#sec-df-tangent">B.2.1 Four methods</a>
+<a class="toc-h3" href="#a-complete-example">B.2.2 A complete example</a>
+<a class="toc-h2" href="#sec-df-adjoint">B.3 The derivative of a solution</a>
+<a class="toc-h3" href="#one-spring-by-hand">B.3.1 One spring by hand</a>
+<a class="toc-h3" href="#many-parameters">B.3.2 Many parameters</a>
+<a class="toc-h3" href="#sec-df-track">B.3.3 The track</a>
+<a class="toc-h2" href="#sec-df-corr">B.4 Learned terms</a>
+<a class="toc-h2" href="#sec-df-epoxy">B.5 Material constants of an epoxy</a>
+<a class="toc-h2" href="#sec-df-torch">B.6 PyTorch in the packages</a>
+<a class="toc-h2" href="#sec-df-impl">B.7 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-df-choose">B.8 Choosing</a>
+<a class="toc-h2" href="#sec-df-limits">B.9 Limits</a>
+<a class="toc-h2" href="#sec-df-summary">B.10 Summary</a>
+<a class="toc-h2" href="#sec-df-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Derivatives of a computation and PyTorch</div><section data-type="appendix" id="ch-diff">
+<header><h1>Derivatives of a computation and PyTorch</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-diff">Derivatives of a computation and PyTorch</a></p>
+<ol><li><a href="#sec-df-uses">B.1 The problem</a></li><li><a href="#sec-df-math">B.2 The derivative of a formula</a><ol><li><a href="#sec-df-tangent">B.2.1 Four methods</a></li><li><a href="#a-complete-example">B.2.2 A complete example</a></li></ol></li><li><a href="#sec-df-adjoint">B.3 The derivative of a solution</a><ol><li><a href="#one-spring-by-hand">B.3.1 One spring by hand</a></li><li><a href="#many-parameters">B.3.2 Many parameters</a></li><li><a href="#sec-df-track">B.3.3 The track</a></li></ol></li><li><a href="#sec-df-corr">B.4 Learned terms</a></li><li><a href="#sec-df-epoxy">B.5 Material constants of an epoxy</a></li><li><a href="#sec-df-torch">B.6 PyTorch in the packages</a></li><li><a href="#sec-df-impl">B.7 Implementation in the packages</a></li><li><a href="#sec-df-choose">B.8 Choosing</a></li><li><a href="#sec-df-limits">B.9 Limits</a></li><li><a href="#sec-df-summary">B.10 Summary</a></li><li><a href="#sec-df-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A wheel rolls along a track, and the deflection under it is measured. The question is where the bed is soft, and by how much. The stiffness of 60 sections is unknown. A computation gives the deflection for known stiffness; what is wanted is the reverse.</p><p><strong>Result.</strong> The computation is compared with the measurement, and the stiffness is changed step by step so that the difference shrinks. This search needs the derivative of the difference with respect to all 60 values. A trial of each value costs 60 additional computations. One additional <em>linear</em> solution gives all derivatives at once, in 0.12 s instead of 7.7. In the example the soft and the stiff place are found. The same rule stands behind the optional PyTorch layer of the two packages.</p><p><strong>Needs.</strong> Newton's method from <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>, and the rail of <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a>. PyTorch is not needed for the computations of this appendix.</p></div></aside>
+<section data-type="sect1" id="sec-df-uses"><h2>B.1 The problem</h2>
+<p>A program computes a result from inputs. Many tasks need to know how the result changes if an input changes a little. <a class="xref" data-type="xref" href="#tab-df-uses">Table B.1</a> lists three that occur in this book. Its last column, the numbers of results and of inputs, decides about the method, as <a class="xref" data-type="xref" href="#sec-df-math">Section B.2</a> will show.</p>
+<div class="table-wrap"><table class="docutils" id="tab-df-uses"><caption><strong>Table B.1.</strong> Three uses of a derivative.</caption><thead><tr><th scope="col">Task</th><th scope="col">Derivative of what</th><th scope="col">Size</th></tr></thead><tbody><tr><td>Newton's method, <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a></td><td>forces of an element, with respect to its displacements</td><td>as many results as inputs, few of both</td></tr><tr><td>fitting a material to tests, <a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a></td><td>stresses of a simulated test, with respect to material constants</td><td>many results, few inputs</td></tr><tr><td>finding a field from measurements, this appendix</td><td>one number, the misfit, with respect to many stiffness values</td><td>one result, many inputs</td></tr></tbody></table></div>
+
+<p><a class="xref" data-type="xref" href="#fig-df-track">Figure B.1</a> shows the third case, the model problem of this appendix. The rail of <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a> lies on a bed that can only push. One wheel of \(125\) kN passes, and the deflection under it is known at 101 places. The bed is divided into 60 sections of \(0.6\) m, one for each sleeper. The true stiffness is \(30\) MN/m\(^2\), but \(10\) in a soft place and \(70\) on a small bridge. The measured values were <em>made with the model</em>, with random errors of \(0.02\) mm added. The example therefore tests whether the method finds what is there. It does not test the model of the track.</p>
+<figure id="fig-df-track"><img alt="The model problem of this appendix." src="_images/appB_track_v4_dark.png?v=db09b198"/><figcaption><strong>Figure B.1.</strong> The model problem of this appendix. Top: the track with its soft place and the small bridge (drawn, not to scale in height). Middle: deflection under the wheel at 101 places, as measured, for a uniform bed, and for the bed that was found. Bottom: stiffness of the bed, true and found. The computation started from the uniform bed.</figcaption></figure>
+</section><section data-type="sect1" id="sec-df-math"><h2>B.2 The derivative of a formula</h2>
+<section data-type="sect2" id="sec-df-tangent"><h3>B.2.1 Four methods</h3>
+ <p><strong class="run-in" id="difference">Difference.</strong> The function is computed twice, and the difference is divided by the step: \(f'(x)\approx(f(x+h)-f(x-h))/2h\). If \(h\) is large, the curvature of \(f\) spoils the result, by an amount that falls with \(h^2\). If \(h\) is small, two nearly equal numbers are subtracted, and the rounding of the computer, about \(10^{-16}\), is divided by \(h\). The best step lies between, near \(10^{-5}\) to \(10^{-6}\) for quantities of size one.</p>
+ <p><strong class="run-in" id="complex-step">Complex step.</strong> If the program can compute with complex numbers, the step can be purely imaginary: \(f(x+\mathrm ih)=f(x)+\mathrm ih\,f'(x)-\dots\). The derivative is the imaginary part divided by \(h\). Nothing is subtracted, hence \(h\) may be \(10^{-30}\) <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</p>
+ <p><strong class="run-in" id="formula-by-hand">Formula by hand.</strong> The derivative is derived on paper and programmed separately. The result is fast to compute, but mistakes are easily made on the way.</p>
+ <p><strong class="run-in" id="automatic-differentiation">Automatic differentiation.</strong> A program is a chain of additions, multiplications and simple functions, and the derivative of each is known. The chain rule puts them together, a task that can be left to the computer <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>. <a class="xref" data-type="xref" href="#fig-df-ways">Figure B.2</a> (left) shows it for \(f=xy+x^2\) at \(x=2\), \(y=3\). In the first pass, from left to right, the values are computed, and each operation is stored with its slopes, the red numbers. In the second pass, from right to left, the slopes along each way back to an input are multiplied, and the ways are added.</p>
+<figure id="fig-df-ways"><img alt="Left: automatic differentiation of xy+x2." src="_images/appB_ways_v4.png?v=e87e3697"/><figcaption><strong>Figure B.2.</strong> Left: automatic differentiation of \(xy+x^2\). Black: values, computed from left to right. Red: slopes, multiplied from right to left. Right: error of the tangent of a rubber element against the step, for three methods; dashed, automatic differentiation, which needs no step.</figcaption></figure>
+<p>The second pass gives the derivatives with respect to <em>all</em> inputs, for the price of a few operations per step of the first. A difference would need one more computation for each input. If there are many results, the pass must be repeated for each. The last column of <a class="xref" data-type="xref" href="#tab-df-uses">Table B.1</a> follows from this count: the way back pays for one result and many inputs.</p>
+</section><section data-type="sect2" id="a-complete-example"><h3>B.2.2 A complete example</h3>
+<p>A short program is sufficient for formulas with the four basic operations and powers:</p>
+<div data-type="example" id="lst-df-tape"><p class="listing-caption"><strong>Listing B.1.</strong> Automatic differentiation in 33 lines.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="k">class</span><span class="w"> </span><span class="nc">Var</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A number that remembers how it was computed."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="p">()):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parents</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="n">value</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="mf">0.0</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__add__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span>
+        <span class="n">b</span> <span class="o">=</span> <span class="n">var</span><span class="p">(</span><span class="n">b</span><span class="p">);</span> <span class="k">return</span> <span class="n">Var</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">value</span> <span class="o">+</span> <span class="n">b</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="p">((</span><span class="n">a</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)))</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__mul__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span>
+        <span class="n">b</span> <span class="o">=</span> <span class="n">var</span><span class="p">(</span><span class="n">b</span><span class="p">);</span> <span class="k">return</span> <span class="n">Var</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">value</span> <span class="o">*</span> <span class="n">b</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="p">((</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">value</span><span class="p">),</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">value</span><span class="p">)))</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__pow__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Var</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">value</span> <span class="o">**</span> <span class="n">n</span><span class="p">,</span> <span class="p">((</span><span class="n">a</span><span class="p">,</span> <span class="n">n</span> <span class="o">*</span> <span class="n">a</span><span class="o">.</span><span class="n">value</span> <span class="o">**</span> <span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)),))</span>
+    <span class="fm">__radd__</span><span class="p">,</span> <span class="fm">__rmul__</span> <span class="o">=</span> <span class="fm">__add__</span><span class="p">,</span> <span class="fm">__mul__</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__neg__</span><span class="p">(</span><span class="n">a</span><span class="p">):</span> <span class="k">return</span> <span class="n">a</span> <span class="o">*</span> <span class="o">-</span><span class="mf">1.0</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__sub__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span> <span class="k">return</span> <span class="n">a</span> <span class="o">+</span> <span class="n">var</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="o">*</span> <span class="o">-</span><span class="mf">1.0</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__rsub__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span> <span class="k">return</span> <span class="n">var</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="o">+</span> <span class="n">a</span> <span class="o">*</span> <span class="o">-</span><span class="mf">1.0</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__truediv__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span> <span class="k">return</span> <span class="n">a</span> <span class="o">*</span> <span class="n">var</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="o">**</span> <span class="o">-</span><span class="mi">1</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">var</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">x</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Var</span><span class="p">)</span> <span class="k">else</span> <span class="n">Var</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">backward</span><span class="p">(</span><span class="n">out</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Derivative of `out` with respect to every number it was computed from."""</span>
+    <span class="n">order</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">todo</span> <span class="o">=</span> <span class="p">[],</span> <span class="nb">set</span><span class="p">(),</span> <span class="p">[(</span><span class="n">out</span><span class="p">,</span> <span class="kc">False</span><span class="p">)]</span>
+    <span class="k">while</span> <span class="n">todo</span><span class="p">:</span>
+        <span class="n">v</span><span class="p">,</span> <span class="n">done</span> <span class="o">=</span> <span class="n">todo</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">done</span><span class="p">:</span>
+            <span class="n">order</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">id</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">v</span><span class="p">));</span> <span class="n">todo</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">v</span><span class="p">,</span> <span class="kc">True</span><span class="p">))</span>
+            <span class="n">todo</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">p</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">v</span><span class="o">.</span><span class="n">parents</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">order</span><span class="p">:</span>
+        <span class="n">v</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">out</span><span class="o">.</span><span class="n">grad</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">order</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">slope</span> <span class="ow">in</span> <span class="n">v</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+            <span class="n">p</span><span class="o">.</span><span class="n">grad</span> <span class="o">+=</span> <span class="n">slope</span> <span class="o">*</span> <span class="n">v</span><span class="o">.</span><span class="n">grad</span>
+</pre></div></div>
+
+<p>With the class of <a class="xref" data-type="xref" href="#lst-df-tape">Listing B.1</a> the example of <a class="xref" data-type="xref" href="#fig-df-ways">Figure B.2</a> takes four lines:</p>
+<div data-type="example" id="lst-df-use"><p class="listing-caption"><strong>Listing B.2.</strong> The example of <a class="xref" data-type="xref" href="#fig-df-ways">Figure B.2</a>.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">Var</span><span class="p">(</span><span class="mf">3.0</span><span class="p">)</span>
+<span class="n">f</span> <span class="o">=</span> <span class="n">x</span> <span class="o">*</span> <span class="n">y</span> <span class="o">+</span> <span class="n">x</span> <span class="o">**</span> <span class="mi">2</span>
+<span class="n">backward</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"f ="</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s2">"  df/dx ="</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">grad</span><span class="p">,</span> <span class="s2">"  df/dy ="</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">grad</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">f = 10.0   df/dx = 7.0   df/dy = 2.0</pre></div></div>
+
+
+<p><a class="xref" data-type="xref" href="#lst-df-use">Listing B.2</a> gives the numbers of the figure. The same class serves for a real task. The strain energy of a tetrahedron of rubber (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>) depends on its twelve displacements. Written with these numbers, the energy is a chain of 206 values, and one pass back gives twelve derivatives. These are the forces at the nodes. They agree with the formula in the package, which was derived by hand, within \(6\times10^{-16}\). The tangent requires the derivatives of the forces. The short program cannot differentiate its own second pass, so the formula of the forces was written once more with these numbers, independently of the package. Twelve passes, one for each force, then give the tangent.</p>
+<p><a class="xref" data-type="xref" href="#fig-df-ways">Figure B.2</a> (right) compares the tangents, with a complex step of \(10^{-30}\) as reference. Both differences show the two errors described above: towards large steps the curvature dominates, towards small ones the rounding. The central difference is best at a step of \(3\times10^{-6}\), with an error of \(2\times10^{-11}\); the package uses \(10^{-6}\) and reaches \(6\times10^{-11}\). Newton's method needs less. The automatic tangent has an error of \(4\times10^{-16}\) and no step that could be chosen badly. It also shares no line with the package and is therefore an independent check.</p>
+</section></section><section data-type="sect1" id="sec-df-adjoint"><h2>B.3 The derivative of a solution</h2>
+<section data-type="sect2" id="one-spring-by-hand"><h3>B.3.1 One spring by hand</h3>
+<p>A spring with the stiffness \(k\) carries the force \(F\), hence \(u=F/k\) and \(\mathrm du/\mathrm dk=-F/k^2=-u/k\). The same result follows without the formula for \(u\), from the equilibrium \(k\,u=F\) alone. If \(k\) changes by \(\mathrm dk\), the spring at the old displacement carries \(u\,\mathrm dk\) too much. To restore the balance, \(u\) must change by \(\mathrm du=-u\,\mathrm dk/k\). Only the imbalance and the stiffness were needed.</p>
+</section><section data-type="sect2" id="many-parameters"><h3>B.3.2 Many parameters</h3>
+<p>Let \(\bm f(\bm u,\bm k)=\bm F\) be the equilibrium of a nonlinear structure with the parameters \(\bm k\). The argument of the spring reads</p>
+<div class="math-block" data-type="equation" id="eq-df-impl">\[\frac{\mathrm d\bm u}{\mathrm dk_j}=-\bm K_T^{-1}\,\frac{\partial\bm f}{\partial k_j},\tag{B.1}\]</div>
+<p>with the tangent \(\bm K_T\) at the solution. For each parameter <a class="xref" data-type="xref" href="#eq-df-impl">Equation (B.1)</a> is a linear system. The change of the whole vector \(\bm u\) is not needed, however. Wanted is the change of one number \(L(\bm u)\), the misfit, with the slopes \(\bm g=\partial L/\partial\bm u\): \[
+\frac{\mathrm dL}{\mathrm dk_j}=\bm g^T\frac{\mathrm d\bm u}{\mathrm dk_j}=-\underbrace{\bm g^T\bm K_T^{-1}}_{\text{the same for all }j}\frac{\partial\bm f}{\partial k_j} .
+\] The marked product does not contain \(j\) and can be computed first:</p>
+<div class="math-block" data-type="equation" id="eq-df-adj">\[\bm K_T^T\,\bm\lambda=-\bm g,\qquad \frac{\mathrm dL}{\mathrm dk_j}=\bm\lambda^T\frac{\partial\bm f}{\partial k_j} .\tag{B.2}\]</div>
+<p><em>One</em> linear system serves all parameters. Its matrix is the transposed tangent at the solution, which Newton's method has already factorised in its last step. The vector \(\bm\lambda\) is called the <em>adjoint</em> solution. It has the form of a displacement: the answer of the structure to the force \(-\bm g\), which acts where the measurement was taken.</p>
+<p>For the bed, \(\partial\bm f/\partial k_j\) is the force with which section \(j\) answers the deflection \(w\) per unit of stiffness, and the derivative becomes</p>
+<div class="math-block" data-type="equation" id="eq-df-bed">\[\frac{\mathrm dL}{\mathrm dk_j}=\int_{\text{section }j}w\,w_\lambda\,\mathrm dx ,\tag{B.3}\]</div>
+<p>taken where rail and bed touch, with the deflection \(w_\lambda\) of the adjoint solution. A section matters if it moves under the wheel <em>and</em> would move under a force at the measured point. For a measurement under the wheel both are the same place.</p>
+<p>The steps by which Newton's method arrived are <em>not</em> needed. PyTorch could differentiate through all of them, but every step would have to be stored. The solution does not depend on the way to it, and neither does its derivative.</p>
+<p>The function <code>adjoint_gradient()</code> of the package solves the first part of <a class="xref" data-type="xref" href="#eq-df-adj">Equation (B.2)</a> and passes \(\bm\lambda\) to a function that forms the second. The following program applies it to a truss of two bars with a spring at the top, whose stiffness is the parameter:</p>
+<div data-type="example" id="lst-df-run"><p class="listing-caption"><strong>Listing B.3.</strong> Derivative of a nonlinear solution, checked by a difference.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">elements</span> <span class="k">as</span> <span class="n">elmod</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">differentiable</span> <span class="k">as</span> <span class="n">df</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">FESystem</span>
+
+<span class="c1"># two bars, loaded at the top</span>
+<span class="n">nodes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]])</span>
+<span class="n">system</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">Mesh</span><span class="p">(</span><span class="n">nodes</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]]),</span> <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">elmod</span><span class="o">.</span><span class="n">TrussTL2D</span><span class="p">())</span>
+<span class="n">system</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]);</span> <span class="n">system</span><span class="o">.</span><span class="n">add_nodal_force</span><span class="p">([</span><span class="mi">1</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0e6</span><span class="p">)</span>
+<span class="n">bars</span> <span class="o">=</span> <span class="p">(</span><span class="mf">210e9</span><span class="p">,</span> <span class="mf">2e-4</span><span class="p">)</span>                             <span class="c1"># E, A</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Spring</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">AdditiveCorrection</span><span class="p">):</span>             <span class="c1"># at the top, stiffness theta</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">theta</span><span class="p">):</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta</span> <span class="o">=</span> <span class="n">theta</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">u</span><span class="p">):</span> <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta</span> <span class="o">*</span> <span class="n">u</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">jacobian</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">u</span><span class="p">):</span> <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">theta</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">theta</span><span class="p">):</span>
+    <span class="n">F</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">F</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">ok</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">_newton_equilibrium</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">bars</span><span class="p">,</span> <span class="n">Spring</span><span class="p">(</span><span class="n">theta</span><span class="p">),</span> <span class="n">F</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">ok</span><span class="p">;</span> <span class="k">return</span> <span class="n">u</span><span class="p">,</span> <span class="n">K</span>
+
+<span class="n">theta</span> <span class="o">=</span> <span class="mf">5.0e6</span><span class="p">;</span> <span class="n">u</span><span class="p">,</span> <span class="n">K</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span>               <span class="c1"># wanted: derivative of u[1]</span>
+<span class="n">g</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">adjoint_gradient</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span> <span class="k">lambda</span> <span class="n">lam</span><span class="p">:</span> <span class="n">lam</span> <span class="o">@</span> <span class="n">u</span><span class="p">)</span>
+<span class="n">h</span> <span class="o">=</span> <span class="mf">1e-4</span> <span class="o">*</span> <span class="n">theta</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"deflection (mm): "</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="mf">1e3</span> <span class="o">*</span> <span class="n">u</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"adjoint:         "</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">g</span><span class="si">:</span><span class="s2">.8e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">two</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">theta</span> <span class="o">+</span> <span class="n">h</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">solve</span><span class="p">(</span><span class="n">theta</span> <span class="o">-</span> <span class="n">h</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"difference:      "</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">two</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">h</span><span class="p">)</span><span class="si">:</span><span class="s2">.8e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">deflection (mm):  -102.8607
+adjoint:          6.81145329e-09
+difference:       6.81145330e-09</pre></div></div>
+
+
+<p>The two values agree in eight digits.</p>
+</section><section data-type="sect2" id="sec-df-track"><h3>B.3.3 The track</h3>
+<p><a class="xref" data-type="xref" href="#fig-df-cost">Figure B.3</a> (left) checks the derivative for the bed. The deviation from a central difference falls to \(2\times10^{-9}\) and rises again for smaller steps because of rounding. The right part shows the cost. The adjoint adds little to the computation of the misfit, 0.12 s against 0.11 s, however many sections there are. Differences need one more computation for each. With 60 sections they take 7.7 s, 66 times as long. Times are single measurements on one computer.</p>
+<figure id="fig-df-cost"><img alt="Left: relative deviation between the derivative by a central difference and the adjoint one, for one section of the bed." src="_images/appB_cost_v4.png?v=f92e96a1"/><figcaption><strong>Figure B.3.</strong> Left: relative deviation between the derivative by a central difference and the adjoint one, for one section of the bed. Right: time for all derivatives against the number of sections, for 51 places of the wheel.</figcaption></figure>
+<p>The search itself is a matter for a library. From the uniform bed, the method L-BFGS needed 168 evaluations and 75 s. Two details matter. The unknowns are the logarithms of the stiffness, so that it cannot become negative. A small additional term punishes differences between neighbouring sections, because the measurement alone does not determine sixty values well: a wheel is felt over several sleepers, so a stiff section between two soft ones can hardly be distinguished from three equal ones.</p>
+<p>The result is the red line of <a class="xref" data-type="xref" href="#fig-df-track">Figure B.1</a>. The soft place is found with 10 MN/m\(^2\) on average, single sections between 8 and 13; the bridge with 69, between 62 and 76. The computed deflections differ from the measured ones by 0.017 mm (rms), about the size of the measuring error.</p>
+<p>Closer agreement is not better. With a smoothing term ten times weaker the deviation falls to 0.016 mm, but the stiffness is worse: its mean error rises from 7 % to 11 %, because the model follows the noise. Of the two strengths the better one was chosen with knowledge of the true bed. In a real case only the comparison with the size of the measuring error is available.</p>
+</section></section><section data-type="sect1" id="sec-df-corr"><h2>B.4 Learned terms</h2>
+<p>In other cases a part of the model itself is unknown. Then a force \(\bm f_\theta(\bm u)\) with free parameters \(\bm\theta\) is added to the equilibrium,</p>
+<div class="math-block" data-type="equation" id="eq-df-res">\[\bm F-\bm f_{int}(\bm u)-\bm f_\theta(\bm u)=\bm 0 ,\tag{B.4}\]</div>
+<p>and \(\bm\theta\) is chosen such that the solutions agree with reference data. Saverio et al. <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> do this for the turbulence model of a flow solver; the packages contain the same construction for structures. The term may be a formula or a small neural network. Three properties matter in use.</p>
+ <p><strong class="run-in" id="slope-in-the-tangent">Slope in the tangent.</strong> The complete tangent is \(\bm K_T+\partial\bm f_\theta/\partial\bm u\). Without the second part the solution is the same, but Newton's method loses its fast convergence: it needs 39 rounds instead of 4 for the truss of <a class="xref" data-type="xref" href="#fig-df-corr">Figure B.4</a> (left).</p>
+<figure id="fig-df-corr"><img alt="Left: Newton's method for the truss with an additional force, with and without the slope of this force in the tangent." src="_images/appB_epoxy_v4.png?v=f38676dd"/><figcaption><strong>Figure B.4.</strong> Left: Newton's method for the truss with an additional force, with and without the slope of this force in the tangent. Middle and right: stress of an epoxy pulled at two speeds, and by how much it would change if a parameter were raised by \(100\,\%\) at the same rate as for a small change.</figcaption></figure>
+ <p><strong class="run-in" id="two-ways-to-train">Two ways to train.</strong> If the whole reference state \(\bm u_m\) is known, it is inserted into <a class="xref" data-type="xref" href="#eq-df-res">Equation (B.4)</a>, and \(\bm f_\theta(\bm u_m)\) is fitted to the gap \(\bm F-\bm f_{int}(\bm u_m)\). No equilibrium has to be solved. If only some displacements are known, the misfit of the <em>solution</em> has to be made small, with the adjoint of the last section. The first way is simple and should be tried first. Its weakness is that a small gap does not guarantee a small error of the solution.</p>
+ <p><strong class="run-in" id="agreement-at-one-load">Agreement at one load.</strong> In a test the bars of the truss were \(10\,\%\) stiffer than the model says. A constant force fitted at full load repairs the solution there completely. At half the load the corrected model has the same error as the uncorrected one, 12 %, but in the other direction: it is too stiff instead of too soft. The term has learned a number, not the cause.</p>
+</section><section data-type="sect1" id="sec-df-epoxy"><h2>B.5 Material constants of an epoxy</h2>
+<p>The epoxy laws of <a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a> and the law with cracks of <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a> exist in a second version for fitting, <code>fea_engine.polymer_laws_torch</code>. It simulates a test on one point of the material and gives the derivative of the result with respect to the constants.</p>
+<p>The difficulty is that every time step contains an iteration, for the strain at which the free sides carry no stress. The remedy is that of <a class="xref" data-type="xref" href="#sec-df-adjoint">Section B.3</a>, applied to each step. The ordinary program finds the strain \(\bm e\). Then the step is written once more with one additional round of Newton's method,</p>
+<div class="math-block" data-type="equation" id="eq-df-replay">\[\bm e^+=\bm e-\bm T^{-1}\bigl(\bm\sigma(\bm e)-\bm\sigma_{\text{wanted}}\bigr),\tag{B.5}\]</div>
+<p>in which the matrix \(\bm T\) is treated as a constant. The bracket is zero, so \(\bm e^+\) has the same value as \(\bm e\). Its derivative is not zero. It is exactly that of <a class="xref" data-type="xref" href="#eq-df-impl">Equation (B.1)</a>.</p>
+<p>The formulas are written so that they work with NumPy, with PyTorch, or with any numbers that carry derivatives. For this appendix they were evaluated with numbers of the last kind. The derivatives agree with central differences within \(2\times10^{-9}\) for four constants and two tests.</p>
+<p>The derivatives are useful beyond fitting, since they show which constants a test can determine (<a class="xref" data-type="xref" href="#fig-df-corr">Figure B.4</a>, middle and right). The stiffness governs the beginning of the curve, and the stress that speeds up the relaxation governs the end. The spread of the relaxation times and the part of the stiffness that never relaxes change the curve much less, in both tests, and a fit to such curves determines them poorly. The small waves of the curves probably come from the relaxation times of the model, one per decade; this was not examined. Other tests are needed, such as creep over a long time (<a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>).</p>
+<p>The function <code>fit()</code> takes several tests of both kinds. It works without PyTorch, with differences. With four constants and many results this is even the faster way: according to the documentation of the function, 18 s against 36 s.</p>
+</section><section data-type="sect1" id="sec-df-torch"><h2>B.6 PyTorch in the packages</h2>
+<p>PyTorch <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> is a library for computing with large arrays, on the main or on a graphics processor, with automatic differentiation. Both packages use it, but neither needs it. A function that requires PyTorch loads it when called, and stops with an explanation if it is missing. <a class="xref" data-type="xref" href="#tab-df-where">Table B.2</a> lists the main places.</p>
+<div class="table-wrap"><table class="docutils" id="tab-df-where"><caption><strong>Table B.2.</strong> Where PyTorch is used. Differences: largest relative difference from the NumPy version, stored results from a computer with a graphics processor (GTX 1050, PyTorch 2.7.0).</caption><thead><tr><th scope="col">What</th><th scope="col">How it is selected</th><th scope="col">Compared with NumPy</th></tr></thead><tbody><tr><td>linear equations</td><td><code>backend="torch"</code> for the system; conjugate gradients for sparse matrices, direct solution for full ones</td><td>\(1.3\times10^{-12}\)</td></tr><tr><td>stresses</td><td><code>backend="torch"</code> in <code>stress</code> and <code>von_mises</code></td><td>\(5.9\times10^{-14}\)</td></tr><tr><td>forces and tangents of many elements</td><td>functions of <code>batched_kernels_torch</code></td><td>\(4.3\times10^{-16}\)</td></tr><tr><td>tangents by automatic differentiation</td><td>functions of <code>autograd_tangent</code></td><td>tests, see text</td></tr><tr><td>stiffness matrix of many equal elements</td><td><code>assemble_stiffness_vectorized()</code> with <code>backend="torch"</code></td><td>tests</td></tr><tr><td>neural networks in reduced models</td><td><code>rom_engine</code>: <code>NeuralSurrogate</code>, <code>neural_operator</code>, <code>parameterized_latent_ode</code></td><td>no counterpart</td></tr><tr><td>vectors and bases of reduced models</td><td><code>rom_engine</code>: functions named <code>torch_*</code></td><td>tests</td></tr><tr><td>additional term, training</td><td><code>differentiable</code>; for reduced models <code>rom_engine.differentiable_correction</code></td><td>tests, see text</td></tr><tr><td>epoxy laws</td><td><code>polymer_laws_torch</code></td><td>this appendix, without PyTorch</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="transfer-of-the-data">Transfer of the data.</strong> The functions with <code>backend="torch"</code> take NumPy arrays and return NumPy arrays. In between, the data are copied to the chosen processor, <code>device="cpu"</code> or <code>"cuda"</code>, and the result is copied back. Functions that are meant to be differentiated, such as <code>point_test()</code> and those named <code>torch_*</code>, return arrays of PyTorch instead, because the copy would lose the derivatives. The copying takes time that does not shrink with the task, which is why small models do not gain (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+ <p><strong class="run-in" id="precision">Precision.</strong> All computations use numbers with 16 digits. Graphics processors are often much faster with 7 digits, but stiffness matrices lose too much by it.</p>
+ <p><strong class="run-in" id="parts-that-stay-with-numpy">Parts that stay with NumPy.</strong> The usual assembly of the matrices and Newton's method use NumPy. A nonlinear analysis therefore does not run on the graphics processor as a whole. If a function does not support a part of the model, contact elements or springs for example, it stops with an error and does not leave the part out.</p>
+ <p><strong class="run-in" id="equations-and-derivatives">Equations and derivatives.</strong> The solution of linear equations by conjugate gradients is <em>not</em> differentiated step by step. Its derivative follows from <a class="xref" data-type="xref" href="#eq-df-adj">Equation (B.2)</a> with a second solution.</p>
+ <p><strong class="run-in" id="extent-of-the-tests">Extent of the tests.</strong> PyTorch was not installed on the computer on which the numbers and figures of this appendix were made. The tests of the packages were also run on a second computer with PyTorch 2.7.0 and a graphics processor. The 58 tests that belong to this appendix passed there; 33 of them need PyTorch. <a class="xref" data-type="xref" href="#tab-df-tests">Table B.3</a> says what those for the tangents require. The stored results of <a class="xref" data-type="xref" href="#tab-df-where">Table B.2</a> come from an earlier release.</p>
+<div class="table-wrap"><table class="docutils" id="tab-df-tests"><caption><strong>Table B.3.</strong> Tests of the automatic tangents that need PyTorch, with the relative agreement they require. All passed.</caption><thead><tr><th scope="col">Element</th><th scope="col">Automatic tangent compared with</th><th scope="col">required</th></tr></thead><tbody><tr><td><code>Tet4NeoHookean</code></td><td>central difference</td><td>\(10^{-5}\)</td></tr><tr><td><code>Tet10SolidTL</code></td><td>formula and complex step</td><td>\(10^{-8}\)</td></tr><tr><td><code>Shell4MITCCorotational</code></td><td>complex step, both made symmetric</td><td>\(10^{-6}\)</td></tr><tr><td><code>Beam2DReissner</code></td><td>formula</td><td>\(10^{-10}\)</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-df-impl"><h2>B.7 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#tab-df-map">Table B.4</a> names the code behind each concept and says which parts were called for this appendix.</p>
+<div class="table-wrap"><table class="docutils" id="tab-df-map"><caption><strong>Table B.4.</strong> Where the concepts live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this appendix calls the code. The rows with “no” need PyTorch.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>rubber tetrahedron, tangent by differences</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/elements/nonlinear_solids.py#L275-L379" title="Open the source on GitHub: fea_engine/src/fea_engine/elements/nonlinear_solids.py, line 275">[Code: fea_engine.elements.nonlinear_solids.Tet4NeoHookean]</a></td><td>yes</td></tr><tr><td>its automatic tangent</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/autograd_tangent.py#L112-L154" title="Open the source on GitHub: fea_engine/src/fea_engine/autograd_tangent.py, line 112">[Code: fea_engine.autograd_tangent.tet4_neo_hookean_tangent_autograd]</a></td><td>no</td></tr><tr><td>adjoint solution</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/differentiable.py#L449-L483" title="Open the source on GitHub: fea_engine/src/fea_engine/differentiable.py, line 449">[Code: fea_engine.differentiable.adjoint_gradient]</a></td><td>yes</td></tr><tr><td>additional term, its tangent</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/differentiable.py#L82-L138" title="Open the source on GitHub: fea_engine/src/fea_engine/differentiable.py, line 82">[Code: fea_engine.differentiable.AdditiveCorrection]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/differentiable.py#L159-L172" title="Open the source on GitHub: fea_engine/src/fea_engine/differentiable.py, line 159">[Code: fea_engine.differentiable.corrected_tangent]</a></td><td>yes</td></tr><tr><td>training with a known state</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/differentiable.py#L291-L346" title="Open the source on GitHub: fea_engine/src/fea_engine/differentiable.py, line 291">[Code: fea_engine.differentiable.calibrate_correction_explicit]</a></td><td>no</td></tr><tr><td>training through the solution</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/differentiable.py#L558-L585" title="Open the source on GitHub: fea_engine/src/fea_engine/differentiable.py, line 558">[Code: fea_engine.differentiable.implicit_correction_solve]</a></td><td>no</td></tr><tr><td>the same for reduced models</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/differentiable_correction.py#L108-L150" title="Open the source on GitHub: rom_engine/src/rom_engine/differentiable_correction.py, line 108">[Code: rom_engine.differentiable_correction.calibrate_reduced_correction_explicit]</a></td><td>no</td></tr><tr><td>epoxy laws, fit</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/polymer_laws_torch.py#L216-L222" title="Open the source on GitHub: fea_engine/src/fea_engine/polymer_laws_torch.py, line 216">[Code: fea_engine.polymer_laws_torch.point_test]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/polymer_laws_torch.py#L226-L272" title="Open the source on GitHub: fea_engine/src/fea_engine/polymer_laws_torch.py, line 226">[Code: fea_engine.polymer_laws_torch.fit]</a></td><td>part</td></tr></tbody></table></div>
+
+<p>The track itself is not a function of the package. It uses the beam element and the wheel of <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a> and computes the whole bed in one operation, since the search needs many solutions; its forces agree with those of the element of <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a> within \(2\times10^{-16}\).</p>
+</section><section data-type="sect1" id="sec-df-choose"><h2>B.8 Choosing</h2>
+<p>The choice depends on the numbers of inputs and results, and on whether an iteration lies between them (<a class="xref" data-type="xref" href="#tab-df-choose">Table B.5</a>).</p>
+<div class="table-wrap"><table class="docutils" id="tab-df-choose"><caption><strong>Table B.5.</strong> Methods for a derivative, by purpose.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Choice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>tangent of a new element</td><td>differences first; automatic or complex step as a check</td><td><a class="xref" data-type="xref" href="#fig-df-ways">Figure B.2</a></td></tr><tr><td>few parameters, many results</td><td>differences, or derivatives carried forward</td><td><a class="xref" data-type="xref" href="#sec-df-epoxy">Section B.5</a></td></tr><tr><td>many parameters, one number</td><td>adjoint solution</td><td><a class="xref" data-type="xref" href="#fig-df-cost">Figure B.3</a></td></tr><tr><td>solution of an iteration</td><td><a class="xref" data-type="xref" href="#eq-df-adj">Equation (B.2)</a>, not the steps</td><td><a class="xref" data-type="xref" href="#sec-df-adjoint">Section B.3</a></td></tr><tr><td>full reference state known</td><td>fit the additional term to the gap</td><td><a class="xref" data-type="xref" href="#sec-df-corr">Section B.4</a></td></tr><tr><td>every gradient</td><td>compare one component with a difference</td><td><a class="xref" data-type="xref" href="#fig-df-cost">Figure B.3</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-df-limits"><h2>B.9 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">PyTorch was only tested.</span> The tests of the packages passed with it, but no number or figure of this appendix was computed with it, apart from the stored differences of <a class="xref" data-type="xref" href="#tab-df-where">Table B.2</a>.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">The track was measured by the model itself.</span> A real track has sleepers, two rails and wheels that are not round. The errors of the model would then appear as errors of the bed.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Neighbouring sections are hard to separate.</span> The strength of the smoothing term was chosen from two values by comparison with the true bed.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Kinks.</span> Where contact opens or a crack starts, the derivative jumps. The adjoint gives the value of one side.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Limit points.</span> There the tangent is singular, and <a class="xref" data-type="xref" href="#eq-df-adj">Equation (B.2)</a> has no solution.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The additional term</span> exists for static problems without contact. Its Newton method has no aids for difficult cases, and its matrices are full.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-df-summary"><h2>B.10 Summary</h2>
+<p>The appendix began with a wheel on a track and sixty unknown values. The way back through a computation gives the derivative of one number with respect to all inputs at once. For a formula this is automatic differentiation, and 33 lines were enough to obtain the forces of a rubber element from its energy. For the solution of an equilibrium it is the adjoint solution: one linear system with the tangent that Newton's method has left behind.</p>
+<p>With the adjoint solution the soft place and the bridge were found from the deflection under the wheel. The same rule allows a term of a model to be learned and the constants of an epoxy to be fitted. In all cases a derivative should be compared once with a difference, and agreement at the data that were used says little about others.</p>
+</section><section data-type="sect1" id="sec-df-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> The rounding error of a central difference is about \(\varepsilon/h\), the other error about \(h^2\). Show that the best step is of the order \(\varepsilon^{1/3}\) and the best error \(\varepsilon^{2/3}\), and compare with <a class="xref" data-type="xref" href="#fig-df-ways">Figure B.2</a>.</p>
+</li>
+<li><p><em>(Implementation)</em> Add the functions \(\exp\) and \(\ln\) to <a class="xref" data-type="xref" href="#lst-df-tape">Listing B.1</a> and check the derivative of \(x^x=e^{x\ln x}\).</p>
+</li>
+<li><p><em>(Derivation)</em> Show that <a class="xref" data-type="xref" href="#eq-df-replay">Equation (B.5)</a> with constant \(\bm T\) has the derivative of <a class="xref" data-type="xref" href="#eq-df-impl">Equation (B.1)</a>. Start from \(\bm\sigma(\bm e(p),p)=\bm\sigma_{\text{wanted}}\).</p>
+</li>
+<li><p><em>(Implementation)</em> Give the truss of <a class="xref" data-type="xref" href="#lst-df-run">Listing B.3</a> an additional force \(\theta u^3\). Which lines change?</p>
+</li>
+<li><p><em>(Interpretation)</em> The deflection of the track is measured not under the wheel but two metres ahead of it. Use <a class="xref" data-type="xref" href="#eq-df-bed">Equation (B.3)</a> to say which sections can still be found.</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> William Squire and George Trapp. Using complex variables to estimate derivatives of real functions. <em>SIAM Review</em>, 40(1):110–112, 1998.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> Andreas Griewank and Andrea Walther. <em>Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation</em>. SIAM, Philadelphia, 2 edition, 2008.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> Luca Saverio, Michele Alessandro Bucci, Gianmarco Farro, Cédric Content, and Denis Sipp. An end-to-end PyTorch interface for differentiable PDE solvers: A RANS model-correction study. <em>Data-Centric Engineering</em>, 7:e37, 2026. doi: <a href="https://doi.org/10.1017/dce.2026.10066">10.1017/dce.2026.10066</a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> Adam Paszke, Sam Gross, Francisco Massa, et al. PyTorch: An imperative style, high-performance deep learning library. In <em>Advances in Neural Information Processing Systems 32 (NeurIPS 2019)</em>, 2019.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="appA.html">← Mesh tools</a></div>
+<div><a href="appC.html">Conventions and tolerances →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

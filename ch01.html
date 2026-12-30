@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Architectural design of the packages — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a aria-current="page" class="current" href="ch01.html">Architectural design of the packages</a>
+<a class="toc-h2" href="#sec-ar-system">1.1 The problem</a>
+<a class="toc-h2" href="#sec-ar-hand">1.2 The line between element and solution</a>
+<a class="toc-h2" href="#sec-ar-interface">1.3 The interface of an element</a>
+<a class="toc-h3" href="#questions-asked-by-a-solver">1.3.1 Questions asked by a solver</a>
+<a class="toc-h3" href="#elements-without-shape-functions">1.3.2 Elements without shape functions</a>
+<a class="toc-h2" href="#sec-ar-extend">1.4 Four new parts</a>
+<a class="toc-h3" href="#a-material">1.4.1 A material</a>
+<a class="toc-h3" href="#an-element">1.4.2 An element</a>
+<a class="toc-h3" href="#a-load">1.4.3 A load</a>
+<a class="toc-h3" href="#a-solution-method">1.4.4 A solution method</a>
+<a class="toc-h2" href="#sec-ar-together">1.5 Combination of the new parts</a>
+<a class="toc-h3" href="#the-model">1.5.1 The model</a>
+<a class="toc-h3" href="#checks-against-formulas-and-a-second-sol">1.5.2 Checks against formulas and a second solver</a>
+<a class="toc-h3" href="#results-for-the-settled-bed">1.5.3 Results for the settled bed</a>
+<a class="toc-h3" href="#solution-method-on-another-structure">1.5.4 Solution method on another structure</a>
+<a class="toc-h3" href="#sec-ar-found">1.5.5 Unwritten assumption in three solvers</a>
+<a class="toc-h2" href="#sec-ar-flow">1.6 The path of an analysis</a>
+<a class="toc-h2" href="#sec-ar-packages">1.7 The two packages</a>
+<a class="toc-h2" href="#sec-ar-code">1.8 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-ar-choose">1.9 Choosing</a>
+<a class="toc-h2" href="#sec-ar-limits">1.10 Limits</a>
+<a class="toc-h2" href="#sec-ar-summary">1.11 Summary</a>
+<a class="toc-h2" href="#sec-ar-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Architectural design of the packages</div><section data-type="chapter" id="ch-arch">
+<header><h1>Chapter 1. Architectural design of the packages</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-arch">Chapter 1. Architectural design of the packages</a></p>
+<ol><li><a href="#sec-ar-system">1.1 The problem</a></li><li><a href="#sec-ar-hand">1.2 The line between element and solution</a></li><li><a href="#sec-ar-interface">1.3 The interface of an element</a><ol><li><a href="#questions-asked-by-a-solver">1.3.1 Questions asked by a solver</a></li><li><a href="#elements-without-shape-functions">1.3.2 Elements without shape functions</a></li></ol></li><li><a href="#sec-ar-extend">1.4 Four new parts</a><ol><li><a href="#a-material">1.4.1 A material</a></li><li><a href="#an-element">1.4.2 An element</a></li><li><a href="#a-load">1.4.3 A load</a></li><li><a href="#a-solution-method">1.4.4 A solution method</a></li></ol></li><li><a href="#sec-ar-together">1.5 Combination of the new parts</a><ol><li><a href="#the-model">1.5.1 The model</a></li><li><a href="#checks-against-formulas-and-a-second-sol">1.5.2 Checks against formulas and a second solver</a></li><li><a href="#results-for-the-settled-bed">1.5.3 Results for the settled bed</a></li><li><a href="#solution-method-on-another-structure">1.5.4 Solution method on another structure</a></li><li><a href="#sec-ar-found">1.5.5 Unwritten assumption in three solvers</a></li></ol></li><li><a href="#sec-ar-flow">1.6 The path of an analysis</a></li><li><a href="#sec-ar-packages">1.7 The two packages</a></li><li><a href="#sec-ar-code">1.8 Implementation in the packages</a></li><li><a href="#sec-ar-choose">1.9 Choosing</a></li><li><a href="#sec-ar-limits">1.10 Limits</a></li><li><a href="#sec-ar-summary">1.11 Summary</a></li><li><a href="#sec-ar-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A rail rests on ballast. The ballast can push but not pull, and at one place it has settled by two millimetres. The finite element package has a beam, but no such bed, no wheels that roll, and no method that follows a passing train. Can these be added without changing a single file of the package?</p><p><strong>Result.</strong> Yes. An element, a material, a load and a solution method are written outside the package, in 55 lines. The element runs in solvers that were written before it, and the method runs with elements that contain nothing specific to rails. The reason is that a solver asks an element for only a few things: its sizes, a stiffness and a mass, or a force and its tangent. The chapter follows this narrow connection through the package and checks it on all 36 elements. One combination of parts exposed an unwritten assumption in three solvers of an earlier release; its correction, contained in the release used here, is the only change that the package itself needed.</p><p><strong>Needs.</strong> No earlier chapter. Elements and their assembly are derived in <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>; here they are only named.</p></div></aside>
+<section data-type="sect1" id="sec-ar-system"><h2>1.1 The problem</h2>
+<p>A finite element program is never finished. Each new structure brings a detail that the program does not have: a joint, a foam, a load that moves. The missing part has to be added, and the question is how much of the program must be understood, changed and tested again for this purpose.</p>
+<p>The example of this chapter is a rail that carries two wheels of a train (<a class="xref" data-type="xref" href="#fig-ar-rail">Figure 1.1</a>). The rail bends, and the ballast below pushes it up. Ballast consists of loose stones and cannot pull, so the rail lifts off ahead of the wheels, where it tends to rise. Traffic compacts the stones unevenly, and at some places a gap opens between them and the track. Such <em>unsupported sleepers</em> change the load on the wheels and on the neighbouring sleepers <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</p>
+<figure id="fig-ar-rail"><img alt="The model problem." src="_images/ch01_rail_dark.png?v=32a3c92a"/><figcaption><strong>Figure 1.1.</strong> The model problem. Top: rail under two wheels, one of them over the settled place. Lengths are to scale, deflections are enlarged 100 times. The red arrows are the pressure of the bed; the model has a continuous bed instead of single sleepers. Bottom: deflection under the front wheel while the two wheels roll over the place.</figcaption></figure>
+<p>The deflection under the front wheel, in the lower part of the figure, is constant over sound bed. The curve begins to rise more than one metre before the wheel reaches the settled place, because the bending stiffness of the rail spreads the wheel force over a few metres, and it is largest in the middle of the settled place. Beyond the settled place the curve falls slightly below the value for sound bed. At that moment the rear wheel stands over the gap, and the rail ahead of it is bent upwards.</p>
+<p>Parts missing from a program are not peculiar to railways. <a class="xref" data-type="xref" href="#tab-ar-where">Table 1.1</a> compares the rail with three other cases. The second row shows what is at stake: the same crack model was added to a commercial program in two forms, and only the form that fitted the existing roles kept the other functions of the program usable.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ar-where"><caption><strong>Table 1.1.</strong> Things that a finite element program did not have, and how they were added.</caption><thead><tr><th scope="col">Task</th><th scope="col">What was missing</th><th scope="col">How it was added</th></tr></thead><tbody><tr><td>earthquakes and buildings</td><td>models of joints, soils and damaged concrete, from many research groups</td><td>OpenSees is a set of classes with fixed roles; new materials and elements are further classes <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span></td></tr><tr><td>fracture in a commercial program</td><td>a field that describes the crack</td><td>as a user element, which loses the plotting and other functions of the program, or in the form of a material law, which keeps them <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span></td></tr><tr><td>delamination, <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a></td><td>a layer that softens and breaks</td><td>as an element without thickness, for solvers written for solids and beams</td></tr><tr><td>this chapter</td><td>bed, wheels, passage of a train</td><td>from outside, in 55 lines</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="why-the-task-is-not-obvious">Why the task is not obvious.</strong> The package has 36 elements and 18 solution methods, from a static solution to random vibration. If each method referred to the elements by name, up to \(648\) combinations would have to be maintained, and every new element would add 18 more. The number of parts grows by addition, the number of their connections by multiplication. The second kind of growth makes programs hard to change.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> A part is to be added such that</p>
+<div class="math-block" data-type="equation" id="eq-ar-conditions">\[\begin{aligned}
+&amp;\text{(1) no existing file changes,}\\
+&amp;\text{(2) the new part works with the old ones,}\\
+&amp;\text{(3) the results are right,}\\
+&amp;\text{(4) the old results stay the same.}
+\end{aligned}\tag{1.1}\]</div>
+<p>The first condition is tested by comparing the files before and after the addition. Unchanged files also ensure the fourth, as long as the old computations do not use the new part. The second condition needs an agreement on what the parts may ask of each other. The third is the subject of all later chapters; in the present one, formulas for a beam on an elastic bed serve as a check.</p>
+ <p><strong class="run-in" id="what-others-did">What others did.</strong> Parnas <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> asked how a program should be divided into parts. His answer still holds: the division should not follow the steps of the computation; each part should hide one decision that may change. How an element computes its stiffness is such a decision. Zimmermann et al. <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> carried the idea over to finite elements, with nodes, elements and materials as objects that answer questions about themselves. The packages of this book follow the same line.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Class, method, interface</p><p>A <em>class</em> is a description from which a program makes objects. The class of the four-node plate element says how such an element computes its stiffness; each function that belongs to a class is one of its <em>methods</em>. A class can be derived from another: it then has all methods of the first and replaces those that differ. The <em>interface</em> of a part is the list of what others may ask of it. In this chapter “solution method” means a way to solve the equations, not a function of a class.</p>
+</aside>
+</section><section data-type="sect1" id="sec-ar-hand"><h2>1.2 The line between element and solution</h2>
+<p>The line can be seen in a calculation by hand. A bar of length \(L\) is fixed at the left and pulled at the right by a force \(P\). Two elements of length \(h=L/2\) have the stiffness \(k=EA/h\) each, where \(E\) is Young's modulus and \(A\) the area of the cross-section. An element refers only to its own two nodes. If these move by \(u_1\) and \(u_2\), the forces needed at the ends of the element are \[
+\begin{bmatrix}f_1\\f_2\end{bmatrix}=k\begin{bmatrix}1&amp;-1\\-1&amp;1\end{bmatrix}\begin{bmatrix}u_1\\u_2\end{bmatrix}.
+\] The three nodes of the bar share the middle one, and the forces of the two elements add up there:</p>
+<div class="math-block" data-type="equation" id="eq-ar-bar2">\[k\begin{bmatrix}1&amp;-1&amp;0\\-1&amp;2&amp;-1\\0&amp;-1&amp;1\end{bmatrix}\begin{bmatrix}u_1\\u_2\\u_3\end{bmatrix}=\begin{bmatrix}F_1\\0\\P\end{bmatrix}.\tag{1.2}\]</div>
+<p>With \(u_1=0\) the last two rows of <a class="xref" data-type="xref" href="#eq-ar-bar2">Equation (1.2)</a> give \(u_2=P/k\) and \(u_3=2P/k=PL/(EA)\), which is the elongation of the bar in closed form.</p>
+<p>The calculation used the information that the element is a bar at one point only, in the small matrix. Adding the two matrices, holding a node and solving two equations required none of this information. A spring, a rod in torsion or a pipe with a flow would give other numbers in the same places, and the second half of the calculation would be the same. The line between “element” and “solution” therefore runs through the small matrix.</p>
+<p>For all structures of this book the result of the first half has the form</p>
+<div class="math-block" data-type="equation" id="eq-ar-system">\[\bm M\ddot{\bm u}+\bm C\dot{\bm u}+\bm K\bm u=\bm F ,\tag{1.3}\]</div>
+<p>with the displacements \(\bm u\) of all nodes, the loads \(\bm F\), and the matrices \(\bm M\) of the mass, \(\bm C\) of the damping and \(\bm K\) of the stiffness. A dot stands for a derivative with respect to time. A static problem keeps only the last term on the left. In a nonlinear problem the term \(\bm K\bm u\) becomes an internal force \(\bm f_{int}(\bm u)\), and the solution needs the derivative of this force, the tangent \(\bm K_T\). The matrices and vectors are ordinary arrays, and nothing in them tells a solver which elements produced them.</p>
+</section><section data-type="sect1" id="sec-ar-interface"><h2>1.3 The interface of an element</h2>
+<section data-type="sect2" id="questions-asked-by-a-solver"><h3>1.3.1 Questions asked by a solver</h3>
+<figure id="fig-ar-interface"><img alt="Elements answer, solution methods ask, and the two sides are connected only by the questions between them." src="_images/ch01_interface_dark.png?v=f37ad850"/><figcaption><strong>Figure 1.2.</strong> Elements answer, solution methods ask, and the two sides are connected only by the questions between them. The arrows on the right show which method asks for what. Every method also needs the sizes. Orange: the parts added in this chapter.</figcaption></figure>
+<p>In <a class="xref" data-type="xref" href="#fig-ar-interface">Figure 1.2</a> the elements stand on the left, the solution methods on the right, and no line connects the two sides directly. An element states its sizes: the number of nodes, the unknowns per node, and the dimension of its local coordinates. The remaining entries are questions. A linear solver asks for the stiffness and, for vibrations, the mass. A nonlinear solver passes the present displacements and asks for the force and the tangent. Two further answers are optional: the memory of a material that has flowed or cracked (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>), and the computation of many elements at once (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+<p>Most elements compute their stiffness in the same way, as a sum over a few points inside the element, \[
+\bm K_e=\sum_g w_g\,\bm B_g^T\bm D\,\bm B_g ,
+\] which <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> derives. Here \(w_g\) is the weight of point \(g\), \(\bm B_g\) the matrix that turns nodal displacements into strains, and \(\bm D\) the stiffness of the material. The sum is written once, in the class from which all elements are derived. A new element of this kind supplies only its shape functions and the matrix \(\bm B\). An element that differs replaces the whole answer: the beam uses a closed formula, and no solver is affected by the difference.</p>
+<p>A search of the three files with the solvers for the class names of the 36 elements found 0 occurrences. The result is condition (2) of <a class="xref" data-type="xref" href="#eq-ar-conditions">Equation (1.1)</a> in the program: an element that no solver names cannot be forgotten in any of them.</p>
+</section><section data-type="sect2" id="elements-without-shape-functions"><h3>1.3.2 Elements without shape functions</h3>
+<p>Shape functions describe how the displacement varies inside an element. In <a class="xref" data-type="xref" href="#tab-ar-registry">Table 1.2</a>, 6 elements have none, because they have no inside: five contact elements and the interface of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>. A contact element measures the gap between a node and a surface. A cohesive interface joins two layers; its four nodes lie in pairs on the same spot, so its thickness is zero, and it measures how far the two sides have moved apart. It interpolates this separation along the interface, but there is no field within a body. Both kinds still give the solver what it needs: the force that belongs to a displacement, and how this force changes.</p>
+<p>The distinction matters for testing. A check that asks every element for shape functions would reject the interface, although all solvers work with it. Such a check examines how elements usually work inside, whereas the solvers rely only on the answers. The check used here looks at the sizes and at the answers, and all 36 elements pass.</p>
+<p>The columns of the table also show where the package is still thin. Every element returns a linear matrix, and 22 of 36 have their own nonlinear answer, but only 5 can be computed many at once. Contact and cohesive elements are not among these, so models with large contact zones do not gain from the methods of <a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a> in this part.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ar-registry"><caption><strong>Table 1.2.</strong> What the elements of the package can answer. “Force and tangent” counts the elements with their own nonlinear answer; the others return the linear one, \(\bm K_e\bm u_e\) and \(\bm K_e\).</caption><thead><tr><th scope="col">Family</th><th scope="col">elements</th><th scope="col">shape</th><th scope="col">linear</th><th scope="col">force and</th><th scope="col">memory</th><th scope="col">many</th></tr><tr><th scope="col"></th><th scope="col"></th><th scope="col">functions</th><th scope="col">matrix</th><th scope="col">tangent</th><th scope="col"></th><th scope="col">at once</th></tr></thead><tbody><tr><td>plane stress, plane strain</td><td>6</td><td>6</td><td>6</td><td>2</td><td>1</td><td>1</td></tr><tr><td>solids</td><td>11</td><td>11</td><td>11</td><td>6</td><td>2</td><td>3</td></tr><tr><td>beams, trusses</td><td>7</td><td>7</td><td>7</td><td>5</td><td>1</td><td>0</td></tr><tr><td>plates, shells</td><td>5</td><td>5</td><td>5</td><td>3</td><td>1</td><td>1</td></tr><tr><td>membrane</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>contact</td><td>5</td><td>0</td><td>5</td><td>5</td><td>2</td><td>0</td></tr><tr><td>cohesive interface</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td></tr><tr><td>together</td><td>36</td><td>30</td><td>36</td><td>22</td><td>8</td><td>5</td></tr></tbody></table></div>
+
+</section></section><section data-type="sect1" id="sec-ar-extend"><h2>1.4 Four new parts</h2>
+<p>The four parts are printed here in full. The file <a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/packages_book/book_v4/scripts/ch01_rail.py"><code>ch01_rail.py</code></a> in the repository contains them together with the model.</p>
+<section data-type="sect2" id="a-material"><h3>1.4.1 A material</h3>
+<p>The bed pushes with \(k\) times its compression, and not at all if there is a gap (<a class="xref" data-type="xref" href="#fig-ar-parts">Figure 1.3</a>, left). The material answers one question, namely which pressure belongs to a deflection and how this pressure changes:</p>
+<div data-type="example" id="lst-ar-material"><p class="listing-caption"><strong>Listing 1.1.</strong> The material of the bed.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Ballast</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Bed that cannot pull and touches after the settlement `gap`."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">gap</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gap</span> <span class="o">=</span> <span class="n">k</span><span class="p">,</span> <span class="n">gap</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">response</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">u</span><span class="p">):</span>               <span class="c1"># u: deflection, upwards</span>
+        <span class="n">depth</span> <span class="o">=</span> <span class="o">-</span><span class="n">u</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">gap</span>
+        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">*</span> <span class="n">depth</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">)</span> <span class="k">if</span> <span class="n">depth</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+</pre></div></div>
+
+<p>Nothing in <a class="xref" data-type="xref" href="#lst-ar-material">Listing 1.1</a> refers to a rail or an element. A bed of other properties, one that hardens for example, would be another class with the same method <code>response()</code>.</p>
+</section><section data-type="sect2" id="an-element"><h3>1.4.2 An element</h3>
+<p>Between its nodes, the deflection \(w\) of a beam element is fixed by the deflections and rotations of the two nodes, \(w(x)=\bm H(x)\,\bm u_e\) with four cubic functions \(\bm H\) (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>). The bed lies along the same line, so it uses the same four nodal values \(\bm u_e\). A pressure \(p\) does work on a small additional deflection, and from this work follow the force and the tangent,</p>
+<div class="math-block" data-type="equation" id="eq-ar-bed">\[\bm f_e=-\int_0^{L}\bm H^T p(w)\,\mathrm dx,\qquad
+\bm K_{T,e}=\int_0^{L}\bm H^T\,k(w)\,\bm H\,\mathrm dx .\tag{1.4}\]</div>
+<p>The minus sign states that the bed pushes upwards, while \(\bm f_e\) is counted as the force needed to hold the displacement. The stiffness \(k(w)\) is zero where there is a gap. In the program the integrals become sums over four points:</p>
+<div data-type="example" id="lst-ar-bed"><p class="listing-caption"><strong>Listing 1.2.</strong> The element. The last line gives it a name under which it can be found; it is not needed to use it.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.elements</span><span class="w"> </span><span class="kn">import</span> <span class="n">Element</span><span class="p">,</span> <span class="n">ELEMENT_REGISTRY</span><span class="p">,</span> <span class="n">gauss_legendre</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">hermite</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">L</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The four functions of a beam element at s = 0..1."""</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">1</span> <span class="o">-</span> <span class="mi">3</span><span class="o">*</span><span class="n">s</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="mi">2</span><span class="o">*</span><span class="n">s</span><span class="o">**</span><span class="mi">3</span><span class="p">,</span> <span class="n">L</span> <span class="o">*</span> <span class="p">(</span><span class="n">s</span> <span class="o">-</span> <span class="mi">2</span><span class="o">*</span><span class="n">s</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="n">s</span><span class="o">**</span><span class="mi">3</span><span class="p">),</span>
+                     <span class="mi">3</span><span class="o">*</span><span class="n">s</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mi">2</span><span class="o">*</span><span class="n">s</span><span class="o">**</span><span class="mi">3</span><span class="p">,</span> <span class="n">L</span> <span class="o">*</span> <span class="p">(</span><span class="n">s</span><span class="o">**</span><span class="mi">3</span> <span class="o">-</span> <span class="n">s</span><span class="o">**</span><span class="mi">2</span><span class="p">)])</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Bed</span><span class="p">(</span><span class="n">Element</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Supports a beam element from below."""</span>
+    <span class="n">n_nodes</span><span class="p">,</span> <span class="n">dofs_per_node</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">gauss_order</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span>
+    <span class="n">dof_names</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"uy"</span><span class="p">,</span> <span class="s2">"rz"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sum</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">term</span><span class="p">):</span>             <span class="c1"># integral over the length</span>
+        <span class="n">L</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">X</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">];</span> <span class="n">s</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="n">gauss_legendre</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gauss_order</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="n">term</span><span class="p">(</span><span class="n">hermite</span><span class="p">((</span><span class="mi">1</span> <span class="o">+</span> <span class="n">si</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">L</span><span class="p">))</span> <span class="o">*</span> <span class="n">wi</span> <span class="o">*</span> <span class="n">L</span> <span class="o">/</span> <span class="mi">2</span> <span class="k">for</span> <span class="n">si</span><span class="p">,</span> <span class="n">wi</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">w</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">internal_force</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">H</span><span class="p">:</span> <span class="o">-</span><span class="n">mat</span><span class="o">.</span><span class="n">response</span><span class="p">(</span><span class="n">H</span> <span class="o">@</span> <span class="n">u</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">H</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">tangent_stiffness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">H</span><span class="p">:</span> <span class="n">mat</span><span class="o">.</span><span class="n">response</span><span class="p">(</span><span class="n">H</span> <span class="o">@</span> <span class="n">u</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">H</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">stiffness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">):</span>   <span class="c1"># linear solvers: contact everywhere</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">H</span><span class="p">:</span> <span class="n">mat</span><span class="o">.</span><span class="n">k</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">H</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mass</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">rho</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+
+<span class="n">ELEMENT_REGISTRY</span><span class="p">[</span><span class="s2">"bed"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Bed</span>
+</pre></div></div>
+
+<p>The element also answers the question of the linear solvers, with a bed that touches everywhere, and states a mass of zero, since the sleepers are counted with the rail. The tangent was compared with differences of the force for fifty random states; the largest deviation is \(1\times10^{-11}\) of the largest entry of the tangent.</p>
+</section><section data-type="sect2" id="a-load"><h3>1.4.3 A load</h3>
+<p>A wheel between two nodes acts on both of them, and on their rotations. The shares are the values of the same four functions at the place of the wheel (<a class="xref" data-type="xref" href="#fig-ar-parts">Figure 1.3</a>, middle). The time solvers of the package ask a load only for its vector at a given time, which the method <code>force_at()</code> returns:</p>
+<div data-type="example" id="lst-ar-load"><p class="listing-caption"><strong>Listing 1.3.</strong> The load: wheels that roll.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="k">class</span><span class="w"> </span><span class="nc">MovingWheels</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Forces P that run along a beam from the places `x0`."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x_nodes</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">speed</span><span class="p">,</span> <span class="n">x0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">P</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">v</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">x0</span> <span class="o">=</span> <span class="n">x_nodes</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">speed</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">x0</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">force_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">n_dof</span><span class="p">,</span> <span class="n">npn</span><span class="p">):</span>
+        <span class="n">F</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_dof</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">x0</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">v</span> <span class="o">*</span> <span class="n">t</span><span class="p">:</span>
+            <span class="n">e</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="n">L</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="n">e</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="n">e</span><span class="p">]</span>
+            <span class="n">F</span><span class="p">[</span><span class="n">npn</span> <span class="o">*</span> <span class="n">e</span><span class="p">:</span><span class="n">npn</span> <span class="o">*</span> <span class="n">e</span> <span class="o">+</span> <span class="mi">4</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">P</span> <span class="o">*</span> <span class="n">hermite</span><span class="p">((</span><span class="n">x</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="n">e</span><span class="p">])</span> <span class="o">/</span> <span class="n">L</span><span class="p">,</span> <span class="n">L</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">F</span>
+</pre></div></div>
+
+<figure id="fig-ar-parts"><img alt="Left: pressure of the bed." src="_images/ch01_parts.png?v=7872efe4"/><figcaption><strong>Figure 1.3.</strong> Left: pressure of the bed. Middle: shares of four nodes in the force of a wheel that rolls over them. Right: deflection in the middle of the settled place while the two wheels pass, slowly (new method) and at 80 m/s (time steps of the package).</figcaption></figure>
+</section><section data-type="sect2" id="a-solution-method"><h3>1.4.4 A solution method</h3>
+<p>While a train passes, the load changes little from one place to the next, and so does the solution. The solution of one step is therefore the first guess for the next. Newton's method, which <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> explains, then corrects the guess until the forces balance:</p>
+<div data-type="example" id="lst-ar-method"><p class="listing-caption"><strong>Listing 1.4.</strong> The solution method: equilibrium for a sequence of loads.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">from</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">spsolve</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">pass_over</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">loads</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-9</span><span class="p">,</span> <span class="n">max_iter</span><span class="o">=</span><span class="mi">50</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equilibrium for a sequence of loads."""</span>
+    <span class="n">u</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">rounds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">n_dof</span><span class="p">),</span> <span class="n">system</span><span class="o">.</span><span class="n">free_dofs</span><span class="p">,</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">F</span> <span class="ow">in</span> <span class="n">loads</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">it</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">max_iter</span><span class="p">):</span>
+            <span class="n">r</span> <span class="o">=</span> <span class="p">(</span><span class="n">F</span> <span class="o">-</span> <span class="n">system</span><span class="o">.</span><span class="n">assemble_internal_force</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">mat</span><span class="p">))[</span><span class="n">free</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">tol</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">F</span><span class="p">):</span>
+                <span class="k">break</span>
+            <span class="n">K</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">assemble_tangent_stiffness</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="n">free</span><span class="p">][:,</span> <span class="n">free</span><span class="p">]</span>
+            <span class="n">u</span><span class="p">[</span><span class="n">free</span><span class="p">]</span> <span class="o">+=</span> <span class="n">spsolve</span><span class="p">(</span><span class="n">K</span><span class="o">.</span><span class="n">tocsc</span><span class="p">(),</span> <span class="n">r</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"no equilibrium found"</span><span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">u</span><span class="o">.</span><span class="n">copy</span><span class="p">());</span> <span class="n">rounds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">it</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">rounds</span>
+</pre></div></div>
+
+<p>The function <code>pass_over()</code> asks the system for the sum of all forces and tangents. Which elements contribute to these sums does not appear in it.</p>
+<p>The right part of <a class="xref" data-type="xref" href="#fig-ar-parts">Figure 1.3</a> combines the four parts. The deflection in the middle of the settled place has two maxima, one for each wheel, \(2.5\) m apart like the axles. For the slow passage the curve is symmetric. At \(80\) m/s the rise starts later and the second maximum is the larger one. The slow solution contains neither inertia nor damping, so the difference is due to these two together; their shares were not separated.</p>
+</section></section><section data-type="sect1" id="sec-ar-together"><h2>1.5 Combination of the new parts</h2>
+<p>The new parts have to work with each other and with the older parts of the package. Both are tested on the rail first, and the solution method then on a structure without a rail.</p>
+<section data-type="sect2" id="the-model"><h3>1.5.1 The model</h3>
+<p>The rail with its share of the sleepers has the bending stiffness \(EI=6.4\) MN m\(^2\) and the mass \(m=310\) kg/m, the bed the stiffness \(k=30\) MN/m per metre. These are values of the usual size and do not describe a particular line. In the time steps, damping of \(50\) kN s/m per metre acts on the rail. A wheel carries \(P=125\) kN. The rail is \(36\) m long and divided into 240 elements. The bed has as many, on the same nodes, in two groups with different material: sound, and settled by \(2\) mm over a length of \(1.8\) m, which is three sleepers. <a class="xref" data-type="xref" href="#lst-ar-use">Listing 1.5</a> builds the model and solves it with the new method and with two older solvers:</p>
+<div data-type="example" id="lst-ar-use"><p class="listing-caption"><strong>Listing 1.5.</strong> The new parts with each other and with two solvers that were there before.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">from</span><span class="w"> </span><span class="nn">ch01_rail</span><span class="w"> </span><span class="kn">import</span> <span class="n">EI</span><span class="p">,</span> <span class="n">K_BED</span><span class="p">,</span> <span class="n">WHEEL</span><span class="p">,</span> <span class="n">Ballast</span><span class="p">,</span> <span class="n">Bed</span><span class="p">,</span> <span class="n">MovingWheels</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">pass_over</span><span class="p">,</span> <span class="n">weight</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">nonlinear_solver</span> <span class="k">as</span> <span class="n">nls</span>
+
+<span class="n">system</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">rho</span><span class="p">,</span> <span class="n">x</span> <span class="o">=</span> <span class="n">model</span><span class="p">()</span>            <span class="c1"># rail, bed and settled bed on the same nodes</span>
+<span class="n">wheels</span> <span class="o">=</span> <span class="n">MovingWheels</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">WHEEL</span><span class="p">,</span> <span class="mf">80.0</span><span class="p">,</span> <span class="p">[</span><span class="mf">18.0</span><span class="p">,</span> <span class="mf">15.5</span><span class="p">])</span>
+<span class="n">F</span> <span class="o">=</span> <span class="n">weight</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span> <span class="o">+</span> <span class="n">wheels</span><span class="o">.</span><span class="n">force_at</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">system</span><span class="o">.</span><span class="n">n_dof</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+
+<span class="n">U</span><span class="p">,</span> <span class="n">rounds</span> <span class="o">=</span> <span class="n">pass_over</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="p">[</span><span class="n">F</span><span class="p">])</span>  <span class="c1"># the new method</span>
+<span class="n">system</span><span class="o">.</span><span class="n">F</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">F</span>                          <span class="c1"># a method that was there before</span>
+<span class="n">_</span><span class="p">,</span> <span class="n">V</span> <span class="o">=</span> <span class="n">nls</span><span class="o">.</span><span class="n">solve_nonlinear_static</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">n_steps</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">sparse_tangent</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">low</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">u</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="o">-</span><span class="mf">1e3</span> <span class="o">*</span> <span class="n">u</span><span class="p">[::</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="mi">3</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"deflection (mm):"</span><span class="p">,</span> <span class="n">low</span><span class="p">(</span><span class="n">U</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">low</span><span class="p">(</span><span class="n">V</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="s2">" rounds:"</span><span class="p">,</span> <span class="n">rounds</span><span class="p">)</span>
+
+<span class="n">system</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">({</span><span class="s2">"rail"</span><span class="p">:</span> <span class="n">EI</span><span class="p">,</span> <span class="s2">"bed"</span><span class="p">:</span> <span class="n">Ballast</span><span class="p">(</span><span class="n">K_BED</span><span class="p">),</span> <span class="s2">"settled"</span><span class="p">:</span> <span class="n">Ballast</span><span class="p">(</span><span class="n">K_BED</span><span class="p">)})</span>
+<span class="n">system</span><span class="o">.</span><span class="n">assemble_mass</span><span class="p">(</span><span class="n">rho</span><span class="p">)</span>
+<span class="n">f</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">solve_modal</span><span class="p">(</span><span class="n">n_modes</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>     <span class="c1"># another one; the bed touches everywhere</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"lowest frequency (Hz):"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">3</span><span class="p">),</span> <span class="s2">" rigid rail:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">((</span><span class="n">K_BED</span> <span class="o">/</span> <span class="mi">310</span><span class="p">)</span> <span class="o">**</span> <span class="mf">0.5</span> <span class="o">/</span> <span class="mf">6.283185</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">deflection (mm): 3.751 3.751  rounds: [9]
+lowest frequency (Hz): 49.511  rigid rail: 49.511</pre></div></div>
+
+
+<p>The two static solutions agree in all printed digits. The new method needs nine rounds here, because the listing starts from the undeformed rail with a wheel already over the gap. In the output, “rigid rail” is the frequency of the formula under <em>Vibration</em> below.</p>
+</section><section data-type="sect2" id="checks-against-formulas-and-a-second-sol"><h3>1.5.2 Checks against formulas and a second solver</h3>
+ <p><strong class="run-in" id="deflection">Deflection.</strong> Suppose first that the bed also pulls and is sound everywhere. Then the deflection \(w\) of a long rail satisfies \(EI\,w''''+k\,w=0\) on both sides of the wheel. The solution that dies out at a distance is, to the right of the wheel, \[
+w=A\,e^{-\beta x}(\cos\beta x+\sin\beta x),\qquad \beta=\sqrt[4]{\frac{k}{4EI}} ,
+\] where the two terms have the same factor \(A\) because the rail is horizontal under the wheel. Half of the force goes to each side, \(EI\,w'''(0)=P/2\), and with \(w'''(0)=4\beta^3A\) the largest deflection becomes</p>
+<div class="math-block" data-type="equation" id="eq-ar-winkler">\[w_0=\frac{P}{8EI\beta^3}=\frac{P\beta}{2k} .\tag{1.5}\]</div>
+<p>With the values of the model, \(1/\beta=0.96\) m, so a wheel is felt over a few metres, and \(w_0=2.17\) mm. The new element in the old static solver differs from this value by a fraction of \(2\times10^{-6}\). With elements four times as long the fraction is \(6\times10^{-4}\), and the error falls with the fourth power of the element length.</p>
+ <p><strong class="run-in" id="vibration">Vibration.</strong> A rail with free ends that moves up and down without bending is a mass on a spring, with the angular frequency \(\omega=\sqrt{k/m}\), which corresponds to \(49.5\) Hz. The next frequencies follow from \(\omega^2=(EI\lambda^4+k)/m\) with the known values \(\lambda\) of a free beam. The first four frequencies of the old modal solver agree with these within a fraction of \(8\times10^{-13}\).</p>
+ <p><strong class="run-in" id="rolling-wheel">Rolling wheel.</strong> At the speed \(v\) the inertia of the rail adds the term \(mv^2w''\) to the equation of the rail, seen from the wheel. The same steps as before lead to a deflection that is larger by the factor</p>
+<div class="math-block" data-type="equation" id="eq-ar-speed">\[\frac{1}{\sqrt{1-(v/v_c)^2}},\qquad v_c=\sqrt[4]{\frac{4kEI}{m^2}} .\tag{1.6}\]</div>
+<p>The critical speed \(v_c\) is 299 m/s here, far above that of any train; on soft ground it is lower. At half of the critical speed the factor of <a class="xref" data-type="xref" href="#eq-ar-speed">Equation (1.6)</a> is 1.155. The new wheels and the new element in the old time solver give between 1.154 and 1.155 while the wheel rolls over \(20\) m.</p>
+ <p><strong class="run-in" id="bed-with-a-gap">Bed with a gap.</strong> For a bed that only pushes there is no such formula. Two methods are available instead, the new one and the old one that raises the load in four steps. Their deflections agree within a fraction of \(4\times10^{-14}\). The force of the bed, added up over the whole length, equals the wheels and the weight within \(2\times10^{-6}\), and elements of half the length change the largest deflection by less than 0.01 %.</p>
+</section><section data-type="sect2" id="results-for-the-settled-bed"><h3>1.5.3 Results for the settled bed</h3>
+<p>Over sound bed the rail goes down by 2.22 mm, over the settled place by 3.75 mm, 69 % more. The increase is smaller than the gap of \(2\) mm, because the rail bridges a part of it and passes more load to the sound bed on both sides. Ahead of the wheels the rail rises by 0.10 mm and leaves the bed, although the weight of the track, 3.0 kN per metre, holds it down. At \(80\) m/s the largest deflection is 3.84 mm. For each of the 41 places of the train the new method needed 2.3 rounds on average and 5 at most. While both wheels are over sound bed and the contact zone keeps its size, one round is enough.</p>
+</section><section data-type="sect2" id="solution-method-on-another-structure"><h3>1.5.4 Solution method on another structure</h3>
+<p>A solution method that contains nothing specific to rails must work on other structures. <a class="xref" data-type="xref" href="#fig-ar-girder">Figure 1.4</a> shows a steel girder of four-node plane elements, clamped at both ends, with a force of \(125\) kN that wanders along its top edge. The method runs without a change. The deflection under the force is symmetric about the middle and almost vanishes near the clamps, as expected. The structure is linear, so the result can be compared with 23 separate static solutions: the largest difference is a fraction of \(9\times10^{-14}\) of the largest displacement.</p>
+<figure id="fig-ar-girder"><img alt="The new solution method on other elements." src="_images/ch01_girder.png?v=61509fba"/><figcaption><strong>Figure 1.4.</strong> The new solution method on other elements. Left: girder, \(6\) m by \(0.6\) m, with its mesh and one place of the force. Right: deflection under the force.</figcaption></figure>
+<p>The results are collected in <a class="xref" data-type="xref" href="#tab-ar-added">Table 1.3</a>. The element is the longest part because it has to serve three kinds of solver; the material needs 8 lines and answers one question. The files of the package were compared before and after the run: none had changed.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ar-added"><caption><strong>Table 1.3.</strong> The four parts added from outside.</caption><thead><tr><th scope="col">New part</th><th scope="col">lines</th><th scope="col">What it has to answer</th><th scope="col">Ran with</th></tr></thead><tbody><tr><td>material</td><td>8</td><td>pressure and its change for a deflection</td><td>the new element</td></tr><tr><td>element</td><td>21</td><td>force and tangent; stiffness and mass</td><td>static, modal, nonlinear static, time steps</td></tr><tr><td>load</td><td>11</td><td>load vector at a time</td><td>time steps, new method</td></tr><tr><td>solution method</td><td>15</td><td>–</td><td>rail and bed; plane girder</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="sec-ar-found"><h3>1.5.5 Unwritten assumption in three solvers</h3>
+<p>One combination failed in the release before the one used here. The system of the rail stores its matrices without the zeros, as recommended for long structures (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>). The nonlinear time solver took the mass matrix from the system and called a function for full matrices, and the run stopped with an error. Element, material and load were correct. The solver had assumed something about the system that was not part of the agreement, and in all earlier uses the assumption happened to hold.</p>
+<p>For this combination condition (1) could not be kept: three solvers in the package were corrected, and tests for each of them were added. The lesson is general. An interface consists of what is written down <em>and</em> of what every part has silently relied on. The second kind of content becomes visible only when someone uses a combination that has never been tried.</p>
+</section></section><section data-type="sect1" id="sec-ar-flow"><h2>1.6 The path of an analysis</h2>
+<p>An analysis passes through the parts of <a class="xref" data-type="xref" href="#fig-ar-flow">Figure 1.5</a> in order. Each part depends only on the data of its neighbour: the mesh carries no information about the elements that will use it, and the solver none about the kind of structure. The dashed parts can be left out without a change in the others.</p>
+<figure id="fig-ar-flow"><img alt="The path of an analysis." src="_images/tikz_ch01_flow.png?v=f4b9c277"/><figcaption><strong>Figure 1.5.</strong> The path of an analysis. Blue: program parts of <code>fea_engine</code>; grey: data; violet: <code>rom_engine</code>; dashed: optional or for comparison only. Only arrays pass to <code>rom_engine</code>.</figcaption></figure>
+<p>Each kind of addition has its own place on this path (<a class="xref" data-type="xref" href="#tab-ar-points">Table 1.4</a>). For the first five rows a class or a function has to be written; the library for the equations is a setting.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ar-points"><caption><strong>Table 1.4.</strong> Where an addition enters the package.</caption><thead><tr><th scope="col">To add</th><th scope="col">Write</th><th scope="col">Example</th></tr></thead><tbody><tr><td>material</td><td>a class or function that the element asks; for the usual elements a function that returns \(\bm D\)</td><td><a class="xref" data-type="xref" href="#lst-ar-material">Listing 1.1</a>; <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/material.py#L633-L638" title="Open the source on GitHub: fea_engine/src/fea_engine/material.py, line 633">[Code: fea_engine.material.D_plane_stress]</a></td></tr><tr><td>element</td><td>a class derived from <code>Element</code></td><td><a class="xref" data-type="xref" href="#lst-ar-bed">Listing 1.2</a>; <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/elements/__init__.py#L53-L90" title="Open the source on GitHub: fea_engine/src/fea_engine/elements/__init__.py, line 53">[Code: fea_engine.elements.ELEMENT_REGISTRY]</a></td></tr><tr><td>mesh</td><td>a function that returns nodes and elements</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L774-L791" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 774">[Code: fea_engine.mesh.rectangle_mesh]</a></td></tr><tr><td>load</td><td>for time steps a class with <code>force_at</code>; otherwise a vector</td><td><a class="xref" data-type="xref" href="#lst-ar-load">Listing 1.3</a>; <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/loads.py#L44-L52" title="Open the source on GitHub: fea_engine/src/fea_engine/loads.py, line 44">[Code: fea_engine.loads.TimeHistoryLoad]</a></td></tr><tr><td>solution method</td><td>a function that asks the system for forces and matrices</td><td><a class="xref" data-type="xref" href="#lst-ar-method">Listing 1.4</a>; <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/nonlinear_solver.py#L704-L853" title="Open the source on GitHub: fea_engine/src/fea_engine/nonlinear_solver.py, line 704">[Code: fea_engine.nonlinear_solver.solve_nonlinear_static]</a></td></tr><tr><td>library for the equations</td><td>a setting of the system, no program</td><td><a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-ar-packages"><h2>1.7 The two packages</h2>
+<p>The second package, <code>rom_engine</code>, reduces models. Its functions need \(\bm K\), \(\bm M\), loads and solutions, all of them arrays, and do not ask which program made them. A search of the program files confirms the separation: none of the 73 files of <code>rom_engine</code> imports <code>fea_engine</code>, and none of the 96 files of <code>fea_engine</code> imports <code>rom_engine</code>. In the tests, 20 of 102 files of <code>rom_engine</code> import <code>fea_engine</code>, because there a reduced model is compared with the full one.</p>
+<p>If one package imports another, it cannot be used without it, and a change in the other can break it. Neither package has this dependence. The matrices may as well come from another program, or a response from a measurement; <a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a> makes use of both.</p>
+</section><section data-type="sect1" id="sec-ar-code"><h2>1.8 Implementation in the packages</h2>
+<p>The parts of the package used in this chapter are named in <a class="xref" data-type="xref" href="#tab-ar-map">Table 1.5</a>. The last row is the exception: a bed that also pulls was available from the start and is listed because it is the first choice where lifting off does not occur.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ar-map"><caption><strong>Table 1.5.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls the code.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>class from which elements are derived</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/elements/base.py#L349-L797" title="Open the source on GitHub: fea_engine/src/fea_engine/elements/base.py, line 349">[Code: fea_engine.elements.base.Element]</a></td><td>yes</td></tr><tr><td>names of all elements</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/elements/__init__.py#L53-L90" title="Open the source on GitHub: fea_engine/src/fea_engine/elements/__init__.py, line 53">[Code: fea_engine.elements.ELEMENT_REGISTRY]</a></td><td>yes</td></tr><tr><td>system: assembly, supports, loads, linear solvers</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/solver.py#L61-L2888" title="Open the source on GitHub: fea_engine/src/fea_engine/solver.py, line 61">[Code: fea_engine.solver.FESystem]</a></td><td>yes</td></tr><tr><td>several groups of elements on the same nodes</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L573-L758" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 573">[Code: fea_engine.mesh.MultiBlockMesh]</a></td><td>yes</td></tr><tr><td>beam element</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/elements/beams.py#L21-L88" title="Open the source on GitHub: fea_engine/src/fea_engine/elements/beams.py, line 21">[Code: fea_engine.elements.beams.Beam2DEulerBernoulli]</a></td><td>yes</td></tr><tr><td>nonlinear static solution, time steps</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/nonlinear_solver.py#L704-L853" title="Open the source on GitHub: fea_engine/src/fea_engine/nonlinear_solver.py, line 704">[Code: fea_engine.nonlinear_solver.solve_nonlinear_static]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/nonlinear_solver.py#L2709-L3268" title="Open the source on GitHub: fea_engine/src/fea_engine/nonlinear_solver.py, line 2709">[Code: fea_engine.nonlinear_solver.solve_nonlinear_transient]</a></td><td>yes</td></tr><tr><td>elastic bed that also pulls, already in the package</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/solver.py#L1629-L1659" title="Open the source on GitHub: fea_engine/src/fea_engine/solver.py, line 1629">[Code: fea_engine.solver.FESystem.add_elastic_foundation]</a></td><td>no</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-ar-choose"><h2>1.9 Choosing</h2>
+<p>Often the smallest addition is enough. <a class="xref" data-type="xref" href="#tab-ar-choose">Table 1.6</a> is ordered from the smaller to the larger additions. The last row applies to all of them.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ar-choose"><caption><strong>Table 1.6.</strong> What to add, and how to check it.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Choice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>other law, same shape</td><td>new material for an existing element</td><td><a class="xref" data-type="xref" href="#lst-ar-material">Listing 1.1</a></td></tr><tr><td>new kind of connection or support</td><td>new element, on the nodes of the old ones</td><td><a class="xref" data-type="xref" href="#lst-ar-bed">Listing 1.2</a></td></tr><tr><td>linear springs, linear bed</td><td>use what the package has</td><td><a class="xref" data-type="xref" href="#tab-ar-map">Table 1.5</a></td></tr><tr><td>unusual sequence of loads</td><td>new method that calls the system</td><td><a class="xref" data-type="xref" href="#lst-ar-method">Listing 1.4</a></td></tr><tr><td>element with memory, or many elements</td><td>follow the rules of Chapters <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">5</a> and <a class="xref" data-type="xref" href="ch06.html#ch-batch">7</a></td><td>not shown here</td></tr><tr><td>after every addition</td><td>tangent against differences, one formula, balance of forces, a second solver</td><td><a class="xref" data-type="xref" href="#sec-ar-together">Section 1.5</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-ar-limits"><h2>1.10 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Silent assumptions remain.</span> One was found here (<a class="xref" data-type="xref" href="#sec-ar-found">Section 1.5.5</a>). There may be others, in combinations that no test contains.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">The check of the elements is shallow.</span> The check asks whether an element answers, not whether the answer is right.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Not every pair makes sense.</span> An element with a linear answer runs in a nonlinear solver and stays linear. A contact element has no mass, so it cannot vibrate by itself.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">All elements at a node share the same unknowns.</span> The bed works because it uses the deflection and rotation of the beam. An element with other unknowns at the same nodes is not possible.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Speed.</span> The new element is computed one by one in Python. For large models it needs the additional functions of <a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">The rail</span> is an example for programming. Ballast as a row of springs, one rail in a plane and constant wheel forces leave out much of a real track.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-ar-summary"><h2>1.11 Summary</h2>
+<p>The chapter began with a rail on a bed that cannot pull, and a package that had neither such a bed nor a train. An element, a material, a load and a solution method were added from outside, and the run changed no file of the package. The bar calculated by hand showed why this is possible: everything specific to a structure is contained in small matrices or forces, and the solution needs nothing else.</p>
+<p>The connection between the parts is narrow on purpose. The solvers ask for sizes, stiffness and mass, or force and tangent, and all 36 elements answer, including those without shape functions. Formulas, a balance of forces and a second solver showed that the new parts are right. Three old solvers had relied on something that was never agreed; the new combination brought this to light and made a correction of the package necessary.</p>
+<p>The next chapter turns to the first part on the path of an analysis, the mesh.</p>
+</section><section data-type="sect1" id="sec-ar-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Derive <a class="xref" data-type="xref" href="#eq-ar-speed">Equation (1.6)</a>. Insert \(w=e^{sx}\) into \(EI\,w''''+mv^2w''+k\,w=0\), write the four roots as \(\pm a\pm\mathrm ib\), and show that the deflection under the wheel is \(P/\bigl(4EI\,a\,(a^2+b^2)\bigr)\).</p>
+</li>
+<li><p><em>(Implementation)</em> Write a material for a bed that becomes stiffer under pressure, \(p=k\,d\,(1+d/d_0)\) for a compression \(d\). Which other parts of the example have to change?</p>
+</li>
+<li><p><em>(Implementation)</em> Add an element for a pad between rail and bed. Does it need a new node, or can it be a material?</p>
+</li>
+<li><p><em>(Implementation)</em> Give the wheels of <a class="xref" data-type="xref" href="#lst-ar-load">Listing 1.3</a> a mass and a spring. Which of the four parts is affected, and why is it no longer sufficient to state a vector for each time?</p>
+</li>
+<li><p><em>(Interpretation)</em> A proposal is that <code>rom_engine</code> should read \(\bm K\) and \(\bm M\) directly from an object of <code>fea_engine</code>, so that its functions need fewer arguments. What would be gained, and what would be lost?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> A. Lundqvist and T. Dahlberg. Load impact on railway track due to unsupported sleepers. <em>Proceedings of the Institution of Mechanical Engineers, Part F: Journal of Rail and Rapid Transit</em>, 219(2):67–77, 2005. doi: <a href="https://doi.org/10.1243/095440905X8790">10.1243/095440905X8790</a>.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> F. McKenna. OpenSees: a framework for earthquake engineering simulation. <em>Computing in Science &amp; Engineering</em>, 13(4):58–66, 2011. doi: <a href="https://doi.org/10.1109/MCSE.2011.66">10.1109/MCSE.2011.66</a>.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> Y. Navidtehrani, C. Betegón, and E. Martínez-Paneda. A unified Abaqus implementation of the phase field fracture method using only a user material subroutine. <em>Materials</em>, 14(8):1913, 2021. doi: <a href="https://doi.org/10.3390/ma14081913">10.3390/ma14081913</a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> D. L. Parnas. On the criteria to be used in decomposing systems into modules. <em>Communications of the ACM</em>, 15(12):1053–1058, 1972. doi: <a href="https://doi.org/10.1145/361598.361623">10.1145/361598.361623</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> T. Zimmermann, Y. Dubois-Pèlerin, and P. Bomme. Object-oriented finite element programming: I. Governing principles. <em>Computer Methods in Applied Mechanics and Engineering</em>, 98:291–303, 1992. doi: <a href="https://doi.org/10.1016/0045-7825(92)90180-R">10.1016/0045-7825(92)90180-R</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="notation.html">← Notation</a></div>
+<div><a href="ch02.html">Meshes →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

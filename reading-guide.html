@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>How to read the numbers — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a aria-current="page" class="current" href="reading-guide.html">How to read the numbers</a>
+<a class="toc-h2" href="#three-kinds-of-numbers">Three kinds of numbers</a>
+<a class="toc-h2" href="#verification-and-validation">Verification and validation</a>
+<a class="toc-h2" href="#use-of-a-number">Use of a number</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › How to read the numbers</div><section data-type="preface" id="reading-guide">
+<header><h1>How to read the numbers</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#reading-guide">How to read the numbers</a></p>
+<ol><li><a href="#three-kinds-of-numbers">Three kinds of numbers</a></li><li><a href="#verification-and-validation">Verification and validation</a></li><li><a href="#use-of-a-number">Use of a number</a></li></ol>
+</nav>
+<p>This book contains many numbers. This short guide says where they come from and what they can and cannot show.</p>
+<section data-type="sect1" id="three-kinds-of-numbers"><h2>Three kinds of numbers</h2>
+<ul>
+<li><strong>Computed for this book.</strong> <p>Most numbers, tables and plots are produced by scripts that belong to the book. The scripts write them to files that the text reads in. Numbers are therefore not copied by hand.</p>
+</li>
+<li><strong>Measured by others.</strong> <p><a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a> and parts of Chapters <a class="xref" data-type="xref" href="ch17.html#ch-homog">8</a> and <a class="xref" data-type="xref" href="ch18.html#ch-viscous">9</a> use test results from published papers and reports. The source is named each time, and the text says if values were read from a figure. The licences are listed on the copyright page.</p>
+</li>
+<li><strong>Taken from earlier reports.</strong> <p>The numbers of the ten studies in <a class="xref" data-type="xref" href="ch16.html#ch-repro">Chapter 22</a> come from the author's reports on these studies. With few exceptions, which the chapter names, they were not computed again for this book.</p>
+</li>
+</ul>
+</section><section data-type="sect1" id="verification-and-validation"><h2>Verification and validation</h2>
+<p>Two words are used in a fixed sense. <em>Verification</em> asks whether the equations are solved correctly. The result is compared with an exact solution, with an independent computation, or with the order at which an error should fall. <em>Validation</em> asks whether the equations describe the real structure. The result is compared with a test.</p>
+<p>Most chapters contain verification only. A small error there shows that the program does what the equations say. It does not show that the equations suit a particular structure. <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a> is about validation: it compares computed results with tests of laminates and epoxies, and says for each number whether it was predicted or fitted. <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> compares the stiffness of plies with measured values. The rest of the book has not been validated. Contact, for example, is compared with exact solutions but not with a test.</p>
+<p>Passing tests do not prove a program correct either. <a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a> shows which kind of check finds which kind of fault.</p>
+</section><section data-type="sect1" id="use-of-a-number"><h2>Use of a number</h2>
+<p>Three things stand next to each number: the model with its load, the reference value, and the definition of the error, that is, relative to what and in which norm. Without them a number should not be carried over to another problem. Three further points hold throughout the book.</p>
+<ul>
+<li><p><strong>Times</strong> are single runs on one computer, unless stated otherwise, and can change by some tens of per cent. They show orders of magnitude.</p>
+</li>
+<li><p><strong>Speed-ups</strong> of reduced models compare the reduced solution with the full one. The preparation is stated separately, because it is needed only once. For another mesh the gain is different; <a class="xref" data-type="xref" href="appC.html#ch-conv">Appendix C</a> lists the information that belongs to such a number.</p>
+</li>
+<li><p><strong>Errors</strong> of reduced models are given for cases that were not used to build them, unless the text says otherwise.</p>
+</li>
+</ul>
+<p>The box on limits near the end of each chapter says what was not examined.</p>
+</section></section><div class="prev-next">
+<div><a href="getting-started.html">← Getting started</a></div>
+<div><a href="abbrev.html">Abbreviations →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

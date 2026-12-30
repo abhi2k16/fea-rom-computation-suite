@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Copyright — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a aria-current="page" class="current" href="copyright.html">Copyright</a>
+<a class="toc-h2" href="#license-for-code">License for code</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Copyright</div><section data-type="preface" id="copyright">
+<header><h1>Copyright</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#copyright">Copyright</a></p>
+<ol><li><a href="#license-for-code">License for code</a></li></ol>
+</nav>
+<p>Copyright © 2026 Abhijeet Kumar. A companion to <code>fea_engine</code> 1.2.0 and <code>rom_engine</code> 0.4.0 (tag <code>release-fea1.2.0-rom0.4.0</code>).</p>
+<p>No part of this book may be reproduced in any form or by any electronic or mechanical means, with the following exceptions:</p>
+<ol>
+<li><p>Brief quotations from the book, with attribution.</p>
+</li>
+<li><p>Python code and software, which is released under the MIT license described on the next page.</p>
+</li>
+<li><p>Test data of other authors, listed below, which remain under the licences of their sources.</p>
+</li>
+</ol>
+<p>The text, the figures, the tables and the numbers of the book are not covered by the license for code. Published methods, equations, results and figures of other authors are cited from their publications and remain theirs; the book quotes numbers from them only to compare with its own results, and the studies of <a class="xref" data-type="xref" href="ch16.html#ch-repro">Chapter 22</a> are reconstructions from the publications' descriptions, not copies of the authors' code. Product and software names (Python, NumPy, SciPy, PyTorch, Abaqus, ANSYS and others) are trademarks of their owners and appear only to identify the tools discussed.</p>
+ <p><strong class="run-in" id="test-data-of-other-authors">Test data of other authors.</strong> Chapters <a class="xref" data-type="xref" href="ch17.html#ch-homog">8</a>, <a class="xref" data-type="xref" href="ch18.html#ch-viscous">9</a> and <a class="xref" data-type="xref" href="ch22.html#ch-experiments">21</a> show values measured by others. All plots were drawn for this book; no figure was copied. The following data are used under the Creative Commons Attribution 4.0 licence (CC BY 4.0, <a href="https://creativecommons.org/licenses/by/4.0/"><code>https://creativecommons.org/licenses/by/4.0/</code></a>) and remain under it: R. Bru et al., <em>Data in Brief</em> 6 (2016), load curves of a carbon/epoxy fabric, plotted again; R. M. Guedes and J. L. Morais, <em>Materials</em> 18 (2025), curves of an epoxy, rebuilt from the models in the paper; I. Koch et al., <em>Materials</em> 12 (2019), tests of an epoxy and of plies, read from the figures. Values from reports of NASA are used as public information of the United States Government. NASA does not endorse this book.</p>
+<section data-type="sect1" id="license-for-code"><h2>License for code</h2>
+<p>The Python code and software in this book are contained under the following MIT License. It is the license of the companion repository, in which the file <code>LICENSE</code> carries the same text and each source file carries the identifier <code>SPDX-License-Identifier: MIT</code>.</p>
+<p>Copyright © 2026 Abhijeet Kumar</p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+<p>THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+<p>The warranty clause applies to the code, and the verification sections of this book say what was and was not checked for it. A listing that needs a package that is not part of this repository, for example PyTorch, is under that package's own license.</p>
+ <p><strong class="run-in" id="to-cite-this-material">To cite this material.</strong> For the book: A. Kumar, <em>Implementing Reduced-Order Modeling In Computational Mechanics: Theory, Algorithms, and From-Scratch Implementation in Python</em>, 2026. For the software: A. Kumar, <em>computation-suite: fea_engine and rom_engine</em>, versions 1.2.0 and 0.4.0, <code>https://github.com/abhi2k16/fea-rom-computation-suite</code>.</p>
+</section></section><div class="prev-next">
+<div></div>
+<div><a href="about-author.html">About the Author →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

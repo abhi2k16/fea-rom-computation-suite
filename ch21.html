@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Reduced-order models for cracking and damage — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a aria-current="page" class="current" href="ch21.html">Reduced-order models for cracking and damage</a>
+<a class="toc-h2" href="#sec-cd-problem">19.1 The problem</a>
+<a class="toc-h2" href="#sec-cd-string">19.2 A peeled string by hand</a>
+<a class="toc-h3" href="#sec-cd-shapes">19.2.1 The best shapes</a>
+<a class="toc-h3" href="#sec-cd-state">19.2.2 The state of the bond</a>
+<a class="toc-h3" href="#sec-cd-past">19.2.3 Cracks beyond the training</a>
+<a class="toc-h3" href="#sec-cd-onebond">19.2.4 One bond without training</a>
+<a class="toc-h2" href="#sec-cd-arms">19.3 The condensed arms</a>
+<a class="toc-h3" href="#sec-cd-condense">19.3.1 Condensation onto the interface</a>
+<a class="toc-h3" href="#sec-cd-groups">19.3.2 Four groups of pairs</a>
+<a class="toc-h3" href="#sec-cd-window">19.3.3 Solution in the window</a>
+<a class="toc-h3" href="#sec-cd-first">19.3.4 A first trial with the package</a>
+<a class="toc-h2" href="#sec-cd-check">19.4 Verification on the beam and the plate</a>
+<a class="toc-h3" href="#sec-cd-podtest">19.4.1 Trained bases</a>
+<a class="toc-h3" href="#sec-cd-same">19.4.2 Condensed arms</a>
+<a class="toc-h3" href="#sec-cd-cost">19.4.3 Computing time and memory</a>
+<a class="toc-h3" href="#sec-cd-study">19.4.4 Many interfaces, one pair of arms</a>
+<a class="toc-h2" href="#sec-cd-adaptive">19.5 Training during the run</a>
+<a class="toc-h2" href="#sec-cd-cell">19.6 Damage in the volume: a reduced unit cell</a>
+<a class="toc-h3" href="#damage-as-an-eigenstrain">19.6.1 Damage as an eigenstrain</a>
+<a class="toc-h3" href="#number-of-patches">19.6.2 Number of patches</a>
+<a class="toc-h2" href="#sec-cd-impl">19.7 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-cd-choose">19.8 Choosing</a>
+<a class="toc-h2" href="#sec-cd-limits">19.9 Limits</a>
+<a class="toc-h2" href="#sec-cd-summary">19.10 Summary</a>
+<a class="toc-h2" href="#sec-cd-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Reduced-order models for cracking and damage</div><section data-type="chapter" id="ch-crackrom">
+<header><h1>Chapter 19. Reduced-order models for cracking and damage</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-crackrom">Chapter 19. Reduced-order models for cracking and damage</a></p>
+<ol><li><a href="#sec-cd-problem">19.1 The problem</a></li><li><a href="#sec-cd-string">19.2 A peeled string by hand</a><ol><li><a href="#sec-cd-shapes">19.2.1 The best shapes</a></li><li><a href="#sec-cd-state">19.2.2 The state of the bond</a></li><li><a href="#sec-cd-past">19.2.3 Cracks beyond the training</a></li><li><a href="#sec-cd-onebond">19.2.4 One bond without training</a></li></ol></li><li><a href="#sec-cd-arms">19.3 The condensed arms</a><ol><li><a href="#sec-cd-condense">19.3.1 Condensation onto the interface</a></li><li><a href="#sec-cd-groups">19.3.2 Four groups of pairs</a></li><li><a href="#sec-cd-window">19.3.3 Solution in the window</a></li><li><a href="#sec-cd-first">19.3.4 A first trial with the package</a></li></ol></li><li><a href="#sec-cd-check">19.4 Verification on the beam and the plate</a><ol><li><a href="#sec-cd-podtest">19.4.1 Trained bases</a></li><li><a href="#sec-cd-same">19.4.2 Condensed arms</a></li><li><a href="#sec-cd-cost">19.4.3 Computing time and memory</a></li><li><a href="#sec-cd-study">19.4.4 Many interfaces, one pair of arms</a></li></ol></li><li><a href="#sec-cd-adaptive">19.5 Training during the run</a></li><li><a href="#sec-cd-cell">19.6 Damage in the volume: a reduced unit cell</a><ol><li><a href="#damage-as-an-eigenstrain">19.6.1 Damage as an eigenstrain</a></li><li><a href="#number-of-patches">19.6.2 Number of patches</a></li></ol></li><li><a href="#sec-cd-impl">19.7 Implementation in the packages</a></li><li><a href="#sec-cd-choose">19.8 Choosing</a></li><li><a href="#sec-cd-limits">19.9 Limits</a></li><li><a href="#sec-cd-summary">19.10 Summary</a></li><li><a href="#sec-cd-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A delamination has to be computed a hundred times, for other bonds and other loads. <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> on projection would train a basis on a few runs. But a growing crack goes where no training run has been. What can still be reduced?</p><p><strong>Result.</strong> The elastic arms, because they never change, but not the crack. With the arms condensed onto the interface once, the same delamination is computed 4 to 68 times faster without training, and in the test cases every broken point agrees with the full model. A trained basis is as good inside its training and overestimates the load by 64 % beyond it.</p><p><strong>Needs.</strong> The interface of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> on cohesive cracks, projection and POD from <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>, and the compliance idea of <a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a> on reduced contact.</p></div></aside>
+<section data-type="sect1" id="sec-cd-problem"><h2>19.1 The problem</h2>
+<p>Chapters <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">10</a> and <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">11</a> follow a crack with the full finite element model. The chapters on reduction speed up models whose solutions resemble each other: load cases, vibrations, contact on a known surface. This chapter puts the two together. The combination is wanted, because computations with cracks are among the slowest in this book. It is also suspicious, because a crack does what reduced models are worst at. It moves on to places where it has never been, and what it leaves behind is not what it found.</p>
+<p><a class="xref" data-type="xref" href="#fig-cd-idea">Figure 19.1</a> shows both the wish and the difficulty. A beam of two bonded layers is pulled apart. In the full model (left) the two arms bend, and the only place where anything irreversible happens is a narrow region at the front of the delamination, not much longer than the beam is thick. Everything else is elastic and stays so. The elastic part invites reduction. Yet the region moves. A basis in the manner of <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>, trained on the first 28 of 45 load steps, reproduces these steps perfectly (right). When the load goes on, the front should move into a part of the interface that was closed in every training solution. No mode opens there. The reduced beam therefore holds together where the real one has separated, and reports a load that is 64 % too high.</p>
+<figure id="fig-cd-idea"><img alt="A bonded beam is pulled apart at its left end; the colours show the stress across the interface, and the heights are enlarged about twofold." src="_images/ch21_opening.png?v=3212341d"/><figcaption><strong>Figure 19.1.</strong> A bonded beam is pulled apart at its left end; the colours show the stress across the interface, and the heights are enlarged about twofold. Left: the full model at three openings. The stress is concentrated at the front of the delamination, which moves to the right. Right: a reduced model with 20 modes from the solutions up to an opening of 2.8 mm. Inside its training it cannot be told from the full model. Beyond it the front stays where the training ended, and the load rises instead of falling.</figcaption></figure>
+<p>An error of this kind is worse than a large scatter. It has a direction, and the direction is the unsafe one. The chapter therefore first settles which part of the problem admits a reduction at all, and then how to carry it out. The figure suggests the answer: the part that does <em>not</em> change. The arms are the same at every load step. They can be reduced once and exactly, without any training, and the front is left to the full nonlinear law. <a class="xref" data-type="xref" href="#sec-cd-arms">Section 19.3</a> carries this out. The other sections examine the alternatives, among them a basis that is renewed while the crack grows.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> <a class="xref" data-type="xref" href="#tab-cd-where">Table 19.1</a> shows three tasks in which the same damage computation is repeated, each time with a small change.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-where"><caption><strong>Table 19.1.</strong> Three tasks that repeat a damage computation.</caption><thead><tr><th scope="col">Task</th><th scope="col">What is repeated</th><th scope="col">Why a fast model is needed</th></tr></thead><tbody><tr><td>damage tolerance in design</td><td>one run for each possible place and size of a flaw</td><td>A part must carry its load with a delamination that was not found. Woodward et al. <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> describe a closed-form code that estimates when a delamination under a thin layer starts to grow, and its use in the design and the production of military aircraft. A closed form was the price of speed.</td></tr><tr><td>scatter of the material</td><td>one run for each value of toughness and strength</td><td>These properties differ from specimen to specimen. How the load scatters can only be found by many runs.</td></tr><tr><td>two scales</td><td>a unit cell at every integration point and in every iteration, as at the end of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a></td><td>With damage the cell is nonlinear and has to be solved each time.</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="consequences">Consequences.</strong> A single run is affordable. The beam below needs 255 s, about four minutes. The study of <a class="xref" data-type="xref" href="#sec-cd-study">Section 19.4.4</a>, with 24 interfaces, would take about 1.3 hours, and a structure has far more unknowns than this beam. What cannot be computed is replaced by a rule or a safety factor. A <em>wrong</em> reduced model is worse than none, since an overestimated strength is on the unsafe side. A trained basis makes exactly this error here.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> The interface problem of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> is, with \(n\) displacements \(\bm u\) and \(m_p\) pairs of nodes on the crack plane,</p>
+<div class="math-block" data-type="equation" id="eq-cd-full">\[\begin{array}{l@{\qquad\qquad}l}
+\bm K\bm u+\bm J^T\bm q=\bm 0\ \ \text{at the free unknowns}, &amp; \bm u=\bm g\,v\ \ \text{at the prescribed ones},\\[2pt]
+\bm d=\bm J\bm u, &amp; \bm q=\bm q(\bm d,\bm z) .
+\end{array}\tag{19.1}\]</div>
+<p>Here \(\bm d\in\mathbb R^m\), \(m=3m_p\), are the separations of the pairs, \(\bm q\) the forces that hold them together, \(\bm z\) the memory of the interface (largest separation and damage), and \(v\) the opening at the loaded end, distributed over the loaded nodes by the vector \(\bm g\). Of all these relations only the last is nonlinear, and \(\bm K\) never changes.</p>
+<p>A projection as in <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> sets \(\bm u\approx\bm\Phi\bm a\) with \(r\ll n\) columns. It introduces one additional condition: the solution has to lie near the span of \(\bm\Phi\) at <em>all</em> later loads. For a crack the condition is a demand on places. If \(\Gamma(v)\) is the part of the crack plane that is open at the load \(v\), the basis must contain functions that open there,</p>
+<div class="math-block" data-type="equation" id="eq-cd-cond">\[\bm d(v)\in\operatorname{span}(\bm J\bm\Phi)+\bm d_0v\quad\text{for all }v,\qquad \Gamma(v_1)\subset\Gamma(v_2)\ \text{for }v_1&lt;v_2 ,\tag{19.2}\]</div>
+<p>where \(\bm d_0v\) is the separation of the unbonded arms, defined below. The second relation says that a crack does not heal, and it makes the first one hard: every load step visits new places. <a class="xref" data-type="xref" href="#sec-cd-past">Section 19.2.3</a> shows how a basis from the first part of the growth fails in the second.</p>
+ <p><strong class="run-in" id="place-in-this-part">Place in this part.</strong> In the frame of <a class="xref" data-type="xref" href="ch08.html#sec-pod-what">Section 12.6</a> the method recommended here has no error in the states and none in the equations. The set of states of the arms is flat and complete, because it consists of their answers to every possible set of forces, and all points of the interface are kept. The price is the number of unknowns, which is larger than in the other chapters.</p>
+ <p><strong class="run-in" id="difficulties">Difficulties.</strong> Three properties make the problem harder than those of the earlier chapters. The solution moves, so that a few fixed shapes describe it badly. The law of the bond softens, so that a small error decides whether a point breaks. And the state depends on the past, so that an error made once stays.</p>
+ <p><strong class="run-in" id="related-work">Related work.</strong> Kerfriden et al. <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> divide the structure: a reduced basis where little happens, the full model around the crack. Selvaraj and Hallett <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> do without a training run. Their explicit computation collects its own snapshots, reduces, and renews the basis as the delamination grows. In later work the same authors state that models trained in advance are ineffective for fracture, and combine both ways <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span>. For damage in a unit cell, Oskay and Fish <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> replace the fields by averages over a few regions. The sections below try each of these ideas on a problem small enough for the full solution to be known.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Two meanings of “reduced”</p><p>In a <em>projection</em> the shapes are chosen from data and the error is whatever these shapes miss. In a <em>condensation</em> unknowns are eliminated by solving for them, and nothing is lost. The number of remaining unknowns is larger, but the result needs no training. Substructuring (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>) uses both: the interior is condensed for static loads, and modes are added for the vibration. The present chapter is quasi-static, so the condensation alone is complete.</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> The test case is the double cantilever beam, \(20\) mm wide, from the section on curved fronts in <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>. Two arms of \(1.5\) mm thickness and \(55\) mm length are clamped at the far end, bonded from \(25\) mm on, and opened to \(4.5\) mm in 45 steps. The material is isotropic with \(E=70\) GPa and \(\nu=0.3\). The bond has the toughness \(0.28\) N/mm and the strength \(30\) MPa. A second case is the clamped plate with a circular delamination that is pushed in the middle, with a toughness of \(0.8\) N/mm and a strength of \(50\) MPa. Its cracked faces slide and in part press on each other. <a class="xref" data-type="xref" href="#fig-cd-meshes">Figure 19.2</a> shows both cases, and <a class="xref" data-type="xref" href="#tab-cd-symbols">Table 19.2</a> lists the symbols.</p>
+<figure id="fig-cd-meshes"><img alt="Geometry, mesh and state of the two test cases." src="_images/ch21_meshes.png?v=23412a00"/><figcaption><strong>Figure 19.2.</strong> Geometry, mesh and state of the two test cases. Middle: 2 120 bricks for half of the beam and 3 844 for a quarter of the plate, coloured by size, from violet (small) to yellow (large). Right: the lower arm at the given opening or deflection. The colours are the groups of <a class="xref" data-type="xref" href="#sec-cd-groups">Section 19.3.2</a>: only the pink ones need the nonlinear law.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-cd-symbols"><caption><strong>Table 19.2.</strong> Symbols of this chapter.</caption><tbody><tr><td>\(\bm u\), \(n\)</td><td>displacements and their number</td><td>\(\bm F\)</td><td>separations of the free arms due to unit forces</td></tr><tr><td>\(v\)</td><td>opening or deflection at the load</td><td>\(\bm d_0\), \(k_0\)</td><td>separations and load of the free arms for \(v=1\)</td></tr><tr><td>\(\bm J\)</td><td>map from displacements to separations</td><td>\(A\), \(I\)</td><td>pairs in the window; intact pairs far from it</td></tr><tr><td>\(\bm d\), \(m\)</td><td>separations of the pairs and their number</td><td>\(\hat{\bm F}\), \(\hat{\bm d}_0\)</td><td>the same as \(\bm F\), \(\bm d_0\) after elimination of \(I\)</td></tr><tr><td>\(\bm q\)</td><td>forces between the pairs</td><td>\(\bm\mu\), \(g\)</td><td>eigenstrain; remaining share of the stiffness</td></tr><tr><td>\(\bm\Phi\), \(r\)</td><td>basis and number of modes</td><td>\(\bm A^\alpha\), \(\bm D^{\alpha\beta}\)</td><td>influence matrices of the patch \(\alpha\)</td></tr><tr><td>\(P\)</td><td>load that belongs to \(v\)</td><td>\(a\)</td><td>crack length</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-cd-string"><h2>19.2 A peeled string by hand</h2>
+<p>A string under tension is glued to a table and pulled up at one end. The glue is stiff and brittle. The string is straight between the pulled end and the point \(x=a\) where it still sticks, and it always leaves the table at the same slope, because this slope sets the energy that peeling releases. With the slope as the unit, the opening is</p>
+<div class="math-block" data-type="equation" id="eq-cd-string">\[u(x;a)=\max(a-x,\,0),\qquad 0\le x\le1 .\tag{19.3}\]</div>
+<p>The string has no parameter except the crack length (<a class="xref" data-type="xref" href="#fig-cd-string">Figure 19.3</a>, left). It is the moving jump that <a class="xref" data-type="xref" href="ch08.html#sec-pod-width">Section 12.4.1</a> announced, and it answers two questions by hand: how many trained shapes a growing crack needs, and what can be known without training.</p>
+<figure id="fig-cd-string"><img alt="The peeled string." src="_images/ch21_string.png?v=6a044e03"/><figcaption><strong>Figure 19.3.</strong> The peeled string. Left: four crack lengths. Middle: the first three POD modes of the opening, which are the vibration modes of a cantilever. Right: the relative error of the best basis; dotted: Equations <a class="xref" data-type="xref" href="#eq-cd-open">(19.7)</a> and <a class="xref" data-type="xref" href="#eq-cd-state">(19.8)</a>.</figcaption></figure>
+<section data-type="sect2" id="sec-cd-shapes"><h3>19.2.1 The best shapes</h3>
+<p>The best shapes for all \(a\) between \(0\) and \(1\) are the vibration modes of a cantilever beam that is clamped at \(x=1\) (<a class="xref" data-type="xref" href="#fig-cd-string">Figure 19.3</a>, middle), with the singular values</p>
+<div class="math-block" data-type="equation" id="eq-cd-sigma">\[\sigma_k=\frac1{\beta_k^2},\qquad \cos\beta_k\cosh\beta_k=-1,\qquad \beta_k=1.875,\ 4.694,\ 7.855,\ \dots\approx\bigl(k-\tfrac12\bigr)\pi .\tag{19.4}\]</div>
+<p>The same shapes and the same \(\beta_k\) appeared in <a class="xref" data-type="xref" href="ch08.html#sec-pod-width">Section 12.4.1</a> for a force that moves along a cantilever. There the singular values are \(1/\beta_k^4\) and fall much faster. The deflection under a moving force jumps only in its third derivative, the opening of the string already in its slope.</p>
+<p>The proof takes a few lines. The modes \(\varphi\) are the eigenfunctions of the correlation of all snapshots,</p>
+<div class="math-block" data-type="equation" id="eq-cd-corr">\[\lambda\,\varphi(x)=\int_0^1u(x;a)\,b(a)\,\mathrm da,\qquad b(a)=\int_0^1u(y;a)\,\varphi(y)\,\mathrm dy ,\tag{19.5}\]</div>
+<p>and \(\sigma=\sqrt\lambda\). Written out, the two integrals are \[
+\lambda\,\varphi(x)=\int_x^1(a-x)\,b(a)\,\mathrm da,\qquad b(a)=\int_0^a(a-y)\,\varphi(y)\,\mathrm dy .
+\] Each is differentiated twice. The factor vanishes at the moving limit, so that only the integrands remain: \(\lambda\varphi''=b\) and \(b''=\varphi\). Together,</p>
+<div class="math-block" data-type="equation" id="eq-cd-beam">\[\lambda\,\varphi''''=\varphi ,\qquad \varphi(1)=\varphi'(1)=0,\qquad \varphi''(0)=\varphi'''(0)=0 .\tag{19.6}\]</div>
+<p>The conditions at \(x=1\) follow from the first integral, which is empty there. Those at \(x=0\) follow from \(b(0)=b'(0)=0\). The equation is that of the vibrating cantilever. A computation with 800 snapshots reproduces the first four singular values to \(2\times10^{-6}\).</p>
+<p>The error with \(r\) modes follows. The squared error, averaged over all crack lengths, is the sum of the squared singular values left out. The total is \(\int_0^1\!\int_0^a(a-x)^2\,\mathrm dx\,\mathrm da=\tfrac1{12}\). With \(\sum_{k&gt;r}(k-\frac12)^{-4}\approx1/(3r^3)\) the relative error is</p>
+<div class="math-block" data-type="equation" id="eq-cd-open">\[e_r\approx\sqrt{\frac{12}{3\pi^4r^3}}=\frac{2}{\pi^2}\,r^{-3/2}\approx0.20\,r^{-3/2} .\tag{19.7}\]</div>
+<p>Ten modes leave 0.6 %, which is acceptable for the opening.</p>
+</section><section data-type="sect2" id="sec-cd-state"><h3>19.2.2 The state of the bond</h3>
+<p>The memory of the interface behaves differently. Its simplest form is a function that is \(1\) where the bond is broken, \(x&lt;a\), and \(0\) elsewhere. The same steps, with one derivative instead of two, lead to</p>
+<div class="math-block" data-type="equation" id="eq-cd-state">\[\lambda\,\varphi''=-\varphi,\quad\varphi'(0)=\varphi(1)=0,\qquad \sigma_k=\frac{2}{(2k-1)\pi},\qquad e_r\approx\frac{\sqrt2}{\pi}\,r^{-1/2}\approx0.45\,r^{-1/2} .\tag{19.8}\]</div>
+<p>Ten modes leave 14 %, a hundred still 4.5 % (<a class="xref" data-type="xref" href="#fig-cd-string">Figure 19.3</a>, right). An error of \(1\,\%\) takes about 8 modes for the opening and about 2000 for the state. A moving jump cannot be compressed. For this reason the state is <em>never</em> reduced in this chapter: the damage stays at the points of the interface.</p>
+</section><section data-type="sect2" id="sec-cd-past"><h3>19.2.3 Cracks beyond the training</h3>
+<p>Let the snapshots end at the crack length \(a_1\). Every snapshot is then zero for \(x&gt;a_1\). POD modes are combinations of snapshots, so <em>all</em> of them are zero there, however many are used. For a longer crack the part \(a_1&lt;x&lt;a\) is lost entirely (<a class="xref" data-type="xref" href="#fig-cd-beyond">Figure 19.4</a>), and</p>
+<div class="math-block" data-type="equation" id="eq-cd-beyond">\[e\ \ge\ \sqrt{\frac{\int_{a_1}^{a}(a-x)^2\,\mathrm dx}{\int_0^a(a-x)^2\,\mathrm dx}}=\Bigl(1-\frac{a_1}{a}\Bigr)^{3/2} .\tag{19.9}\]</div>
+<p>If the training covers half of the final crack, the error is at least \(35\,\%\). With 60 modes it is 36 %. More modes cannot help, because the information is not in the data. Within the training the error is a question of the number of modes; outside it is a question of places. <a class="xref" data-type="xref" href="#fig-cd-beyond">Figure 19.4</a> (right) also shows that inside the training the relative error is largest for short cracks, whose opening is small.</p>
+<figure id="fig-cd-beyond"><img alt="The peeled string, trained with cracks up to half of its length." src="_images/ch21_beyond.png?v=49329d0f"/><figcaption><strong>Figure 19.4.</strong> The peeled string, trained with cracks up to half of its length. Left: the first three modes. Like all others they are zero in the grey part. Middle: a crack that reaches to \(0.9\), and its best description by 3 and by 60 modes. Up to the end of the training it is right up to small ripples, beyond it the opening is lost (red). Right: error against the crack length. Inside the training more modes help, outside they do not.</figcaption></figure>
+</section><section data-type="sect2" id="sec-cd-onebond"><h3>19.2.4 One bond without training</h3>
+<p>The second question has a different answer. The string itself never changes, whatever the crack does. Let it have the length \(L\) and the tension \(1\), be fixed at the far end, moved by \(v\) at the near end, and glued at the single point \(x=s\). A unit force at \(s\) moves the string there by \(F=s(L-s)/L\). Without glue the opening at \(s\) would be \(d_0v\) with \(d_0=(L-s)/L\). The force \(q\) of the glue reduces it to \[
+d=d_0\,v-F\,q .
+\] If the glue holds rigidly, \(d=0\) and \(q=d_0v/F=v/s\). The load at the hand is \(P=v/L+d_0q=v/L+v/s-v/L=v/s\). It is the slope of a straight string between the hand and the glue, as it must be. The part behind the glue has dropped out by itself. No shape was trained and nothing was neglected: two numbers, \(F\) and \(d_0\), computed once, replace the string for every glue. The next section does the same for the arms of the beam, with a matrix in place of \(F\).</p>
+</section></section><section data-type="sect1" id="sec-cd-arms"><h2>19.3 The condensed arms</h2>
+<p><a class="xref" data-type="xref" href="#eq-cd-full">Equation (19.1)</a> contains one constant matrix, \(\bm K\). The arms are elastic whether the crack is long or short; what changes is only which pairs hold them together. The arms can therefore be solved in advance, for <em>every</em> possible set of forces between them.</p>
+<section data-type="sect2" id="sec-cd-condense"><h3>19.3.1 Condensation onto the interface</h3>
+<p>Let \(f\) denote the free unknowns. The displacements are split into two parts. The first is the answer to the load without any bond: \(\bm u_0v\) with \(\bm u_0=\bm g\) at the prescribed unknowns and \(\bm K_{ff}\bm u_{0,f}=-\bm K_{fp}\bm g\) at the free ones. The second is the answer to the bond forces with the prescribed unknowns held at zero, \(-\bm K_{ff}^{-1}\bm J_f^T\bm q\). The product of the sum with \(\bm J\) gives the separations,</p>
+<div class="math-block" data-type="equation" id="eq-cd-cond-arms">\[\boxed{\ \bm d=\bm d_0\,v-\bm F\,\bm q\ },\qquad \bm F=\bm J_f\,\bm K_{ff}^{-1}\,\bm J_f^T,\qquad \bm d_0=\bm J\bm u_0 .\tag{19.10}\]</div>
+<p>No term was neglected. The equation has the form that was found for the string with one bond. It is the <em>static condensation</em> of Guyan <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>, written for forces instead of displacements, and the compliance form of contact from <a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a>. The \(n\) displacements are gone; \(m\) separations and \(m\) forces remain.</p>
+ <p><strong class="run-in" id="the-entries-of-the-matrix">The entries of the matrix.</strong> The entry \(F_{ij}\) is the separation at \(i\) when two opposite unit forces pull at the pair \(j\) and nothing else holds the arms (<a class="xref" data-type="xref" href="#fig-cd-pairs">Figure 19.5</a>). \(\bm F\) is symmetric because \(\bm K\) is, so pulling at \(j\) opens \(i\) as much as pulling at \(i\) opens \(j\). It is positive semidefinite, since \(\bm q^T\bm F\bm q\) is twice the energy that the forces store in the arms. It is singular if a separation is prevented from outside: in the beam 97 of its 1 782 eigenvalues are zero, one for each separation that the clamp, the symmetry plane or the loaded end does not allow. The columns are smooth, but every entry is filled, since a force anywhere bends the whole arm.</p>
+<figure id="fig-cd-pairs"><img alt="The meaning of F." src="_images/ch21_pairs.png?v=90eab10e"/><figcaption><strong>Figure 19.5.</strong> The meaning of \(\bm F\). Left: two unbonded arms, held at the loaded end and clamped at the other. Two opposite unit forces act at the pair \(j\), and the separations of all pairs form the column \(j\). Right: three columns for the beam, opening components along the middle line.</figcaption></figure>
+ <p><strong class="run-in" id="the-load">The load.</strong> The load \(P\) follows without the displacements. By reciprocity,</p>
+<div class="math-block" data-type="equation" id="eq-cd-load">\[P=k_0\,v+\bm d_0^T\bm q,\qquad k_0=\bm u_0^T\bm K\bm u_0 .\tag{19.11}\]</div>
+<p>For the proof, let \(P\) be the force that does work on \(v\), so that \(P=\bm u_0^T(\bm K\bm u+\bm J^T\bm q)\): the bracket vanishes at the free unknowns, and at the prescribed ones \(\bm u_0\) equals \(\bm g\). With \(\bm u=\bm u_0v+\bm w\) the part \(\bm w\) is zero at the prescribed unknowns, and \(\bm K\bm u_0\) is zero at the free ones, hence \(\bm u_0^T\bm K\bm w=0\). What remains is <a class="xref" data-type="xref" href="#eq-cd-load">Equation (19.11)</a>. The first term is the load of the arms without a bond, the second is what the bond adds.</p>
+</section><section data-type="sect2" id="sec-cd-groups"><h3>19.3.2 Four groups of pairs</h3>
+<p>The matrix \(\bm F\) is full, and Newton's method for all unbroken pairs would be slow. Most pairs, however, do nothing nonlinear. At any time every pair of the interface is in one of four states (<a class="xref" data-type="xref" href="#fig-cd-meshes">Figure 19.2</a>, right).</p>
+<ul>
+<li><p><em>Broken and open.</em> The pair carries no force. Its \(q\) is zero and its row and column of \(\bm F\) are not needed.</p>
+</li>
+<li><p><em>Broken and closed.</em> The faces press on each other. The pair is a spring against overlap, and it slides freely.</p>
+</li>
+<li><p><em>Intact and far from the front.</em> The pair is a spring in all three directions.</p>
+</li>
+<li><p><em>The window.</em> All damaged pairs and those within a distance of \(2\) mm. Here the full law acts.</p>
+</li>
+</ul>
+<p>The second and the third group are linear. They can be eliminated.</p>
+ <p><strong class="run-in" id="springs-in-line">Springs in line.</strong> Let \(I\) denote the unknowns with springs and \(A\) those of the window. A spring transmits \(\bm q_I=\bm S_0\bm d_I\), where the diagonal matrix \(\bm S_0\) holds the interface stiffness times the area of the node. With this relation the rows \(I\) of <a class="xref" data-type="xref" href="#eq-cd-cond-arms">Equation (19.10)</a> become</p>
+<div class="math-block" data-type="equation" id="eq-cd-springs">\[\underbrace{\bigl(\bm S_0^{-1}+\bm F_{II}\bigr)}_{\bm S}\,\bm q_I=\bm d_{0,I}\,v-\bm F_{IA}\,\bm q_A .\tag{19.12}\]</div>
+<p>The two compliances add up, as for two springs in line: the bond gives by \(\bm S_0^{-1}\bm q\) and the arms by \(\bm F\bm q\). \(\bm S\) is symmetric and positive definite even though \(\bm F\) alone is singular, so that a Cholesky factorization always exists. With \(\bm q_I\) inserted in the rows \(A\),</p>
+<div class="math-block" data-type="equation" id="eq-cd-window">\[\bm d_A=\hat{\bm d}_0\,v-\hat{\bm F}\,\bm q_A,\qquad \hat{\bm F}=\bm F_{AA}-\bm F_{AI}\bm S^{-1}\bm F_{IA},\qquad \hat{\bm d}_0=\bm d_{0,A}-\bm F_{AI}\bm S^{-1}\bm d_{0,I} .\tag{19.13}\]</div>
+<p>The form is that of <a class="xref" data-type="xref" href="#eq-cd-cond-arms">Equation (19.10)</a>. Whatever lies outside the window has become part of the arms.</p>
+</section><section data-type="sect2" id="sec-cd-window"><h3>19.3.3 Solution in the window</h3>
+<p>The unknowns are the separations \(\bm d_A\), at most 336 numbers for the beam. The residual and its derivative are</p>
+<div class="math-block" data-type="equation" id="eq-cd-newton">\[\bm R(\bm d_A)=\bm d_A-\hat{\bm d}_0v+\hat{\bm F}\,\bm q(\bm d_A),\qquad \frac{\partial\bm R}{\partial\bm d_A}=\bm I+\hat{\bm F}\,\bm B,\qquad \bm B=\frac{\partial\bm q}{\partial\bm d_A} .\tag{19.14}\]</div>
+<p>\(\bm B\) consists of one \(3\times3\) block for each pair, the tangent of the cohesive law from <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> times the area. The law itself, its memory and its integration points are those of the full model. Both models must therefore arrive at the same solution.</p>
+ <p><strong class="run-in" id="the-checks">The checks.</strong> The groups are chosen before the step and may be wrong after it. A spring is legitimate only as long as the assumption behind it holds:</p>
+<div class="math-block" data-type="equation" id="eq-cd-checks">\[\begin{array}{ll}
+\text{intact, outside the window:} &amp; |\bm d_i|\le t_{\min}/k\quad\text{(the separation at which damage begins)},\\
+\text{broken and open:} &amp; d_{n,i}\ge0,\\
+\text{broken and closed:} &amp; d_{n,i}\le0,\ \ q_{n,i}\le 0 .
+\end{array}\tag{19.15}\]</div>
+<p>Here \(t_{\min}\) is the smaller of the two strengths, \(k\) the interface stiffness, \(d_n\) the opening component, and \(q_n\) its force, which is negative in compression; for a spring the last two conditions are the same. The procedure is that of the contact conditions, <a class="xref" data-type="xref" href="ch07.html#eq-ct-kkt">Equation (6.1)</a>: a set is assumed, the problem solved, violations are looked for, and the set is corrected. A pair that fails joins the window and the step is repeated. The solution is accepted only if all pairs pass. The size of the window therefore affects the time and not the result, apart from steps with a jump (<a class="xref" data-type="xref" href="#sec-cd-same">Section 19.4.2</a>). For the beam the window was never wrong (0 repetitions), for the plate once.</p>
+<p><a class="xref" data-type="xref" href="#alg-cd-step">Algorithm 19.1</a> collects the steps.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch21-1"><p class="admonition-title">Algorithm 19.1: One load step with reduced arms</p><p><span id="alg-cd-step"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  \(\bm F\), \(\bm d_0\), \(k_0\) (computed once); state \(\bm z\) of all interface points; new \(v\)</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">sort the pairs into open, closed, intact, window</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text"><span class="kw loop">repeat</span></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text" style="padding-left:1.40em"><span class="kw cond">if</span> the groups have changed <span class="kw cond">then</span>  factorize \(\bm S\); form \(\hat{\bm F}\), \(\hat{\bm d}_0\)  <span class="algo-cmt">▹ <a class="xref" data-type="xref" href="#eq-cd-window">Equation (19.13)</a></span></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text" style="padding-left:1.40em">solve \(\bm R(\bm d_A)=\bm0\) by Newton's method  <span class="algo-cmt">▹ <a class="xref" data-type="xref" href="#eq-cd-newton">Equation (19.14)</a></span></span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text" style="padding-left:1.40em"><span class="kw cond">if</span> no solution <span class="kw cond">then</span>  halve the step; then pass the jump with viscosity, as in <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a></span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text" style="padding-left:1.40em">compute \(\bm q_I\) and all separations \(\bm d=\bm d_0v-\bm F\bm q\)</span></div>
+<div class="algo-line"><span class="ln">7</span><span class="algo-text" style="padding-left:1.40em">move every pair that fails a check into the window</span></div>
+<div class="algo-line"><span class="ln">8</span><span class="algo-text"><span class="kw loop">until</span> no pair fails</span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  new state \(\bm z\); load \(P=k_0v+\bm d_0^T\bm q\); displacements from one solve with \(\bm K_{ff}\), if wanted</span></div>
+</div>
+</div>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Closed faces belong outside the window</p><p>In a first version of the program, closed pairs of the crack stayed in the window. On the plate, where the faces touch near the loaded point, pairs alternated between open and closed inside Newton's method. The solver halved its steps again and again and took each failure for a jump of the crack. The run was slower than the full model. Treated as springs outside the window, with the check of <a class="xref" data-type="xref" href="#eq-cd-checks">Equation (19.15)</a>, the same pairs cost nothing. A closed crack is linear; only the change between open and closed is not, and that belongs in the loop over the groups.</p>
+</aside>
+</section><section data-type="sect2" id="sec-cd-first"><h3>19.3.4 A first trial with the package</h3>
+<p><a class="xref" data-type="xref" href="#lst-cd-string">Listing 19.1</a> treats the string of <a class="xref" data-type="xref" href="#sec-cd-string">Section 19.2</a> with 200 nodes, elastic bonds that break at a given opening, and 20 load steps. It compares the full model, two trained models and the condensed one:</p>
+<div data-type="example" id="lst-cd-string"><p class="listing-caption"><strong>Listing 19.1.</strong> A peeled string: full, trained and condensed.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">limit</span> <span class="o">=</span> <span class="mi">200</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.1</span>              <span class="c1"># nodes, bond stiffness, opening that breaks a bond</span>
+<span class="n">K</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># moved by v at node 0</span>
+<span class="n">e1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">loads</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">10.1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">peel</span><span class="p">(</span><span class="n">solve</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""solve(v, alive) -&gt; openings.  Bonds that open too far break."""</span>
+    <span class="n">alive</span><span class="p">,</span> <span class="n">broken</span><span class="p">,</span> <span class="n">U</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">bool</span><span class="p">),</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">loads</span><span class="p">:</span>
+        <span class="k">while</span> <span class="p">(</span><span class="n">over</span> <span class="o">:=</span> <span class="n">alive</span> <span class="o">&amp;</span> <span class="p">((</span><span class="n">u</span> <span class="o">:=</span> <span class="n">solve</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">alive</span><span class="p">))</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">))</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">alive</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="n">over</span>
+        <span class="n">broken</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="n">alive</span><span class="o">.</span><span class="n">sum</span><span class="p">());</span> <span class="n">U</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">u</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">broken</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">U</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+
+<span class="n">full</span><span class="p">,</span> <span class="n">U</span> <span class="o">=</span> <span class="n">peel</span><span class="p">(</span><span class="k">lambda</span> <span class="n">v</span><span class="p">,</span> <span class="n">alive</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">K</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">alive</span><span class="p">),</span> <span class="n">e1</span> <span class="o">*</span> <span class="n">v</span><span class="p">))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">pod</span><span class="p">(</span><span class="n">snapshots</span><span class="p">,</span> <span class="n">r</span><span class="p">):</span>                    <span class="c1"># trained: Galerkin on r modes</span>
+    <span class="n">V</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)[</span><span class="mi">0</span><span class="p">][:,</span> <span class="p">:</span><span class="n">r</span><span class="p">]</span>
+    <span class="n">reduced</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">alive</span><span class="p">:</span> <span class="n">V</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">K</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">alive</span><span class="p">))</span> <span class="o">@</span> <span class="n">V</span>
+    <span class="k">return</span> <span class="n">peel</span><span class="p">(</span><span class="k">lambda</span> <span class="n">v</span><span class="p">,</span> <span class="n">alive</span><span class="p">:</span> <span class="n">V</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">reduced</span><span class="p">(</span><span class="n">alive</span><span class="p">),</span> <span class="n">V</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">e1</span> <span class="o">*</span> <span class="n">v</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="n">F</span><span class="p">,</span> <span class="n">d0</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">K</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">e1</span><span class="p">)</span>     <span class="c1"># untrained</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">condensed</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">alive</span><span class="p">):</span>                  <span class="c1"># unknown: forces of the unbroken bonds</span>
+    <span class="n">I</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">alive</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">I</span><span class="p">))</span> <span class="o">/</span> <span class="n">k</span> <span class="o">+</span> <span class="n">F</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">I</span><span class="p">,</span> <span class="n">I</span><span class="p">)],</span> <span class="n">d0</span><span class="p">[</span><span class="n">I</span><span class="p">]</span> <span class="o">*</span> <span class="n">v</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">d0</span> <span class="o">*</span> <span class="n">v</span> <span class="o">-</span> <span class="n">F</span><span class="p">[:,</span> <span class="n">I</span><span class="p">]</span> <span class="o">@</span> <span class="n">q</span>
+
+<span class="n">exact</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">peel</span><span class="p">(</span><span class="n">condensed</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"full"</span><span class="p">,</span> <span class="n">full</span><span class="p">),</span> <span class="p">(</span><span class="s2">"8 modes, all"</span><span class="p">,</span> <span class="n">pod</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="mi">8</span><span class="p">)),</span>
+                <span class="p">(</span><span class="s2">"8 modes, half"</span><span class="p">,</span> <span class="n">pod</span><span class="p">(</span><span class="n">U</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">10</span><span class="p">],</span> <span class="mi">8</span><span class="p">)),</span> <span class="p">(</span><span class="s2">"condensed"</span><span class="p">,</span> <span class="n">exact</span><span class="p">)):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"largest difference of the openings </span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">full           [ 5 17 30 42 51 61]
+8 modes, all   [ 8 24 39 51 61 61]
+8 modes, half  [ 6 21 30 31 31 31]
+condensed      [ 5 17 30 42 51 61]
+largest difference of the openings 7e-15</pre></div></div>
+
+
+<p>The numbers are broken bonds after the steps 2, 6, 10, 14, 17 and 20. The condensed model breaks the same bonds as the full one, and its openings agree to rounding. Eight modes from the complete run break too many bonds, because the snapshots of a string are not smooth and each error in the opening decides over a bond. With eight modes from the first ten steps the crack stops at bond 31, one beyond the last bond that broke in the training. Since the linear springs of the string need no Newton iteration, the listing has no window; every unbroken bond is a spring.</p>
+</section></section><section data-type="sect1" id="sec-cd-check"><h2>19.4 Verification on the beam and the plate</h2>
+<section data-type="sect2" id="sec-cd-podtest"><h3>19.4.1 Trained bases</h3>
+<p>The arms of the beam are smoother than a string, so inside the training POD should do better than <a class="xref" data-type="xref" href="#eq-cd-open">Equation (19.7)</a>, and beyond it should fail in the same way. Both can be tested. The snapshots are the displacements of the full run after subtraction of \(\bm u_0v\), the solution without any bond. The basis is applied to \(\bm K\) as in <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>, and all interface points are evaluated, without hyper-reduction.</p>
+<p>Inside the training 20 modes suffice for an error of 0.7 %, in about 5 s (<a class="xref" data-type="xref" href="#tab-cd-pod">Table 19.3</a>). A bond with a toughness \(40\,\%\) higher is also no difficulty, 0.8 %, because its crack passes through the same places. The value for 40 modes is larger than that for 20 in this row. It belongs to a single step next to a jump of the crack; the median error falls from \(0.15\) to \(0.04\,\%\). With the short training the load is right until the opening reaches 2.8 mm, to 0.16 %, and then it rises like that of an elastic body (<a class="xref" data-type="xref" href="#fig-cd-pod">Figure 19.6</a>, left). No mode opens the bond further, so the crack stops. At the end the load is 64 % too high, and neither 5 nor 26 modes change that.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-pod"><caption><strong>Table 19.3.</strong> Largest error of the load of the POD model over all 45 steps, in per cent. “Another toughness”: trained with \(0.28\) N/mm, used for \(0.40\); five modes were not run. In the last row the training ends after 28 of 45 steps; it provides 26 modes, which are all used in the last column.</caption><thead><tr><th scope="col">Used for</th><th scope="col">5 modes</th><th scope="col">10</th><th scope="col">20</th><th scope="col">40</th></tr></thead><tbody><tr><td>the training run itself</td><td>20</td><td>4.0</td><td>0.7</td><td>0.3</td></tr><tr><td>another toughness</td><td>–</td><td>4.0</td><td>0.8</td><td>1.1</td></tr><tr><td>trained on half of the growth</td><td>70</td><td>65</td><td>64</td><td>64</td></tr></tbody></table></div>
+
+<figure id="fig-cd-pod"><img alt="POD of the beam." src="_images/ch21_pod.png?v=743f09da"/><figcaption><strong>Figure 19.6.</strong> POD of the beam. Left: the load with 20 modes; dotted: the end of the short training. Middle: singular values of the two training sets. Right: the largest error of the load.</figcaption></figure>
+<p>The singular values give no warning. Those of the short training fall <em>faster</em> than those of the complete one (<a class="xref" data-type="xref" href="#fig-cd-pod">Figure 19.6</a>, middle), since shorter cracks have less variety. The usual rule, to keep modes until the neglected energy is small, would call the worse basis the better one. The rule measures how well the basis describes the training, and nothing else.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Hyper-reduction of the interface</p><p>A sample of the interface points adds the same difficulty a second time. The POD model evaluates the law at every interface point. The sampling of <a class="xref" data-type="xref" href="ch13.html#ch-hyper">Chapter 17</a> picks a few points and weights them such that the training is reproduced; Ryckelynck <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> extends such methods to materials with memory. A point far ahead of the front carries hardly any force during a short training, so nothing forces the selection to keep it. When the crack arrives, a bond that was not selected is missing. Such a model may err to the unsafe side by the basis and to the other side by the sampling. It was not run here.</p>
+</aside>
+</section><section data-type="sect2" id="sec-cd-same"><h3>19.4.2 Condensed arms</h3>
+<p><a class="xref" data-type="xref" href="#fig-cd-model">Figure 19.7</a> (left) shows the load of the beam. It rises to 54.4 N, falls while the crack grows, and rises again when the front comes near the clamp. The reduced arms give the same curve in 15 s, all preparation included, instead of 255 s. At the opening shown on the right, 90 of the 594 pairs need the nonlinear law.</p>
+<figure id="fig-cd-model"><img alt="The beam with 10 692 unknowns." src="_images/ch21_model.png?v=193f2d34"/><figcaption><strong>Figure 19.7.</strong> The beam with 10 692 unknowns. Left: the load from the full model and from the reduced arms. Right: the 594 node pairs of the interface at an opening of \(2.6\) mm and their groups.</figcaption></figure>
+<p><a class="xref" data-type="xref" href="#tab-cd-check">Table 19.4</a> compares the reduced arms with the full model in five cases: the beam on three meshes and with four instead of two layers of bricks in the thickness, and the plate. All times are for one processor core. In all cases the same points are broken at the end.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-check"><caption><strong>Table 19.4.</strong> Reduced arms against the full model. Interface: number \(m\) of separations; window: largest number of nonlinear unknowns; jumps: number of steps of the full model that needed viscosity; it can differ by one when the run is repeated, because some steps just converge or just fail. The difference is that of the load, relative. “Prepare” is done once for any number of runs. In all five cases the same interface points are broken at the end.</caption><thead><tr><th scope="col">Problem</th><th scope="col">all<br/>unknowns</th><th scope="col">inter-<br/>face</th><th scope="col">window</th><th scope="col">jumps</th><th scope="col">full<br/>(s)</th><th scope="col">prepare<br/>(s)</th><th scope="col">run<br/>(s)</th><th scope="col">times<br/>faster</th><th scope="col">median<br/>difference</th><th scope="col">largest</th></tr></thead><tbody><tr><td>beam, 0.75 mm</td><td>6 048</td><td>1 008</td><td>162</td><td>10</td><td>331</td><td>1</td><td>4</td><td>68</td><td>\(1\times10^{-6}\)</td><td>2.7 %</td></tr><tr><td>beam, 0.5 mm</td><td>10 692</td><td>1 782</td><td>336</td><td>1</td><td>255</td><td>5</td><td>10</td><td>17</td><td>\(9\times10^{-7}\)</td><td>1.2 %</td></tr><tr><td>beam, 0.5 mm, 4 layers</td><td>17 820</td><td>1 782</td><td>336</td><td>2</td><td>553</td><td>11</td><td>7</td><td>31</td><td>\(2\times10^{-6}\)</td><td>1.5 %</td></tr><tr><td>beam, 0.375 mm</td><td>16 632</td><td>2 772</td><td>570</td><td>0</td><td>127</td><td>11</td><td>10</td><td>6</td><td>\(8\times10^{-7}\)</td><td>\(2\times10^{-6}\)</td></tr><tr><td>plate, 1 mm</td><td>18 432</td><td>3 072</td><td>861</td><td>0</td><td>117</td><td>12</td><td>14</td><td>4</td><td>\(3\times10^{-9}\)</td><td>\(4\times10^{-7}\)</td></tr></tbody></table></div>
+
+<figure id="fig-cd-check"><img alt="Left: difference of the load in every step for three of the cases." src="_images/ch21_check.png?v=4b3a676c"/><figcaption><strong>Figure 19.8.</strong> Left: difference of the load in every step for three of the cases. The peaks on the coarse mesh are the steps in which the crack jumps. Right: computing time; the numbers give the ratio.</figcaption></figure>
+ <p><strong class="run-in" id="the-differences">The differences.</strong> In most steps the two models differ by about \(10^{-6}\), the tolerance of the two solvers (<a class="xref" data-type="xref" href="#tab-cd-check">Table 19.4</a>). Some steps differ by up to a few per cent, and all of these belong to jumps or to steps that had to be divided. On the coarse mesh elements break in jumps, as <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> explains, and the solver then divides the step. The interface has a small viscosity of \(0.001\) in every part of a step, so the result depends slightly on how the step was divided, and the two programs divide differently. Condensed runs with different windows differ among themselves by up to 1.3 % for the same reason. The differences vanish again in the following steps (<a class="xref" data-type="xref" href="#fig-cd-check">Figure 19.8</a>, left). On the finest mesh, where nothing jumps, the largest difference is of the same order as the median. The comparison thus confirms the algebra; the differences at a jump are a property of the solution method that both models share.</p>
+ <p><strong class="run-in" id="the-plate">The plate.</strong> The plate is the harder test, since its front is a curve, its faces slide on each other, and some of them touch. At a deflection of \(1.2\) mm there are 127 open, 8 closed, 242 window and 647 intact pairs. The breaking zone is long in sliding, so the window is larger than in the beam and the gain smaller.</p>
+</section><section data-type="sect2" id="sec-cd-cost"><h3>19.4.3 Computing time and memory</h3>
+<p>The gain lies between 4 and 68. Three influences can be read from <a class="xref" data-type="xref" href="#tab-cd-check">Table 19.4</a> and <a class="xref" data-type="xref" href="#fig-cd-check">Figure 19.8</a> (right). More layers in the thickness make the full model more expensive but not the window, and the gain rises from 17 to 31. A finer mesh of the interface increases \(m\), and with it the cost of the full matrices, so the gain falls to 6. Jumps, finally, are expensive in the full model: its coarsest mesh took longer than the finest, 331 against 127 s, because 68 is a gain on a run that spent its time on jumps. The value 68 should not be quoted without this remark.</p>
+<p>The preparation takes one factorization of \(\bm K_{ff}\) and \(m\) solves. For the beam that is 1 782 solves, 5 s in total. The matrix takes \(8m^2\) bytes: 25 MB here, but 80 GB for \(m=100\,000\). This quadratic growth is the limit of the method. The largest interface tried here has \(m=4\,212\) separations; its preparation takes 30 s.</p>
+<p>The groups of <a class="xref" data-type="xref" href="#sec-cd-groups">Section 19.3.2</a> bring a factor of three. Without them all unbroken pairs enter Newton's method, up to 1 221 nonlinear unknowns, and the run takes 45 s including the preparation instead of 15. The reach of the window hardly matters. With \(4\) mm instead of \(2\) mm the loads agree as described above and the run takes slightly longer.</p>
+</section><section data-type="sect2" id="sec-cd-study"><h3>19.4.4 Many interfaces, one pair of arms</h3>
+<p>The matrices \(\bm F\) and \(\bm d_0\) know nothing about the bond. Once computed, they serve every toughness, every strength and every initial crack. <a class="xref" data-type="xref" href="#fig-cd-study">Figure 19.9</a> shows the peak of the load for 24 interfaces: one preparation of 4 s and 99 s for all runs, about 4 s each. The full model would need about 1.3 hours, estimated from its two runs with toughness \(0.28\) and \(0.40\). For the second of these the peak agrees within \(0.01\,\%\).</p>
+<figure id="fig-cd-study"><img alt="Peak load of the beam for 24 interfaces." src="_images/ch21_study.png?v=97eb14a4"/><figcaption><strong>Figure 19.9.</strong> Peak load of the beam for 24 interfaces. Left: against the toughness. Right: divided by the square root of the toughness; the curves would be horizontal and equal if the strength had no influence.</figcaption></figure>
+<p>For a long crack in a brittle bond, beam theory predicts a load proportional to \(\sqrt{G_c}\), whatever the strength. The study shows how good this prediction is. From the smallest to the largest toughness the ratio falls by 2 % at a strength of \(30\) MPa and by 4 % at \(15\) MPa. A weaker bond carries a little less, because the breaking zone grows and with it the effective crack length. The small irregularities of the curve for \(40\) MPa come from the mesh, on which the short breaking zone of a strong bond is poorly resolved. With elements of \(0.3\) mm the three values for the lowest toughnesses lie within \(0.3\,\%\).</p>
+<p>The peak has to be distinguished from the largest load of the run. In 2 of the 24 cases, those with the lowest toughness and a high strength, the crack comes near the clamp before the last step, and the load rises above its first peak again. This second rise belongs to the clamp of the specimen and says nothing about the bond.</p>
+</section></section><section data-type="sect1" id="sec-cd-adaptive"><h2>19.5 Training during the run</h2>
+<p>If the arms are not elastic, for instance because plies crack or yield, \(\bm F\) is not constant and the condensation has to be redone. The alternative is a basis that learns while the crack grows, as Selvaraj and Hallett <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> propose. The package has a controller for this procedure. It takes some full steps, builds a basis, takes reduced steps, and at intervals returns to one full step that adds a snapshot. <a class="xref" data-type="xref" href="#tab-cd-adaptive">Table 19.5</a> shows the result for the beam, with 8 full steps at the start.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-adaptive"><caption><strong>Table 19.5.</strong> POD trained during the run, beam, 20 modes. The full model takes 255 s. Errors are those of the load.</caption><thead><tr><th scope="col">reduced steps<br/>between full ones</th><th scope="col">full steps</th><th scope="col">time (s)</th><th scope="col">largest<br/>error (%)</th><th scope="col">error of the<br/>largest load (%)</th><th scope="col">median<br/>error (%)</th><th scope="col">error at<br/>the end (%)</th></tr></thead><tbody><tr><td>1</td><td>26 of 45</td><td>42</td><td>8</td><td>4</td><td>0.3</td><td>0.008</td></tr><tr><td>2</td><td>20 of 45</td><td>27</td><td>17</td><td>6</td><td>1.1</td><td>0.036</td></tr><tr><td>4</td><td>15 of 45</td><td>21</td><td>40</td><td>18</td><td>10.9</td><td>4.3</td></tr></tbody></table></div>
+
+<p>The gain in time is large, and so is its price. During the reduced steps the crack is held back, for the reason given in <a class="xref" data-type="xref" href="#sec-cd-past">Section 19.2.3</a>, and the load is too high. The next full step lets it catch up, so that the final load is right as long as full steps come often enough. The load <em>in between</em> is up to 8 to 40 % too high, and the largest load, which decides about the design, by 4 to 18 %. In explicit dynamics, where one step moves the front by a small fraction of an element and thousands of steps lie between two renewals, the balance is different; that case was not computed here.</p>
+<p>The numbers do not speak against the method in general. They say that the basis has to be renewed as fast as the front moves, and a fixed interval does not know how fast that is. An indicator that watches the pairs ahead of the front might know it; it was not tried. For elastic arms the condensation is faster and has no such error.</p>
+</section><section data-type="sect1" id="sec-cd-cell"><h2>19.6 Damage in the volume: a reduced unit cell</h2>
+<p>The condensation rests on a crack that runs along a known surface. In the third task of <a class="xref" data-type="xref" href="#tab-cd-where">Table 19.1</a> there is none: the epoxy between the fibres can crack anywhere. The unit cell of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> is then reduced in another way. The fields are described by averages over a few regions <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>, here called <em>patches</em>, and the damage model of <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a> is applied to each patch as a whole <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>.</p>
+<section data-type="sect2" id="damage-as-an-eigenstrain"><h3>19.6.1 Damage as an eigenstrain</h3>
+<p>A patch \(\alpha\) of the cell has the stiffness \(\bm C^\alpha\) and, when damaged, only the share \(g^\alpha=(1-d^\alpha)^2\) of it. The loss is written as a strain that causes no stress, an <em>eigenstrain</em>:</p>
+<div class="math-block" data-type="equation" id="eq-cd-eigen">\[\bm\sigma^\alpha=g^\alpha\bm C^\alpha\bm\varepsilon^\alpha=\bm C^\alpha(\bm\varepsilon^\alpha-\bm\mu^\alpha),\qquad \bm\mu^\alpha=(1-g^\alpha)\,\bm\varepsilon^\alpha .\tag{19.16}\]</div>
+<p>The advantage is the same as for the arms. The stiffness of the cell is now constant, and damage appears only as a load. The cell responds linearly to the mean strain \(\bm E\) and to the eigenstrains, and the response is computed once for each of them. If the eigenstrain is <em>constant within each patch</em>, the mean strain of the patch \(\alpha\) is</p>
+<div class="math-block" data-type="equation" id="eq-cd-roh">\[\bm\varepsilon^\alpha=\bm A^\alpha\bm E+\sum_\beta\bm D^{\alpha\beta}\bm\mu^\beta .\tag{19.17}\]</div>
+<p>\(\bm A^\alpha\) is the strain in \(\alpha\) caused by \(\bm E\) in the undamaged cell. \(\bm D^{\alpha\beta}\) is the strain in \(\alpha\) caused by a unit eigenstrain in \(\beta\) while the cell as a whole does not deform. It plays the part of \(\bm F\): the answer of the elastic surroundings to an internal load. With <a class="xref" data-type="xref" href="#eq-cd-eigen">Equation (19.16)</a> the online problem is</p>
+<div class="math-block" data-type="equation" id="eq-cd-online">\[\bm\varepsilon^\alpha-\sum_\beta(1-g^\beta)\,\bm D^{\alpha\beta}\bm\varepsilon^\beta=\bm A^\alpha\bm E,\qquad \bar{\bm\sigma}=\sum_\alpha c_\alpha\,g^\alpha\bm C^\alpha\bm\varepsilon^\alpha ,\tag{19.18}\]</div>
+<p>with the volume fractions \(c_\alpha\). These are six equations for each patch. The damage follows from the energy \(\psi\) of the patch by the law of <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a> without its gradient term. For the model AT1 it starts at \(\psi_c=3G_c/(16\ell)\) and is \(d=1-\psi_c/\psi\) above it, with the largest \(\psi\) of the past.</p>
+</section><section data-type="sect2" id="number-of-patches"><h3>19.6.2 Number of patches</h3>
+<p><a class="xref" data-type="xref" href="#tab-cd-cell">Table 19.6</a> gives a clear answer. With one patch the largest stress is 104 MPa, 2.7 times that of the finest division, 38 MPa, and it is reached at the end of the test because the stress never falls for good. Four patches are hardly better. (The run with two stopped early, so its value is only the largest stress up to that point.) Eight are 20 % too strong. From 16 patches on, the first peak is right to 0.4 %, but not the stress after it: a cell that is cut through should carry nothing, and with 16 patches it still carries stress that even rises.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-cell"><caption><strong>Table 19.6.</strong> Pulling the cell to a strain of \(4\,\%\) with different numbers of patches. The difference refers to the last row. “Stopped”: the iteration between strain and damage did not settle at the next step.</caption><thead><tr><th scope="col">Patches of epoxy</th><th scope="col">unknowns</th><th scope="col">largest<br/>stress (MPa)</th><th scope="col">difference<br/>(%)</th><th scope="col">stress at \(4\,\%\)<br/>strain (MPa)</th><th scope="col">time (s)</th></tr></thead><tbody><tr><td>1</td><td>12</td><td>104</td><td>\(+171.3\)</td><td>104</td><td>0.7</td></tr><tr><td>2</td><td>18</td><td>69</td><td>\(+80.0\)</td><td>stopped at 0.9 %</td></tr><tr><td>4</td><td>30</td><td>97</td><td>\(+154.7\)</td><td>97</td><td>0.4</td></tr><tr><td>8</td><td>54</td><td>46</td><td>\(+20.0\)</td><td>33</td><td>1.0</td></tr><tr><td>16</td><td>102</td><td>38</td><td>\(+0.4\)</td><td>19</td><td>3.8</td></tr><tr><td>32</td><td>198</td><td>38</td><td>\(-0.0\)</td><td>stopped at 3.4 %</td></tr><tr><td>64</td><td>390</td><td>38</td><td>\(-0.0\)</td><td>stopped at 0.5 %</td></tr><tr><td>92 (every element)</td><td>558</td><td>38</td><td></td><td>0</td><td>34.8</td></tr></tbody></table></div>
+
+<figure id="fig-cd-cell"><img alt="A square cell with a fibre share of 50 , pulled in the horizontal direction." src="_images/ch21_cell.png?v=e846439b"/><figcaption><strong>Figure 19.10.</strong> A square cell with a fibre share of \(50\,\%\), pulled in the horizontal direction. Left: eight patches of epoxy around the fibre. Middle: the mean stress for different numbers of patches. Right: the damage just after the peak if every element is a patch of its own; the crack repeats itself in every cell.</figcaption></figure>
+<p>Two causes act together. A crack is a narrow band, whereas a patch can only soften as a whole, which needs far more strain. And even a fully damaged patch transmits force. <a class="xref" data-type="xref" href="#eq-cd-online">Equation (19.18)</a> makes its <em>mean</em> stress zero, but a constant eigenstrain cannot remove the stress at each of its points. The fibre inside remains loaded, and the stress grows again with the strain. In the literature this is known as <em>stress locking</em>. Sparks and Oskay <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> reduce it with patches chosen along computed crack paths. The lesson is that of <a class="xref" data-type="xref" href="#sec-cd-past">Section 19.2.3</a> once more: the reduced space has to contain the crack, and to know the crack one has to compute it first.</p>
+<p>Two further points limit the result. Without the gradient term the reference with one patch per element depends on the mesh, so 38 MPa is a yardstick for the patches and not the strength of the material. And in three of the eight cases the iteration stopped, because a patch that breaks changes its state abruptly. The method reduces the time from 35 s to 4 s for 16 patches. For the start of damage the method is useful; for the load that a cracked cell still carries it is not.</p>
+</section></section><section data-type="sect1" id="sec-cd-impl"><h2>19.7 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-cd-string">Listing 19.1</a> in <a class="xref" data-type="xref" href="#sec-cd-first">Section 19.3.4</a> contains the method without the finite elements. <a class="xref" data-type="xref" href="#tab-cd-map">Table 19.7</a> lists the classes for the beam, the plate and the unit cell.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-map"><caption><strong>Table 19.7.</strong> Where the methods live. The example folder is the one named <code>delamination_rom</code> in <code>rom_engine/examples</code>; its two classes are not yet part of the package. The times and loads of the delaminations in this chapter are stored results of this example.</caption><thead><tr><th scope="col">Topic</th><th scope="col">Code</th><th scope="col">Used here</th></tr></thead><tbody><tr><td>reduced arms, Equations <a class="xref" data-type="xref" href="#eq-cd-cond-arms">(19.10)</a> to <a class="xref" data-type="xref" href="#eq-cd-checks">(19.15)</a></td><td><code>CondensedDelamination</code> in the example folder</td><td>yes</td></tr><tr><td>POD with full interface</td><td><code>PodDelamination</code> in the example folder</td><td>yes</td></tr><tr><td>full model</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/cohesive_3d.py#L163-L364" title="Open the source on GitHub: fea_engine/src/fea_engine/cohesive_3d.py, line 163">[Code: fea_engine.cohesive_3d.DelaminationFE3D]</a></td><td>yes</td></tr><tr><td>training during the run</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/adaptive_rom.py#L74-L140" title="Open the source on GitHub: rom_engine/src/rom_engine/adaptive_rom.py, line 74">[Code: rom_engine.adaptive_rom.AdaptiveROMController]</a></td><td>yes</td></tr><tr><td>reduced unit cell</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/roh_phase_field.py#L178-L367" title="Open the source on GitHub: rom_engine/src/rom_engine/roh_phase_field.py, line 178">[Code: rom_engine.roh_phase_field.ROHPhaseFieldCell]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/roh_phase_field.py#L45-L83" title="Open the source on GitHub: rom_engine/src/rom_engine/roh_phase_field.py, line 45">[Code: rom_engine.roh_phase_field.split_matrix_partitions]</a></td><td>yes</td></tr><tr><td>unit cell</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L131-L295" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 131">[Code: fea_engine.homogenization.UnitCell]</a></td><td>yes</td></tr></tbody></table></div>
+
+<div class="admonition implnote" data-type="note"><p class="admonition-title">Implementation note</p><p><code>CondensedDelamination(model, fixed, moved, shape)</code> takes a <code>DelaminationFE3D</code> before its first step, the fixed and the moved unknowns, and the vector \(\bm g\). The method <code>step(v)</code> returns the load, and <code>displacement()</code> the whole displacement field. <code>restart(model)</code> keeps \(\bm F\) and takes the law and the initial crack from another model on the same mesh; the study of <a class="xref" data-type="xref" href="#sec-cd-study">Section 19.4.4</a> needs nothing else. The argument <code>ahead</code> is the reach of the window, \(2\) mm by default. It has to exceed the distance the front moves in one step, otherwise steps are repeated.</p>
+</div>
+</section><section data-type="sect1" id="sec-cd-choose"><h2>19.8 Choosing</h2>
+<p><a class="xref" data-type="xref" href="#tab-cd-choose">Table 19.8</a> begins with the question that decides most: whether the place of the crack is known and the rest stays elastic.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cd-choose"><caption><strong>Table 19.8.</strong> Which reduction for which problem.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Choice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>crack plane known, arms elastic</td><td>condense the arms, keep the interface; no training</td><td><a class="xref" data-type="xref" href="#tab-cd-check">Table 19.4</a></td></tr><tr><td>the same, many bonds or loads</td><td>the same; prepare once</td><td><a class="xref" data-type="xref" href="#sec-cd-study">Section 19.4.4</a></td></tr><tr><td>training covers all crack lengths that will occur</td><td>POD with about 20 modes is an alternative</td><td><a class="xref" data-type="xref" href="#tab-cd-pod">Table 19.3</a></td></tr><tr><td>crack may leave the training</td><td>do not use a fixed basis</td><td><a class="xref" data-type="xref" href="#eq-cd-beyond">Equation (19.9)</a></td></tr><tr><td>arms change as well</td><td>basis renewed during the run, full steps often</td><td><a class="xref" data-type="xref" href="#tab-cd-adaptive">Table 19.5</a></td></tr><tr><td>damage anywhere in a cell</td><td>patches, at least 16 here, for the first peak only</td><td><a class="xref" data-type="xref" href="#tab-cd-cell">Table 19.6</a></td></tr><tr><td>one run, large interface</td><td>full model</td><td>memory \(8m^2\)</td></tr></tbody></table></div>
+
+<p>Two checks cost little, whatever is chosen. One run of the study is repeated with the full model, the one with the <em>longest</em> crack. And the place where the model breaks is inspected: if the front stops where the training ended, the reduced model is at fault and not the material.</p>
+</section><section data-type="sect1" id="sec-cd-limits"><h2>19.9 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The path is given and the arms are linear.</span> The condensation needs a known crack plane, small displacements and elastic arms. A crack that leaves the plane needs <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a>, without reduction.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The interface has to stay small.</span> Memory grows with \(m^2\) and the preparation with \(m\) solves. The largest case here has \(m=4\,212\).</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Jumps.</span> In steps with a jump the two models differ by up to a few per cent, since the viscosity acts on different parts of a step (<a class="xref" data-type="xref" href="#fig-cd-check">Figure 19.8</a>).</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Trained bases.</span> They overestimate the load beyond the training, and the singular values do not show it (<a class="xref" data-type="xref" href="#fig-cd-pod">Figure 19.6</a>).</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Few patches.</span> A cell with fewer than 16 patches is too strong, and the iteration of the package stopped in three of eight cases (<a class="xref" data-type="xref" href="#tab-cd-cell">Table 19.6</a>).</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Same result as the full model, not as a test.</span> Whether the full model describes a real laminate is the question of <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Not run here:</span> several crack planes at once, dynamics, hyper-reduction of the interface, compression of \(\bm F\), two-scale computations with the reduced cell.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-cd-summary"><h2>19.10 Summary</h2>
+<p>The peeled string shows in formulas what can be reduced when a crack grows. Its opening needs few modes, those of a cantilever; the state broken or unbroken needs thousands; and no number of modes from a short crack describes a longer one. The beam behaves alike. POD is accurate inside its training, blind beyond it, and wrong on the unsafe side.</p>
+<p>The arms are the part that stays the same. Condensed onto the interface they become one matrix, the separations caused by unit forces, and <a class="xref" data-type="xref" href="#eq-cd-cond-arms">Equation (19.10)</a> replaces the finite element equations without loss. Most of the interface is linear at any moment and is eliminated as well. A small window around the front remains, and a check after every step guarantees that nothing outside it was overlooked. The result is that of the full model, 4 to 68 times faster in the cases computed here, and the preparation serves every bond.</p>
+<p>Where the damage is not bound to a surface, the same idea of a constant elastic surrounding leads to patches with eigenstrains. A few patches find the beginning of damage late and never let go completely. In all sections the pattern is the same: what is elastic can be reduced once and for all; where the crack will be has to be computed.</p>
+</section><section data-type="sect1" id="sec-cd-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Derive <a class="xref" data-type="xref" href="#eq-cd-state">Equation (19.8)</a> from the integrals in the way shown for <a class="xref" data-type="xref" href="#eq-cd-beam">Equation (19.6)</a>. Check that the squared singular values add up to \(\tfrac12\).</p>
+</li>
+<li><p><em>(Derivation)</em> The arms of a real beam start with zero slope at the crack tip, \(u=\max(a-x,0)^2\). Which differential equation do the modes satisfy, and how does the error fall with \(r\)?</p>
+</li>
+<li><p><em>(Derivation)</em> Glue the string of <a class="xref" data-type="xref" href="#sec-cd-onebond">Section 19.2.4</a> at two points \(s_1&lt;s_2\) and compute \(\bm q\) from <a class="xref" data-type="xref" href="#eq-cd-cond-arms">Equation (19.10)</a>. Why is \(q_2\) zero?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#lst-cd-string">Listing 19.1</a>, find the smallest number of modes from the complete run that breaks the same bonds as the full model. How many snapshots are there?</p>
+</li>
+<li><p><em>(Implementation)</em> Add a window to <a class="xref" data-type="xref" href="#lst-cd-string">Listing 19.1</a>: eliminate all bonds more than ten nodes ahead of the front with <a class="xref" data-type="xref" href="#eq-cd-window">Equation (19.13)</a> and check them afterwards.</p>
+</li>
+<li><p><em>(Implementation)</em> Run the study of <a class="xref" data-type="xref" href="#sec-cd-study">Section 19.4.4</a> for initial cracks of \(20\), \(25\) and \(30\) mm with one matrix \(\bm F\). (Script: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/delamination_rom/run_example.py" title="Open the script on GitHub: rom_engine/examples/delamination_rom/run_example.py">rom_engine/examples/delamination_rom/run_example.py</a></code>.)</p>
+</li>
+<li><p><em>(Interpretation)</em> A supplier offers a reduced model of a bonded joint, trained on 200 simulations, with an average error of \(0.5\,\%\). State the question that decides whether the model may be used for a longer crack.</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> M. R. Woodward, S. D. Owens, G. E. Law, and L. A. Mignery. Applications of a damage tolerance analysis methodology in aircraft design and production. In <em>Ninth DoD/NASA/FAA Conference on Fibrous Composites in Structural Design</em>, 1992. NTRS 19950022062.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> P. Kerfriden, O. Goury, T. Rabczuk, and S. P. A. Bordas. A partitioned model order reduction approach to rationalise computational expenses in nonlinear fracture mechanics. <em>Computer Methods in Applied Mechanics and Engineering</em>, 256:169–188, 2013. doi: <a href="https://doi.org/10.1016/j.cma.2012.12.004">10.1016/j.cma.2012.12.004</a>.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> J. Selvaraj and S. R. Hallett. Adaptive and variable model order reduction method for fracture modelling using explicit time integration. <em>Computer Methods in Applied Mechanics and Engineering</em>, 418:116506, 2024. doi: <a href="https://doi.org/10.1016/j.cma.2023.116506">10.1016/j.cma.2023.116506</a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> J. Selvaraj and S. R. Hallett. A hybrid offline-online model order reduction approach for damage propagation problems. <em>Computers and Structures</em>, 320:108046, 2026. doi: <a href="https://doi.org/10.1016/j.compstruc.2025.108046">10.1016/j.compstruc.2025.108046</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> C. Oskay and J. Fish. Eigendeformation-based reduced order homogenization for failure analysis of heterogeneous materials. <em>Computer Methods in Applied Mechanics and Engineering</em>, 196:1216–1243, 2007. doi: <a href="https://doi.org/10.1016/j.cma.2006.08.015">10.1016/j.cma.2006.08.015</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> Robert J. Guyan. Reduction of stiffness and mass matrices. <em>AIAA Journal</em>, 3(2):380, 1965. doi: <a href="https://doi.org/10.2514/3.2874">10.2514/3.2874</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> D. Ryckelynck. Hyper-reduction of mechanical models involving internal variables. <em>International Journal for Numerical Methods in Engineering</em>, 77:75–89, 2009. doi: <a href="https://doi.org/10.1002/nme.2406">10.1002/nme.2406</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> N. Liu and Z. Yuan. Phase field method based on reduced-order-homogenization for fibrous composite material. <em>International Journal of Solids and Structures</em>, 285:112530, 2023. doi: <a href="https://doi.org/10.1016/j.ijsolstr.2023.112530">10.1016/j.ijsolstr.2023.112530</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> P. A. Sparks and C. Oskay. The method of failure paths for reduced-order computational homogenization. <em>International Journal for Multiscale Computational Engineering</em>, 14(5):515–534, 2016. doi: <a href="https://doi.org/10.1615/IntJMultCompEng.2016018702">10.1615/IntJMultCompEng.2016018702</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch13b.html">← Reduced contact models</a></div>
+<div><a href="ch14.html">Verification of computed results →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

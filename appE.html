@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Glossary — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a aria-current="page" class="current" href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Glossary</div><section data-type="glossary" id="ch-gloss">
+<header><h1>Glossary</h1></header>
+<p>The entries explain terms in the meaning they have in this book, with the chapter that treats them. Hyphens and spaces do not count in the alphabetical order. Abbreviations and symbols are listed at the front of the book.</p>
+<dl data-type="glossary">
+<dt data-type="glossterm"><dfn id="gloss-active-set">Active set</dfn></dt><dd data-type="glossdef"> <p>The set of contact constraints that are closed (zero gap, positive force) in a solution (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-adjoint-system">Adjoint system</dfn></dt><dd data-type="glossdef"> <p>The linear system \(\bm K_T^T\bm\lambda=-\bm g\) whose single solution gives the gradient of a loss with respect to every parameter, whatever their number (<a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-affine-decomposition">Affine decomposition</dfn></dt><dd data-type="glossdef"> <p>A parameter-dependent matrix written as a sum of fixed matrices with scalar parameter-dependent coefficients, so that projection is done once offline (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-amdahl-s-law">Amdahl's law</dfn></dt><dd data-type="glossdef"> <p>The rule that the part of a computation that cannot be divided among several cores limits the gain from them (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-anchor-code-anchor">Anchor, code anchor</dfn></dt><dd data-type="glossdef"> <p>A reference of the form <code>[Code: package.module.name]</code>: the importable name of the code that a passage describes, valid for the release of the book.</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-arc-length-method">Arc-length method</dfn></dt><dd data-type="glossdef"> <p>A path-following driver for nonlinear statics that constrains the length of each increment along the path and lets the load factor vary, so that it can pass a limit point; the form used in this book measures that length on the displacement increment only (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-aspect-ratio">Aspect ratio</dfn></dt><dd data-type="glossdef"> <p>The ratio of the longest to the shortest edge of an element; large values degrade accuracy (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-assembly">Assembly</dfn></dt><dd data-type="glossdef"> <p>The summation of element matrices and vectors into the global matrices and vectors through the element-to-dof map (Chapters <a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a> and <a class="xref" data-type="xref" href="ch06.html#ch-batch">7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-at1-at2">AT1, AT2</dfn></dt><dd data-type="glossdef"> <p>Two forms of the crack energy in a phase-field model. AT1 has an elastic range and a crack of finite width; AT2 begins to soften at once (<a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-automatic-differentiation-autograd">Automatic differentiation (autograd)</dfn></dt><dd data-type="glossdef"> <p>Computation of exact derivatives of code by recording its operations; used for element tangents and for gradients through a solve (<a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-backbone">Backbone</dfn></dt><dd data-type="glossdef"> <p>The curve of the frequency of a nonlinear normal mode against its amplitude (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-backend">Backend</dfn></dt><dd data-type="glossdef"> <p>The library that carries out a piece of linear algebra: SciPy (default), PyTorch, or an automatic choice; selected by the argument <code>backend</code> (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-balanced-truncation">Balanced truncation</dfn></dt><dd data-type="glossdef"> <p>Reduction of a stable linear system by discarding the states that are weakly controllable and weakly observable, in a basis where the two Gramians are equal and diagonal (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-batched-path-batched-kernel">Batched path, batched kernel</dfn></dt><dd data-type="glossdef"> <p>Computation of all elements of one type in a few array operations instead of a loop over elements (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-b-bar-element">B-bar element</dfn></dt><dd data-type="glossdef"> <p>A solid element in which the volumetric part of the strain is replaced by its element average (mean dilatation) to avoid volumetric locking (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-bdf2">BDF2</dfn></dt><dd data-type="glossdef"> <p>The second-order backward-difference time integrator used for contact dynamics (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-beam-element">Beam element</dfn></dt><dd data-type="glossdef"> <p>A one-dimensional structural element with bending: Euler–Bernoulli (without shear deformation) or Reissner (with it, and for large rotations) (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-bifurcation">Bifurcation</dfn></dt><dd data-type="glossdef"> <p>A point where a second path of equilibrium branches off. The tangent is singular there although the load has no maximum (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-break-even">Break-even</dfn></dt><dd data-type="glossdef"> <p>The number of queries at which the offline cost of a reduced model is repaid by the saving per query, the lift included (<a class="xref" data-type="xref" href="appC.html#ch-conv">Appendix C</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-cms">CMS</dfn></dt><dd data-type="glossdef"> <p>Component mode synthesis: reduction of substructures with physical interface unknowns (Craig–Bampton and relatives) (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-cohesive-zone-cohesive-law">Cohesive zone, cohesive law</dfn></dt><dd data-type="glossdef"> <p>An interface that carries stress while it opens, softens after a largest stress, and breaks when the toughness has been used up (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-complementarity">Complementarity</dfn></dt><dd data-type="glossdef"> <p>The condition that a force and its gap cannot both be positive: \(\lambda\ge0\), \(g\ge0\), \(\lambda g=0\) (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-complex-step-derivative">Complex-step derivative</dfn></dt><dd data-type="glossdef"> <p>A derivative from \(\mathrm{Im}\,\bm f(\bm u+\mathrm i h)/h\), in which nothing is subtracted, so that rounding allows a step of the order of \(10^{-30}\) (<a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-compliance">Compliance</dfn></dt><dd data-type="glossdef"> <p>Displacement divided by load, the inverse of the stiffness. The growth of the compliance with the crack length gives the energy release rate (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-condensed-problem">Condensed problem</dfn></dt><dd data-type="glossdef"> <p>The contact problem after the free displacements have been eliminated, leaving the contact forces as unknowns (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-condition-number">Condition number</dfn></dt><dd data-type="glossdef"> <p>The ratio of the largest to the smallest eigenvalue of a symmetric positive definite matrix; large values make iterative solvers slow and results sensitive to rounding (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-conforming-mesh-hanging-node">Conforming mesh, hanging node</dfn></dt><dd data-type="glossdef"> <p>A mesh in which every interior edge or face is shared in full by two elements; a hanging node lies on another element's edge and is not tied to it (<a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-conjugate-gradients">Conjugate gradients</dfn></dt><dd data-type="glossdef"> <p>An iterative solver for symmetric positive definite systems that uses only matrix–vector products; it is used with a preconditioner (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-consistent-mass-matrix">Consistent mass matrix</dfn></dt><dd data-type="glossdef"> <p>The mass matrix obtained from the same shape functions as the stiffness, in contrast to a lumped one (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-consistent-tangent-tangent-check">Consistent tangent, tangent check</dfn></dt><dd data-type="glossdef"> <p>A tangent stiffness that is the exact derivative of the coded internal force, so that Newton's method converges quadratically. Differences of the force check it (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-convergence-order-observed-order">Convergence order, observed order</dfn></dt><dd data-type="glossdef"> <p>The exponent \(p\) with which an error falls with the element size, \(e\sim h^p\), estimated from successive refinements and compared with the theory (<a class="xref" data-type="xref" href="appC.html#ch-conv">Appendix C</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-correction-additive">Correction (additive)</dfn></dt><dd data-type="glossdef"> <p>A trainable term \(\bm f_\theta(\bm u)\) added to the internal force of a model and fitted to reference data (<a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-correspondence-principle">Correspondence principle</dfn></dt><dd data-type="glossdef"> <p>The rule that a viscoelastic problem becomes an elastic one after a transform in time, so that elastic formulas can be used (<a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-craig-bampton">Craig–Bampton</dfn></dt><dd data-type="glossdef"> <p>Substructure reduction with fixed-interface normal modes and static constraint modes of the interface (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-creep-relaxation">Creep, relaxation</dfn></dt><dd data-type="glossdef"> <p>Growing strain under constant stress, and falling stress under constant strain (<a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-critical-time-step">Critical time step</dfn></dt><dd data-type="glossdef"> <p>The largest step for which an explicit integrator is stable, \(2/\omega_{\max}\) for the central difference method (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-damping-ratio">Damping ratio</dfn></dt><dd data-type="glossdef"> <p>The damping of a mode as a fraction of the critical damping, at which a mode stops oscillating (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-deformation-gradient">Deformation gradient</dfn></dt><dd data-type="glossdef"> <p>The matrix \(\bm F\) that maps a material vector of the undeformed body to the deformed one (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-degree-of-freedom-dof">Degree of freedom (dof)</dfn></dt><dd data-type="glossdef"> <p>One scalar unknown of the discrete model, such as a displacement component at a node.</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-deim-qdeim-udeim">DEIM, QDEIM, UDEIM</dfn></dt><dd data-type="glossdef"> <p>Approximation of a nonlinear force from its values at a few selected unknowns. QDEIM selects them by a QR factorization, UDEIM is an unsymmetric variant (Chapters <a class="xref" data-type="xref" href="ch13.html#ch-hyper">17</a> and <a class="xref" data-type="xref" href="ch16.html#ch-repro">22</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-delamination">Delamination</dfn></dt><dd data-type="glossdef"> <p>Separation of the plies of a laminate (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-direct-solver-iterative-solver">Direct solver, iterative solver</dfn></dt><dd data-type="glossdef"> <p>A direct solver factorises the matrix and solves by substitution; an iterative solver, such as conjugate gradients, improves an approximate solution using matrix–vector products (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-double-cantilever-beam">Double cantilever beam</dfn></dt><dd data-type="glossdef"> <p>Test of the toughness in opening: two arms are pulled apart at the end of a beam with a starting crack (Chapters <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">10</a> and <a class="xref" data-type="xref" href="ch22.html#ch-experiments">21</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-dual-basis">Dual basis</dfn></dt><dd data-type="glossdef"> <p>A set of vectors for the contact forces of a reduced model. If their coefficients and entries are not negative, the forces cannot pull (<a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-duffing-oscillator">Duffing oscillator</dfn></dt><dd data-type="glossdef"> <p>A single mode with a cubic restoring term, \(\ddot q+\omega_0^2q+\alpha q^3=0\) (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-ecsw">ECSW</dfn></dt><dd data-type="glossdef"> <p>Energy-conserving sampling and weighting: a weighted sum over a few elements that reproduces the reduced internal force (<a class="xref" data-type="xref" href="ch13.html#ch-hyper">Chapter 17</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-edge-swap">Edge swap</dfn></dt><dd data-type="glossdef"> <p>Replacing the common edge of two triangles by the other diagonal, to obtain better shapes (<a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-effective-stiffness">Effective stiffness</dfn></dt><dd data-type="glossdef"> <p>The stiffness of a uniform material that answers a mean strain with the same mean stress as the real mixture (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-eigenstrain">Eigenstrain</dfn></dt><dd data-type="glossdef"> <p>A strain that a material would take without any load, such as plastic strain or shrinkage. Prevented by its surroundings, it causes stress (<a class="xref" data-type="xref" href="ch21.html#ch-crackrom">Chapter 19</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-elastica">Elastica</dfn></dt><dd data-type="glossdef"> <p>The large-deflection curve of a slender elastic rod; a benchmark with a known solution (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-element-formulation">Element formulation</dfn></dt><dd data-type="glossdef"> <p>A class that supplies shape functions, stiffness, internal force, tangent and mass for one kind of element (Chapters <a class="xref" data-type="xref" href="ch01.html#ch-arch">1</a> and <a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-energy-gain-contact-dynamics">Energy gain (contact dynamics)</dfn></dt><dd data-type="glossdef"> <p>The growth of the discrete energy during an impact, caused by the time integration and not by the physics (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-energy-norm">Energy norm</dfn></dt><dd data-type="glossdef"> <p>The length of a displacement field measured by its strain energy, \(\sqrt{\bm v^T\bm K\bm v}\). Galerkin projection gives the smallest error in this norm (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-energy-release-rate">Energy release rate</dfn></dt><dd data-type="glossdef"> <p>The energy per area that a structure and its load set free when a crack grows (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-error-bound">Error bound</dfn></dt><dd data-type="glossdef"> <p>A limit that the error of a reduced model cannot exceed, computed without the full solution. It can be known in advance, as in balanced truncation (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>), or follow from the residual (Chapters <a class="xref" data-type="xref" href="ch08.html#ch-pod">12</a> and <a class="xref" data-type="xref" href="ch10.html#ch-freq">14</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-fibre-fraction">Fibre fraction</dfn></dt><dd data-type="glossdef"> <p>The share of the volume of a ply that is fibre (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-fill-in">Fill-in</dfn></dt><dd data-type="glossdef"> <p>Entries that are zero in a matrix but not in its factors. The order of the equations decides how many arise (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-fixed-interface-mode-free-interface-mode-residual-flexibility">Fixed-interface mode, free-interface mode, residual flexibility</dfn></dt><dd data-type="glossdef"> <p>Component modes with the interface held or free, and the static correction for the discarded ones (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-fom">FOM</dfn></dt><dd data-type="glossdef"> <p>Full-order model: the model from which a reduced model is built and against which it is compared.</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-frequency-response-function-frf">Frequency response function (FRF)</dfn></dt><dd data-type="glossdef"> <p>The matrix \((-\omega^2\bm M+i\omega\bm C+\bm K)^{-1}\) that maps a harmonic load to the steady-state response (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-galerkin-projection">Galerkin projection</dfn></dt><dd data-type="glossdef"> <p>Reduction by requiring the residual to be orthogonal to the reduction basis, giving \(\bm V^T\bm K\bm V\bm q=\bm V^T\bm f\) (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-gap">Gap</dfn></dt><dd data-type="glossdef"> <p>The distance between a body and an obstacle at a point; non-negative if there is no penetration (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-gauss-quadrature">Gauss quadrature</dfn></dt><dd data-type="glossdef"> <p>Numerical integration by a weighted sum at special points; \(n\) points per direction are exact for polynomials up to degree \(2n-1\) (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-generalized-eigenproblem">Generalized eigenproblem</dfn></dt><dd data-type="glossdef"> <p>\(\bm K\bm\phi=\lambda\bm M\bm\phi\): its eigenvalues \(\lambda=\omega^2\) give the natural frequencies and its eigenvectors the mode shapes (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-geometric-nonlinearity">Geometric nonlinearity</dfn></dt><dd data-type="glossdef"> <p>Nonlinearity from large displacements and rotations, with a linear or nonlinear material (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-grading-of-a-mesh">Grading (of a mesh)</dfn></dt><dd data-type="glossdef"> <p>A mesh whose element size changes smoothly with position (<a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-gramian">Gramian</dfn></dt><dd data-type="glossdef"> <p>The matrix that measures how strongly a state is excited (controllability) or observed (observability) in a linear system (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-greedy-training">Greedy training</dfn></dt><dd data-type="glossdef"> <p>Building a reduced basis one snapshot at a time, each time adding the parameter where an error indicator is largest (Chapters <a class="xref" data-type="xref" href="ch08.html#ch-pod">12</a>, <a class="xref" data-type="xref" href="ch10.html#ch-freq">14</a> and <a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">18</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-green-lagrange-strain-second-piola-kirchhoff-stress">Green–Lagrange strain, second Piola–Kirchhoff stress</dfn></dt><dd data-type="glossdef"> <p>A strain measure that is unchanged by rigid rotation, and the stress that is work-conjugate to it (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-griffith-s-criterion">Griffith's criterion</dfn></dt><dd data-type="glossdef"> <p>A crack grows if the energy release rate reaches the toughness (Chapters <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">10</a> and <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">11</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-growth-ratio">Growth ratio</dfn></dt><dd data-type="glossdef"> <p>The ratio of the sizes of neighbouring elements in a graded mesh (<a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-guyan-reduction">Guyan reduction</dfn></dt><dd data-type="glossdef"> <p>Static condensation of the interior degrees of freedom onto selected master degrees of freedom (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-hankel-singular-values">Hankel singular values</dfn></dt><dd data-type="glossdef"> <p>Quantities that measure the joint controllability and observability of the states of a linear system; twice the sum of those left out bounds the error of balanced truncation (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-harmonic-balance">Harmonic balance</dfn></dt><dd data-type="glossdef"> <p>A method for periodic responses that expands them in a Fourier series and solves for the coefficients; used for the backbone (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-hat-function">Hat function</dfn></dt><dd data-type="glossdef"> <p>A function that is one at a node, falls linearly to zero at its neighbours, and is zero elsewhere; used here to describe contact forces (<a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-history-variable">History variable</dfn></dt><dd data-type="glossdef"> <p>A quantity that a path-dependent material stores from step to step, such as the plastic strain (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-homogenization">Homogenization</dfn></dt><dd data-type="glossdef"> <p>Computation of the effective stiffness of a mixture from a small piece of it (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-hourglass-mode">Hourglass mode</dfn></dt><dd data-type="glossdef"> <p>A deformation of a reduced-integration element that costs no energy, because the element sees no strain in it (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-hybrid-hyper-reduction">Hybrid hyper-reduction</dfn></dt><dd data-type="glossdef"> <p>A reduced model in which the balance equations are written only at the dofs whose elements lie in a reduced integration domain and the contact forces there are finite-element unknowns, so that no dual basis is needed (<a class="xref" data-type="xref" href="ch16.html#ch-repro">Chapter 22</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-hyperelastic-plastic">Hyperelastic, plastic</dfn></dt><dd data-type="glossdef"> <p>A material whose stress derives from a stored-energy function, against one with permanent strain and history-dependent stress (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-hyper-reduction">Hyper-reduction</dfn></dt><dd data-type="glossdef"> <p>Approximating the nonlinear reduced force from a small part of the model, so that its cost no longer grows with the size of the mesh (<a class="xref" data-type="xref" href="ch13.html#ch-hyper">Chapter 17</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-ice">ICE</dfn></dt><dd data-type="glossdef"> <p>Implicit condensation and expansion: fitting the nonlinear modal force of a geometrically nonlinear structure by a polynomial from static solves (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-implicit-method-explicit-method">Implicit method, explicit method</dfn></dt><dd data-type="glossdef"> <p>A time integration that solves a system of equations at every step and is usually stable for any step, against one that needs no solution but is stable only below a critical step (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-indicator-error-indicator">Indicator (error indicator)</dfn></dt><dd data-type="glossdef"> <p>A cheap quantity, such as the residual, that shows where a model is probably worst. It is not a bound (<a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-inf-sup-constant">Inf–sup constant</dfn></dt><dd data-type="glossdef"> <p>A number between zero and one that says how well the displacements of a reduced model can react to its contact forces. At zero the forces are not unique (<a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-internal-force">Internal force</dfn></dt><dd data-type="glossdef"> <p>The force that the deformed elements exert on the nodes, \(\bm f_{int}(\bm u)\); equilibrium requires it to equal the external load (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-isoparametric-element">Isoparametric element</dfn></dt><dd data-type="glossdef"> <p>An element whose geometry and displacement use the same shape functions, so that it is computed on a reference element and mapped (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-j_2-plasticity">\(J_2\) plasticity</dfn></dt><dd data-type="glossdef"> <p>A rate-independent plasticity model with a von Mises yield function and a history variable (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-jacobian">Jacobian</dfn></dt><dd data-type="glossdef"> <p>The matrix \(\partial\bm x/\partial\bm\xi\) of the map from the reference to the physical element; its determinant must be positive at every Gauss point (Chapters <a class="xref" data-type="xref" href="ch02.html#ch-mesh">2</a> and <a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-j-integral">J-integral</dfn></dt><dd data-type="glossdef"> <p>An integral around the tip of a crack that equals the energy release rate and needs no exact stresses at the tip (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-krylov-subspace">Krylov subspace</dfn></dt><dd data-type="glossdef"> <p>The space spanned by repeated applications of a matrix to a vector; used to match the moments of a transfer function (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-lagrange-multiplier">Lagrange multiplier</dfn></dt><dd data-type="glossdef"> <p>The force that enforces a constraint; for contact, the contact force (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-laminate-ply">Laminate, ply</dfn></dt><dd data-type="glossdef"> <p>A ply is a thin layer of parallel fibres in resin; a laminate is a stack of plies in different directions (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-latin-hypercube">Latin hypercube</dfn></dt><dd data-type="glossdef"> <p>A sample that puts exactly one point in each of \(N\) bins of every parameter (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-length-scale-of-a-phase-field">Length scale (of a phase field)</dfn></dt><dd data-type="glossdef"> <p>The width \(\ell\) over which a crack is smeared. Together with the toughness and the stiffness it fixes the strength of the material (<a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-lift-lifting-reconstruction">Lift, lifting, reconstruction</dfn></dt><dd data-type="glossdef"> <p>The expansion of a reduced solution to the full state, \(\bm u\approx\bm V\bm q\); its cost is counted separately (Chapters <a class="xref" data-type="xref" href="ch13.html#ch-hyper">17</a> and <a class="xref" data-type="xref" href="ch14.html#ch-verif">20</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-limit-point">Limit point</dfn></dt><dd data-type="glossdef"> <p>A point where the load of a structure reaches a maximum or minimum. The tangent is singular there, and raising the load in steps fails (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-linear-complementarity-problem-lcp">Linear complementarity problem (LCP)</dfn></dt><dd data-type="glossdef"> <p>Find \(\bm\lambda\ge\bm0\) with \(\bm A\bm\lambda+\bm q\ge\bm0\) and \(\bm\lambda^T(\bm A\bm\lambda+\bm q)=0\) (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-line-search">Line search</dfn></dt><dd data-type="glossdef"> <p>A reduction of the Newton step when the full step does not decrease the residual (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-load-control-displacement-control">Load control, displacement control</dfn></dt><dd data-type="glossdef"> <p>Following a response by prescribing the load or a displacement; displacement control passes some limit points, arc length passes more (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-locking">Locking</dfn></dt><dd data-type="glossdef"> <p>A spurious stiffening of an element in a regime such as bending, near-incompressibility or thin plates (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-loewner-method">Loewner method</dfn></dt><dd data-type="glossdef"> <p>Identification of the frequencies and damping of a linear structure from responses at some frequencies, by an eigenvalue problem built from their differences (Chapters <a class="xref" data-type="xref" href="ch12.html#ch-nonint">16</a> and <a class="xref" data-type="xref" href="ch16.html#ch-repro">22</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-loss-factor">Loss factor</dfn></dt><dd data-type="glossdef"> <p>The share of the vibration energy that a material turns into heat in one cycle, divided by \(2\pi\) (<a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-lumped-mass-matrix">Lumped mass matrix</dfn></dt><dd data-type="glossdef"> <p>A diagonal mass matrix obtained by assigning the element mass to its nodes (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-mac">MAC</dfn></dt><dd data-type="glossdef"> <p>Modal assurance criterion: a number between 0 and 1 that measures how well two mode shapes agree; 1 means the same shape (<a class="xref" data-type="xref" href="ch16.html#ch-repro">Chapter 22</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-macneal-s-method-rubin-s-method">MacNeal's method, Rubin's method</dfn></dt><dd data-type="glossdef"> <p>Reduction of a part with modes of the free part and the static shapes of the modes left out. Rubin's method also includes their mass (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-manufactured-solution">Manufactured solution</dfn></dt><dd data-type="glossdef"> <p>A displacement that is chosen first. The load that belongs to it is computed, and the program must return the displacement (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-mass-normalised-modes">Mass-normalised modes</dfn></dt><dd data-type="glossdef"> <p>Modes scaled such that \(\bm\phi_i^T\bm M\bm\phi_i=1\); then \(\bm\phi_i^T\bm K\bm\phi_i=\omega_i^2\) (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-mesh">Mesh</dfn></dt><dd data-type="glossdef"> <p>The nodes with their coordinates and the elements with the numbers of their nodes. A mesh can be composed of several blocks (<a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-miles-equation">Miles' equation</dfn></dt><dd data-type="glossdef"> <p>A formula for the rms response of a single mass to random shaking with a flat spectrum (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-mixed-interpolation-mitc">Mixed interpolation (MITC)</dfn></dt><dd data-type="glossdef"> <p>A plate or shell element whose shear strains are interpolated from a few points, so that it does not become too stiff when it is thin (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-mixed-loading">Mixed loading</dfn></dt><dd data-type="glossdef"> <p>Opening and sliding of a crack at the same time. The toughness depends on their shares (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-modal-derivative">Modal derivative</dfn></dt><dd data-type="glossdef"> <p>The change of a vibration mode when the structure is deformed along another mode; it gives the stretching that accompanies large bending (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-modal-superposition">Modal superposition</dfn></dt><dd data-type="glossdef"> <p>The response written as a sum of a few normal modes; a static correction accounts for the neglected ones (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-moment-matching">Moment matching</dfn></dt><dd data-type="glossdef"> <p>Choosing a reduced model whose transfer function has the same leading Taylor coefficients about an expansion point as the full one (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-mortar-coupling">Mortar coupling</dfn></dt><dd data-type="glossdef"> <p>Connection of two meshes whose nodes do not match, by a condition on the average (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-multigrid">Multigrid</dfn></dt><dd data-type="glossdef"> <p>An iteration that removes the smooth part of the error on a coarser mesh. Its number of steps hardly depends on the size of the model (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-nested-dissection">Nested dissection</dfn></dt><dd data-type="glossdef"> <p>An order of the equations that divides the structure into parts, numbers the parts first and the nodes between them last (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-newmark-method">Newmark method</dfn></dt><dd data-type="glossdef"> <p>A family of implicit time integrators for second-order systems with parameters \(\beta\) and \(\gamma\) (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-newton-raphson-iteration">Newton–Raphson iteration</dfn></dt><dd data-type="glossdef"> <p>The iteration \(\bm u\leftarrow\bm u-\bm K_T^{-1}\bm r\) with the residual \(\bm r\), shared by all nonlinear solvers of the packages (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-nnm">NNM</dfn></dt><dd data-type="glossdef"> <p>Nonlinear normal mode; its amplitude–frequency curve is the backbone (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-non-intrusive">Non-intrusive</dfn></dt><dd data-type="glossdef"> <p>Said of a reduced model that is built from solutions of the full model without access to its matrices (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-non-negative-least-squares-nnls">Non-negative least squares (NNLS)</dfn></dt><dd data-type="glossdef"> <p>Least squares with the constraint \(\bm w\ge\bm0\); its solutions are usually sparse, which ECSW exploits (<a class="xref" data-type="xref" href="ch13.html#ch-hyper">Chapter 17</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-offline-online">Offline, online</dfn></dt><dd data-type="glossdef"> <p>The preparation of a reduced model, which is done once, and its evaluation, which is repeated for every query (<a class="xref" data-type="xref" href="appC.html#ch-conv">Appendix C</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-operator-inference">Operator inference</dfn></dt><dd data-type="glossdef"> <p>Fitting the matrices of a reduced model by least squares from snapshot data (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-overstress">Overstress</dfn></dt><dd data-type="glossdef"> <p>The stress above the yield stress, which drives the flow of a viscoplastic material (<a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-passivity">Passivity</dfn></dt><dd data-type="glossdef"> <p>A property of a reduced model that it cannot generate energy; important when it is coupled to others (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-patch-test">Patch test</dfn></dt><dd data-type="glossdef"> <p>A test that an element reproduces a constant-strain state exactly on an arbitrary mesh (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-penalty-method">Penalty method</dfn></dt><dd data-type="glossdef"> <p>Enforcing a constraint by a stiff spring; an alternative to the exact contact treatment, with a trade-off between accuracy and conditioning (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-periodic-boundary-conditions">Periodic boundary conditions</dfn></dt><dd data-type="glossdef"> <p>Conditions under which opposite sides of a cell deform alike, so that copies of the cell fit together (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-phase-field-damage-field">Phase field, damage field</dfn></dt><dd data-type="glossdef"> <p>A field between \(0\) and \(1\) that describes a crack as a narrow band of damage instead of a cut in the mesh (<a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-plane-stress-plane-strain">Plane stress, plane strain</dfn></dt><dd data-type="glossdef"> <p>Two reductions of a three-dimensional body to two dimensions: zero out-of-plane stress (thin body) and zero out-of-plane strain (long constrained body) (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-planted-fault">Planted fault</dfn></dt><dd data-type="glossdef"> <p>An error put into a correct program on purpose, to see which check finds it (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-plate-element">Plate element</dfn></dt><dd data-type="glossdef"> <p>A two-dimensional bending element; the Mindlin plate includes transverse shear (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-pod">POD</dfn></dt><dd data-type="glossdef"> <p>Proper orthogonal decomposition: the basis of dominant singular vectors of a snapshot matrix (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-poles">Poles</dfn></dt><dd data-type="glossdef"> <p>The values of \(s\) at which the transfer function of a linear system is infinite; they carry frequencies and damping (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-power-spectral-density-psd">Power spectral density (PSD)</dfn></dt><dd data-type="glossdef"> <p>The distribution of the mean square of a random signal over frequency (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-preconditioner">Preconditioner</dfn></dt><dd data-type="glossdef"> <p>A cheap approximation of the inverse of a matrix. It reduces the number of steps of an iterative solver (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-primal-dual-active-set-method">Primal–dual active-set method</dfn></dt><dd data-type="glossdef"> <p>A method for contact that alternates between a guess of the active set and a linear solution, by one of three routes: reduced, saddle point or condensed (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-prony-series">Prony series</dfn></dt><dd data-type="glossdef"> <p>A relaxation modulus written as a sum of decaying exponentials, one for each spring and damper (<a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-quadrature-reduced-selective">Quadrature (reduced, selective)</dfn></dt><dd data-type="glossdef"> <p>An integration rule with fewer points than needed for exact integration, used on some energy terms to avoid locking (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-random-vibration">Random vibration</dfn></dt><dd data-type="glossdef"> <p>The response of a structure to a load described by its power spectral density (Chapters <a class="xref" data-type="xref" href="ch04.html#ch-dyn">4</a> and <a class="xref" data-type="xref" href="ch10.html#ch-freq">14</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-rank-condition">Rank condition</dfn></dt><dd data-type="glossdef"> <p>The requirement that the reduced constraint matrix have full row rank, checked and repaired by enriching the basis (<a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">Chapter 18</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-rayleigh-damping">Rayleigh damping</dfn></dt><dd data-type="glossdef"> <p>A damping matrix \(\bm C=\alpha\bm M+\beta\bm K\) fitted to given damping ratios at two frequencies (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-reduced-integration-domain-rid">Reduced integration domain (RID)</dfn></dt><dd data-type="glossdef"> <p>A small part of the mesh on which the equations are written in hybrid hyper-reduction (<a class="xref" data-type="xref" href="ch16.html#ch-repro">Chapter 22</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-reduced-order-model-rom">Reduced-order model (ROM)</dfn></dt><dd data-type="glossdef"> <p>A small model that approximates the response of a large one, built in an offline stage and evaluated online.</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-residual">Residual</dfn></dt><dd data-type="glossdef"> <p>The force \(\bm r=\bm f_{int}(\bm u)-\bm f\) by which a state misses equilibrium. Its norm decides when Newton's method stops and, for a reduced model, indicates the error (Chapters <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">5</a> and <a class="xref" data-type="xref" href="ch10.html#ch-freq">14</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-residual-stiffness">Residual stiffness</dfn></dt><dd data-type="glossdef"> <p>A very small stiffness that a broken interface or element keeps, so that the equations can still be solved (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-resistance-curve-r-curve">Resistance curve (R-curve)</dfn></dt><dd data-type="glossdef"> <p>The toughness as a function of the growth of a crack, rising for example when fibres bridge it (<a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-richardson-extrapolation">Richardson extrapolation</dfn></dt><dd data-type="glossdef"> <p>An estimate of the limit for \(h\to0\) from the results on several meshes (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-saddle-point-matrix">Saddle-point matrix</dfn></dt><dd data-type="glossdef"> <p>The block matrix with \(\bm K\) and the constraint matrix \(\bm B\) that arises when multipliers are kept as unknowns (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-scm">SCM</dfn></dt><dd data-type="glossdef"> <p>Successive constraint method: a linear program that gives a lower bound of the smallest singular value over a parameter range (<a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-shape-function">Shape function</dfn></dt><dd data-type="glossdef"> <p>A function \(N_a\) that equals 1 at node \(a\) and 0 at the others; displacement and geometry inside an element are sums of nodal values times shape functions (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-shear-locking">Shear locking</dfn></dt><dd data-type="glossdef"> <p>Spurious stiffening of a bending element as it becomes thin, cured by selective reduced integration or by mixed interpolation (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-singular-value-decomposition-svd">Singular value decomposition (SVD)</dfn></dt><dd data-type="glossdef"> <p>The factorization \(\bm S=\bm U\bm\Sigma\bm Z^T\) with orthonormal \(\bm U,\bm Z\) and non-negative diagonal \(\bm\Sigma\) (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-snap-back">Snap-back</dfn></dt><dd data-type="glossdef"> <p>A path on which load and displacement both decrease. Neither can be prescribed there; the arc length can (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-snapshot">Snapshot</dfn></dt><dd data-type="glossdef"> <p>A full-order solution (displacement, multipliers, state) saved to build a reduced model (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-snap-through">Snap-through</dfn></dt><dd data-type="glossdef"> <p>Sudden change of a structure from one equilibrium to another at a limit point (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-soar">SOAR</dfn></dt><dd data-type="glossdef"> <p>Second-order Arnoldi: moment matching that stays in the second-order form of structural dynamics (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-sparse-matrix-dense-matrix">Sparse matrix, dense matrix</dfn></dt><dd data-type="glossdef"> <p>A sparse matrix stores only its nonzero entries; a dense one stores all of them (<a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-speed-up">Speed-up</dfn></dt><dd data-type="glossdef"> <p>The ratio of the computing times of two methods. <a class="xref" data-type="xref" href="appC.html#ch-conv">Appendix C</a> lists the information that belongs to such a number.</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-splitting-the-error">Splitting the error</dfn></dt><dd data-type="glossdef"> <p>Writing the error of a reduced model as the sum of the parts due to the basis, the projection and the fitted force (<a class="xref" data-type="xref" href="ch12.html#ch-nonint">Chapter 16</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-splitting-the-strain-energy">Splitting the strain energy</dfn></dt><dd data-type="glossdef"> <p>Division of the elastic energy into a part that opens a crack and a part that does not, such as compression (<a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-static-condensation">Static condensation</dfn></dt><dd data-type="glossdef"> <p>Elimination of unknowns by solving for them in terms of the others. For a linear part it is exact (Chapters <a class="xref" data-type="xref" href="ch12.html#ch-nonint">16</a>, <a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">18</a> and <a class="xref" data-type="xref" href="ch21.html#ch-crackrom">19</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-stiffness-matrix-tangent-stiffness">Stiffness matrix, tangent stiffness</dfn></dt><dd data-type="glossdef"> <p>The matrix that relates a displacement increment to a force increment; for a nonlinear model the tangent depends on the state (Chapters <a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a> and <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-strain-displacement-matrix-material-matrix">Strain-displacement matrix, material matrix</dfn></dt><dd data-type="glossdef"> <p>The matrix \(\bm B\) gives the strains from the nodal values, \(\bm\varepsilon=\bm B\bm u_e\); the matrix \(\bm D\) gives the stresses from the strains, \(\bm\sigma=\bm D\bm\varepsilon\) (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-stress-intensity-factor">Stress intensity factor</dfn></dt><dd data-type="glossdef"> <p>The strength of the stress field at the tip of a sharp crack. Its square is proportional to the energy release rate (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-stress-recovery">Stress recovery</dfn></dt><dd data-type="glossdef"> <p>Computation of stresses from the displacements. An average over neighbouring elements is usually more accurate than the stress of one element (Chapters <a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a> and <a class="xref" data-type="xref" href="ch02.html#ch-mesh">2</a>). For a reduced model the stresses of the basis vectors can be stored (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-structural-element">Structural element</dfn></dt><dd data-type="glossdef"> <p>An element with a kinematic assumption about a thin body: beam, plate or shell (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-structured-mesh-unstructured-mesh">Structured mesh, unstructured mesh</dfn></dt><dd data-type="glossdef"> <p>A mesh whose elements form a regular grid, against one with arbitrary connectivity (<a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-st.-venant-kirchhoff-material">St. Venant–Kirchhoff material</dfn></dt><dd data-type="glossdef"> <p>A hyperelastic law that is linear between the Green–Lagrange strain and the second Piola–Kirchhoff stress (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-substructure">Substructure</dfn></dt><dd data-type="glossdef"> <p>A part of a structure that is reduced on its own and coupled to others at an interface (<a class="xref" data-type="xref" href="ch11.html#ch-cms">Chapter 15</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-symmetric-positive-definite-spd">Symmetric positive definite (SPD)</dfn></dt><dd data-type="glossdef"> <p>A symmetric matrix \(\bm K\) with \(\bm x^T\bm K\bm x&gt;0\) for all nonzero \(\bm x\), as the stiffness matrix of a properly supported structure (Chapters <a class="xref" data-type="xref" href="ch07.html#ch-contact">6</a> and <a class="xref" data-type="xref" href="ch06.html#ch-batch">7</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-test-function-virtual-displacement">Test function, virtual displacement</dfn></dt><dd data-type="glossdef"> <p>An admissible function \(v\) by which the equation is multiplied in the weak form; in mechanics, a virtual displacement (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-total-lagrangian">Total Lagrangian</dfn></dt><dd data-type="glossdef"> <p>A formulation of large deformation that refers all quantities to the undeformed configuration; the strain is objective under rotation (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-toughness">Toughness</dfn></dt><dd data-type="glossdef"> <p>The energy per area needed to extend a crack (<a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-transfer-function">Transfer function</dfn></dt><dd data-type="glossdef"> <p>The map from input to output of a linear system in the Laplace variable; its value on the imaginary axis is the frequency response (<a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-unit-cell">Unit cell</dfn></dt><dd data-type="glossdef"> <p>The smallest piece of a pattern that, repeated, gives the whole (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-unseen-held-out">Unseen (held-out)</dfn></dt><dd data-type="glossdef"> <p>Data, such as parameters or states, that were not used to build the reduced model and are used only to test it (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-validation-verification">Validation, verification</dfn></dt><dd data-type="glossdef"> <p>Verification checks that the equations are solved correctly (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>). Validation compares the model with tests (<a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-viscoelastic-viscoplastic">Viscoelastic, viscoplastic</dfn></dt><dd data-type="glossdef"> <p>Material whose stress depends on time and which returns to its shape, against one that flows permanently at a speed that depends on the stress (<a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-voigt-and-reuss-bounds">Voigt and Reuss bounds</dfn></dt><dd data-type="glossdef"> <p>The largest and smallest possible stiffness of a mixture, obtained from equal strain and from equal stress in all its parts (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-von-mises-stress">von Mises stress</dfn></dt><dd data-type="glossdef"> <p>A scalar equivalent stress computed from the deviatoric stress; the yield measure of \(J_2\) plasticity (<a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-warm-start">Warm start</dfn></dt><dd data-type="glossdef"> <p>An initial guess for an iteration taken from a nearby solved problem, such as the active set of the previous step (<a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-weak-form">Weak form</dfn></dt><dd data-type="glossdef"> <p>The integral form of the equilibrium equations from which element matrices are derived (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</p>
+</dd>
+<dt data-type="glossterm"><dfn id="gloss-zienkiewicz-zhu-estimator">Zienkiewicz–Zhu estimator</dfn></dt><dd data-type="glossdef"> <p>An error estimate that compares the computed stress with an averaged, smoother one. The energy of the difference shows which elements to refine (<a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a>).</p>
+</dd>
+</dl>
+</section><div class="prev-next">
+<div><a href="appD.html">← Chapters and package tests</a></div>
+<div></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

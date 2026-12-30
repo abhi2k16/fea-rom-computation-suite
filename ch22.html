@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Comparison with experiments — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a aria-current="page" class="current" href="ch22.html">Comparison with experiments</a>
+<a class="toc-h2" href="#sec-ex-problem">21.1 The problem</a>
+<a class="toc-h2" href="#sec-ex-hand">21.2 One beam by hand</a>
+<a class="toc-h2" href="#sec-ex-read">21.3 Rules for a comparison</a>
+<a class="toc-h3" href="#sec-ex-scatter">21.3.1 The scatter of the tests</a>
+<a class="toc-h3" href="#sec-ex-fits">21.3.2 Fits and predictions</a>
+<a class="toc-h3" href="#sec-ex-models">21.3.3 Several models with the same inputs</a>
+<a class="toc-h2" href="#sec-ex-peek">21.4 Case 1: a clean laminate</a>
+<a class="toc-h3" href="#five-tests-with-one-apparatus">21.4.1 Five tests with one apparatus</a>
+<a class="toc-h3" href="#sec-ex-first">21.4.2 A first trial with the package</a>
+<a class="toc-h3" href="#sec-ex-mesh">21.4.3 Geometry and mesh</a>
+<a class="toc-h3" href="#sec-ex-peekresult">21.4.4 Result</a>
+<a class="toc-h3" href="#model-and-inputs">21.4.5 Model and inputs</a>
+<a class="toc-h3" href="#sec-ex-withdrawn">21.4.6 An agreement that had to be withdrawn</a>
+<a class="toc-h2" href="#sec-ex-fabric">21.5 Case 2: a laminate with threads in it</a>
+<a class="toc-h3" href="#toughness-that-grows">21.5.1 Toughness that grows</a>
+<a class="toc-h3" href="#agreement-and-failure">21.5.2 Agreement and failure</a>
+<a class="toc-h3" href="#sec-ex-threads">21.5.3 A plausible cause that failed its test</a>
+<a class="toc-h2" href="#sec-ex-epoxy">21.6 Case 3: four epoxies</a>
+<a class="toc-h3" href="#ly556-pull-and-creep">21.6.1 LY556: pull and creep</a>
+<a class="toc-h3" href="#e-862-and-pr-520-from-small-vibrations-t">21.6.2 E-862 and PR-520: from small vibrations to large strain</a>
+<a class="toc-h2" href="#sec-ex-ply">21.7 Case 4: from the resin to the ply</a>
+<a class="toc-h3" href="#stiffness">21.7.1 Stiffness</a>
+<a class="toc-h3" href="#sec-ex-loop">21.7.2 An unexplained loss of energy</a>
+<a class="toc-h3" href="#sec-ex-strength">21.7.3 Strength in six steps</a>
+<a class="toc-h2" href="#sec-ex-together">21.8 The four cases together</a>
+<a class="toc-h2" href="#sec-ex-impl">21.9 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-ex-choose">21.10 Choosing</a>
+<a class="toc-h2" href="#sec-ex-limits">21.11 Limits</a>
+<a class="toc-h2" href="#sec-ex-summary">21.12 Summary</a>
+<a class="toc-h2" href="#sec-ex-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Comparison with experiments</div><section data-type="chapter" id="ch-experiments">
+<header><h1>Chapter 21. Comparison with experiments</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-experiments">Chapter 21. Comparison with experiments</a></p>
+<ol><li><a href="#sec-ex-problem">21.1 The problem</a></li><li><a href="#sec-ex-hand">21.2 One beam by hand</a></li><li><a href="#sec-ex-read">21.3 Rules for a comparison</a><ol><li><a href="#sec-ex-scatter">21.3.1 The scatter of the tests</a></li><li><a href="#sec-ex-fits">21.3.2 Fits and predictions</a></li><li><a href="#sec-ex-models">21.3.3 Several models with the same inputs</a></li></ol></li><li><a href="#sec-ex-peek">21.4 Case 1: a clean laminate</a><ol><li><a href="#five-tests-with-one-apparatus">21.4.1 Five tests with one apparatus</a></li><li><a href="#sec-ex-first">21.4.2 A first trial with the package</a></li><li><a href="#sec-ex-mesh">21.4.3 Geometry and mesh</a></li><li><a href="#sec-ex-peekresult">21.4.4 Result</a></li><li><a href="#model-and-inputs">21.4.5 Model and inputs</a></li><li><a href="#sec-ex-withdrawn">21.4.6 An agreement that had to be withdrawn</a></li></ol></li><li><a href="#sec-ex-fabric">21.5 Case 2: a laminate with threads in it</a><ol><li><a href="#toughness-that-grows">21.5.1 Toughness that grows</a></li><li><a href="#agreement-and-failure">21.5.2 Agreement and failure</a></li><li><a href="#sec-ex-threads">21.5.3 A plausible cause that failed its test</a></li></ol></li><li><a href="#sec-ex-epoxy">21.6 Case 3: four epoxies</a><ol><li><a href="#ly556-pull-and-creep">21.6.1 LY556: pull and creep</a></li><li><a href="#e-862-and-pr-520-from-small-vibrations-t">21.6.2 E-862 and PR-520: from small vibrations to large strain</a></li></ol></li><li><a href="#sec-ex-ply">21.7 Case 4: from the resin to the ply</a><ol><li><a href="#stiffness">21.7.1 Stiffness</a></li><li><a href="#sec-ex-loop">21.7.2 An unexplained loss of energy</a></li><li><a href="#sec-ex-strength">21.7.3 Strength in six steps</a></li></ol></li><li><a href="#sec-ex-together">21.8 The four cases together</a></li><li><a href="#sec-ex-impl">21.9 Implementation in the packages</a></li><li><a href="#sec-ex-choose">21.10 Choosing</a></li><li><a href="#sec-ex-limits">21.11 Limits</a></li><li><a href="#sec-ex-summary">21.12 Summary</a></li><li><a href="#sec-ex-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> The models of this book agree with beam theory, with exact solutions and with each other. Do they agree with a testing machine? And if a number agrees, was it predicted, or was it put in?</p><p><strong>Result.</strong> Of 33 predicted numbers, 19 lie within \(10\,\%\) of the test, and the typical difference is 8 %. For 7 of them a decision about the model was made after a first comparison; without these it is 12 of 26, and 12 %. Delamination of a clean laminate is met within 3.1 % on average with nothing fitted. A fabric in which cracks stick and jump is missed by 35 %. The energy that a ply loses in cyclic shear is missed by a factor of 2.0 to 3.5, and the cause is still unknown.</p><p><strong>Needs.</strong> The unit cell of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> on homogenization, the epoxy models of <a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a> on time-dependent materials, and the energy release rate and interfaces of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> on delamination.</p></div></aside>
+<section data-type="sect1" id="sec-ex-problem"><h2>21.1 The problem</h2>
+<p>Every chapter so far ends with a comparison: against a formula, a finer mesh, a second method. These comparisons show whether the equations are solved correctly. They cannot show whether the equations are the right ones. A cohesive interface that is implemented without error and resolved by the mesh will predict a wrong load if real plies are held together by something else. This second matter needs a test, and it is the subject of the present chapter. The first is called <em>verification</em> (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>), the second <em>validation</em> <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> Composite structures are developed in steps, from small specimens to the finished part (<a class="xref" data-type="xref" href="#fig-ex-ladder">Figure 21.1</a>). Rouse et al. <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> describe how NASA programmes went from the choice of the material over small specimens and larger panels to complete components, with analysis at every step, and quote the guiding idea: a response that cannot be predicted has not been understood. The reason for the steps is cost. A bar of resin is cheap and can be tested in any number, whereas a wing is tested once. Computation connects the steps: a model takes the numbers measured on one of them and has to say what will happen on the next.</p>
+<figure id="fig-ex-ladder"><img alt="Four steps from the material to the structure." src="_images/ch22_ladder.png?v=3213f8e7"/><figcaption><strong>Figure 21.1.</strong> Four steps from the material to the structure. Top: the model of each step under load, coloured by stress, each with its own scale from low (pale blue) to high (red); in the beam blue is compression and yellow is tension, and one quarter of the joint is removed. Bottom: what the model says and what the test says. From left to right: the epoxy LY556, pulled; a ply of T700/LY556, pressed across its fibres, for three random arrangements of the fibres; two bonded laminates of AS4/PEEK, pulled apart, where the report gives only the largest load; a bolted plate, whose clamping force was measured for \(100\) days with hollow bolts, as computed for the curve; the picture shows a solid one. Band: scatter of the tests.</figcaption></figure>
+<p>The lower row of the figure is the subject of this chapter. On every step there is a computed curve and a measurement, and on every step they are close but not equal. A difference of a few per cent may be a success, an error of the model, or an accident. The figure alone cannot tell, and the rest of the chapter develops what is needed to decide.</p>
+<p><a class="xref" data-type="xref" href="#tab-ex-ladder">Table 21.1</a> shows what each step hands to the next. The comparison with a test has a different task at each place. Where a model <em>moves up</em>, it was calibrated on small specimens and is used where tests are few; it is only worth something if it works on specimens that it was <em>not</em> calibrated with. Where it <em>replaces</em> tests, for example when ply properties follow from fibre and resin, a new resin need not be tested in every laminate, but the first few must be. And where a model fails in a known way, the comparison <em>finds what is missing</em>: it points to a mechanism that is absent from the model. Two of the four cases below end in this way.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-ladder"><caption><strong>Table 21.1.</strong> The steps of <a class="xref" data-type="xref" href="#fig-ex-ladder">Figure 21.1</a> and their place in this book. Panels and complete structures are not treated.</caption><thead><tr><th scope="col">Step</th><th scope="col">What is measured</th><th scope="col">What the next step takes from it</th><th scope="col">Compared with tests in</th></tr></thead><tbody><tr><td>resin and fibre</td><td>stiffness, creep and strength of the resin</td><td>the law of the resin around the fibres</td><td><a class="xref" data-type="xref" href="#sec-ex-epoxy">Section 21.6</a>, four epoxies</td></tr><tr><td>ply</td><td>stiffness and strength of a ply, along and across the fibres</td><td>the stiffness of the arms or plies</td><td><a class="xref" data-type="xref" href="#sec-ex-ply">Section 21.7</a>, from the resin to the ply</td></tr><tr><td>bonded plies</td><td>load at which a crack between plies grows</td><td>the toughness of the interface</td><td>Sections <a class="xref" data-type="xref" href="#sec-ex-peek">21.4</a> and <a class="xref" data-type="xref" href="#sec-ex-fabric">21.5</a>, two laminates</td></tr><tr><td>joint</td><td>clamping force, load capacity</td><td>a simple law of the joint for the whole part</td><td><a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a>, clamping force of a bolt</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="consequences">Consequences.</strong> A curve through measured points looks like success, and there are several ways to be misled by it. It may have been fitted to the points. A prediction may use an input that was chosen after the test was known, or a mesh whose error happens to hide the error of the model. Or it was compared with one specimen that lay at the edge of the scatter. None of this needs bad intent. Two of these things happened during the work for this chapter, and the text reports them at their place.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> The comparison with a test differs from the checks of <a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a> in one respect: the true value is not known. Let \(S\) be the result of the simulation, \(D\) the measured value, and \(T\) the true answer of the ideal specimen. The only thing that can be observed is</p>
+<div class="math-block" data-type="equation" id="eq-ex-error">\[S-D=(S-T)-(D-T)=\delta_{\text{model}}+\delta_{\text{input}}+\delta_{\text{num}}-\delta_{\text{test}} .\tag{21.1}\]</div>
+<p>The error of the equations, \(\delta_{\text{model}}\), is the wanted quantity. It is mixed with the error of the numbers that were put in, with that of mesh and time steps, and with that of the test. The last three have unknown values, but their size can be estimated. If \(u_{\text{input}}\), \(u_{\text{num}}\) and \(u_{\text{test}}\) are such estimates and the errors are independent, the squares add up,</p>
+<div class="math-block" data-type="equation" id="eq-ex-budget">\[u^2=u_{\text{input}}^2+u_{\text{num}}^2+u_{\text{test}}^2 ,\tag{21.2}\]</div>
+<p>and two statements are possible. If \(|S-D|\) is clearly larger than \(u\), the model is wrong by about \(S-D\). If it is smaller, the test cannot tell the model from the truth. The second statement does not say that the model is right.</p>
+<p>Let \(\bm x=(x_1,\dots,x_k)\) be the inputs, such as stiffness, toughness and thickness, each known within \(u_i\). For small changes the result \(S(\bm x)\) is linear in them, so</p>
+<div class="math-block" data-type="equation" id="eq-ex-propagate">\[\Bigl(\frac{u_{\text{input}}}{S}\Bigr)^2=\sum_{i=1}^k\Bigl(s_i\,\frac{u_i}{x_i}\Bigr)^2,\qquad s_i=\frac{x_i}{S}\,\frac{\partial S}{\partial x_i} .\tag{21.3}\]</div>
+<p>The number \(s_i\) is the <em>relative sensitivity</em>: the percentage by which the result changes if the input changes by one per cent. It costs one additional computation per input.</p>
+ <p><strong class="run-in" id="difficulties">Difficulties.</strong> Two properties make the problem hard. Published tests seldom state all inputs, and hardly ever their uncertainty. And the most interesting differences, those of the model, can be seen only after all others have been made small.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Fitted, linked, predicted</p><p>This chapter uses three words strictly. A number is <em>fitted</em> if it was chosen to match the test it is compared with. It is <em>predicted</em> if the test was not used in any way, neither for a parameter nor for a decision. It is <em>linked</em> if it lies in between: another quantity of the same test was used. Agreement of a fitted number shows that the model <em>can</em> describe the test. Only a predicted one shows that it does.</p>
+</aside>
+</section><section data-type="sect1" id="sec-ex-hand"><h2>21.2 One beam by hand</h2>
+<p>The first specimen is the double cantilever beam of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>, now a real one. Its two arms are laminates of carbon fibres in the thermoplastic PEEK, called AS4/PEEK, with all fibres along the beam. Each arm is \(1.56\) mm thick, the beam is \(25.4\) mm wide and the crack is \(32.9\) mm long at the start. The toughness in opening is \(0.969\) N/mm. The report of Camanho and Dávila <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> gives the material and the largest measured load, 147.1 N; the bending modulus of \(128.9\) GPa comes from the laboratory that made the tests <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span>. No number is adjusted.</p>
+ <p><strong class="run-in" id="the-load">The load.</strong> Corrected beam theory gives the load at which the crack begins to grow,</p>
+<div class="math-block" data-type="equation" id="eq-ex-dcb">\[P=\frac{b}{a+\chi h}\sqrt{\frac{G_c\,E\,h^3}{12}}\quad\Longrightarrow\quad
+s_{G}=\tfrac12,\quad s_{E}=\tfrac12,\quad s_{h}\approx\tfrac32,\quad s_{a}\approx-1 ,\tag{21.4}\]</div>
+<p>where \(\chi h=2.7\) mm accounts for the arms not being clamped rigidly at the crack tip. The result is 141.7 N, 3.7 % below the test. <a class="xref" data-type="xref" href="#fig-ex-model">Figure 21.2</a> (left) compares it with two finite element models. One uses the cohesive interface of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>, with 1 856 nodes. The other is a phase-field model whose stiffness loss is confined to the interface <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>; it is the tool of the first two cases below. Their largest loads are 139.5 and 141.6 N. The three agree within 2 %, so the numerical error is small. All lie below the test.</p>
+<figure id="fig-ex-model"><img alt="The model problem." src="_images/ch22_model.png?v=5efb5f64"/><figcaption><strong>Figure 21.2.</strong> The model problem. Left: load curve from two finite element models and from beam theory, and the only measured value that the report gives. Right: effect of assumed uncertainties of the inputs on the load, their combination by <a class="xref" data-type="xref" href="#eq-ex-propagate">Equation (21.3)</a>, and the difference between the phase-field interface and the test. Test data: NASA/TM-2002-211737.</figcaption></figure>
+ <p><strong class="run-in" id="the-uncertainty">The uncertainty.</strong> Whether the difference is an error of the model follows from the exponents in <a class="xref" data-type="xref" href="#eq-ex-dcb">Equation (21.4)</a>, which are the sensitivities. Uncertainties are not stated in the report, so typical ones are assumed: \(10\,\%\) for the toughness, \(5\,\%\) for the modulus, \(0.05\) mm for the thickness and \(0.5\) mm for the crack length. They move the load by 5.0, 2.5, 4.8 and 1.4 %, together by 7.5 % (<a class="xref" data-type="xref" href="#fig-ex-model">Figure 21.2</a>, right). The difference to the test is half of that. This one test can neither confirm the model to better than 7.5 % nor find a fault in it. More can be learned from several tests at once, which is why each case below has more than one.</p>
+</section><section data-type="sect1" id="sec-ex-read"><h2>21.3 Rules for a comparison</h2>
+<section data-type="sect2" id="sec-ex-scatter"><h3>21.3.1 The scatter of the tests</h3>
+<p>Nominally equal specimens break at different loads. With \(m\) specimens, mean \(\bar D\) and standard deviation \(s_D\), the mean itself is uncertain by</p>
+<div class="math-block" data-type="equation" id="eq-ex-se">\[u_{\text{test}}\approx\frac{s_D}{\sqrt m} .\tag{21.5}\]</div>
+<p>The standard deviation tells what to expect of the next specimen, the smaller \(u_{\text{test}}\) how well the average is known. A model without scatter should be compared with the mean. The formula covers random scatter only. A wrongly measured thickness shifts all specimens alike and does not average out. And if a single specimen is reported, as in the first case, \(u_{\text{test}}\) is simply unknown.</p>
+</section><section data-type="sect2" id="sec-ex-fits"><h3>21.3.2 Fits and predictions</h3>
+<p>A law with \(q\) free parameters that is fitted to \(m\) points passes through all of them if \(q=m\), whatever the law. In general the remaining error measures how flexible the law is as much as how true. Only points outside the fit count. Three rules follow, and the cases below use them.</p>
+<ul>
+<li><p>The fit uses <em>one kind</em> of test, and <em>another</em> is predicted: from opening to sliding, from tension to creep, from the resin to the ply. A second specimen of the same kind is a weak test.</p>
+</li>
+<li><p>Decisions are fixed before the comparison: laws, meshes, and what counts as failure. If something is changed afterwards, the report says so.</p>
+</li>
+<li><p>One thing is changed at a time. If two changes together bring the curve to the test, it remains unknown which one was right.</p>
+</li>
+</ul>
+</section><section data-type="sect2" id="sec-ex-models"><h3>21.3.3 Several models with the same inputs</h3>
+<p>If two different models get the same inputs and give the same answer, a common difference to the test must lie in the inputs or in what both leave out. If they differ, one of them has a numerical or a modelling problem. <a class="xref" data-type="xref" href="#alg-ex-compare">Algorithm 21.1</a> collects the rules. The next section shows how much they separate.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch22-1"><p class="admonition-title">Algorithm 21.1: Comparison of a model with tests</p><p><span id="alg-ex-compare"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  tests of at least two kinds, a verified model</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">list every input with its origin: same material and laboratory, literature, fitted, assumed</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text">decide which test calibrates and which are predicted; fix laws, mesh and failure rule</span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text">make mesh and steps so fine that \(\delta_{\text{num}}\) is a small part of the scatter</span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text">compute the sensitivities \(s_i\) and \(u\) from <a class="xref" data-type="xref" href="#eq-ex-propagate">(21.3)</a> and <a class="xref" data-type="xref" href="#eq-ex-budget">(21.2)</a></span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text">fit; then run every prediction <em>once</em></span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text"><span class="kw loop">for</span> each prediction <span class="kw loop">do</span></span></div>
+<div class="algo-line"><span class="ln">7</span><span class="algo-text" style="padding-left:1.40em"><span class="kw cond">if</span> \(|S-D|\lesssim u\) <span class="kw cond">then</span> <span class="kw act">report agreement and the size of \(u\)</span>
+<span class="kw cond">else</span> <span class="kw act">vary inputs and mechanisms one at a time; report which one could close the gap</span></span></div>
+<div class="algo-line"><span class="ln">8</span><span class="algo-text"><span class="kw loop">end for</span></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  a table with test, model, difference, and the word fitted, linked or predicted in every row</span></div>
+</div>
+</div>
+</section></section><section data-type="sect1" id="sec-ex-peek"><h2>21.4 Case 1: a clean laminate</h2>
+<section data-type="sect2" id="five-tests-with-one-apparatus"><h3>21.4.1 Five tests with one apparatus</h3>
+<p>The AS4/PEEK laminate was tested in opening, in sliding and in three mixtures (<a class="xref" data-type="xref" href="#fig-ex-specimens">Figure 21.3</a>). Reeder and Crews <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> devised a test that produces any mixture with one load (<a class="xref" data-type="xref" href="#fig-ex-peek">Figure 21.5</a>, left). A rigid lever rests on the middle of the beam and is hinged to the upper arm at its end. The load \(P\) acts at the distance \(c\) beyond the middle. Equilibrium of the lever gives a force \(P\,(1+c/L)\) down at mid-span and \(P\,c/L\) up at the end. Any pair of moments is a sum of an opening and a sliding part, as in <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>. For the lever these parts correspond to the loads</p>
+<div class="math-block" data-type="equation" id="eq-ex-lever">\[P_I=\frac{3c-L}{4L}\,P,\qquad P_{II}=\frac{c+L}{L}\,P ,\tag{21.6}\]</div>
+<p>where \(P_I\) opens the crack as in the double cantilever beam and \(P_{II}\) bends the whole beam at its middle. The length of the lever sets the mixture. For \(c=L/3\) the opening part vanishes, and a longer lever adds opening.</p>
+<figure id="fig-ex-specimens"><img alt="The three kinds of delamination specimen with the dimensions of the AS4/PEEK tests, specimens to scale." src="_images/ch22_specimens_dark.png?v=eefcbac8"/><figcaption><strong>Figure 21.3.</strong> The three kinds of delamination specimen with the dimensions of the AS4/PEEK tests, specimens to scale. Red: length of the crack between the two arms at the start. The clamp of the opening test belongs to the model. Hinges, grips, rollers and lever are drawn as bodies here; in the computation they are prescribed displacements and forces at nodes.</figcaption></figure>
+<p>The weight of the lever, \(8.23\) N, also loads the beam, but the load cell does not see it. For small loads this matters: at \(20\,\%\) sliding the crack grows at \(108\) N.</p>
+</section><section data-type="sect2" id="sec-ex-first"><h3>21.4.2 A first trial with the package</h3>
+<p><a class="xref" data-type="xref" href="#lst-ex-budget">Listing 21.1</a> computes the five loads with corrected beam theory and propagates assumed input uncertainties by <a class="xref" data-type="xref" href="#eq-ex-propagate">Equation (21.3)</a>, with one additional evaluation per input:</p>
+<div data-type="example" id="lst-ex-budget"><p class="listing-caption"><strong>Listing 21.1.</strong> Prediction with an uncertainty for five delamination tests (well under a second).</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.phase_field_specimens</span><span class="w"> </span><span class="kn">import</span> <span class="n">beam_onset</span>
+
+<span class="n">ply</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">E11</span><span class="o">=</span><span class="mf">128900.0</span><span class="p">,</span> <span class="n">E33</span><span class="o">=</span><span class="mf">10100.0</span><span class="p">,</span> <span class="n">G13</span><span class="o">=</span><span class="mf">5500.0</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">25.4</span><span class="p">,</span> <span class="n">arm_thickness</span><span class="o">=</span><span class="mf">1.56</span><span class="p">,</span>
+           <span class="n">half_span</span><span class="o">=</span><span class="mf">51.0</span><span class="p">,</span> <span class="n">G_Ic</span><span class="o">=</span><span class="mf">0.969</span><span class="p">,</span> <span class="n">G_IIc</span><span class="o">=</span><span class="mf">1.719</span><span class="p">)</span>                <span class="c1"># AS4/PEEK; N, mm</span>
+<span class="n">unsure</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">E11</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">G_Ic</span><span class="o">=</span><span class="mf">0.10</span><span class="p">,</span> <span class="n">G_IIc</span><span class="o">=</span><span class="mf">0.10</span><span class="p">,</span> <span class="n">arm_thickness</span><span class="o">=</span><span class="mf">0.05</span> <span class="o">/</span> <span class="mf">1.56</span><span class="p">)</span>    <span class="c1"># assumed</span>
+<span class="n">weight</span> <span class="o">=</span> <span class="mf">8.23</span>                                                      <span class="c1"># of the lever</span>
+<span class="n">tests</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"opening"</span><span class="p">:</span> <span class="p">(</span><span class="mf">32.9</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">147.11</span><span class="p">),</span> <span class="s2">"20 </span>
+         <span class="s2">"50 </span>
+         <span class="s2">"sliding"</span><span class="p">:</span> <span class="p">(</span><span class="mf">39.3</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">733.96</span><span class="p">)}</span>                           <span class="c1"># crack, lever, load</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">mat</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">c</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">beam_onset</span><span class="p">(</span><span class="s2">"dcb"</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">a</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">lever</span> <span class="o">=</span> <span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="mf">9.65</span> <span class="o">+</span> <span class="mf">0.24</span> <span class="o">*</span> <span class="n">c</span><span class="p">)</span>                              <span class="c1"># and its centre of gravity</span>
+    <span class="k">return</span> <span class="n">beam_onset</span><span class="p">(</span><span class="s2">"mmb"</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">2.284</span><span class="p">,</span> <span class="n">lever_weight</span><span class="o">=</span><span class="n">lever</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">measured</span><span class="p">)</span> <span class="ow">in</span> <span class="n">tests</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">P</span> <span class="o">=</span> <span class="n">load</span><span class="p">(</span><span class="n">ply</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">load</span><span class="p">({</span><span class="o">**</span><span class="n">ply</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="n">ply</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">u</span><span class="p">)},</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span> <span class="o">/</span> <span class="n">P</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">unsure</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
+    <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">load</span><span class="p">(</span><span class="n">ply</span><span class="p">,</span> <span class="n">a</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span> <span class="o">/</span> <span class="n">P</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>                    <span class="c1"># crack length +- 0.5 mm</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">13s</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">P</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> N  +- </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> </span>
+          <span class="sa">f</span><span class="s2">"   test </span><span class="si">{</span><span class="n">measured</span><span class="si">:</span><span class="s2">6.1f</span><span class="si">}</span><span class="s2"> N  difference </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">P</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">measured</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="si">:</span><span class="s2">+.1f</span><span class="si">}</span><span class="s2"> </span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">opening        141.7 N  +- 7 %   test  147.1 N  difference -3.7 %
+20 % sliding   103.4 N  +- 7 %   test  108.1 N  difference -4.3 %
+50 % sliding   276.8 N  +- 7 %   test  275.4 N  difference +0.5 %
+80 % sliding   502.4 N  +- 7 %   test  518.7 N  difference -3.1 %
+sliding        758.2 N  +- 7 %   test  734.0 N  difference +3.3 %</pre></div></div>
+
+
+<p>All five differences are smaller than the uncertainty, and they have both signs, as they should if the model is right.</p>
+</section><section data-type="sect2" id="sec-ex-mesh"><h3>21.4.3 Geometry and mesh</h3>
+<p><a class="xref" data-type="xref" href="#fig-ex-specimens">Figure 21.3</a> shows the specimens, <a class="xref" data-type="xref" href="#tab-ex-geometry">Table 21.2</a> their dimensions and those of the second laminate, which has the same three shapes. The specimens are wide compared with their thickness and loaded evenly across the width. The phase-field model therefore computes a side view, with strains across the width suppressed, and multiplies the load by the width.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-geometry"><caption><strong>Table 21.2.</strong> Dimensions in mm and meshes of the phase-field computations. The star marks values that the source does not state and that were inferred from the measured stiffness and toughness. The mixed test of AS4/PEEK has three crack lengths; the element count is that of the test with \(50\,\%\) sliding.</caption><thead><tr><th scope="col"></th><th scope="col">AS4/PEEK</th><th scope="col">HTS45/LY556</th></tr></thead><tbody><tr><td>width</td><td>25.4</td><td>19.7</td></tr><tr><td>thickness of an arm</td><td>1.56</td><td>1.52</td></tr><tr><td>length, opening test</td><td>102</td><td>180</td></tr><tr><td>span, mixed and sliding</td><td>102</td><td>100*</td></tr><tr><td>crack: opening / mixed / sliding</td><td>32.9 / 31.4 to 34.1 / 39.3</td><td>48.8 / 28.1 / 35.4</td></tr><tr><td>lever \(c\)</td><td>27.6 to 97.4</td><td>43.7*</td></tr><tr><td>smallest element</td><td>0.028</td><td>0.042</td></tr><tr><td>elements: opening / mixed / sliding</td><td>18 474 / 18 540 / 23 361</td><td>60 805 / 36 843 / 26 835</td></tr></tbody></table></div>
+
+<p><a class="xref" data-type="xref" href="#fig-ex-tipmesh">Figure 21.4</a> shows the mesh of the opening test. The arms and the interface need very different elements. Along the beam the solution changes over centimetres, but in the interface it changes over a fraction of a millimetre, and only there and near the crack tip is the mesh fine. The interface is a single layer of elements 0.028 mm thick, twelve to one width \(\ell\) of the phase field. The layer is left out where the crack is open at the start. Of the 18 474 elements of the beam, 192 belong to the interface. The cohesive model needs no layer. Its two arms are separate meshes of bricks, 690 in total, one across the width and three through each arm, and the interface joins faces that lie on top of each other. The elements at the crack are \(0.2\) mm long.</p>
+<figure id="fig-ex-tipmesh"><img alt="Meshes of the opening test, AS4/PEEK." src="_images/ch22_tipmesh.png?v=8723be43"/><figcaption><strong>Figure 21.4.</strong> Meshes of the opening test, AS4/PEEK. Top: phase-field model, the whole beam; the colour shows the size of the elements, from violet (small) to yellow (large). Lower left: its elements at the crack tip; red is the layer that can lose its stiffness. Lower right: bricks of the cohesive model; red is the open crack.</figcaption></figure>
+</section><section data-type="sect2" id="sec-ex-peekresult"><h3>21.4.4 Result</h3>
+<p><a class="xref" data-type="xref" href="#tab-ex-peek">Table 21.3</a> and <a class="xref" data-type="xref" href="#fig-ex-peek">Figure 21.5</a> (right) show the result. With the inputs of the laboratory the differences average 3.1 %, none exceeds \(6\,\%\), and nothing was fitted. The cohesive interface of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> confirms the two pure tests, and beam theory, with the same inputs, does as well on average. For a crack that grows between two straight arms the finite element model is not needed to find the largest load. Its value is that it also works where no beam formula exists.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-peek"><caption><strong>Table 21.3.</strong> AS4/PEEK: measured largest loads and differences of the models in per cent. No value was fitted; the softening law of the phase-field model was chosen after a first comparison (<a class="xref" data-type="xref" href="#sec-ex-withdrawn">Section 21.4.6</a>). The cohesive interface was run for the two pure tests; in sliding, the part of the load that the lever supplies by its weight, 10 N, is subtracted. Test data: NASA/TM-2002-211737.</caption><thead><tr><th scope="col">Test</th><th scope="col">sliding (%)</th><th scope="col">load (N)</th><th scope="col">phase field</th><th scope="col">cohesive</th><th scope="col">beam</th><th scope="col">phase field,<br/>report input</th><th scope="col">report<br/>(2002)</th></tr></thead><tbody><tr><td>opening</td><td>0</td><td>147.1</td><td>\(-3.7\)</td><td>\(-5.2\)</td><td>\(-3.7\)</td><td>\(-5.9\)</td><td>\(+4.2\)</td></tr><tr><td>mixed, 20 %</td><td>22</td><td>108.1</td><td>\(-4.6\)</td><td></td><td>\(-4.3\)</td><td>\(-15.6\)</td><td>\(-19.6\)</td></tr><tr><td>mixed, 50 %</td><td>52</td><td>275.4</td><td>\(-0.7\)</td><td></td><td>\(+0.5\)</td><td>\(-7.9\)</td><td>\(-14.1\)</td></tr><tr><td>mixed, 80 %</td><td>81</td><td>518.7</td><td>\(-5.5\)</td><td></td><td>\(-3.1\)</td><td>\(-10.2\)</td><td>\(-7.5\)</td></tr><tr><td>sliding</td><td>100</td><td>734.0</td><td>\(-0.9\)</td><td>\(-2.0\)</td><td>\(+3.3\)</td><td>\(-1.9\)</td><td>\(-5.2\)</td></tr><tr><td>mean size</td><td></td><td></td><td>3.1</td><td></td><td>3.0</td><td>8.3</td><td>10.1</td></tr></tbody></table></div>
+
+<figure id="fig-ex-peek"><img alt="Left: mixed-mode bending test." src="_images/ch22_peek.png?v=aade46fe"/><figcaption><strong>Figure 21.5.</strong> Left: mixed-mode bending test. Right: error of the largest load in five tests, for the phase-field interface with two sets of inputs and for the computation published by Camanho and Dávila <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>.</figcaption></figure>
+</section><section data-type="sect2" id="model-and-inputs"><h3>21.4.5 Model and inputs</h3>
+<p>The computation of 2002 was off by 10.1 % on average. The new numbers look like progress of the model. As a check, the phase-field model was run once more with the inputs and laws of 2002: a longer lever, no lever weight, and a bending modulus of \(122.7\) instead of \(128.9\) GPa. The average difference to the tests rises to 8.3 %, and the two models differ from each other by 5.6 %. Most of the improvement therefore comes from the inputs. The largest change is in the mixed test with the most opening, whose load depends most on the lever: its error falls from \(16\) to \(5\,\%\).</p>
+</section><section data-type="sect2" id="sec-ex-withdrawn"><h3>21.4.6 An agreement that had to be withdrawn</h3>
+<p>The shape of the softening curve is not measured. The report used a straight line. The first runs for this chapter used the default law of the phase-field model, which has a long tail, and were off by 7.3 %. The linear law was tried <em>after</em> this comparison. It is the like-for-like choice, because the published strengths were determined together with it, but it was not a blind one. In the strict sense defined above, the five loads of the phase-field model are therefore not predictions. Those of beam theory are, because beam theory contains no softening law, and their average difference is the same.</p>
+<p>In between, a law between the two had given a mean error of \(2.4\,\%\), better than anything in <a class="xref" data-type="xref" href="#tab-ex-peek">Table 21.3</a>. That run had five elements across the damaged zone. With twelve elements the loads fell by up to \(4\,\%\) and the agreement was gone. The mesh made the beam too tough, the law made it too weak, and the two errors cancelled. The sum in <a class="xref" data-type="xref" href="#eq-ex-error">Equation (21.1)</a> hides such pairs. The numerical error therefore has to be made small <em>before</em> the comparison and must not be judged by it.</p>
+</section></section><section data-type="sect1" id="sec-ex-fabric"><h2>21.5 Case 2: a laminate with threads in it</h2>
+<p>The first laminate was as uniform as a composite can be. The second is closer to what is used in practice, and the same model with the same mesh rules does not pass.</p>
+<section data-type="sect2" id="toughness-that-grows"><h3>21.5.1 Toughness that grows</h3>
+<p>The second laminate is made of carbon fibres HTS45 in the epoxy LY556. Its fibres are held in place by thin weft threads that run across them. Bru et al. <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> published the complete load curves of opening, sliding and mixed tests, with several specimens each. The span and the lever length are not stated. They were inferred here from the measured stiffness and the reported toughness, which makes them linked inputs.</p>
+<p>In opening the toughness doubles while the crack grows (<a class="xref" data-type="xref" href="#fig-ex-fabric">Figure 21.6</a>, upper left). Fibres that bridge the open crack behind the tip are a common reason. The effect is described by letting the toughness depend on the growth \(\Delta a\) of the crack,</p>
+<div class="math-block" data-type="equation" id="eq-ex-rcurve">\[G_c(\Delta a)=G_0+(G_1-G_0)\bigl(1-\mathrm e^{-\Delta a/\ell_R}\bigr) ,\tag{21.7}\]</div>
+<p>a <em>resistance curve</em>. The fit to the opening tests alone gives \(G_0=129\), \(G_1=297\) J/m\(^2\) and \(\ell_R=8.8\) mm. These tests say nothing about sliding. Two assumptions were therefore fixed beforehand: the toughness in sliding stays constant, or it rises in the same proportion.</p>
+<figure id="fig-ex-fabric"><img alt="HTS45/LY556 fabric." src="_images/ch22_fabric.png?v=d80f67e7"/><figcaption><strong>Figure 21.6.</strong> HTS45/LY556 fabric. Upper left: toughness during growth, from the load and crack length of three specimens. Others: measured load curves (grey) and the phase-field model with three assumptions on the toughness. Test data: Bru et al. <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span>, CC BY 4.0, replotted.</figcaption></figure>
+</section><section data-type="sect2" id="agreement-and-failure"><h3>21.5.2 Agreement and failure</h3>
+<p>With the constant toughness all loads are too low, by 16 to 35 % (<a class="xref" data-type="xref" href="#tab-ex-fabric">Table 21.4</a>). The rising toughness repairs the opening test in part. It had been fitted to the crack lengths of this test, not to its load, and the load remains 12 % low. If the toughness in sliding is assumed to rise as well, the sliding test is met within 1 %. The value looks like a success, but the assumption was one of two, and the measured cracks did not grow smoothly there. They jumped to the middle of the beam. The test does not show whether the toughness really rises in sliding.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-fabric"><caption><strong>Table 21.4.</strong> HTS45/LY556 fabric: largest load, mean and standard deviation of the specimens, and difference of the model to the mean in per cent for three assumptions on the toughness. The opening test is the calibration for the middle column. “Constant” uses the value at the first growth of the crack and is a prediction in all rows.</caption><thead><tr><th scope="col">Test</th><th scope="col">specimens</th><th scope="col">largest load (N)</th><th scope="col">constant</th><th scope="col">rising in opening</th><th scope="col">rising in both</th></tr></thead><tbody><tr><td>opening</td><td>3</td><td>\(35\pm1\)</td><td>\(-21.8\)</td><td>\(-11.7\)</td></tr><tr><td>sliding</td><td>5</td><td>\(415\pm38\)</td><td>\(-15.8\)</td><td></td><td>\(+0.9\)</td></tr><tr><td>mixed</td><td>4</td><td>\(154\pm16\)</td><td>\(-35.3\)</td><td>\(-32.4\)</td><td>\(-29.7\)</td></tr></tbody></table></div>
+
+<p>The mixed test decides. It was not used for anything, and all variants miss it by about a third. The scatter cannot explain that. Four specimens with a standard deviation of 10 % give a mean that is known to about 5 %. Here \(|S-D|\) is several times larger than \(u\), and the model is wrong.</p>
+<p>The curves in <a class="xref" data-type="xref" href="#fig-ex-fabric">Figure 21.6</a> show how. The specimens carry on loading long after the model has started to crack. Then the load falls almost vertically: the crack is held and breaks loose. The model has a smooth toughness and nothing that could hold a crack.</p>
+</section><section data-type="sect2" id="sec-ex-threads"><h3>21.5.3 A plausible cause that failed its test</h3>
+<p>The large jumps in the opening tests begin about every \(10\) mm, which is the distance of the weft threads in the photograph of the fabric. Jumps placed at random would line up this well in less than \(1\,\%\) of the cases, so the threads became the suspect. The evidence is weaker than this number sounds. Only nine jumps are that large, and if all jumps above \(3\,\%\) of the load are counted, random places line up as well in \(13\,\%\) of the cases. A simple model followed, with strips of higher toughness every \(10\) mm. Its three numbers were fitted to two opening specimens, and the rest was predicted with beam theory:</p>
+<ul>
+<li><p>The largest load of the third opening specimen came out \(3\,\%\) high instead of \(16\,\%\) low. Its jumps were predicted at the wrong places.</p>
+</li>
+<li><p>The mixed test improved from \(32\) to \(17\,\%\) too low, but only if the threads also stop sliding cracks. The sliding test then became \(20\,\%\) too strong.</p>
+</li>
+<li><p>In the finite element model the gain vanished. The zone in which the interface breaks is several millimetres long and averages over a strip of \(1.5\) mm.</p>
+</li>
+</ul>
+<p>The threads remain a plausible cause, and the strip model was <em>not</em> adopted. The first number alone would have made a good impression. A mechanism that repairs one test and spoils another has not been understood.</p>
+</section></section><section data-type="sect1" id="sec-ex-epoxy"><h2>21.6 Case 3: four epoxies</h2>
+<p><a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a> introduced three models for a polymer and compared them on one epoxy, SR 1500, with errors of \(1\) to \(4\,\%\) for the stress-activated model. This section adds three resins from two other sources and looks for what each model misses.</p>
+ <p><strong class="run-in" id="geometry">Geometry.</strong> The middle of a tensile specimen, or the wall of a thin tube in torsion, is stressed evenly. The computation therefore needs no specimen at all. It uses one cube-shaped element, in effect a single material point, that is pulled or sheared at the speed of the test while its other sides stay free of stress (<a class="xref" data-type="xref" href="#fig-ex-cells">Figure 21.8</a>, upper left). What happens at the clamps, or outside the measured length, is not covered.</p>
+<section data-type="sect2" id="ly556-pull-and-creep"><h3>21.6.1 LY556: pull and creep</h3>
+<p>Koch et al. <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> pulled this resin at three speeds and let it creep at \(43\) MPa and \(50\,^\circ\)C. The linear and the viscoplastic model were fitted to the two faster pulls. The viscoplastic one follows the third pull within \(3\,\%\). Both then fail in creep (<a class="xref" data-type="xref" href="#fig-ex-epoxy">Figure 21.7</a>, upper right). After \(3500\) s they give 1.95 and 1.55 % strain, and the tests lie between \(2.30\) and \(2.80\,\%\). The pulls differ by a few per cent only between speeds, so they contain almost no information about slow flow. This failure was the reason to introduce the stress-activated model. That model needs the creep test for its calibration, too. Its agreement there, 2.53 %, is a fit, and only the slowest pull is a prediction. The error is 6 % on average over the curve and \(1\,\%\) at its end.</p>
+<figure id="fig-ex-epoxy"><img alt="Tests (symbols, grey area) and models (lines)." src="_images/ch22_epoxy.png?v=51efab24"/><figcaption><strong>Figure 21.7.</strong> Tests (symbols, grey area) and models (lines). Upper row: LY556; the two faster pulls and the creep test calibrate the stress-activated model, the slowest pull is predicted. Lower left: relaxation, predicted by the stress-activated model (solid) and by the linear model fitted to vibration tests (dotted). Lower right: shear at three speeds, computed with numbers fitted to tension and vibration. Data read from the figures of Koch et al. <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>, CC BY 4.0, and of NASA/TM-2005-213595 <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span>.</figcaption></figure>
+</section><section data-type="sect2" id="e-862-and-pr-520-from-small-vibrations-t"><h3>21.6.2 E-862 and PR-520: from small vibrations to large strain</h3>
+<p>Gilat et al. <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> tested two resins in vibration, tension, relaxation and shear. A linear model fitted to the vibration tests predicts the stress lost in an hour as 5.3 and 8.0 %; measured were 10.0 and 13.1 %. The vibrations had a strain of \(0.2\,\%\), the relaxation tests \(1\,\%\). The resin relaxes faster at higher stress, which is the second sign that a linear model is not enough. The stress-activated model, fitted to the stiffness in vibration and one slow pull, gives 10.7 and 11.6 %.</p>
+<p><a class="xref" data-type="xref" href="#tab-ex-epoxy">Table 21.5</a> lists the other quantities. The energy lost in vibration, the loss modulus, is met within \(4\,\%\) for E-862 and is \(22\,\%\) too high for PR-520. The slow pull, which was fitted, is also met less well for this resin, within \(3.9\,\%\) against \(1.0\,\%\). In shear at \(2.5\) per second, four decades faster than the slow test, the stress at \(15\,\%\) strain is right within \(2\,\%\). At \(700\) per second it is \(10\) to \(14\,\%\) too low. Two explanations are open. The model has one common speed-up for all relaxation times, which may be too simple over seven decades. Or the specimen heats up or carries waves in a test of less than a millisecond. The present data cannot decide. At small shear strains the model is stiffer than the tests at all speeds (<a class="xref" data-type="xref" href="#fig-ex-epoxy">Figure 21.7</a>, lower right). The shear strain was measured by the rotation of the ends of a short tube, which probably includes deformation outside the measured length.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-epoxy"><caption><strong>Table 21.5.</strong> Two epoxies, stress-activated model with four fitted numbers per resin. “Linked”: the influence of pressure was derived from the ratio of slow shear and slow tension of the same tests. Test data: Gilat et al. <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span>, NASA/TM-2005-213595, read from the figures.</caption><thead><tr><th scope="col">Epoxy</th><th scope="col">Quantity</th><th scope="col"></th><th scope="col">test</th><th scope="col">model</th><th scope="col">difference</th></tr></thead><tbody><tr><td>E-862</td><td>slow pull, 0.00006 per s</td><td>fitted</td><td></td><td></td><td>1.0 % rms</td></tr><tr><td></td><td>loss modulus at 1.6 Hz (MPa)</td><td>predicted</td><td>16.5</td><td>15.8</td><td>\(-4.1\) %</td></tr><tr><td></td><td>stress lost in an hour (%)</td><td>predicted</td><td>10.0</td><td>10.7</td><td>\(+6.7\) %</td></tr><tr><td></td><td>shear at 0.00013 per s, 15 % strain (MPa)</td><td>linked</td><td>45.1</td><td>48.1</td><td>\(+6.6\) %</td></tr><tr><td></td><td>shear at 2.5 per s, 15 % strain (MPa)</td><td>predicted</td><td>60.9</td><td>61.2</td><td>\(+0.5\) %</td></tr><tr><td></td><td>shear at 700 per s, 15 % strain (MPa)</td><td>predicted</td><td>79.4</td><td>68.6</td><td>\(-13.6\) %</td></tr><tr><td>PR-520</td><td>slow pull, 0.00006 per s</td><td>fitted</td><td></td><td></td><td>3.9 % rms</td></tr><tr><td></td><td>loss modulus at 1.6 Hz (MPa)</td><td>predicted</td><td>21.5</td><td>26.2</td><td>\(+21.9\) %</td></tr><tr><td></td><td>stress lost in an hour (%)</td><td>predicted</td><td>13.1</td><td>11.6</td><td>\(-11.4\) %</td></tr><tr><td></td><td>shear at 0.00013 per s, 15 % strain (MPa)</td><td>linked</td><td>55.5</td><td>60.0</td><td>\(+8.1\) %</td></tr><tr><td></td><td>shear at 2.6 per s, 15 % strain (MPa)</td><td>predicted</td><td>75.6</td><td>76.5</td><td>\(+1.2\) %</td></tr><tr><td></td><td>shear at 700 per s, 15 % strain (MPa)</td><td>predicted</td><td>94.8</td><td>85.7</td><td>\(-9.6\) %</td></tr></tbody></table></div>
+
+</section></section><section data-type="sect1" id="sec-ex-ply"><h2>21.7 Case 4: from the resin to the ply</h2>
+<p>The last case climbs a step of the ladder. The LY556 model, calibrated on the pure resin, is put into the unit cell of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> together with typical carbon fibres. The result is compared with a T700/LY556 ply that Koch et al. <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> tested in five ways.</p>
+ <p><strong class="run-in" id="geometry-and-mesh">Geometry and mesh.</strong> The computed piece of the ply is a cross-section of a few hundredths of a millimetre that repeats in all directions (<a class="xref" data-type="xref" href="#fig-ex-cells">Figure 21.8</a>). Fibres of \(7~\mu\)m diameter fill \(61\,\%\) of it. The regular cell has 276 triangles with six nodes, the random cells with \(6\) and \(12\) fibres have 892 and 1 766 (first arrangement). The elements are about \(1~\mu\)m wide and smaller in the narrow gaps. Along the red outlines the mesh is cut, and the bond connects the two sides. The same meshes serve for pull, compression and shear; only the mean strain changes. The stiffness and the loop use finer regular cells without a bond.</p>
+<figure id="fig-ex-cells"><img alt="Upper left: the single element used for the epoxy tests, deformed, with its original shape in outline." src="_images/ch22_cells.png?v=ee1a1e2e"/><figcaption><strong>Figure 21.8.</strong> Upper left: the single element used for the epoxy tests, deformed, with its original shape in outline. Upper right: a cell of the ply, drawn out along the fibres to show what the flat mesh represents. Below: the meshes of the strength computations at different scales. Blue: fibre; yellow: epoxy. Red: outline of the fibres, where the bond can open and slide.</figcaption></figure>
+<section data-type="sect2" id="stiffness"><h3>21.7.1 Stiffness</h3>
+<p>A polymer has no single stiffness. The right column of <a class="xref" data-type="xref" href="#tab-ex-plystiff">Table 21.6</a> uses the response to a sudden load, the middle one simulates a slow pull and reads the slope as a laboratory does. The speed of the ply tests is not reported; \(10^{-4}\) per second is assumed. Across the fibres the difference between the columns is \(16\,\%\), and the slow pull agrees with the test within 2 %. For the shear modulus the two columns lie on both sides of the test. The remaining differences, up to 14 %, are of the size that is usual with typical fibre data (<a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>).</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-plystiff"><caption><strong>Table 21.6.</strong> T700/LY556 ply with \(61\,\%\) fibres: measured mean and scatter, and prediction from the resin model and typical fibre data. Middle: slope between \(0.05\) and \(0.25\,\%\) strain in a pull at \(10^{-4}\) per second. Right: response to a sudden load. Test data: Koch et al. <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>, CC BY 4.0.</caption><thead><tr><th scope="col">Constant</th><th scope="col">test</th><th scope="col">at the speed of a test</th><th scope="col"></th><th scope="col">right after loading</th></tr></thead><tbody><tr><td>\(E_1\) (GPa)</td><td>\(129\pm5\)</td><td>141</td><td>\(+8.8\) %</td><td>141</td><td>\(+9.1\) %</td></tr><tr><td>\(E_2\) (GPa)</td><td>\(8.05\pm0.44\)</td><td>7.90</td><td>\(-1.8\) %</td><td>9.19</td><td>\(+14.1\) %</td></tr><tr><td>\(G_{12}\) (GPa)</td><td>\(3.91\pm0.19\)</td><td>3.35</td><td>\(-14.4\) %</td><td>4.36</td><td>\(+11.5\) %</td></tr><tr><td>\(\nu_{12}\)</td><td>\(0.317\pm0.008\)</td><td>0.292</td><td>\(-7.8\) %</td><td>0.278</td><td>\(-12.3\) %</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="sec-ex-loop"><h3>21.7.2 An unexplained loss of energy</h3>
+<p>In cyclic shear between \(4\) and \(37\) MPa the ply loses energy in every cycle. The area of the measured loop is 2.37 MPa % (<a class="xref" data-type="xref" href="#fig-ex-ply">Figure 21.9</a>, left). The model gives 0.67 at \(6\) cycles per second and 1.17 at \(0.01\). The frequency of the test is not stated. Even if it was as slow as the second value, half of the loss is missing. At the faster speed the model is also too stiff, as its steeper loop shows.</p>
+<figure id="fig-ex-ply"><img alt="T700/LY556 ply." src="_images/ch22_ply.png?v=d720a2ba"/><figcaption><strong>Figure 21.9.</strong> T700/LY556 ply. Left: loop in cyclic shear. Middle: shear strength of four cells with an epoxy that cracks, stresses from cooling included (step 5 of <a class="xref" data-type="xref" href="#tab-ex-steps">Table 21.7</a>). Right: compression across the fibres with three sets of bond data, three random cells each. Grey bands: measured mean and scatter <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>, CC BY 4.0.</figcaption></figure>
+<p>The candidates were tried one by one. Random fibres in place of regular ones raise the area to about \(0.8\). An epoxy that can crack and stresses from cooling give \(0.9\) to \(1.0\). A bond that slides with friction could lose the energy, but only if it is so weak that the ply would break far below its measured strength. None of them, alone or together, reaches the test. What remains are damage that builds up over many cycles, slip in the clamps, and a delay between the measured strain and the measured load. An experiment could separate them; another simulation cannot. The number stays in this chapter as an open failure.</p>
+</section><section data-type="sect2" id="sec-ex-strength"><h3>21.7.3 Strength in six steps</h3>
+<p>Strength needs more than stiffness: the epoxy must be able to fail, and so must its bond to the fibre. The bond is a cohesive interface as in <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>. <a class="xref" data-type="xref" href="#tab-ex-steps">Table 21.7</a> shows the path in the order in which it was taken, one change at a time.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-steps"><caption><strong>Table 21.7.</strong> Strength of a T700/LY556 ply: range over cells and directions. Each step keeps the previous ones, except that step 6 replaces the assumed sliding strength of the bond, \(99\) MPa without friction. The star marks the only value fitted to a ply test. In steps 1 to 3 the ply counts as broken when the most loaded \(2\,\%\) of the epoxy reach its strength. Compression in step 6 with \(12\) fibres per cell, otherwise \(6\).</caption><thead><tr><th scope="col"></th><th scope="col">Added to the model</th><th scope="col">pull (MPa)</th><th scope="col">shear (MPa)</th><th scope="col">press (MPa)</th></tr></thead><tbody><tr><td>1</td><td>perfect bond, regular fibres; breaks when the epoxy does</td><td>61 to 77</td><td>48</td></tr><tr><td>2</td><td>bond with \(33\) MPa in opening, fitted</td><td>37 to 43*</td><td>48</td></tr><tr><td>3</td><td>random fibres</td><td>36 to 39</td><td>30 to 32</td></tr><tr><td>4</td><td>epoxy that softens and cracks</td><td>36 to 38</td><td>52 to 55</td><td>142 to 164</td></tr><tr><td>5</td><td>stresses from cooling</td><td>40 to 41</td><td>50 to 54</td><td>126 to 160</td></tr><tr><td>6</td><td>bond data from single fibres: \(92\) MPa, friction</td><td>39 to 41</td><td>50 to 54</td><td>150 to 157</td></tr><tr><td></td><td>the same with \(63\) MPa</td><td>38 to 39</td><td>50 to 54</td><td>129 to 134</td></tr><tr><td></td><td><strong>test</strong></td><td>\(36\pm5\)</td><td>\(52\pm5\)</td><td>\(164\pm8\)</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="step-1-a-coincidence">Step 1: a coincidence.</strong> With a perfect bond the ply is much too strong across the fibres. In shear the first attempt gives \(48\) MPa, inside the measured range. Had the work stopped here, the shear strength would have been reported as predicted.</p>
+ <p><strong class="run-in" id="steps-2-and-3-a-weak-bond-and-random-fib">Steps 2 and 3: a weak bond and random fibres.</strong> A weak bond brings the strength across the fibres to the test. Its opening strength of \(33\) MPa was fitted to this one value, so the agreement proves nothing. Then the fibres were placed at random. The strength across the fibres hardly changes, but the shear strength drops to 30 MPa. In the narrow gaps between fibres the epoxy reaches its strength early, and the failure rule counts that as the end. If a quarter of the epoxy has to reach its strength instead of \(2\,\%\), the answer is 48 MPa. A rule whose answer depends that much on an arbitrary share is not a prediction, and the first \(48\) MPa was a coincidence of the regular pattern.</p>
+ <p><strong class="run-in" id="step-4-an-epoxy-that-cracks">Step 4: an epoxy that cracks.</strong> In the next step the epoxy loses its strength gradually, as in <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a>, with two numbers from tests of the pure resin: \(74.5\) MPa and \(92\) J/m\(^2\). The rule is no longer needed, because strength is simply the largest load. All random cells give \(52\) to \(55\) MPa. The size of the breaking zone explains why the narrow gaps no longer matter. A crack in this epoxy needs a length of the order of</p>
+<div class="math-block" data-type="equation" id="eq-ex-length">\[\frac{E\,G_c}{\sigma_c^2}\approx60~\mu\text{m}\tag{21.8}\]</div>
+<p>to develop, and the gaps are about \(1~\mu\)m wide. The overloaded epoxy therefore does not break. It holds its stress and passes the rest on, as if it were plastic. The ply fails when the epoxy has reached its shear strength nearly everywhere along a path between the fibres. By <a class="xref" data-type="xref" href="ch18.html#eq-tm-seff">Equation (9.19)</a>, a tension strength of \(74.5\) MPa corresponds to a shear strength of</p>
+<div class="math-block" data-type="equation" id="eq-ex-shear">\[\tau=\frac{1+\sqrt3\,\alpha}{\sqrt3}\,\sigma_c=53~\text{MPa}\qquad(\alpha=0.13) ,\tag{21.9}\]</div>
+<p>close to the result of the cell. The toughness hardly matters: twice the value changes the strength of one cell from 51.5 to 52.1 MPa. The strength of the resin matters fully. With \(88\) MPa, which single specimens reached, the cell gives 60 MPa. The weak point of the prediction is thus the input \(\sigma_c\), not the model.</p>
+ <p><strong class="run-in" id="step-5-a-prediction-and-its-failure">Step 5: a prediction and its failure.</strong> The same model, with the stresses from cooling, was then used for a load for which nothing had been adjusted: compression across the fibres. The measured strength is \(164\pm8\) MPa. Six runs (three cells, two directions) average 137 MPa, \(17\,\%\) too low. The run was still instructive. Without the influence of pressure on the epoxy one cell gives 92 MPa instead of \(150\), so this property, measured on two <em>other</em> epoxies, is confirmed. And varying one input at a time shows that the bond decides: its sliding strength of \(99\) MPa had only been assumed, and friction between the loose faces had been left out.</p>
+ <p><strong class="run-in" id="step-6-measured-bond-data">Step 6: measured bond data.</strong> Both missing numbers can be measured by pushing single fibres out of a thin slice. No values for this ply were found, but two for similar composites: \(92\) MPa, the middle of the measured range of \(88.5\) to \(95.5\) MPa, with a friction coefficient of \(0.35\) <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span>, and \(63\) MPa <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span>. Both sets were chosen before the runs, but friction itself was added because the first prediction had failed. With the first set the ply reaches a mean that is 7 % too low in compression, 1 % in shear, and 12 % too high across the fibres. With the second, compression is 20 % too low. The first value is not proved by this. The test only shows that the <em>combination</em> works; a weaker bond with more friction might work as well. The spread between published values is now the largest uncertainty of the case.</p>
+</section></section><section data-type="sect1" id="sec-ex-together"><h2>21.8 The four cases together</h2>
+<p><a class="xref" data-type="xref" href="#fig-ex-all">Figure 21.10</a> collects the predictions that can be stated as one number. The selection is open to criticism. It contains more epoxy than delamination, and the epoxy SR 1500 is missing, because its errors are averages over curves without a sign. Four failed predictions, two of creep and two of relaxation, belong to simpler epoxy models that were replaced later; they are included because they were predictions. For each strength one value enters, the mean of the cells with the first set of bond data; the second set would move the compression from 7 to 20 % below the test. For the fabric the constant toughness enters, the only variant that uses no assumption about growth, and for the slowest pull of LY556 the stress at its end.</p>
+<figure id="fig-ex-all"><img alt="Difference between model and test for 33 predicted numbers from this chapter and Chapters 8 and 9." src="_images/ch22_all.png?v=b29358b5"/><figcaption><strong>Figure 21.10.</strong> Difference between model and test for 33 predicted numbers from this chapter and Chapters <a class="xref" data-type="xref" href="ch17.html#ch-homog">8</a> and <a class="xref" data-type="xref" href="ch18.html#ch-viscous">9</a>. Grey: within \(10\,\%\). Open symbols: a decision about the model was made after a first comparison. Fitted and linked values are left out.</figcaption></figure>
+<p>Not all values are blind. For 7 of the 33, drawn as open symbols, a decision about the model was made after a first comparison: the softening law in Case 1, the cracking epoxy and the friction in Case 4. Without them 12 of 26 numbers lie within \(10\,\%\) instead of 19 of 33, and the typical difference is 12 instead of 8 %. The second pair of numbers describes what can be expected where no test exists yet.</p>
+<ul>
+<li><p>The typical difference of about a tenth is comparable to the uncertainty of typical inputs, not to the numerical error, which is far smaller.</p>
+</li>
+<li><p>25 of 33 are too low. Errors of the inputs should go both ways. A one-sided error points to something left out, and in this list the omissions do act in one direction: the unknown obstacle that holds the cracks in the fabric, slow flow, and an unknown loss.</p>
+</li>
+<li><p>The large errors are not spread evenly. They sit where a mechanism is missing: the sticking crack of the fabric, stress-dependent relaxation in the creep of LY556, an unknown source of loss in the ply. No change of a parameter in a reasonable range would repair them.</p>
+</li>
+<li><p>Size on the ladder did not matter much. A bolted joint and a laminate with nothing fitted did better than some tests on pure resin.</p>
+</li>
+</ul>
+</section><section data-type="sect1" id="sec-ex-impl"><h2>21.9 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-ex-budget">Listing 21.1</a> in <a class="xref" data-type="xref" href="#sec-ex-first">Section 21.4.2</a> is the most useful part of this chapter and costs the least. <a class="xref" data-type="xref" href="#tab-ex-map">Table 21.8</a> lists the models behind the four cases.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-map"><caption><strong>Table 21.8.</strong> Where the models live. The scripts and all results are in <code>fea_engine/examples</code>, folders <code>delamination_validation</code> and <code>epoxy_validation</code>. “Tested here” says whether a computation of this chapter calls the code; “stored” means that saved results of these examples are evaluated.</caption><thead><tr><th scope="col">Case</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>delamination specimens, beam theory</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/phase_field_specimens.py#L116-L245" title="Open the source on GitHub: fea_engine/src/fea_engine/phase_field_specimens.py, line 116">[Code: fea_engine.phase_field_specimens.DelaminationSpecimen]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/phase_field_specimens.py#L88-L113" title="Open the source on GitHub: fea_engine/src/fea_engine/phase_field_specimens.py, line 88">[Code: fea_engine.phase_field_specimens.beam_onset]</a></td><td>stored, yes</td></tr><tr><td>cohesive interface</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/cohesive_3d.py#L163-L364" title="Open the source on GitHub: fea_engine/src/fea_engine/cohesive_3d.py, line 163">[Code: fea_engine.cohesive_3d.DelaminationFE3D]</a></td><td>yes</td></tr><tr><td>rising toughness</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/phase_field_specimens.py#L50-L72" title="Open the source on GitHub: fea_engine/src/fea_engine/phase_field_specimens.py, line 50">[Code: fea_engine.phase_field_specimens.RCurve]</a></td><td>yes</td></tr><tr><td>epoxies</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/glassy_polymer.py#L39-L130" title="Open the source on GitHub: fea_engine/src/fea_engine/glassy_polymer.py, line 39">[Code: fea_engine.glassy_polymer.GlassyPolymerMaterial]</a></td><td>yes</td></tr><tr><td>fibre bond, cracking epoxy</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/bonded_cell.py#L142-L207" title="Open the source on GitHub: fea_engine/src/fea_engine/bonded_cell.py, line 142">[Code: fea_engine.bonded_cell.BondedCell]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/cracking.py#L42-L127" title="Open the source on GitHub: fea_engine/src/fea_engine/cracking.py, line 42">[Code: fea_engine.cracking.CrackingMaterial]</a></td><td>stored</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-ex-choose"><h2>21.10 Choosing</h2>
+<p>A comparison supports exactly the claim that its tests allow. <a class="xref" data-type="xref" href="#tab-ex-choose">Table 21.9</a> turns the experience of the four cases into minimum requirements.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ex-choose"><caption><strong>Table 21.9.</strong> What the cases of this chapter suggest as a minimum.</caption><thead><tr><th scope="col">Claim</th><th scope="col">Requirement</th><th scope="col">Example</th></tr></thead><tbody><tr><td>delamination growth is predicted</td><td>toughness in opening, sliding and one mixture, measured on the same laminate; the bending modulus of the arms</td><td><a class="xref" data-type="xref" href="#tab-ex-peek">Table 21.3</a></td></tr><tr><td>a toughness curve is general</td><td>a mixed test that was not used</td><td><a class="xref" data-type="xref" href="#tab-ex-fabric">Table 21.4</a></td></tr><tr><td>creep of a resin is predicted</td><td>one slow test in the calibration; pulls are not enough</td><td><a class="xref" data-type="xref" href="#fig-ex-epoxy">Figure 21.7</a></td></tr><tr><td>ply strength follows from the resin</td><td>resin strength and bond data from separate tests; random fibres</td><td><a class="xref" data-type="xref" href="#tab-ex-steps">Table 21.7</a></td></tr><tr><td>a new mechanism is the cause</td><td>that it repairs one test without spoiling another</td><td><a class="xref" data-type="xref" href="#sec-ex-fabric">Section 21.5</a></td></tr><tr><td>a model is better than an older one</td><td>both with the same inputs</td><td><a class="xref" data-type="xref" href="#sec-ex-peek">Section 21.4</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-ex-limits"><h2>21.11 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Known failures.</span> Mixed test of the fabric (35 % low), creep of LY556 without a creep test in the calibration, energy loss of the ply (factor 2.0 to 3.5), shear of two epoxies at \(700\) per second.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Few specimens.</span> Case 1 has one specimen per test. Its scatter is unknown.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Second-hand data.</span> The epoxy curves were read from figures, with an error of about \(1\) MPa, and those of SR 1500 were rebuilt from published formulas. No test was made for this book.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Not all decisions were blind.</span> The softening law of Case 1, and the cracking epoxy and the friction in Case 4 were introduced after a first comparison. Without the 7 values concerned the typical difference is 12 %.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Assumed uncertainties.</span> Those in <a class="xref" data-type="xref" href="#fig-ex-model">Figure 21.2</a> and <a class="xref" data-type="xref" href="#lst-ex-budget">Listing 21.1</a> are typical values, not statements of the laboratories.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Missing kinds of tests:</span> unloading of the epoxies, fatigue, impact, laminates with several directions, and any structure larger than a joint. The reduced models of the previous chapters are compared with full models, not with tests.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-ex-summary"><h2>21.12 Summary</h2>
+<p>Solving equations correctly and solving the correct equations are different matters. A test decides about the second only within limits, since the observed difference mixes the error of the model with those of inputs, mesh and test, <a class="xref" data-type="xref" href="#eq-ex-error">Equation (21.1)</a>. Sensitivities give the size of the input part. For the first specimen it is larger than the difference to the test.</p>
+<p>A clean laminate was met within a few per cent in five tests, and most of the progress against an older computation came from better inputs. A laminate with threads was not predicted, and the obvious explanation failed when it was tested. Epoxies need relaxation that depends on stress, and pulls alone do not determine creep. From resin and bond data the strength of a ply follows within 12 %, after one early agreement had turned out to be a coincidence and one prediction had failed. The energy lost in cyclic shear remains unexplained.</p>
+<p>The typical error of a prediction is about a tenth. It is set by inputs, not by meshes. Larger errors marked missing mechanisms, and to find those is the purpose of the comparison.</p>
+</section><section data-type="sect1" id="sec-ex-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Derive <a class="xref" data-type="xref" href="#eq-ex-lever">Equation (21.6)</a> from the equilibrium of the lever and the split into opening and sliding of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>. For which lever length does the share of sliding equal one half in AS4/PEEK? Neglect \(\chi\) and the weight.</p>
+</li>
+<li><p><em>(Derivation)</em> Show that the sensitivities of the sliding test to \(G_{IIc}\), \(E\), \(h\) and \(a\) are the same as in <a class="xref" data-type="xref" href="#eq-ex-dcb">Equation (21.4)</a>. Why are the uncertainties of the five tests in <a class="xref" data-type="xref" href="#lst-ex-budget">Listing 21.1</a> nevertheless not independent of each other?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#lst-ex-budget">Listing 21.1</a>, set the weight of the lever to zero. Which test changes most, and does this agree with <a class="xref" data-type="xref" href="#fig-ex-peek">Figure 21.5</a>?</p>
+</li>
+<li><p><em>(Implementation)</em> Fit \(G_{Ic}\) in <a class="xref" data-type="xref" href="#lst-ex-budget">Listing 21.1</a> to the opening test and predict the other four. Do they improve? What does this say about the cause of the difference?</p>
+</li>
+<li><p><em>(Implementation)</em> Repeat the prediction of <a class="xref" data-type="xref" href="#tab-ex-plystiff">Table 21.6</a> at \(10^{-5}\) and \(10^{-3}\) per second with <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoplasticity.py#L347-L414" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoplasticity.py, line 347">[Code: fea_engine.viscoplasticity.ViscoplasticCell]</a>. Which speed would bring \(G_{12}\) to the test, and does the same speed fit \(E_2\)?</p>
+</li>
+<li><p><em>(Interpretation)</em> The mixed test of the fabric has four specimens with a mean of \(154\) and a standard deviation of \(16\) N. A model predicts \(140\) N. Decide whether it is wrong, and repeat the decision for \(40\) specimens.</p>
+</li>
+<li><p><em>(Interpretation)</em> A paper shows a load curve that passes through all measured points. Name three questions that have to be answered before the model is used.</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> W. L. Oberkampf and T. G. Trucano. Verification and validation in computational fluid dynamics. <em>Progress in Aerospace Sciences</em>, 38:209–272, 2002.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> M. Rouse, D. C. Jegley, D. M. McGowan, H. G. Bush, and W. A. Waters. Utilization of the building-block approach in structural mechanics research. In <em>46th AIAA/ASME/ASCE/AHS/ASC Structures, Structural Dynamics and Materials Conference</em>, 2005. NTRS 20050199405.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> P. P. Camanho and C. G. Dávila. Mixed-mode decohesion finite elements for the simulation of delamination in composite materials. Technical Report NASA/TM-2002-211737, NASA Langley Research Center, 2002.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> J. R. Reeder. An evaluation of mixed-mode delamination failure criteria. Technical Report NASA TM-104210, NASA Langley Research Center, 1992. NTRS 19920009705.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> Y.-H. Qin and Y. Feng. A unified sharp-diffusive phase-field model for bulk and interfacial cohesive fracture, 2026. arXiv:2604.10623.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> J. R. Reeder and J. H. Crews. Mixed-mode bending method for delamination testing. <em>AIAA Journal</em>, 28:1270–1276, 1990. doi: <a href="https://doi.org/10.2514/3.25204">10.2514/3.25204</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> T. Bru, P. Hellström, R. Gutkin, D. Ramantani, and G. Peterson. Characterisation of the mechanical and fracture properties of a uni-weave carbon fibre/epoxy non-crimp fabric composite. <em>Data in Brief</em>, 6:680–695, 2016. doi: <a href="https://doi.org/10.1016/j.dib.2016.01.010">10.1016/j.dib.2016.01.010</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> I. Koch, G. Just, M. Brod, J. Chen, A. Doblies, A. Dean, M. Gude, R. Rolfes, C. Hopmann, and B. Fiedler. Evaluation and modeling of the fatigue damage behavior of polymer composites at reversed cyclic loading. <em>Materials</em>, 12:1727, 2019. doi: <a href="https://doi.org/10.3390/ma12111727">10.3390/ma12111727</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> A. Gilat, R. K. Goldberg, and G. D. Roberts. Strain rate sensitivity of epoxy resin in tensile and shear loading. Technical Report NASA/TM-2005-213595, NASA Glenn Research Center, 2005. NTRS 20050179433.</li>
+<li id="ref-10"><span class="bibnum">[10]</span> S. Dong, K. Li, X. Shen, S. Zhang, and N. Cai. Push-out test: mechanistic analysis of potential influencing factors on interfacial test results in CFRP. <em>Engineering Failure Analysis</em>, 190:110753, 2026. doi: <a href="https://doi.org/10.1016/j.engfailanal.2026.110753">10.1016/j.engfailanal.2026.110753</a>.</li>
+<li id="ref-11"><span class="bibnum">[11]</span> M. Rodríguez, J. M. Molina-Aldareguía, C. González, and J. LLorca. A methodology to measure the interface shear strength by means of the fiber push-in test. <em>Composites Science and Technology</em>, 72:1924–1932, 2012.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch14.html">← Verification of computed results</a></div>
+<div><a href="ch16.html">Reproduction studies →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

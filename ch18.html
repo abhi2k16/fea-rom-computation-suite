@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Time-dependent materials: viscoelasticity and viscoplasticity — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a aria-current="page" class="current" href="ch18.html">Time-dependent materials</a>
+<a class="toc-h2" href="#sec-tm-problem">9.1 The problem</a>
+<a class="toc-h2" href="#sec-tm-maxwell">9.2 Springs and dampers</a>
+<a class="toc-h3" href="#one-spring-one-damper">9.2.1 One spring, one damper</a>
+<a class="toc-h3" href="#several-branches-in-parallel">9.2.2 Several branches in parallel</a>
+<a class="toc-h3" href="#creep-and-relaxation">9.2.3 Creep and relaxation</a>
+<a class="toc-h3" href="#sec-tm-resin">9.2.4 From a creep test to the branches</a>
+<a class="toc-h2" href="#sec-tm-step">9.3 An exact time step</a>
+<a class="toc-h3" href="#derivation">9.3.1 Derivation</a>
+<a class="toc-h3" href="#the-linear-structural-problem">9.3.2 The linear structural problem</a>
+<a class="toc-h3" href="#shape-and-volume">9.3.3 Shape and volume</a>
+<a class="toc-h2" href="#sec-tm-joint">9.4 From the resin to the bolted joint</a>
+<a class="toc-h3" href="#sec-tm-correspondence">9.4.1 The relaxing cell</a>
+<a class="toc-h3" href="#the-joint">9.4.2 The joint</a>
+<a class="toc-h2" href="#sec-tm-vp">9.5 Flow with a yield stress</a>
+<a class="toc-h3" href="#overstress">9.5.1 Overstress</a>
+<a class="toc-h3" href="#sec-tm-scalar">9.5.2 The scalar equation at each point</a>
+<a class="toc-h3" href="#sec-tm-tube">9.5.3 Stress redistribution in a thick tube</a>
+<a class="toc-h2" href="#sec-tm-glassy">9.6 Epoxy at high stress</a>
+<a class="toc-h3" href="#shortcomings-of-the-first-two-models">9.6.1 Shortcomings of the first two models</a>
+<a class="toc-h3" href="#stress-activated-relaxation">9.6.2 Stress-activated relaxation</a>
+<a class="toc-h3" href="#flow-stress-without-a-yield-stress">9.6.3 Flow stress without a yield stress</a>
+<a class="toc-h3" href="#the-time-step">9.6.4 The time step</a>
+<a class="toc-h2" href="#sec-tm-compare">9.7 Comparison of the three models</a>
+<a class="toc-h3" href="#ten-tests-of-one-epoxy">9.7.1 Ten tests of one epoxy</a>
+<a class="toc-h3" href="#other-resins-and-a-ply">9.7.2 Other resins and a ply</a>
+<a class="toc-h2" href="#sec-tm-use">9.8 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-tm-choose">9.9 Choosing</a>
+<a class="toc-h2" href="#sec-tm-limits">9.10 Limits</a>
+<a class="toc-h2" href="#sec-tm-summary">9.11 Summary</a>
+<a class="toc-h2" href="#sec-tm-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Time-dependent materials: viscoelasticity and viscoplasticity</div><section data-type="chapter" id="ch-viscous">
+<header><h1>Chapter 9. Time-dependent materials: viscoelasticity and viscoplasticity</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-viscous">Chapter 9. Time-dependent materials: viscoelasticity and viscoplasticity</a></p>
+<ol><li><a href="#sec-tm-problem">9.1 The problem</a></li><li><a href="#sec-tm-maxwell">9.2 Springs and dampers</a><ol><li><a href="#one-spring-one-damper">9.2.1 One spring, one damper</a></li><li><a href="#several-branches-in-parallel">9.2.2 Several branches in parallel</a></li><li><a href="#creep-and-relaxation">9.2.3 Creep and relaxation</a></li><li><a href="#sec-tm-resin">9.2.4 From a creep test to the branches</a></li></ol></li><li><a href="#sec-tm-step">9.3 An exact time step</a><ol><li><a href="#derivation">9.3.1 Derivation</a></li><li><a href="#the-linear-structural-problem">9.3.2 The linear structural problem</a></li><li><a href="#shape-and-volume">9.3.3 Shape and volume</a></li></ol></li><li><a href="#sec-tm-joint">9.4 From the resin to the bolted joint</a><ol><li><a href="#sec-tm-correspondence">9.4.1 The relaxing cell</a></li><li><a href="#the-joint">9.4.2 The joint</a></li></ol></li><li><a href="#sec-tm-vp">9.5 Flow with a yield stress</a><ol><li><a href="#overstress">9.5.1 Overstress</a></li><li><a href="#sec-tm-scalar">9.5.2 The scalar equation at each point</a></li><li><a href="#sec-tm-tube">9.5.3 Stress redistribution in a thick tube</a></li></ol></li><li><a href="#sec-tm-glassy">9.6 Epoxy at high stress</a><ol><li><a href="#shortcomings-of-the-first-two-models">9.6.1 Shortcomings of the first two models</a></li><li><a href="#stress-activated-relaxation">9.6.2 Stress-activated relaxation</a></li><li><a href="#flow-stress-without-a-yield-stress">9.6.3 Flow stress without a yield stress</a></li><li><a href="#the-time-step">9.6.4 The time step</a></li></ol></li><li><a href="#sec-tm-compare">9.7 Comparison of the three models</a><ol><li><a href="#ten-tests-of-one-epoxy">9.7.1 Ten tests of one epoxy</a></li><li><a href="#other-resins-and-a-ply">9.7.2 Other resins and a ply</a></li></ol></li><li><a href="#sec-tm-use">9.8 Implementation in the packages</a></li><li><a href="#sec-tm-choose">9.9 Choosing</a></li><li><a href="#sec-tm-limits">9.10 Limits</a></li><li><a href="#sec-tm-summary">9.11 Summary</a></li><li><a href="#sec-tm-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A bolt clamps a carbon/epoxy plate. No load changes, and nothing breaks, yet years later the clamping force is lower. How does a stiffness matrix account for time, and which kind of time-dependence does a material need?</p><p><strong>Result.</strong> Three models share one form of the problem. Springs and dampers give creep and relaxation with an exact time step and no iteration; from resin and fibre data they lead to a loss of clamping force of 30 % in 20 years, where a NASA analysis of the same joint gives \(30\,\%\). A yield stress with viscosity suits metals. Epoxy at high stress needs dampers that speed up with stress.</p><p><strong>Needs.</strong> The element stiffness of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> on elements, plasticity and Newton's method from <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> on nonlinear problems, and the unit cell of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> on homogenization.</p></div></aside>
+<section data-type="sect1" id="sec-tm-problem"><h2>9.1 The problem</h2>
+<p>The stress in <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> depends on the strain of the same moment. The plastic bar of <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> also remembers how far it has flowed, but not how long ago or how fast. The ply of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> contains a polymer, for which both matter. Under constant load a polymer goes on deforming, which is called <em>creep</em>. Held at constant strain it loses stress, which is called <em>relaxation</em>. Pulled faster it is stiffer and stronger.</p>
+ <p><strong class="run-in" id="where-time-matters">Where time matters.</strong> Four cases show the range, from seconds to decades:</p>
+<ul>
+<li><p><em>Bolted joints in composites.</em> A tightened bolt presses the plies together and strengthens the joint. The load acts through the thickness, where no fibre helps and the resin carries it. Shivakumar and Crews <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> compute that a joint in carbon/epoxy at room temperature loses \(8\,\%\) of its clamping force in a day, \(20\,\%\) in a year and \(30\,\%\) in twenty years. Heat and moisture accelerate the loss.</p>
+</li>
+<li><p><em>Folded structures in space.</em> Thin composite booms are rolled up for launch and stay so for months. The resin relaxes in the rolled state <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>, which is a concern for such structures: a relaxed boom has less force left to unfold.</p>
+</li>
+<li><p><em>Impact and fast loading.</em> Tests on two epoxies at speeds from slow pulls to several hundred per second show a clear effect of speed on their response <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>. A strength measured slowly is not the strength in an impact.</p>
+</li>
+<li><p><em>Hot metal parts.</em> A metal at high temperature also creeps, and under repeated loading its stress depends on speed and on holding times. Chaboche <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> develops the models used for this.</p>
+</li>
+</ul>
+ <p><strong class="run-in" id="consequences">Consequences.</strong> A static analysis delivers the state right after loading and shows none of these changes. The error can go either way. A clamping force that was sufficient on the first day may be too small after years. On the other hand, creep relieves stress peaks, and an elastic analysis exaggerates them, as the thick tube in <a class="xref" data-type="xref" href="#sec-tm-tube">Section 9.5.3</a> will show.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> <a class="xref" data-type="xref" href="#fig-tm-kinds">Figure 9.1</a> sorts materials by two properties: whether the deformation comes back after unloading, and whether it depends on time. The second property introduces an additional challenge. The stress is no longer a function of the present strain. It is a function of the whole <em>history</em> of the strain, and storing that history at every point would exceed any memory. All models of this chapter replace the history by a few numbers per point, the <em>internal variables</em> \(\bm z\), which summarise what the past has left behind:</p>
+<div class="math-block" data-type="equation" id="eq-tm-evolution">\[\bm\sigma=\bm\sigma(\bm\varepsilon,\bm z),\qquad \dot{\bm z}=\bm g(\bm\varepsilon,\dot{\bm\varepsilon},\bm z).\tag{9.1}\]</div>
+<p>The first relation is algebraic, the second a differential equation at each point. Neither contains a derivative in space, so the material points are connected only through equilibrium.</p>
+<figure id="fig-tm-kinds"><img alt="Four kinds of material under the same load, which is applied quickly, held (shaded) and removed." src="_images/ch18_kinds.png?v=0a8e0054"/><figcaption><strong>Figure 9.1.</strong> Four kinds of material under the same load, which is applied quickly, held (shaded) and removed. Only the two on the left return to their shape; only the second and the fourth change while the load is constant.</figcaption></figure>
+<p>Consider a body discretised with \(N\) degrees of freedom. Its state is known at the time \(t_n\), and the load \(\bm f_{n+1}\) is given at \(t_{n+1}=t_n+\Delta t\). Inertia is neglected. The discrete problem is to find \(\bm u_{n+1}\in\mathbb R^N\) such that</p>
+<div class="math-block" data-type="equation" id="eq-tm-discrete">\[\int_\Omega\bm B^T\,\hat{\bm\sigma}(\bm B\bm u_{n+1};\ \bm z_n,\Delta t)\,\mathrm dV=\bm f_{n+1},\qquad
+\bm z_{n+1}=\hat{\bm z}(\bm B\bm u_{n+1};\ \bm z_n,\Delta t),\tag{9.2}\]</div>
+<p>where the hats denote the solution of <a class="xref" data-type="xref" href="#eq-tm-evolution">Equation (9.1)</a> over one step, at each integration point. These relations express equilibrium at the end of the step and the memory that is handed to the next one. The problem has the form of the plastic one in <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>; the new argument is \(\Delta t\). For each of the three models of the chapter, the same three items are therefore needed: the function \(\hat{\bm\sigma}\), its accuracy, and its derivative with respect to the strain.</p>
+<p>Two properties make the problem hard. The relevant times spread over many orders of magnitude: the resin below needs relaxation times from less than a second to far beyond any service life, and a method with steps as short as the shortest of them could not reach the end of the computation. The data are short as well: a test lasts hours or weeks, whereas the part has to last for decades. The recursive time step of this chapter goes back to Taylor et al. <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>; the three-dimensional models and their tangents are derived by Simo and Hughes <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>. <a class="xref" data-type="xref" href="#tab-tm-symbols">Table 9.1</a> lists the symbols.</p>
+<div class="table-wrap"><table class="docutils" id="tab-tm-symbols"><caption><strong>Table 9.1.</strong> Symbols. A dot is a derivative in time, \(\Delta\) a change over one step.</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>\(\bm z\)</td><td>internal variables of a point</td><td>\(p\), \(d\)</td><td>accumulated plastic strain, its increment</td></tr><tr><td>\(E(t)\), \(J(t)\)</td><td>relaxation modulus, creep compliance</td><td>\(\sigma_y\)</td><td>yield stress, may grow with \(p\)</td></tr><tr><td>\(\tau_i\), \(\bm C_i\)</td><td>time and stiffness of branch \(i\)</td><td>\(\sigma_v\)</td><td>von Mises equivalent stress</td></tr><tr><td>\(\bm e_i\)</td><td>strain of the spring in branch \(i\)</td><td>\(K\), \(n\)</td><td>size and exponent of the overstress</td></tr><tr><td>\(x=\Delta t/\tau\)</td><td>step in units of a relaxation time</td><td>\(\sigma_0\)</td><td>stress that speeds relaxation up</td></tr><tr><td>\(s\)</td><td>transform variable, 1/time</td><td>\(a\), \(a_T\)</td><td>factor on all times, by stress or heat</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> The first half of the chapter follows the clamped plate of Shivakumar and Crews <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> from the resin to the joint. The resin is the epoxy 5208. The report describes its creep test by a power law for the compliance, strain over stress,</p>
+<div class="math-block" data-type="equation" id="eq-tm-power">\[J(t)=\frac1{4.1}+0.010\,t^{\,0.2}\ \ \mathrm{GPa}^{-1},\qquad t\text{ in minutes,}\tag{9.3}\]</div>
+<p>dry and at room temperature. The fibres, T300, are elastic and fill \(63\,\%\) of the ply. The unit cell is that of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>. As the model problem, a ply is pulled across its fibres by \(0.1\,\%\) at the time zero, and this strain is held for twenty years. Nothing moves from outside; the decay of the stress follows from the solution, which is shown in <a class="xref" data-type="xref" href="#fig-tm-model">Figure 9.2</a>.</p>
+<p>On the logarithmic time axis the stress falls ever faster, because each decade brings slower parts of the resin into play. The mean stress drops from 12.6 to 7.3 MPa, a loss of 42 %, of which 11 % goes in the first day. The resin alone would lose 51 %. Along the fibres the ply loses only 0.6 %, because the fibres carry the load there. The pattern of the stress in the cell hardly changes: its peak in the resin is 1.59 times the mean at first and 1.69 times the mean at the end. No work is done after the first moment, since nothing moves outside. The energy put in at the start must therefore equal the energy still stored plus the part that the resin has turned into heat, 46 % of it. This balance holds to \(9\times10^{-5}\). <a class="xref" data-type="xref" href="#sec-tm-step">Section 9.3</a> explains why the steps can be days long and still accurate.</p>
+<figure id="fig-tm-model"><img alt="The model problem: a T300/5208 ply under constant strain (1 231 nodes, 93 time steps)." src="_images/ch18_model.png?v=f67d6030"/><figcaption><strong>Figure 9.2.</strong> The model problem: a T300/5208 ply under constant strain (1 231 nodes, 93 time steps). Left: mean stress relative to its value right after loading. Right: stress in the pulling direction in the cell.</figcaption></figure>
+</section><section data-type="sect1" id="sec-tm-maxwell"><h2>9.2 Springs and dampers</h2>
+<section data-type="sect2" id="one-spring-one-damper"><h3>9.2.1 One spring, one damper</h3>
+<p>A <em>damper</em> is the counterpart of a spring: its stress depends on speed, not on strain, \(\sigma=\eta\,\dot\varepsilon\) with the viscosity \(\eta\). A <em>branch</em> consists of a spring with modulus \(E_1\) and a damper in line. Both carry the same stress, and their strains add up. Let \(e\) be the strain of the spring, so \(\sigma=E_1e\). The damper takes the rest, \(\varepsilon-e\), and with \(\tau=\eta/E_1\),</p>
+<div class="math-block" data-type="equation" id="eq-tm-branch">\[\eta\,(\dot\varepsilon-\dot e)=E_1e\quad\Longrightarrow\quad\dot e=\dot\varepsilon-\frac{e}{\tau} .\tag{9.4}\]</div>
+<p>The spring receives every change of the strain in full and loses its own strain at the rate \(e/\tau\). If a strain \(\varepsilon_0\) is applied suddenly and held, the solution of <a class="xref" data-type="xref" href="#eq-tm-branch">Equation (9.4)</a> is \(e=\varepsilon_0\,\mathrm e^{-t/\tau}\): the stress fades away with the <em>relaxation time</em> \(\tau\). The single number \(e\) is the whole memory of this material.</p>
+</section><section data-type="sect2" id="several-branches-in-parallel"><h3>9.2.2 Several branches in parallel</h3>
+<p>A solid must keep some stress forever, and a real polymer does not fade with one time only. Both requirements are met by a spring \(E_\infty\) and several such branches side by side (<a class="xref" data-type="xref" href="#fig-tm-element">Figure 9.3</a>, left). All feel the same strain, and the stresses add up. The response to a sudden unit strain is the <em>relaxation modulus</em></p>
+<div class="math-block" data-type="equation" id="eq-tm-prony">\[E(t)=E_\infty+\sum_iE_i\,\mathrm e^{-t/\tau_i},\qquad E_0=E(0)=E_\infty+\sum_iE_i ,\tag{9.5}\]</div>
+<p>a <em>Prony series</em>. The first model of the chapter is this material, known as the generalised Maxwell material. Because every relation is linear, any strain history is a sum of small sudden steps, each of which fades by itself:</p>
+<div class="math-block" data-type="equation" id="eq-tm-superposition">\[\sigma(t)=\int_{-\infty}^tE(t-t')\,\dot\varepsilon(t')\,\mathrm dt' .\tag{9.6}\]</div>
+<p><a class="xref" data-type="xref" href="#eq-tm-superposition">Equation (9.6)</a> shows the history explicitly. Its evaluation at every step would need all earlier strains. The branches do the same with one number each, because the exponential function has a special property: the part that has faded until now can be faded further without knowing how it arose.</p>
+<figure id="fig-tm-element"><img alt="Left: the generalised Maxwell material." src="_images/ch18_element.png?v=e0f565d4"/><figcaption><strong>Figure 9.3.</strong> Left: the generalised Maxwell material. Right: relaxation and creep of a material with one branch. The creep curve is not the inverse of the relaxation curve; it is slower.</figcaption></figure>
+</section><section data-type="sect2" id="creep-and-relaxation"><h3>9.2.3 Creep and relaxation</h3>
+<p>In a creep test the stress is held constant instead of the strain. For one branch, \(E_\infty=(1-g)E_0\) and \(E_1=gE_0\), the stress is \(\sigma=(1-g)E_0\varepsilon+gE_0e\). Its derivative in time vanishes, and with <a class="xref" data-type="xref" href="#eq-tm-branch">Equation (9.4)</a> \[
+\dot\varepsilon=\frac{g\,e}{\tau},\qquad g\,e=\frac{\sigma}{E_0}-(1-g)\,\varepsilon .
+\] These relations combine to one linear equation for \(\varepsilon\). Its solution, starting from the sudden strain \(\sigma/E_0\), is the <em>creep compliance</em></p>
+<div class="math-block" data-type="equation" id="eq-tm-creep">\[J(t)=\frac{\varepsilon(t)}{\sigma}=\frac1{E_0(1-g)}\Bigl(1-g\,\mathrm e^{-(1-g)\,t/\tau}\Bigr) .\tag{9.7}\]</div>
+<p>Creep ends where relaxation ends, at \(1/E_\infty\), but it takes longer by the factor \(1/(1-g)\). For \(g=0.6\), the case on the right of <a class="xref" data-type="xref" href="#fig-tm-element">Figure 9.3</a>, the factor is 2.5, and using \(1/E(t)\) for the creep compliance overestimates it by up to 14 %. The reason is physical: in relaxation the strain is fixed, while in creep the growing strain keeps loading the branches again.</p>
+</section><section data-type="sect2" id="sec-tm-resin"><h3>9.2.4 From a creep test to the branches</h3>
+<p>Tests deliver a curve, not springs and dampers. The usual procedure fixes one relaxation time per decade and fits only the stiffnesses, under the condition that none of them is negative. The result is a linear least-squares problem with bounds, and the function <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoelasticity.py#L85-L98" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoelasticity.py, line 85">[Code: fea_engine.viscoelasticity.fit_prony]</a> solves it for relaxation data.</p>
+<p>For the resin 5208 a creep law is given, <a class="xref" data-type="xref" href="#eq-tm-power">Equation (9.3)</a>. It can be converted without error by the transform that <a class="xref" data-type="xref" href="#sec-tm-correspondence">Section 9.4.1</a> needs anyway: <a class="xref" data-type="xref" href="#eq-tm-superposition">Equation (9.6)</a> is multiplied by \(s\,\mathrm e^{-st}\) and integrated over all times. The integral over the history turns into a product, \(\tilde\sigma=\tilde E\,\tilde\varepsilon\), so that the transforms of creep and relaxation are inverse to each other, although the functions of time are not:</p>
+<div class="math-block" data-type="equation" id="eq-tm-carson">\[\tilde E(s)=s\int_0^\infty E(t)\,\mathrm e^{-st}\,\mathrm dt=E_\infty+\sum_iE_i\frac{s\tau_i}{1+s\tau_i},\qquad \tilde J(s)=\frac1{\tilde E(s)} .\tag{9.8}\]</div>
+<p>The transform of \(t^{\,m}\) is \(\Gamma(1+m)\,s^{-m}\), with the gamma function. The stiffnesses \(E_i\) are fitted such that \(\tilde E(s)\) equals \(1/\tilde J(s)\) over the range of \(s\) that matters. With 15 branches the fit is good to 0.03 %, and the creep computed from it follows the power law within 0.3 % over twenty years (<a class="xref" data-type="xref" href="#fig-tm-resin">Figure 9.4</a>, left). The resin is then 2.0 times as compliant as at the start. The branches in the right diagram grow stiffer towards long times, and the stiffest ones lie beyond the twenty years: the power law continues without an end, so the fitted resin still has a large part of its relaxation ahead.</p>
+<figure id="fig-tm-resin"><img alt="Epoxy 5208." src="_images/ch18_resin.png?v=0bb3988d"/><figcaption><strong>Figure 9.4.</strong> Epoxy 5208. Left: the power law of the report, <a class="xref" data-type="xref" href="#eq-tm-power">Equation (9.3)</a>, and the creep of the fitted material. Right: the stiffness of each branch. Shaded: the times that are computed. Slower branches act as nearly constant springs during these times.</figcaption></figure>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Time and temperature</p><p>Heat makes the resin relax faster. For many polymers the effect has a simple form: all times shrink by the same factor \(a_T\), and the shape of the curve stays. A warm test over a week then stands for a cold one over years. In the model only the \(\tau_i\) change, by <code>material.shifted(a_T)</code>. With \(a_T=0.01\) the computed creep after one day equals that after \(100\) days without shift, as it must. Moisture is treated in the same way in the report. The rule fails if the material itself changes with time, for example by ageing.</p>
+</aside>
+</section></section><section data-type="sect1" id="sec-tm-step"><h2>9.3 An exact time step</h2>
+<section data-type="sect2" id="derivation"><h3>9.3.1 Derivation</h3>
+<p><a class="xref" data-type="xref" href="#eq-tm-branch">Equation (9.4)</a> has to be carried from \(t_n\) to \(t_{n+1}\). Implicit Euler would replace \(\dot e\) by a difference quotient. More accurate is the exact solution of the equation, in which only the unknown strain within the step is approximated. Let the strain change linearly, by \(\Delta\varepsilon\) over the step. The solution is \[
+e_{n+1}=\mathrm e^{-\Delta t/\tau}e_n+\int_{t_n}^{t_{n+1}}\mathrm e^{-(t_{n+1}-t')/\tau}\,\frac{\Delta\varepsilon}{\Delta t}\,\mathrm dt' .
+\] The first part is the old strain, faded over the step. The second collects the new strain, of which the early pieces have had time to fade; the left diagram of <a class="xref" data-type="xref" href="#fig-tm-step">Figure 9.5</a> shows both. The integral is elementary, and with \(x=\Delta t/\tau\),</p>
+<div class="math-block" data-type="equation" id="eq-tm-recursive">\[e_{n+1}=\mathrm e^{-x}\,e_n+\beta(x)\,\Delta\varepsilon,\qquad \beta(x)=\frac{1-\mathrm e^{-x}}{x} .\tag{9.9}\]</div>
+<p>The factor \(\beta\) lies between one and zero. For a very short step, \(x\to0\), it is one: the spring takes the whole strain, and the material responds with \(E_0\). For a very long step it vanishes, the branch has forgotten everything, and only \(E_\infty\) is left. No step size makes the update unstable, and \(\Delta t=0\) is allowed: it is a sudden load. A branch with a relaxation time of seconds causes no trouble in a step of a year.</p>
+<p>In relaxation the strain is constant and the update has no error at all: a single step of \(5\tau\) reproduces <a class="xref" data-type="xref" href="#eq-tm-prony">Equation (9.5)</a> to \(1\times10^{-16}\). In creep the strain is curved within the step and an error remains, which the right diagram of <a class="xref" data-type="xref" href="#fig-tm-step">Figure 9.5</a> measures. With steps of \(\tau/2\) it is 0.11 %, against 2.1 % for implicit Euler. The two lines also differ in slope: halving the step reduces the error by a factor of 4.0, against 2.0. Creep is fast at first and slow later, so steps that grow by a constant factor, as in the model problem, spread the error evenly.</p>
+<figure id="fig-tm-step"><img alt="Left: the two parts of Equation (9.9) within one step." src="_images/ch18_step.png?v=36d60dc3"/><figcaption><strong>Figure 9.5.</strong> Left: the two parts of <a class="xref" data-type="xref" href="#eq-tm-recursive">Equation (9.9)</a> within one step. Right: error of the creep strain of one branch at \(t=4\tau\). The recursive update converges with the square of the step.</figcaption></figure>
+</section><section data-type="sect2" id="the-linear-structural-problem"><h3>9.3.2 The linear structural problem</h3>
+<p>In three dimensions each branch has a matrix \(\bm C_i\) and a strain vector \(\bm e_i\), and <a class="xref" data-type="xref" href="#eq-tm-recursive">Equation (9.9)</a> holds for each component. Inserting it into \(\bm\sigma=\bm C_\infty\bm\varepsilon+\sum_i\bm C_i\bm e_i\) and sorting by known and unknown terms gives</p>
+<div class="math-block" data-type="equation" id="eq-tm-stepstress">\[\bm\sigma_{n+1}=\underbrace{\Bigl(\bm C_\infty+\sum_i\beta(x_i)\,\bm C_i\Bigr)}_{\bm C_{\Delta t}}\bm\varepsilon_{n+1}
++\underbrace{\sum_i\bm C_i\bigl(\mathrm e^{-x_i}\bm e_{i,n}-\beta(x_i)\,\bm\varepsilon_n\bigr)}_{\bm h_n} .\tag{9.10}\]</div>
+<p><a class="xref" data-type="xref" href="#eq-tm-stepstress">Equation (9.10)</a> is the function \(\hat{\bm\sigma}\) of the discrete problem. It is linear in the unknown strain, so <a class="xref" data-type="xref" href="#eq-tm-discrete">Equation (9.2)</a> becomes</p>
+<div class="math-block" data-type="equation" id="eq-tm-system">\[\Bigl(\int_\Omega\bm B^T\bm C_{\Delta t}\bm B\,\mathrm dV\Bigr)\bm u_{n+1}=\bm f_{n+1}-\int_\Omega\bm B^T\bm h_n\,\mathrm dV .\tag{9.11}\]</div>
+<p>Each step is one elastic solution with a modified stiffness and a load that carries the memory. There is no iteration. The matrix depends on the step size only, so equal steps share one factorization, as <a class="xref" data-type="xref" href="#alg-tm-visco">Algorithm 9.1</a> shows.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch18-1"><p class="admonition-title">Algorithm 9.1: Viscoelastic structure, one load history</p><p><span id="alg-tm-visco"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  \(\bm C_\infty\), \((\bm C_i,\tau_i)\); times \(t_0&lt;t_1&lt;\dots\); \(\bm e_i=\bm 0\), \(\bm\varepsilon=\bm 0\) at all points</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">step of size zero with the sudden load, if there is one</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text"><span class="kw loop">for</span> each time step <span class="kw loop">do</span></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text" style="padding-left:1.40em"><span class="kw cond">if</span> \(\Delta t\) is new <span class="kw cond">then</span> <span class="kw act">form and factorize the matrix of <a class="xref" data-type="xref" href="#eq-tm-system">(9.11)</a></span></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text" style="padding-left:1.40em">\(\bm h_n\) from the stored \(\bm e_{i}\) and \(\bm\varepsilon_n\); solve for \(\bm u_{n+1}\)</span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text" style="padding-left:1.40em">\(\bm\varepsilon_{n+1}=\bm B\bm u_{n+1}\); update every \(\bm e_i\) by <a class="xref" data-type="xref" href="#eq-tm-recursive">(9.9)</a>; stress from <a class="xref" data-type="xref" href="#eq-tm-stepstress">(9.10)</a></span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text"><span class="kw loop">end for</span></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  displacements, stresses, stored and dissipated energy</span></div>
+</div>
+</div>
+</section><section data-type="sect2" id="shape-and-volume"><h3>9.3.3 Shape and volume</h3>
+<p>For an isotropic material the stiffness splits into a part for changes of volume, with the bulk modulus, and one for changes of shape, with the shear modulus. Each can have its own fractions, given to <code>MaxwellMaterial.isotropic()</code> as triples \((g,k,\tau)\). For polymers a frequent choice is that only the shape relaxes, \(k=0\); Poisson's ratio then grows with time. For the resin 5208 only one curve is known, and both parts are assumed to fade alike, \(g=k\), which keeps Poisson's ratio at \(0.33\). The choice is an assumption, not a measurement.</p>
+</section></section><section data-type="sect1" id="sec-tm-joint"><h2>9.4 From the resin to the bolted joint</h2>
+<section data-type="sect2" id="sec-tm-correspondence"><h3>9.4.1 The relaxing cell</h3>
+<p>The unit cell of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a> has periodic sides and a mean strain or a mean stress. With <a class="xref" data-type="xref" href="#eq-tm-stepstress">Equation (9.10)</a> at its integration points it becomes a time-dependent cell. Six runs with sudden unit strains give the relaxation matrix \(\bar{\bm C}(t)\) of the ply, and unit stresses give its creep.</p>
+<p>An independent computation checks the result. Under the transform <a class="xref" data-type="xref" href="#eq-tm-carson">(9.8)</a> the law of each point becomes \(\tilde{\bm\sigma}=\tilde{\bm C}(s)\,\tilde{\bm\varepsilon}\), which has the form of an elastic law. Equilibrium and the periodic conditions contain no time, so they keep their form. For every fixed \(s\), the transformed problem is therefore an <em>elastic</em> cell with the stiffnesses \(\tilde{\bm C}(s)\), and its effective stiffness is the transform of the effective relaxation. This <em>correspondence principle</em>, applied to composites by Hashin <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span>, needs no time step. For the ply, elastic solutions at seven values of \(s\) agree with the transform of the stepped solution to 0.029 %.</p>
+<p>Under constant stress for twenty years the strain across the fibres grows to 1.71 times its first value and the shear along the fibres to 1.97 times; along the fibres it grows to 1.01. Where the resin dominates, the ply creeps nearly as much as the resin alone.</p>
+</section><section data-type="sect2" id="the-joint"><h3>9.4.2 The joint</h3>
+<p>The report analyses a double-lap joint of \(96\) plies, \(12\) mm thick, clamped by a steel bolt of \(6.35\) mm with washers of \(12.5\) mm. The plies lie equally in the directions \(0\), \(\pm45\) and \(90^\circ\). The elastic constants in <a class="xref" data-type="xref" href="#tab-tm-nasa">Table 9.2</a> agree within 3 %. The comparison does not test a prediction, because the report obtained its fibre data by working back from the ply. It shows that cell and laminate formula reproduce the material of the report.</p>
+<div class="table-wrap"><table class="docutils" id="tab-tm-nasa"><caption><strong>Table 9.2.</strong> Elastic constants of T300/5208 in GPa (Poisson's ratio without unit): from the fibre and resin data of the report with the cell and the laminate formula of <a class="xref" data-type="xref" href="ch17.html#ch-homog">Chapter 8</a>, and as listed in the report.</caption><thead><tr><th scope="col"></th><th scope="col"></th><th scope="col">here</th><th scope="col">report</th></tr></thead><tbody><tr><td>ply</td><td>\(E_1\)</td><td>131</td><td>131</td></tr><tr><td></td><td>\(E_2\)</td><td>12.6</td><td>13.0</td></tr><tr><td></td><td>\(G_{12}\)</td><td>6.4</td><td>6.4</td></tr><tr><td></td><td>\(\nu_{12}\)</td><td>0.34</td><td>0.34</td></tr><tr><td>laminate</td><td>in the plane</td><td>53.1</td><td>53.3</td></tr><tr><td></td><td>through the thickness</td><td>14.5</td><td>14.3</td></tr></tbody></table></div>
+
+<p>The joint is modelled in three dimensions as a quarter with 1 507 nodes. The bolt is stretched by a fixed amount at the middle plane, as if the nut had been turned, and then left alone. Washer and plate can slide on each other. The computation uses the correspondence principle a second time. At each \(s\) the ply cell gives \(\tilde{\bm C}(s)\) of the ply, the laminate formula gives that of the plate, and one elastic solution gives the transformed clamping force \(\tilde F(s)\). A Prony series fitted to \(\tilde F(s)\) is the force over time. No parameter is adjusted between resin and joint.</p>
+<p><a class="xref" data-type="xref" href="#fig-tm-meshes">Figure 9.6</a> shows the geometry. The plate is alike in every direction of its plane, so two planes of symmetry cut out a quarter, and the middle plane halves it again. The 228 bricks have twenty nodes. They are small under the washer, where the pressure changes quickly, and large outside. Bolt and plate do not touch in the hole. Between washer and plate lies a layer \(0.02\) mm thin, stiff against pressure and almost without stiffness in shear, which lets the faces slide without friction.</p>
+<figure id="fig-tm-meshes"><img alt="Geometry and meshes." src="_images/ch18_meshes_dark.png?v=e7bb215f"/><figcaption><strong>Figure 9.6.</strong> Geometry and meshes. Left: the bolted joint cut open, and the part that is computed. The hexagonal head, the nut and the thread are only drawn; in the model the bolt has a round head and ends at the middle plane. Right: the thick tube of <a class="xref" data-type="xref" href="#sec-tm-tube">Section 9.5.3</a>, computed as a quarter of its cross-section (green). The element edges are curved because the elements are quadratic.</figcaption></figure>
+<p>The clamping force over time is drawn in <a class="xref" data-type="xref" href="#fig-tm-joint">Figure 9.7</a>, and <a class="xref" data-type="xref" href="#tab-tm-joint">Table 9.3</a> lists four times. The joint loses 30 % in twenty years, or 27 % if the bolt head is left out, against \(30\,\%\) in the report. Held at constant thickness, the laminate alone would lose 42 %. The difference is caused by the elasticity of the bolt. When the plate gives way, the stretched bolt shortens and follows, which keeps a part of the force. By the same argument a longer or thinner bolt would keep more. A finer mesh changes the curve by at most 0.6 percentage points.</p>
+<figure id="fig-tm-joint"><img alt="Left: section through the clamped plate above its middle plane; bolt and washer in grey." src="_images/ch18_joint.png?v=e0d7094b"/><figcaption><strong>Figure 9.7.</strong> Left: section through the clamped plate above its middle plane; bolt and washer in grey. Right: clamping force over time. The band lies between a bolt with and without a head on the washer. Points and star: values of Shivakumar and Crews <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-tm-joint"><caption><strong>Table 9.3.</strong> Loss of clamping force, dry, at room temperature. The size of the bolt head is not given in the report; a height of \(4\) and a radius of \(4.8\) mm are assumed. “Washer only” leaves it out.</caption><thead><tr><th scope="col">Clamping force lost (%)</th><th scope="col">1 day</th><th scope="col">1 month</th><th scope="col">1 year</th><th scope="col">20 years</th></tr></thead><tbody><tr><td>laminate alone, thickness held</td><td>11</td><td>19</td><td>28</td><td>42</td></tr><tr><td>joint, bolt with head</td><td>7</td><td>13</td><td>19</td><td>30</td></tr><tr><td>joint, washer only</td><td>6</td><td>11</td><td>17</td><td>27</td></tr><tr><td>report, finite elements</td><td>8</td><td>13</td><td>20</td><td>30</td></tr></tbody></table></div>
+
+<p>The report also measured the force for \(100\) days, with hollow bolts that carried strain gauges. On average \(88\,\%\) was left. The report computed \(86\,\%\) for this bolt, and the model of this section gives 86 %. The agreement with the <em>analysis</em> of the report is a check of the computation, since both use the same resin data. The agreement with the <em>test</em> shows that linear viscoelasticity is sufficient for this joint and these \(100\) days.</p>
+</section></section><section data-type="sect1" id="sec-tm-vp"><h2>9.5 Flow with a yield stress</h2>
+<section data-type="sect2" id="overstress"><h3>9.5.1 Overstress</h3>
+<p>A viscoelastic solid returns to its shape. A metal that has been bent does not. <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> describes this behaviour by a yield stress that the stress cannot exceed. In viscoplasticity the stress may exceed the yield stress, and the excess, the <em>overstress</em>, sets the speed of the flow:</p>
+<div class="math-block" data-type="equation" id="eq-tm-vp">\[f=\sigma_v-\sigma_y(p),\qquad \dot p=\Bigl\langle\frac fK\Bigr\rangle^{n},\qquad \dot{\bm\varepsilon}_p=\frac32\,\frac{\bm s}{\sigma_v}\,\dot p .\tag{9.12}\]</div>
+<p>Here \(\bm s\) is the stress without its mean pressure, \(\sigma_v=\sqrt{\tfrac32\,\bm s:\bm s}\) the von Mises stress, \(\dot p\) the speed of plastic flow, and the brackets set negative values to zero. The yield stress may grow with the accumulated plastic strain, \(\sigma_y(p)=\sigma_{y0}+Hp+Q(1-\mathrm e^{-bp})\). Two limits explain the parameters:</p>
+<ul>
+<li><p><em>No viscosity, \(K\to0\).</em> The flow is so fast that no overstress survives. The limit consists of \(f\le0\), \(\dot p\ge0\) and \(f\,\dot p=0\), the conditions of ordinary plasticity, which have the structure of the contact conditions <a class="xref" data-type="xref" href="ch07.html#eq-ct-kkt">(6.1)</a>. Viscoplasticity relates to plasticity as a penalty relates to a rigid contact, except that this penalty is physical.</p>
+</li>
+<li><p><em>No yield stress, \(\sigma_y=0\).</em> The material flows at any stress, with \(\dot p=(\sigma_v/K)^n\). This limit is <em>Norton's law</em> for the creep of hot metals.</p>
+</li>
+</ul>
+<p>In a pull at the constant plastic strain rate \(\dot p\), <a class="xref" data-type="xref" href="#eq-tm-vp">Equation (9.12)</a> can be solved for the stress:</p>
+<div class="math-block" data-type="equation" id="eq-tm-flowstress">\[\sigma=\sigma_y(p)+K\,\dot p^{\,1/n} .\tag{9.13}\]</div>
+<p>For \(n=5\) a factor of ten in speed raises the overstress by a factor of \(1.6\), so speed matters little per decade but adds up over many. <a class="xref" data-type="xref" href="#fig-tm-flow">Figure 9.8</a> shows an invented metal with \(K=150\) and \(n=5\) over seven decades of speed. The slowest pull almost coincides with the curve without viscosity; the fastest lies far above it, because the overstress grows by a constant factor and not by a constant amount. The computed stresses follow <a class="xref" data-type="xref" href="#eq-tm-flowstress">Equation (9.13)</a> within 0.04 %.</p>
+<figure id="fig-tm-flow"><img alt="A metal with a yield stress of 200 MPa, hardening and viscosity (invented data)." src="_images/ch18_flow.png?v=d7d8eb5f"/><figcaption><strong>Figure 9.8.</strong> A metal with a yield stress of \(200\) MPa, hardening and viscosity (invented data). Left: three speeds. Right: stress at \(3\,\%\) strain against speed and <a class="xref" data-type="xref" href="#eq-tm-flowstress">Equation (9.13)</a>; the dashed line is the value without viscosity.</figcaption></figure>
+</section><section data-type="sect2" id="sec-tm-scalar"><h3>9.5.2 The scalar equation at each point</h3>
+<p>The time step follows the return map of <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>. The step is first assumed to be elastic. The result is a trial stress with the deviator \(\bm s^{tr}\) and the equivalent stress \(\sigma_v^{tr}\). If it exceeds the yield stress, plastic flow by the increment \(d=\Delta p\) takes a part of it back: \[
+\bm s=\bm s^{tr}-2G\,\Delta\bm\varepsilon_p=\bm s^{tr}-3G\,d\,\frac{\bm s}{\sigma_v} .
+\] Hence \(\bm s\) is a multiple of \(\bm s^{tr}\), the direction is known, and only the length is open: \(\sigma_v=\sigma_v^{tr}-3Gd\). Inserting it into <a class="xref" data-type="xref" href="#eq-tm-vp">Equation (9.12)</a> with \(\dot p=d/\Delta t\) leaves one scalar equation,</p>
+<div class="math-block" data-type="equation" id="eq-tm-scalar">\[r(d)=\sigma_v^{tr}-3G\,d-\sigma_y(p_n+d)-K\Bigl(\frac d{\Delta t}\Bigr)^{1/n}=0 .\tag{9.14}\]</div>
+<p>Every term falls with \(d\). Therefore exactly one solution exists, and it lies between zero and \(f^{tr}/3G\), an upper limit that would be reached without viscosity and hardening. For \(K=0\) the equation is the return map of plasticity.</p>
+<p>The equation is simple in form but difficult to solve. The last term has an infinite slope at \(d=0\) (<a class="xref" data-type="xref" href="#fig-tm-scalar">Figure 9.9</a>, left). If viscosity dominates, the solution lies very close to zero, and Newton's method started at the largest possible value leaves the allowed range in its first step. The remedy is to solve for \(\ln d\) (<a class="xref" data-type="xref" href="#fig-tm-scalar">Figure 9.9</a>, right). The increment then stays positive by itself, and for the case in the figure 6 steps give the solution, \(1.2\times10^{-5}\), to ten digits. As a safeguard the package also keeps an interval that contains the solution.</p>
+<figure id="fig-tm-scalar"><img alt="Equation (9.14) for a trial stress 100 MPa above yield and a short step (K=150 MPa s1/5, n=5, Δ t=10-4 s)." src="_images/ch18_scalar.png?v=378f8a20"/><figcaption><strong>Figure 9.9.</strong> <a class="xref" data-type="xref" href="#eq-tm-scalar">Equation (9.14)</a> for a trial stress \(100\) MPa above yield and a short step (\(K=150\) MPa s\(^{1/5}\), \(n=5\), \(\Delta t=10^{-4}\) s). Left: in \(d\), Newton's method overshoots to negative values. Right: in \(\ln d\) the function is smooth.</figcaption></figure>
+ <p><strong class="run-in" id="the-tangent">The tangent.</strong> Newton's method for the structure needs \(\partial\bm\sigma/\partial\bm\varepsilon\) of this update. With \(\bm m=\tfrac32\bm s^{tr}/\sigma_v^{tr}\) the stress is \(\bm\sigma=\bm\sigma^{tr}-2G\,d\,\bm m\), and both \(d\) and \(\bm m\) depend on the strain. The derivative of \(d\) follows by differentiating <a class="xref" data-type="xref" href="#eq-tm-scalar">Equation (9.14)</a> at its solution:</p>
+<div class="math-block" data-type="equation" id="eq-tm-tangent">\[\frac{\partial\bm\sigma}{\partial\bm\varepsilon}=\bm C-2G\,\bm m\,\frac{\partial d}{\partial\bm\varepsilon}-2G\,d\,\frac{\partial\bm m}{\partial\bm\varepsilon},\qquad
+\frac{\partial d}{\partial\bm\varepsilon}=\frac{2G\,\bm m^T}{3G+\sigma_y'+\dfrac{K}{n\,\Delta t}\Bigl(\dfrac d{\Delta t}\Bigr)^{1/n-1}} .\tag{9.15}\]</div>
+<p>The denominator collects the three resistances to flow: elasticity, hardening and viscosity. A short step makes the last term large and the tangent nearly elastic, which is why viscosity helps convergence. <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> uses the same effect to pass a crack that jumps. The complete step, with its safeguards, is <a class="xref" data-type="xref" href="#alg-tm-newton">Algorithm 9.2</a>.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch18-2"><p class="admonition-title">Algorithm 9.2: One step of a structure with internal variables</p><p><span id="alg-tm-newton"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  \(\bm u_n\), \(\bm z_n\) at all points; new load, \(\Delta t\)</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">first guess for \(\bm u\) from the last tangent</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text"><span class="kw loop">repeat</span></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text" style="padding-left:1.40em">at each point: trial stress; if it exceeds yield, solve <a class="xref" data-type="xref" href="#eq-tm-scalar">(9.14)</a> in \(\ln d\); stress and tangent <a class="xref" data-type="xref" href="#eq-tm-tangent">(9.15)</a></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text" style="padding-left:1.40em">residual of <a class="xref" data-type="xref" href="#eq-tm-discrete">(9.2)</a>; solve with the assembled tangent; correct \(\bm u\), half as far if the residual grew</span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text"><span class="kw loop">until</span> the residual is small compared with the internal forces</span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text"><span class="kw cond">if</span> no convergence <span class="kw cond">then</span> <span class="kw act">halve the step and start again from \(\bm u_n\), \(\bm z_n\)</span></span></div>
+<div class="algo-line"><span class="ln">7</span><span class="algo-text">store \(\bm z_{n+1}\)  <span class="algo-cmt">▹ only now: a rejected step must leave no trace</span></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  \(\bm u_{n+1}\), \(\bm z_{n+1}\)</span></div>
+</div>
+</div>
+</section><section data-type="sect2" id="sec-tm-tube"><h3>9.5.3 Stress redistribution in a thick tube</h3>
+<p>A tube with the inner radius \(r_i\) and the outer radius \(r_o=2r_i\) stands under constant internal pressure \(P\), long enough for plane strain. It creeps by Norton's law with \(n=5\). Right after loading the stress is elastic, and the hoop stress is largest at the bore, 1.67 times the pressure.</p>
+<p>The final state can be found by hand. When the stress no longer changes, all strain is creep, which keeps the volume. The radial velocity is then proportional to \(1/r\), and the strain rates to \(1/r^2\). Norton's law turns this into \(\sigma_\theta-\sigma_r=A\,r^{-2/n}\), and equilibrium, \(\mathrm d\sigma_r/\mathrm dr=(\sigma_\theta-\sigma_r)/r\), gives by integration from the free outer surface</p>
+<div class="math-block" data-type="equation" id="eq-tm-tube">\[\frac{\sigma_\theta(r)}P=\frac{1+\bigl(\tfrac2n-1\bigr)\bigl(\tfrac{r_o}r\bigr)^{2/n}}{\bigl(\tfrac{r_o}{r_i}\bigr)^{2/n}-1} .\tag{9.16}\]</div>
+<p>For \(n=1\) <a class="xref" data-type="xref" href="#eq-tm-tube">Equation (9.16)</a> is the elastic solution. For \(n=5\) the hoop stress at the bore falls to 0.65 and the largest value moves to the outer surface, 1.25 times the pressure. The heavily loaded material at the bore creeps fastest and hands its load to the outside. The mesh is a quarter of the cross-section with 40 quadrilaterals of eight nodes (<a class="xref" data-type="xref" href="#fig-tm-meshes">Figure 9.6</a>, right). The computation follows the transition from the falling to the rising curve in <a class="xref" data-type="xref" href="#fig-tm-tube">Figure 9.10</a> (left) and ends within 0.002 % of the pressure of <a class="xref" data-type="xref" href="#eq-tm-tube">Equation (9.16)</a>. All three curves cross near the same radius, where the hoop stress changes little.</p>
+<figure id="fig-tm-tube"><img alt="Thick tube under internal pressure." src="_images/ch18_tube.png?v=2e08b740"/><figcaption><strong>Figure 9.10.</strong> Thick tube under internal pressure. Left: hoop stress at three times; circles computed, lines exact. Right: the same tube of a material that yields without viscosity or hardening.</figcaption></figure>
+ <p><strong class="run-in" id="collapse">Collapse.</strong> On the right of <a class="xref" data-type="xref" href="#fig-tm-tube">Figure 9.10</a> the tube has a yield stress but neither viscosity nor hardening. Integrating the same equilibrium equation with \(\sigma_\theta-\sigma_r=2\sigma_y/\sqrt3\) gives the largest pressure that the tube can carry, \(\tfrac{2}{\sqrt3}\,\sigma_y\ln(r_o/r_i)=0.80\,\sigma_y\). The curve flattens towards this limit, because more and more of the wall yields. At \(99.5\,\%\) of the limit the computation still finds a solution. At \(100\,\%\) it reports that there is none. With viscosity, any pressure has a solution for some time, but above the limit the tube expands without end. A converged step therefore does not prove that a load can be carried.</p>
+</section></section><section data-type="sect1" id="sec-tm-glassy"><h2>9.6 Epoxy at high stress</h2>
+<section data-type="sect2" id="shortcomings-of-the-first-two-models"><h3>9.6.1 Shortcomings of the first two models</h3>
+<p>The clamped plate was a mild case with small strain and moderate stress. Pulled further, epoxy shows features of both models at once. Its stress–strain curve bends as if it yielded, and much of the strain returns after unloading, some of it slowly. Creep grows faster than in proportion to the stress. A linear model can represent neither the bend nor the disproportionate creep, and with a yield stress the strain does not return. The third model of this chapter keeps the springs and dampers and changes one property: the dampers become easier to move when the stress is high.</p>
+</section><section data-type="sect2" id="stress-activated-relaxation"><h3>9.6.2 Stress-activated relaxation</h3>
+<p>Eyring <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> explains flow by small groups of molecules that jump over a barrier. Heat makes them jump in both directions equally often, so there is no flow on average. A stress \(\sigma\) lowers the barrier in one direction and raises it in the other. The two frequencies become proportional to \(\mathrm e^{\sigma/\sigma_0}\) and \(\mathrm e^{-\sigma/\sigma_0}\), and the net rate is their difference,</p>
+<div class="math-block" data-type="equation" id="eq-tm-eyring">\[\dot\varepsilon=\dot\varepsilon_0\sinh\frac{\sigma}{\sigma_0} .\tag{9.17}\]</div>
+<p>At small stress <a class="xref" data-type="xref" href="#eq-tm-eyring">Equation (9.17)</a> describes an ordinary damper with the viscosity \(\eta_0=\sigma_0/\dot\varepsilon_0\). At any stress the viscosity, \(\sigma/\dot\varepsilon\), is smaller by the factor</p>
+<div class="math-block" data-type="equation" id="eq-tm-shift">\[a(\sigma)=\frac{y}{\sinh y},\qquad y=\frac{\sigma}{\sigma_0} .\tag{9.18}\]</div>
+<p>Since \(\tau=\eta/E\), the relaxation time shrinks by the same factor. At \(\sigma=10\,\sigma_0\) relaxation is 1101 times as fast as at rest (<a class="xref" data-type="xref" href="#fig-tm-eyring">Figure 9.11</a>, left).</p>
+<p>A single damper gives a yield point that is too sharp. Tervoort et al. <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> therefore combine the whole spectrum of relaxation times with one common factor, \(\tau_i\to a\,\tau_i\) for all \(i\). Stress then acts like heat: it shifts time. At low stress the model is the linear one of <a class="xref" data-type="xref" href="#sec-tm-maxwell">Section 9.2</a>, with the same spectrum.</p>
+ <p><strong class="run-in" id="pressure">Pressure.</strong> In slow tests on two epoxies <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>, strength in tension is about \(1.4\) times that in shear, not \(\sqrt3=1.73\) as the von Mises stress would have it. Polymers flow more easily when they are stretched in all directions than when they are compressed, and models of glassy polymers include this <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span>. The stress that enters <a class="xref" data-type="xref" href="#eq-tm-shift">Equation (9.18)</a> is therefore</p>
+<div class="math-block" data-type="equation" id="eq-tm-seff">\[\sigma_{\mathrm{eff}}=\frac{\sqrt3\,\bigl(\sqrt{J_2}+\alpha\,I_1\bigr)}{1+\sqrt3\,\alpha},\qquad I_1=\sigma_{xx}+\sigma_{yy}+\sigma_{zz},\qquad \sigma_v=\sqrt{3J_2} ,\tag{9.19}\]</div>
+<p>scaled so that it equals the stress in a tension test. In shear it is \(k_s=\sqrt3/(1+\sqrt3\,\alpha)\) times the shear stress. With \(\alpha=0.13\), fitted to the measured ratio of these two epoxies, \(k_s=1.41\). A negative \(\sigma_{\mathrm{eff}}\), under high pressure, counts as zero.</p>
+</section><section data-type="sect2" id="flow-stress-without-a-yield-stress"><h3>9.6.3 Flow stress without a yield stress</h3>
+<p>A material with a single branch and no spring \(E_\infty\) is pulled at the constant rate \(\dot\varepsilon\). After a while the stress is steady, all strain goes into the damper, and the volume stays constant, so \(\sigma=3G\,a\,\tau\,\dot\varepsilon\). With <a class="xref" data-type="xref" href="#eq-tm-shift">Equation (9.18)</a> the stress cancels on both sides except inside the hyperbolic sine:</p>
+<div class="math-block" data-type="equation" id="eq-tm-steady">\[\sigma=\sigma_0\,\operatorname{arsinh}\frac{3G\,\tau\,\dot\varepsilon}{\sigma_0},\qquad\text{in shear}\quad \tau_{xy}=\frac{\sigma_0}{k_s}\,\operatorname{arsinh}\frac{k_s\,G\,\tau\,\dot\gamma}{\sigma_0} .\tag{9.20}\]</div>
+<p>For large arguments the function is a logarithm. The flow stress grows by the fixed amount \(\sigma_0\ln10\) for each factor of ten in speed, a straight line in <a class="xref" data-type="xref" href="#fig-tm-eyring">Figure 9.11</a> (middle). The computation reproduces both formulas to \(2\times10^{-12}\) at ten speeds. The material has no yield stress, but its stress has a ceiling for each speed, which looks the same in a test. If a part of the stiffness never relaxes, as in the epoxy below, the stress keeps rising slowly with the strain. The right diagram shows the effect of stress on creep: at \(25\) MPa the strain of the epoxy grows about twice as much as at \(5\) MPa, whereas the curves of a linear material would coincide.</p>
+<figure id="fig-tm-eyring"><img alt="Left: factor on all relaxation times, Equation (9.18); dotted, its form for large stress, 2y e-y." src="_images/ch18_eyring.png?v=870e706d"/><figcaption><strong>Figure 9.11.</strong> Left: factor on all relaxation times, <a class="xref" data-type="xref" href="#eq-tm-shift">Equation (9.18)</a>; dotted, its form for large stress, \(2y\,\mathrm e^{-y}\). Middle: flow stress of a material with one relaxation time, <a class="xref" data-type="xref" href="#eq-tm-steady">Equation (9.20)</a> (lines) and computed (circles). Right: creep of the epoxy SR 1500 at three stresses; in a linear material the three curves would be one.</figcaption></figure>
+</section><section data-type="sect2" id="the-time-step"><h3>9.6.4 The time step</h3>
+<p>The stress depends on \(a\) through the recursive update, and \(a\) depends on the stress. For a given \(a\), <a class="xref" data-type="xref" href="#eq-tm-recursive">Equation (9.9)</a> with the times \(a\tau_i\) gives the stress directly. One unknown remains per point, \(\lambda=-\ln a\), and one equation:</p>
+<div class="math-block" data-type="equation" id="eq-tm-lambda">\[h(\lambda)=\lambda+\ln a\bigl(\sigma_{\mathrm{eff}}(\lambda)\bigr)=0 .\tag{9.21}\]</div>
+<p>A larger \(\lambda\) means faster relaxation and hence less stress, so the second term also grows with \(\lambda\), and the solution is unique. It is found by Newton's method, kept inside an interval as before. The factor at the end of the step is used for the whole step. The method is therefore implicit and stable, but only first-order accurate: the exactness of <a class="xref" data-type="xref" href="#sec-tm-step">Section 9.3</a> is lost, because \(a\) changes within the step. <a class="xref" data-type="xref" href="#tab-tm-steps">Table 9.4</a> compares the three models. The two nonlinear ones need about \(20\) steps for an error of half a percent, while the linear one is exact with any number. If \(\alpha\ne0\) the tangent is not symmetric, and the linear solver must allow for it.</p>
+<div class="table-wrap"><table class="docutils" id="tab-tm-steps"><caption><strong>Table 9.4.</strong> Pull of the epoxy SR 1500 to \(2\,\%\) strain with equal steps: error of the final stress relative to a computation with \(1280\) steps. The linear model is exact, because the strain is linear in time. For the other two the error nearly halves when the number of steps doubles.</caption><thead><tr><th scope="col">Error of the stress (%) with</th><th scope="col">5</th><th scope="col">10</th><th scope="col">20</th><th scope="col">40</th><th scope="col">80 steps</th></tr></thead><tbody><tr><td>linear viscoelastic</td><td>exact</td><td>exact</td><td>exact</td><td>exact</td><td>exact</td></tr><tr><td>viscoplastic</td><td>2.1</td><td>1.1</td><td>0.57</td><td>0.28</td><td>0.14</td></tr><tr><td>stress-activated</td><td>1.6</td><td>0.96</td><td>0.51</td><td>0.26</td><td>0.13</td></tr></tbody></table></div>
+
+</section></section><section data-type="sect1" id="sec-tm-compare"><h2>9.7 Comparison of the three models</h2>
+<section data-type="sect2" id="ten-tests-of-one-epoxy"><h3>9.7.1 Ten tests of one epoxy</h3>
+<p>Guedes and Morais <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span> tested the epoxy SR 1500 in creep, relaxation and at three pulling speeds. The curves used here were rebuilt from the formulas that the authors fitted to their tests, so they carry the error of these fits, listed in the last column of <a class="xref" data-type="xref" href="#tab-tm-epoxy">Table 9.5</a>. All three models were calibrated on the same three tests, the linear one with two numbers, the viscoplastic one with seven and the stress-activated one with four; its \(\alpha\) comes from the two epoxies above. The other seven tests are predictions.</p>
+<div class="table-wrap"><table class="docutils" id="tab-tm-epoxy"><caption><strong>Table 9.5.</strong> Epoxy SR 1500: root-mean-square difference between model and test in percent. The last column is the uncertainty of the rebuilt test data.</caption><thead><tr><th scope="col">Test</th><th scope="col"></th><th scope="col">linear</th><th scope="col">viscoplastic</th><th scope="col">stress-activated</th><th scope="col">data</th></tr></thead><tbody><tr><td>creep 6 MPa, 300 s</td><td>fitted</td><td>7.1</td><td>1.6</td><td>2.1</td><td>0.4</td></tr><tr><td>creep 24 MPa, 300 s</td><td>fitted</td><td>4.4</td><td>1.8</td><td>0.9</td><td>0.4</td></tr><tr><td>pull at 0.01 per s</td><td>fitted</td><td>6.3</td><td>1.5</td><td>1.9</td><td>1.3</td></tr><tr><td>pull at 0.001 per s</td><td>predicted</td><td>6.6</td><td>1.5</td><td>1.5</td><td>1.7</td></tr><tr><td>pull at 0.0001 per s</td><td>predicted</td><td>7.6</td><td>2.0</td><td>1.8</td><td>5.6</td></tr><tr><td>creep 6 MPa, 24 h</td><td>predicted</td><td>4.1</td><td>5.3</td><td>4.2</td><td>3.9</td></tr><tr><td>relaxation at 0.25 % strain</td><td>predicted</td><td>3.8</td><td>1.9</td><td>1.8</td><td>0.4</td></tr><tr><td>relaxation at 0.5 % strain</td><td>predicted</td><td>1.9</td><td>1.0</td><td>1.5</td><td>1.5</td></tr><tr><td>relaxation at 1 % strain</td><td>predicted</td><td>4.0</td><td>1.7</td><td>0.8</td><td>1.4</td></tr><tr><td>creep in steps 6-12-24-30 MPa</td><td>predicted</td><td>3.7</td><td>3.3</td><td>3.8</td><td>3.2</td></tr></tbody></table></div>
+
+<figure id="fig-tm-epoxy"><img alt="Epoxy SR 1500." src="_images/ch18_epoxy.png?v=bb5ca736"/><figcaption><strong>Figure 9.12.</strong> Epoxy SR 1500. Left: the fastest and the slowest pull. Middle: creep for a day; note the scale. Right: pulled to \(2\,\%\) in \(20\) s and released in \(10\) s. The dots show the strain that is left after another day; no test is available for this case. Test curves rebuilt from the models of Guedes and Morais <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span>, CC BY 4.0.</figcaption></figure>
+<p>For the seven predicted tests, the errors of the linear model lie between 2 and 8 %. They are largest for the pulls, whose curved line it cannot follow (<a class="xref" data-type="xref" href="#fig-tm-epoxy">Figure 9.12</a>, left). The other two stay between 1 and 5 %, close to the uncertainty of the data in all tests but the relaxation at the smallest strain. Judged by these tests alone, they are equally good. The creep test over \(24\) hours is the exception: there the linear model is as good as the stress-activated one and better than the viscoplastic one. All three underestimate the creep of its last hours (<a class="xref" data-type="xref" href="#fig-tm-epoxy">Figure 9.12</a>, middle), which lie far outside the \(300\) seconds of the calibration.</p>
+<p>The models differ in a case that was <em>not</em> tested. On the right of <a class="xref" data-type="xref" href="#fig-tm-epoxy">Figure 9.12</a> the material is pulled to \(2\,\%\) and released. The viscoplastic model keeps 0.37 % strain, and after a day still 0.34 %, because plastic strain does not return. The stress-activated model keeps 0.31 % at first and 0.21 % after a day. The linear model returns almost at once. Models that agree while the load rises can thus disagree widely when it falls, and a calibration without unloading gives no information about unloading.</p>
+</section><section data-type="sect2" id="other-resins-and-a-ply"><h3>9.7.2 Other resins and a ply</h3>
+<p>The stress-activated model was also compared with tests on three other resins, described in the repository folder <code>epoxy_validation</code> and in <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>. For two resins tested by NASA it predicts the relaxation in one hour as \(10.7\) and \(11.6\,\%\), measured \(10.0\) and \(13.1\,\%\), although only a slow pull and vibration tests were fitted. In shear at \(700\) per second it is \(10\) to \(14\,\%\) too low. For a T700/LY556 ply in cyclic shear it predicts a hysteresis loop that is \(2\) to \(3.5\) times too small. The cause was not found; the energy may be lost at the fibre surfaces, in small cracks, or in the measurement. A good model of the resin is therefore no guarantee for the ply.</p>
+</section></section><section data-type="sect1" id="sec-tm-use"><h2>9.8 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-tm-ply">Listing 9.1</a> repeats the model problem in short form, with \(1/J(t)\) in the place of the relaxation modulus:</p>
+<div data-type="example" id="lst-tm-ply"><p class="listing-caption"><strong>Listing 9.1.</strong> A ply held at constant strain for twenty years (a few seconds).</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">MaxwellMaterial</span><span class="p">,</span> <span class="n">ViscoelasticCell</span><span class="p">,</span> <span class="n">fibre_cell_mesh</span><span class="p">,</span> <span class="n">fit_prony</span><span class="p">,</span>
+                        <span class="n">orthotropic_solid</span><span class="p">)</span>
+
+<span class="n">day</span> <span class="o">=</span> <span class="mf">1440.0</span>                                             <span class="c1"># minutes, GPa</span>
+<span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">geomspace</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">7300</span> <span class="o">*</span> <span class="n">day</span><span class="p">,</span> <span class="mi">80</span><span class="p">)</span>
+<span class="n">E0</span><span class="p">,</span> <span class="n">series</span> <span class="o">=</span> <span class="n">fit_prony</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mf">4.1</span> <span class="o">+</span> <span class="mf">0.010</span> <span class="o">*</span> <span class="n">t</span><span class="o">**</span><span class="mf">0.2</span><span class="p">))</span>            <span class="c1"># epoxy 5208</span>
+<span class="n">epoxy</span> <span class="o">=</span> <span class="n">MaxwellMaterial</span><span class="o">.</span><span class="n">isotropic</span><span class="p">(</span><span class="n">E0</span><span class="p">,</span> <span class="mf">0.33</span><span class="p">,</span> <span class="p">[(</span><span class="n">g</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">tau</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span><span class="p">,</span> <span class="n">tau</span> <span class="ow">in</span> <span class="n">series</span><span class="p">])</span>
+<span class="n">fibre</span> <span class="o">=</span> <span class="n">orthotropic_solid</span><span class="p">(</span><span class="mf">205.5</span><span class="p">,</span> <span class="mi">37</span><span class="p">,</span> <span class="mi">37</span><span class="p">,</span> <span class="mf">101.7</span><span class="p">,</span> <span class="mf">101.7</span><span class="p">,</span> <span class="mi">37</span> <span class="o">/</span> <span class="mf">2.9</span><span class="p">,</span> <span class="mf">0.34</span><span class="p">,</span> <span class="mf">0.34</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">,</span> <span class="s2">"z"</span><span class="p">)</span>
+
+<span class="n">mesh</span><span class="p">,</span> <span class="n">phase</span> <span class="o">=</span> <span class="n">fibre_cell_mesh</span><span class="p">(</span><span class="mf">0.63</span><span class="p">,</span> <span class="s2">"hexagonal"</span><span class="p">,</span> <span class="n">h</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
+<span class="n">ply</span> <span class="o">=</span> <span class="n">ViscoelasticCell</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="p">[</span><span class="n">epoxy</span><span class="p">,</span> <span class="n">fibre</span><span class="p">],</span> <span class="n">phase</span><span class="p">)</span>
+<span class="n">hold</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.001</span><span class="p">]</span> <span class="o">+</span> <span class="mi">5</span> <span class="o">*</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">]</span>                            <span class="c1"># nan: this direction is free</span>
+<span class="n">ply</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">strain</span><span class="o">=</span><span class="n">hold</span><span class="p">)</span>                               <span class="c1"># sudden load</span>
+<span class="n">first</span> <span class="o">=</span> <span class="n">ply</span><span class="o">.</span><span class="n">stress</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+<span class="n">report</span> <span class="o">=</span> <span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="s2">"day"</span><span class="p">,</span> <span class="mi">30</span><span class="p">:</span> <span class="s2">"month"</span><span class="p">,</span> <span class="mi">365</span><span class="p">:</span> <span class="s2">"year"</span><span class="p">,</span> <span class="mi">7300</span><span class="p">:</span> <span class="s2">"20 years"</span><span class="p">}</span>
+<span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">t</span><span class="p">,</span> <span class="p">[</span><span class="n">d</span> <span class="o">*</span> <span class="n">day</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">report</span><span class="p">]]):</span>
+    <span class="n">ply</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">v</span> <span class="o">-</span> <span class="n">ply</span><span class="o">.</span><span class="n">time</span><span class="p">,</span> <span class="n">strain</span><span class="o">=</span><span class="n">hold</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">v</span> <span class="o">/</span> <span class="n">day</span> <span class="ow">in</span> <span class="n">report</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="n">v</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">day</span><span class="p">]</span><span class="si">:</span><span class="s2">9s</span><span class="si">}</span><span class="s2"> stress left </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ply</span><span class="o">.</span><span class="n">stress</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">first</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> </span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">day       stress left 90 %
+month     stress left 82 %
+year      stress left 73 %
+20 years  stress left 59 %</pre></div></div>
+
+
+<p>By <a class="xref" data-type="xref" href="#sec-tm-maxwell">Section 9.2</a>, \(1/J(t)\) is not exactly the relaxation modulus. For a power law with a small exponent the error is small: about one percentage point against <a class="xref" data-type="xref" href="#fig-tm-model">Figure 9.2</a>.</p>
+<p><a class="xref" data-type="xref" href="#lst-tm-epoxy">Listing 9.2</a> uses the stress-activated material for tension, shear and creep. The function <code>from_decades()</code> creates a spectrum with one relaxation time per decade from four numbers, the stiffness, the slope of the spectrum, the fraction that never relaxes, and \(\sigma_0\):</p>
+<div data-type="example" id="lst-tm-epoxy"><p class="listing-caption"><strong>Listing 9.2.</strong> Epoxy SR 1500: speed, shear and creep from four fitted numbers (about two seconds).</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlassyPolymerMaterial</span><span class="p">,</span> <span class="n">ViscoplasticCell</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">rectangle_mesh</span>
+
+<span class="n">epoxy</span> <span class="o">=</span> <span class="n">GlassyPolymerMaterial</span><span class="o">.</span><span class="n">from_decades</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mi">2796</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">slope</span><span class="o">=</span><span class="mf">0.0930</span><span class="p">,</span> <span class="n">g_inf</span><span class="o">=</span><span class="mf">0.238</span><span class="p">,</span>
+                                           <span class="n">sigma_0</span><span class="o">=</span><span class="mf">1.934</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.13</span><span class="p">)</span>   <span class="c1"># MPa, s</span>
+<span class="n">cube</span> <span class="o">=</span> <span class="n">rectangle_mesh</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>                        <span class="c1"># one element: a material point</span>
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"tension"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="s2">"shear"</span><span class="p">,</span> <span class="mi">3</span><span class="p">)):</span>
+    <span class="k">for</span> <span class="n">rate</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">1e-4</span><span class="p">,</span> <span class="mf">1e-2</span><span class="p">):</span>
+        <span class="n">point</span> <span class="o">=</span> <span class="n">ViscoplasticCell</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">epoxy</span><span class="p">)</span>
+        <span class="n">pull</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="p">[</span><span class="n">rate</span> <span class="o">*</span> <span class="n">t</span> <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="n">k</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">6</span><span class="p">)]</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">stress</span> <span class="o">=</span> <span class="n">point</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.05</span> <span class="o">/</span> <span class="n">rate</span><span class="p">,</span> <span class="mi">41</span><span class="p">),</span> <span class="n">strain</span><span class="o">=</span><span class="n">pull</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">8s</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rate</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2"> per s: stress at 5</span>
+
+<span class="k">for</span> <span class="n">load</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">25.0</span><span class="p">):</span>
+    <span class="n">point</span> <span class="o">=</span> <span class="n">ViscoplasticCell</span><span class="p">(</span><span class="n">cube</span><span class="p">,</span> <span class="n">epoxy</span><span class="p">)</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">geomspace</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">86400</span><span class="p">,</span> <span class="mi">40</span><span class="p">)]</span>           <span class="c1"># one day, sudden load</span>
+    <span class="n">strain</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">point</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">stress</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="p">[</span><span class="n">load</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
+    <span class="n">growth</span> <span class="o">=</span> <span class="n">strain</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">strain</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"creep at </span><span class="si">{</span><span class="n">load</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MPa: strain grows by </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">growth</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> </span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">tension  1e-04 per s: stress at 5% strain 62.3 MPa
+tension  1e-02 per s: stress at 5% strain 68.4 MPa
+shear    1e-04 per s: stress at 5% strain 32.4 MPa
+shear    1e-02 per s: stress at 5% strain 35.2 MPa
+creep at 5 MPa: strain grows by 21 %
+creep at 25 MPa: strain grows by 43 %</pre></div></div>
+
+
+<p>In the listing the stress in tension is 1.9 times that in shear, and not \(k_s=1.41\) times. The two pulls are not equivalent: a shear strain of \(5\,\%\) changes the shape less than a stretch of \(5\,\%\). With strain and speed in shear larger by the factor \(\sqrt3\), the ratio is 1.5, close to the value for steady flow. The pulls to \(5\,\%\) also leave the range of the calibration, which ended at \(2\,\%\).</p>
+<div class="admonition implnote" data-type="note"><p class="admonition-title">Implementation note</p><p><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoplasticity.py#L289-L344" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoplasticity.py, line 289">[Code: fea_engine.viscoplasticity.ViscoplasticStructure]</a> and <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoplasticity.py#L347-L414" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoplasticity.py, line 347">[Code: fea_engine.viscoplasticity.ViscoplasticCell]</a> run <a class="xref" data-type="xref" href="#alg-tm-newton">Algorithm 9.2</a> for any material with a method <code>update(strain, state, dt)</code> that returns stress, tangent and new state. The stress-activated epoxy uses the same solvers. Plastic flow keeps the volume, and simple elements then lock, as <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> explains. In plane strain and in three dimensions, eight-node quadrilaterals or twenty-node bricks with <code>quad_order=2</code> avoid the problem. For cyclic loading the material accepts back-stresses after Chaboche <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span>, which shift the centre of the elastic range. The stress to which a load cycle settles agrees with the known formula within \(0.3\,\%\) in the tests of the package.</p>
+</div>
+<p><a class="xref" data-type="xref" href="#tab-tm-map">Table 9.6</a> assigns the concepts of the chapter to the code.</p>
+<div class="table-wrap"><table class="docutils" id="tab-tm-map"><caption><strong>Table 9.6.</strong> Where the concepts of this chapter live in the repository. “Tested here” says whether a computation of this chapter calls the code.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>springs and dampers, fit</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoelasticity.py#L39-L82" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoelasticity.py, line 39">[Code: fea_engine.viscoelasticity.MaxwellMaterial]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoelasticity.py#L85-L98" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoelasticity.py, line 85">[Code: fea_engine.viscoelasticity.fit_prony]</a></td><td>yes</td></tr><tr><td>viscoelastic structure and cell</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoelasticity.py#L200-L261" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoelasticity.py, line 200">[Code: fea_engine.viscoelasticity.ViscoelasticStructure]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoelasticity.py#L265-L351" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoelasticity.py, line 265">[Code: fea_engine.viscoelasticity.ViscoelasticCell]</a></td><td>yes</td></tr><tr><td>yield stress with viscosity</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoplasticity.py#L50-L161" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoplasticity.py, line 50">[Code: fea_engine.viscoplasticity.ViscoplasticMaterial]</a></td><td>yes</td></tr><tr><td>its structure and cell</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoplasticity.py#L289-L344" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoplasticity.py, line 289">[Code: fea_engine.viscoplasticity.ViscoplasticStructure]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/viscoplasticity.py#L347-L414" title="Open the source on GitHub: fea_engine/src/fea_engine/viscoplasticity.py, line 347">[Code: fea_engine.viscoplasticity.ViscoplasticCell]</a></td><td>yes</td></tr><tr><td>stress-activated epoxy</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/glassy_polymer.py#L39-L130" title="Open the source on GitHub: fea_engine/src/fea_engine/glassy_polymer.py, line 39">[Code: fea_engine.glassy_polymer.GlassyPolymerMaterial]</a></td><td>yes</td></tr><tr><td>fit to several tests</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/polymer_laws_torch.py#L226-L272" title="Open the source on GitHub: fea_engine/src/fea_engine/polymer_laws_torch.py, line 226">[Code: fea_engine.polymer_laws_torch.fit]</a></td><td>no</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-tm-choose"><h2>9.9 Choosing</h2>
+<p><a class="xref" data-type="xref" href="#tab-tm-choose">Table 9.7</a> turns the results into recommendations for the model and the time step. The first two rows separate polymers by the stress level, which decides whether the linear model with its exact time step is sufficient.</p>
+<div class="table-wrap"><table class="docutils" id="tab-tm-choose"><caption><strong>Table 9.7.</strong> Choices for time-dependent materials.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Choice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>polymer, low stress (epoxy: strain up to about \(1\,\%\))</td><td>springs and dampers; one relaxation time per decade</td><td><a class="xref" data-type="xref" href="#tab-tm-joint">Table 9.3</a>, <a class="xref" data-type="xref" href="#fig-tm-epoxy">Figure 9.12</a></td></tr><tr><td>polymer, higher stress, creep or speed</td><td>stress-activated; fit at least one pull to high stress and one slow test</td><td><a class="xref" data-type="xref" href="#tab-tm-epoxy">Table 9.5</a></td></tr><tr><td>metal at high temperature, or fast</td><td>viscoplastic</td><td><a class="xref" data-type="xref" href="#fig-tm-flow">Figure 9.8</a></td></tr><tr><td>metal, slow, cold</td><td>plasticity of <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a>; \(K=0\) gives the same</td><td><a class="xref" data-type="xref" href="#sec-tm-vp">Section 9.5</a></td></tr><tr><td>time steps, linear model</td><td>growing by a constant factor, about \(10\) per decade</td><td><a class="xref" data-type="xref" href="#fig-tm-step">Figure 9.5</a></td></tr><tr><td>time steps, other models</td><td>at least \(40\) to the largest strain; then halve once</td><td><a class="xref" data-type="xref" href="#tab-tm-steps">Table 9.4</a></td></tr><tr><td>composite</td><td>put the model at the points of the cell</td><td><a class="xref" data-type="xref" href="#sec-tm-joint">Section 9.4</a></td></tr></tbody></table></div>
+
+<p>Three checks cost little. Repeating the run with half the step gives an estimate of the error. For the linear model, work must equal stored plus dissipated energy. The third check compares the range of times in the test data with that of the computation. If the second is longer, the result is an extrapolation and should be reported as one.</p>
+</section><section data-type="sect1" id="sec-tm-limits"><h2>9.10 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Extrapolation in time.</span> The report's joint was tested for \(100\) days, and the twenty-year value rests on the power law of the resin. For SR 1500, tests of \(300\) seconds underestimate the creep after a day.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Unloading.</span> Models that fit loading equally well differ by more than a half in the strain that remains (<a class="xref" data-type="xref" href="#fig-tm-epoxy">Figure 9.12</a>). Which one is right was not tested.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">First-order steps.</span> The two nonlinear models have an error proportional to the step (<a class="xref" data-type="xref" href="#tab-tm-steps">Table 9.4</a>).</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Small strain, no inertia.</span> The solvers refuse strains above \(0.5\). Fast loading enters through the material only, not through waves.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">No failure.</span> All curves continue where a real specimen would break. Epoxy also softens after its peak, which no model here shows.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Data read from a scan.</span> The units of the constant \(0.010\) in <a class="xref" data-type="xref" href="#eq-tm-power">Equation (9.3)</a> were partly illegible in the copy of the report and were taken from the context; the agreement in <a class="xref" data-type="xref" href="#tab-tm-joint">Table 9.3</a> supports them.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Not run here:</span> moisture, changing temperature, ageing, cyclic loading of the joint, friction under the washer.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-tm-summary"><h2>9.11 Summary</h2>
+<p>The clamping force of a bolt fades although nothing moves, because the resin remembers its past. A few internal variables per point are enough to carry this memory from one step to the next, <a class="xref" data-type="xref" href="#eq-tm-discrete">Equation (9.2)</a>. The three models of the chapter differ only in the law of these variables.</p>
+<p>Springs and dampers give the linear model. Its equation can be solved exactly over a step, so the length of the steps is limited only by the smoothness of the solution, and each step costs one elastic solution. A transform turns the whole problem into an elastic one, which provides an independent check and led from the resin over ply and laminate to the bolted joint. The result agrees with a published analysis and, for \(100\) days, with its test.</p>
+<p>A yield stress with viscosity describes permanent flow whose speed is set by the overstress. Each point then needs one scalar equation, best solved for the logarithm of the increment. In a thick tube creep moves the largest stress from the inside to the outside. The model for epoxy at high stress has neither a yield stress nor permanent strain, but relaxation times that shrink with stress. Four fitted numbers then describe pulls, creep and relaxation of one resin within a few percent. Tests that only load do not decide what happens on unloading, and a good resin model did not explain the losses of a ply.</p>
+</section><section data-type="sect1" id="sec-tm-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Show with <a class="xref" data-type="xref" href="#eq-tm-recursive">Equation (9.9)</a> that two steps of \(\Delta t/2\) give the same \(e_{n+1}\) as one step of \(\Delta t\) if the strain rate is the same in both. Why does implicit Euler not have this property?</p>
+</li>
+<li><p><em>(Derivation)</em> Derive <a class="xref" data-type="xref" href="#eq-tm-creep">Equation (9.7)</a> from \(\tilde J=1/\tilde E\), <a class="xref" data-type="xref" href="#eq-tm-carson">Equation (9.8)</a>, instead of from the differential equation.</p>
+</li>
+<li><p><em>(Derivation)</em> A bolt acts as a spring in line with the plate. Let the plate have the compliance \(J(t)\), relative to its first value, and the bolt the constant compliance \(\rho\) on the same scale. Estimate the force left as \((1+\rho)/(J+\rho)\) and find \(\rho\) from the two values after \(20\) years in <a class="xref" data-type="xref" href="#tab-tm-joint">Table 9.3</a>. Why is this only an estimate?</p>
+</li>
+<li><p><em>(Implementation)</em> Change <a class="xref" data-type="xref" href="#lst-tm-ply">Listing 9.1</a> so that the <em>stress</em> is held constant. Compare the growth of the strain with the inverse of the loss of stress.</p>
+</li>
+<li><p><em>(Implementation)</em> Solve <a class="xref" data-type="xref" href="#eq-tm-scalar">Equation (9.14)</a> with plain Newton steps in \(d\), starting at \(f^{tr}/3G\), for \(\Delta t=1\) s and for \(\Delta t=10^{-4}\) s with the data of <a class="xref" data-type="xref" href="#fig-tm-scalar">Figure 9.9</a>. Explain the difference.</p>
+</li>
+<li><p><em>(Derivation)</em> Show that <a class="xref" data-type="xref" href="#eq-tm-tube">Equation (9.16)</a> becomes the elastic solution for \(n=1\). What happens for \(n=2\), and for \(n\to\infty\)?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#lst-tm-epoxy">Listing 9.2</a> set <code>alpha=0</code>. How does the ratio of tension to shear change? Then compute compression with \(\alpha=0.13\) and compare it with tension.</p>
+</li>
+<li><p><em>(Interpretation)</em> A viscoplastic model was calibrated with pulls at three speeds and is to be used for the creep of an adhesive joint over ten years. Name two objections and the tests that would answer them.</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> K. N. Shivakumar and J. H. Crews. Bolt clampup relaxation in a graphite/epoxy laminate. Technical Report NASA TM-83268, NASA Langley Research Center, 1982. NTRS 19820011446.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> R. S. Peterson, C. J. Brandenburg, J. A. Hinkley, K. L. Gordon, S. A. Thibeault, and J. H. Kang. Epoxy resins with reduced viscoelastic relaxation. Technical Report NASA/TM-20210021369, NASA Langley Research Center, 2022.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> A. Gilat, R. K. Goldberg, and G. D. Roberts. Strain rate sensitivity of epoxy resin in tensile and shear loading. Technical Report NASA/TM-2005-213595, NASA Glenn Research Center, 2005. NTRS 20050179433.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> J. L. Chaboche. Constitutive equations for cyclic plasticity and cyclic viscoplasticity. <em>International Journal of Plasticity</em>, 5:247–302, 1989. doi: <a href="https://doi.org/10.1016/0749-6419(89)90015-6">10.1016/0749-6419(89)90015-6</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> R. L. Taylor, K. S. Pister, and G. L. Goudreau. Thermomechanical analysis of viscoelastic solids. <em>International Journal for Numerical Methods in Engineering</em>, 2:45–59, 1970. doi: <a href="https://doi.org/10.1002/nme.1620020106">10.1002/nme.1620020106</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> J. C. Simo and T. J. R. Hughes. <em>Computational Inelasticity</em>, volume 7 of <em>Interdisciplinary Applied Mathematics</em>. Springer, New York, 1998. doi: <a href="https://doi.org/10.1007/b98904">10.1007/b98904</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> Z. Hashin. Viscoelastic behavior of heterogeneous media. <em>Journal of Applied Mechanics</em>, 32:630–636, 1965. doi: <a href="https://doi.org/10.1115/1.3627270">10.1115/1.3627270</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> H. Eyring. Viscosity, plasticity, and diffusion as examples of absolute reaction rates. <em>Journal of Chemical Physics</em>, 4:283–291, 1936. doi: <a href="https://doi.org/10.1063/1.1749836">10.1063/1.1749836</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> T. A. Tervoort, E. T. J. Klompen, and L. E. Govaert. A multi-mode approach to finite, three-dimensional, nonlinear viscoelastic behavior of polymer glasses. <em>Journal of Rheology</em>, 40:779–797, 1996. doi: <a href="https://doi.org/10.1122/1.550755">10.1122/1.550755</a>.</li>
+<li id="ref-10"><span class="bibnum">[10]</span> L. E. Govaert, P. H. M. Timmermans, and W. A. M. Brekelmans. The influence of intrinsic strain softening on strain localization in polycarbonate: modeling and experimental validation. <em>Journal of Engineering Materials and Technology</em>, 122:177–185, 2000. doi: <a href="https://doi.org/10.1115/1.482784">10.1115/1.482784</a>.</li>
+<li id="ref-11"><span class="bibnum">[11]</span> R. M. Guedes and J. L. Morais. Comparison of the performance of nonlinear time-dependent constitutive models calibrated with minimal test data applied to an epoxy resin. <em>Materials</em>, 18:404, 2025. doi: <a href="https://doi.org/10.3390/ma18020404">10.3390/ma18020404</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch17.html">← Homogenization</a></div>
+<div><a href="ch19.html">Cohesive interfaces and delamination →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

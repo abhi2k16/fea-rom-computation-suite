@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Substructuring: reducing the parts of a structure — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a aria-current="page" class="current" href="ch11.html">Substructuring</a>
+<a class="toc-h2" href="#sec-cm-problem">15.1 The problem</a>
+<a class="toc-h2" href="#sec-cm-example">15.2 Two parts by hand</a>
+<a class="toc-h2" href="#sec-cm-cb">15.3 Modes with the interface held</a>
+<a class="toc-h3" href="#the-craig-bampton-basis">15.3.1 The Craig–Bampton basis</a>
+<a class="toc-h3" href="#sec-cm-howmany">15.3.2 The effect of a dropped mode</a>
+<a class="toc-h3" href="#sec-cm-error">15.3.3 An estimate from the residual</a>
+<a class="toc-h2" href="#sec-cm-free">15.4 Modes with the interface free</a>
+<a class="toc-h3" href="#the-answer-to-the-force-of-the-neighbour">15.4.1 The answer to the force of the neighbour</a>
+<a class="toc-h3" href="#displacements-instead-of-forces-as-unkno">15.4.2 Displacements instead of forces as unknowns</a>
+<a class="toc-h3" href="#sec-cm-mass">15.4.3 MacNeal and Rubin</a>
+<a class="toc-h3" href="#sec-cm-float">15.4.4 Parts that float</a>
+<a class="toc-h3" href="#sec-cm-first">15.4.5 A first trial with the package</a>
+<a class="toc-h2" href="#sec-cm-ifacered">15.5 Fewer unknowns at the interface</a>
+<a class="toc-h2" href="#sec-cm-verif">15.6 Verification on the wing</a>
+<a class="toc-h3" href="#number-of-modes">15.6.1 Number of modes</a>
+<a class="toc-h3" href="#sec-cm-esttest">15.6.2 The error estimates</a>
+<a class="toc-h3" href="#sec-cm-beam">15.6.3 Comparison of the methods</a>
+<a class="toc-h3" href="#sec-cm-ifacetest">15.6.4 Shapes for the interfaces</a>
+<a class="toc-h3" href="#sec-cm-change">15.6.5 Another engine</a>
+<a class="toc-h3" href="#sec-cm-time">15.6.6 Computing time</a>
+<a class="toc-h2" href="#sec-cm-comp">15.7 Nonlinear parts</a>
+<a class="toc-h2" href="#sec-cm-impl">15.8 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-cm-choose">15.9 Choosing</a>
+<a class="toc-h2" href="#sec-cm-limits">15.10 Limits</a>
+<a class="toc-h2" href="#sec-cm-summary">15.11 Summary</a>
+<a class="toc-h2" href="#sec-cm-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Substructuring: reducing the parts of a structure</div><section data-type="chapter" id="ch-cms">
+<header><h1>Chapter 15. Substructuring: reducing the parts of a structure</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-cms">Chapter 15. Substructuring: reducing the parts of a structure</a></p>
+<ol><li><a href="#sec-cm-problem">15.1 The problem</a></li><li><a href="#sec-cm-example">15.2 Two parts by hand</a></li><li><a href="#sec-cm-cb">15.3 Modes with the interface held</a><ol><li><a href="#the-craig-bampton-basis">15.3.1 The Craig–Bampton basis</a></li><li><a href="#sec-cm-howmany">15.3.2 The effect of a dropped mode</a></li><li><a href="#sec-cm-error">15.3.3 An estimate from the residual</a></li></ol></li><li><a href="#sec-cm-free">15.4 Modes with the interface free</a><ol><li><a href="#the-answer-to-the-force-of-the-neighbour">15.4.1 The answer to the force of the neighbour</a></li><li><a href="#displacements-instead-of-forces-as-unkno">15.4.2 Displacements instead of forces as unknowns</a></li><li><a href="#sec-cm-mass">15.4.3 MacNeal and Rubin</a></li><li><a href="#sec-cm-float">15.4.4 Parts that float</a></li><li><a href="#sec-cm-first">15.4.5 A first trial with the package</a></li></ol></li><li><a href="#sec-cm-ifacered">15.5 Fewer unknowns at the interface</a></li><li><a href="#sec-cm-verif">15.6 Verification on the wing</a><ol><li><a href="#number-of-modes">15.6.1 Number of modes</a></li><li><a href="#sec-cm-esttest">15.6.2 The error estimates</a></li><li><a href="#sec-cm-beam">15.6.3 Comparison of the methods</a></li><li><a href="#sec-cm-ifacetest">15.6.4 Shapes for the interfaces</a></li><li><a href="#sec-cm-change">15.6.5 Another engine</a></li><li><a href="#sec-cm-time">15.6.6 Computing time</a></li></ol></li><li><a href="#sec-cm-comp">15.7 Nonlinear parts</a></li><li><a href="#sec-cm-impl">15.8 Implementation in the packages</a></li><li><a href="#sec-cm-choose">15.9 Choosing</a></li><li><a href="#sec-cm-limits">15.10 Limits</a></li><li><a href="#sec-cm-summary">15.11 Summary</a></li><li><a href="#sec-cm-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A wing, a pylon and an engine come from three teams. Each team reduces its own part without knowing the others. How can the reduced parts be joined to a model of the whole, how accurate is it, and what has to be done again if only the engine changes?</p><p><strong>Result.</strong> A part must keep the displacements of its interfaces. The vibration of its inside is described by a few modes, computed with the interface held (Craig–Bampton) or free (Rubin). For an assembly of 74 880 unknowns the first ten frequencies are found within \(2\times10^{-4}\) from 46 unknowns: 34 modes and 12 shapes for all interfaces. With very few modes both methods are wrong by some per cent; with more modes Rubin's is up to 54 times more accurate. The error can be predicted from the modes that were left out. A new engine costs the reduction of the engine only.</p><p><strong>Needs.</strong> Assembly of elements from <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>, vibration modes from <a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>, projection from <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>, and the residual in the energy norm from <a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a>.</p></div></aside>
+<section data-type="sect1" id="sec-cm-problem"><h2>15.1 The problem</h2>
+<p>All reductions so far started from the complete model of a structure. <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> on projection needed solutions of it, <a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a> on ports its response at one place, and <a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a> its solutions at a few frequencies. In a large project nobody has the complete model. A wing, a pylon and an engine are designed by different teams, often in different companies, each with its own finite element model. The teams need the vibration of the whole aircraft, because it decides about the loads on every part. They exchange models for this purpose, and these should be small. Each part therefore has to be reduced <em>alone</em>, by people who do not know what it will be attached to.</p>
+<p><a class="xref" data-type="xref" href="#fig-cm-opening">Figure 15.1</a> shows the idea that makes such a reduction possible. On the left is a mode of the assembled structure. It can be split into two motions. In the first, the places where the parts are joined move exactly as they do in the mode, and each part follows this motion like a spring that is slowly deformed. In the second, these places stand still, and each part vibrates between them. The first motion needs to be known only at the interfaces, for the rest follows from statics. The second concerns each part separately, because the neighbour feels only a force at an interface that does not move. Both can be prepared by the team that owns the part.</p>
+<figure id="fig-cm-opening"><img alt="A vibration mode of a wing with pylon and engine as the sum of two motions." src="_images/ch11_opening.png?v=87be4fa2"/><figcaption><strong>Figure 15.1.</strong> A vibration mode of a wing with pylon and engine as the sum of two motions. Middle: the interfaces between the parts move as in the mode, and each part follows without vibrating. Right: the interfaces rest, and each part vibrates by itself. Colour: vertical displacement, red up and blue down, the same scale in all pictures.</figcaption></figure>
+<p>What remains unknown until the parts are joined is how the interfaces move. A reduced part must therefore keep them. This requirement distinguishes the present chapter from the previous ones. A basis of ordinary modes or of solutions mixes all displacements, and after the projection there is no quantity left that says where the wing ends and the pylon begins.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> Models of parts are exchanged and joined wherever a product is assembled from the work of several groups, or where one part appears in many configurations. <a class="xref" data-type="xref" href="#tab-cm-where">Table 15.1</a> lists examples. They share two features. The parts meet at a few well-defined places, and one of the parts changes while the others stay as they are.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cm-where"><caption><strong>Table 15.1.</strong> Assemblies computed from reduced parts.</caption><thead><tr><th scope="col">Assembly</th><th scope="col">What changes</th><th scope="col">What is known from the literature</th></tr></thead><tbody><tr><td>payload on a launcher</td><td>a new payload for each flight</td><td>In a <em>coupled loads analysis</em> the models of payload and launcher are joined and loaded by lift-off and landing; Eldridge <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> describes it for the Space Shuttle. According to Young <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> the exchange of models for this purpose is the most frequent use of the Craig–Bampton method.</td></tr><tr><td>propellers on a wing</td><td>number, place and state of the propellers</td><td>Nelson et al. <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> reduce the elastic structure of a wing to a single element of a program for rotating systems and study when the propellers begin to whirl.</td></tr><tr><td>machine tools</td><td>position of the moving parts</td><td>Semm et al. <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> reduce each component together with its damping and join the components in the desired position of the machine.</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="consequences">Consequences.</strong> Speed is not the first reason. For the assembly below, the full model gives its frequencies in 37 s, while the reduction of all parts takes 93 s. The reduction pays off when parts are used again. With a wing that is reduced once, each new engine costs 12 s, on the computer of the engine team, and the assembly is solved in less than a millisecond. The other reason is that a part that was reduced badly spoils the assembly without any warning. If the parts are described by their interfaces alone, as statics suggests, the first frequency of the assembly is wrong by 6.6 % and another by 367 %.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> Let part \(k\) have the stiffness \(\bm K^{(k)}\), the mass \(\bm M^{(k)}\) and the displacements \(\bm u^{(k)}\), and let \(\bm u_b^{(k)}\) be those at its interfaces. In free vibration at the frequency \(\omega\) a part obeys</p>
+<div class="math-block" data-type="equation" id="eq-cm-part">\[\bigl(\bm K^{(k)}-\omega^2\bm M^{(k)}\bigr)\bm u^{(k)}=\bm g^{(k)},\tag{15.1}\]</div>
+<p>where \(\bm g^{(k)}\) are the forces from the neighbours, which act at the interfaces only. A model of the whole requires</p>
+<div class="math-block" data-type="equation" id="eq-cm-cond">\[\begin{array}{ll}
+\text{(1) compatibility:} &amp; \bm u_b^{(1)}=\bm u_b^{(2)}\ \text{where two parts meet},\\[2pt]
+\text{(2) equilibrium:} &amp; \bm g^{(1)}+\bm g^{(2)}=\bm0\ \text{there},\\[2pt]
+\text{(3) independence:} &amp; \text{the basis of a part is computed from this part only},\\[2pt]
+\text{(4) accuracy:} &amp; |\omega_{r,j}-\omega_j|\le\varepsilon\,\omega_j\ \text{for the \emph{assembly}, in the band}.
+\end{array}\tag{15.2}\]</div>
+<p>The first condition says that the parts do not separate or overlap, the second that the force one part exerts is felt by the other with opposite sign. If both parts keep \(\bm u_b\) as unknowns, the first is fulfilled by the use of the same unknown for both, and the second by the addition of their matrices, as for elements in <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>. The third condition is what the organization of the work demands. The fourth is unusual, for the quality of a reduced part is not a property of the part. It shows only in the company of others.</p>
+ <p><strong class="run-in" id="place-in-this-part">Place in this part.</strong> In the frame of <a class="xref" data-type="xref" href="ch08.html#sec-pod-what">Section 12.6</a> the allowed states are flat and the test vectors are the allowed displacements, as before. The basis, however, is composed of blocks, one for each part, and the only unknowns that two blocks share are those of the interface. The guarantee is weaker than in <a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a>: the reduced frequencies lie above the true ones, and their distance is estimated, not bounded.</p>
+ <p><strong class="run-in" id="difficulties">Difficulties.</strong> The team that reduces a part does not know the forces \(\bm g\). A long pylon loads the wing differently from a short one. Secondly, the interfaces can be large. In the example below they have 978 unknowns, many more than the modes that are needed, so the interfaces and not the insides decide the size of the model. Thirdly, a part such as the engine is held by nothing but its neighbour. Taken alone it floats, and its stiffness matrix is singular.</p>
+ <p><strong class="run-in" id="related-work">Related work.</strong> Guyan <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> reduced a structure to selected displacements by statics. Hurty <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> and Craig and Bampton <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> added the modes of the part with its interface held. MacNeal <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> and Rubin <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> used modes with the interface free and corrected them for the modes left out. Castanier et al. <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span> reduced the interfaces, and Krattiger et al. <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span> compare the many variants of this step. de Klerk et al. <span class="cites">[<a class="cite" href="#ref-12">12</a>]</span> give an overview of the field and its history.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Interface, substructure, mode of a part</p><p>The <em>interface</em> of a part is the set of its displacements shared with other parts. Those not shared are <em>internal</em>. A <em>substructure</em> is a part together with its interface. A <em>fixed-interface mode</em> is a vibration of the part while the interface is held, a <em>free-interface mode</em> one while nothing acts on it. Where two meshes do not match at an interface, one side is tied to the other in an average sense (<em>mortar</em>); here they match.</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> The wing is a solid aluminium plate, as it is used for models in wind tunnels, with a span of \(800\) mm and a thickness of \(12\) mm (<a class="xref" data-type="xref" href="#fig-cm-mesh">Figure 15.2</a>). Its chord falls from \(250\) to \(120\) mm. It is clamped at the root. A pylon of the same material, \(40\) mm high, carries a block that stands for the engine. The block has the stiffness of aluminium and a density of \(4000\) kg/m\(^3\), since an engine is heavier than its outline suggests. The three parts have 59 220, 3 435 and 13 203 unknowns and the assembly 74 880, in 5 088 bricks of 20 nodes. The interface between wing and pylon has 531 unknowns, that between pylon and engine 447. The first ten frequencies are wanted, from 18 to 994 Hz, without damping. A mesh with elements twice as long gave frequencies that were higher by up to \(7\,\%\), so the mesh is not fine enough for a prediction. All errors below compare with this mesh. <a class="xref" data-type="xref" href="#tab-cm-symbols">Table 15.2</a> lists the symbols.</p>
+<figure id="fig-cm-mesh"><img alt="The model problem." src="_images/ch11_meshes_dark.png?v=a99f378e"/><figcaption><strong>Figure 15.2.</strong> The model problem. Top: an airliner, which is only drawn, with the three parts in colour. Bottom left: the parts of the model drawn apart, with the interfaces in red and the clamp in grey; a block stands for the engine. Bottom right: the mesh around the pylon, seen from below.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-cm-symbols"><caption><strong>Table 15.2.</strong> Symbols of this chapter.</caption><tbody><tr><td>\(b\), \(i\)</td><td>index: interface, internal</td><td>\(\bm\Psi\)</td><td>static shapes of a part</td></tr><tr><td>\(\bm g\)</td><td>forces between the parts</td><td>\(\bm\Phi\), \(\bm\phi_\ell\), \(\omega_\ell\)</td><td>modes of a part, one mode, its frequency</td></tr><tr><td>\(\bm\eta\), \(n_m\)</td><td>mode amplitudes, their number</td><td>\(\bm m_\ell\)</td><td>coupling of a mode to the interface</td></tr><tr><td>\(\bm T\)</td><td>basis of a part</td><td>\(\bm G\)</td><td>flexibility of the modes left out</td></tr><tr><td>\(\bm\rho\)</td><td>residual</td><td>\(\bm S\), \(n_s\)</td><td>interface shapes, their number</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-cm-example"><h2>15.2 Two parts by hand</h2>
+<p>The smallest case shows every step. Two equal parts meet at a point \(b\) (<a class="xref" data-type="xref" href="#fig-cm-two">Figure 15.3</a>). Part A has a mass \(m\), a spring \(k\) to the wall and a spring \(k\) to \(b\). Part B is its mirror image. The point \(b\) has no mass. The complete system has two frequencies. The masses move together with \(\omega^2=k/m\), or against each other with \(\omega^2=2k/m\); in the second case \(b\) is at rest.</p>
+<figure id="fig-cm-two"><img alt="Two parts with one mass each, joined at the interface b." src="_images/ch11_two.png?v=3145e6c2"/><figcaption><strong>Figure 15.3.</strong> Two parts with one mass each, joined at the interface \(b\).</figcaption></figure>
+ <p><strong class="run-in" id="the-part-follows-the-interface">The part follows the interface.</strong> If \(b\) is moved slowly by one unit, the mass \(a\) sits between two equal springs and moves by \(\psi=\tfrac12\).</p>
+ <p><strong class="run-in" id="the-part-vibrates-by-itself">The part vibrates by itself.</strong> If \(b\) is held, the mass has the stiffness \(2k\), so \(\omega_a^2=2k/m\), with the shape \(\varphi=1\).</p>
+ <p><strong class="run-in" id="the-reduced-part">The reduced part.</strong> The displacement is the sum of the two, \(x_a=\tfrac12x_b+\eta\). With it the energies of part A give the reduced matrices for \((x_b,\eta)\), \[
+\hat{\bm K}_A=\begin{pmatrix}k/2&amp;0\\0&amp;2k\end{pmatrix},\qquad\hat{\bm M}_A=\begin{pmatrix}m/4&amp;m/2\\m/2&amp;m\end{pmatrix} .
+\] The stiffness has no coupling between the two motions. In the mass they are coupled by \(m/2\): when the interface moves, the inertia of the mass excites its own vibration.</p>
+ <p><strong class="run-in" id="the-assembly">The assembly.</strong> Part B has the same matrices for \((x_b,\eta_c)\). The unknown \(x_b\) is shared, so its entries add up: \[
+\hat{\bm K}=\begin{pmatrix}k&amp;&amp;\\&amp;2k&amp;\\&amp;&amp;2k\end{pmatrix},\qquad\hat{\bm M}=\begin{pmatrix}m/2&amp;m/2&amp;m/2\\m/2&amp;m&amp;0\\m/2&amp;0&amp;m\end{pmatrix} .
+\] The frequencies are again \(k/m\) and \(2k/m\). Nothing was lost, because no mode was dropped.</p>
+ <p><strong class="run-in" id="without-the-modes">Without the modes.</strong> If only \(x_b\) is kept, then \(\omega^2=k/(m/2)=2k/m\), and the first frequency is wrong by a factor of \(\sqrt2\). Statics alone is not enough here, since the frequency of the part with \(b\) held, \(2k/m\), is not far above the frequency that is wanted. For the wing the situation is the same. With its interface held it vibrates first at 42 Hz, well inside the band. The pylon does so only at 27 600 Hz.</p>
+</section><section data-type="sect1" id="sec-cm-cb"><h2>15.3 Modes with the interface held</h2>
+<section data-type="sect2" id="the-craig-bampton-basis"><h3>15.3.1 The Craig–Bampton basis</h3>
+<p>The two steps are now repeated for a part with many unknowns. Its matrices are divided into internal and interface unknowns, \[
+\bm K=\begin{pmatrix}\bm K_{ii}&amp;\bm K_{ib}\\\bm K_{bi}&amp;\bm K_{bb}\end{pmatrix},\qquad\bm M=\begin{pmatrix}\bm M_{ii}&amp;\bm M_{ib}\\\bm M_{bi}&amp;\bm M_{bb}\end{pmatrix} .
+\] <em>Statics.</em> If the interface has the displacement \(\bm u_b\) and no force acts inside, then \(\bm K_{ii}\bm u_i+\bm K_{ib}\bm u_b=\bm0\), so \(\bm u_i=\bm\Psi\bm u_b\) with \(\bm\Psi=-\bm K_{ii}^{-1}\bm K_{ib}\). Each column of \(\bm\Psi\) is the shape of the part when one interface displacement is moved by one unit and the others are held. These columns are called <em>constraint modes</em>.</p>
+<p><em>Vibration.</em> The modes with the interface held solve \(\bm K_{ii}\bm\phi_\ell=\omega_\ell^2\bm M_{ii}\bm\phi_\ell\), with \(\bm\phi_\ell^T\bm M_{ii}\bm\phi_\ell=1\). The \(n_m\) lowest are kept as the columns of \(\bm\Phi\). Together,</p>
+<div class="math-block" data-type="equation" id="eq-cm-cb">\[\begin{pmatrix}\bm u_b\\\bm u_i\end{pmatrix}=\underbrace{\begin{pmatrix}\bm I&amp;\bm0\\\bm\Psi&amp;\bm\Phi\end{pmatrix}}_{\bm T}\begin{pmatrix}\bm u_b\\\bm\eta\end{pmatrix}.\tag{15.3}\]</div>
+<p><a class="xref" data-type="xref" href="#fig-cm-shapes">Figure 15.4</a> shows one shape of each kind for the wing (left and middle). In the mode with the interface held the wing is at rest at the pylon, and only its outer part vibrates. The third shape, with the interface free, belongs to <a class="xref" data-type="xref" href="#sec-cm-free">Section 15.4</a>.</p>
+<figure id="fig-cm-shapes"><img alt="Three shapes of the wing alone." src="_images/ch11_shapes.png?v=732cd5a7"/><figcaption><strong>Figure 15.4.</strong> Three shapes of the wing alone. Left: the interface to the pylon (red) is lifted, the wing follows statically. Middle: first vibration with the interface held, 42 Hz. Right: first vibration with the interface free. Colour: vertical displacement.</figcaption></figure>
+<p>Projection gives</p>
+<div class="math-block" data-type="equation" id="eq-cm-cbmat">\[\bm T^T\bm K\bm T=\begin{pmatrix}\bar{\bm K}_{bb}&amp;\bm0\\\bm0&amp;\operatorname{diag}(\omega_\ell^2)\end{pmatrix},\qquad
+\bm T^T\bm M\bm T=\begin{pmatrix}\bar{\bm M}_{bb}&amp;\bm m^T\\\bm m&amp;\bm I\end{pmatrix} ,\tag{15.4}\]</div>
+<p>with \(\bar{\bm K}_{bb}=\bm K_{bb}+\bm K_{bi}\bm\Psi\) and \(\bm m=\bm\Phi^T(\bm M_{ii}\bm\Psi+\bm M_{ib})\). The zero blocks follow from the definition of \(\bm\Psi\): a static shape has no internal forces, so it does no work on a vibration that leaves the interface at rest. Row \(\ell\) of \(\bm m\), written \(\bm m_\ell^T\), says how strongly a motion of the interface excites the mode \(\ell\). The upper left blocks alone are the reduction of Guyan <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>. The whole is the method of Craig and Bampton <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span>.</p>
+<p>Parts are joined by adding their matrices at the shared unknowns. The size of the assembly is the number of interface unknowns plus all modes. If all modes of all parts are kept, the basis spans the whole space and the result is exact; for the steel beam of <a class="xref" data-type="xref" href="#sec-cm-beam">Section 15.6.3</a> the difference was \(7\times10^{-9}\). With fewer modes every frequency is too high, because the assembly is only allowed to move in the shapes of the basis, and a hindered structure is a stiffer one.</p>
+<p>A part that floats, such as the engine, needs no special treatment here. With its interface held it cannot move, so \(\bm K_{ii}\) is regular. Its rigid motions are contained in the constraint modes.</p>
+</section><section data-type="sect2" id="sec-cm-howmany"><h3>15.3.2 The effect of a dropped mode</h3>
+<p>A dropped mode raises the frequencies of the assembly by an amount that can be calculated. Let the interface of the part move as \(\bm u_b\cos\omega t\). The second row of the equations for \((\bm u_b,\bm\eta)\) reads, for the mode \(\ell\), \[
+(\omega_\ell^2-\omega^2)\,\eta_\ell=\omega^2\,\bm m_\ell^T\bm u_b .
+\] The vibrating mode acts back on the interface with the force \(\omega^2\bm m_\ell\eta_\ell\), and this force disappears if the mode is dropped. In the energy balance of a mode of the assembly with unit modal mass, the missing work is \(\omega^4(\bm m_\ell^T\bm u_b)^2/(\omega_\ell^2-\omega^2)\). It raises \(\omega^2\) by the same amount to first order, hence</p>
+<div class="math-block" data-type="equation" id="eq-cm-est">\[\frac{\omega_r-\omega}{\omega}\approx\frac12\sum_{\text{dropped}}(\bm m_\ell^T\bm u_b)^2\,\frac{\omega^2}{\omega_\ell^2-\omega^2} .\tag{15.5}\]</div>
+<p>The formula contains two reasons why a mode may be dropped. Its frequency is high, or the interface does not excite it. The first is known before the parts are joined and gives the customary rule: all modes up to a multiple of the highest frequency of interest are kept. The second needs the motion of the interface. A rough model of the assembly is sufficient for it, so that the modes of all parts can be ranked by their terms in the sum.</p>
+</section><section data-type="sect2" id="sec-cm-error"><h3>15.3.3 An estimate from the residual</h3>
+<p><a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a> is also an estimate of the error itself, if the dropped modes are known; more modes are then computed than kept. A second estimate needs no such list. A reduced mode is expanded to all unknowns, \(\bm u\), and inserted into the equations of the assembly. The residual \(\bm\rho=(\bm K-\omega_r^2\bm M)\bm u\) is, as in <a class="xref" data-type="xref" href="ch10.html#ch-freq">Chapter 14</a>, a force that causes the error \(\bm e\approx\bm K^{-1}\bm\rho\) of the shape. A frequency is a ratio of energies and is stationary at the true mode, so its error is of second order:</p>
+<div class="math-block" data-type="equation" id="eq-cm-res">\[\frac{\omega_r-\omega}{\omega}\approx\frac12\,\frac{\|\bm\rho\|_{K^{-1}}^2}{\|\bm u\|_K^2} .\tag{15.6}\]</div>
+<p>Both estimates are tested in <a class="xref" data-type="xref" href="#sec-cm-esttest">Section 15.6.2</a>.</p>
+</section></section><section data-type="sect1" id="sec-cm-free"><h2>15.4 Modes with the interface free</h2>
+<section data-type="sect2" id="the-answer-to-the-force-of-the-neighbour"><h3>15.4.1 The answer to the force of the neighbour</h3>
+<p>The modes of a part with its interface free are what a vibration test of the part measures. Let \(\bm\Phi\) now be the free modes, normalized to unit modal mass, and \(\bm\Phi_b\) their rows at the interface. The neighbour exerts the force \(\bm g\). Each mode answers with</p>
+<div class="math-block" data-type="equation" id="eq-cm-freemode">\[\eta_\ell=\frac{\bm\phi_{b,\ell}^T\bm g}{\omega_\ell^2-\omega^2}
+=\frac{\bm\phi_{b,\ell}^T\bm g}{\omega_\ell^2}\Bigl(1+\frac{\omega^2}{\omega_\ell^2}+\frac{\omega^4}{\omega_\ell^4}+\cdots\Bigr).\tag{15.7}\]</div>
+<p>If the modes above the \(n_m\)-th are dropped, their answer is lost completely, although \(\bm g\) is unknown and may be large. The remedy is to keep a part of the series. The first term is static. The dropped modes give way to \(\bm g\) like springs, with the displacements \(\bm G\bm g\) of the whole part, where</p>
+<div class="math-block" data-type="equation" id="eq-cm-resflex">\[\bm G=\sum_{\ell&gt;n_m}\frac{\bm\phi_\ell\,\bm\phi_{b,\ell}^T}{\omega_\ell^2} .\tag{15.8}\]</div>
+<p>This <em>residual flexibility</em> does not require the dropped modes. It is the static answer to forces at the interface minus the share of the modes that were kept, one solution for each interface unknown. The static correction of <a class="xref" data-type="xref" href="ch09.html#ch-bt">Chapter 13</a> thus returns, now for a force that is not known yet.</p>
+</section><section data-type="sect2" id="displacements-instead-of-forces-as-unkno"><h3>15.4.2 Displacements instead of forces as unknowns</h3>
+<p>The part moves as \(\bm u=\bm\Phi\bm\eta+\bm G\bm g\). The unknown force is a poor coordinate for joining parts. At the interface the equation reads \(\bm u_b=\bm\Phi_b\bm\eta+\bm G_{bb}\bm g\) and can be solved for the force, \(\bm g=\bm G_{bb}^{-1}(\bm u_b-\bm\Phi_b\bm\eta)\). In words: the force is what is needed to bring the interface from where the kept modes put it to where it really is. Its insertion gives a basis with the same coordinates as that of Craig and Bampton,</p>
+<div class="math-block" data-type="equation" id="eq-cm-freebasis">\[\bm u=\begin{pmatrix}\bm G\bm G_{bb}^{-1}&amp;\ \bm\Phi-\bm G\bm G_{bb}^{-1}\bm\Phi_b\end{pmatrix}\begin{pmatrix}\bm u_b\\\bm\eta\end{pmatrix} .\tag{15.9}\]</div>
+<p>At the interface the first block is the identity and the second is zero, so such a part can be joined to any other, also to one that was reduced by Craig–Bampton. The stiffness follows from \(\bm\Phi^T\bm K\bm G=\bm0\) and \(\bm G^T\bm K\bm G=\bm G_{bb}\):</p>
+<div class="math-block" data-type="equation" id="eq-cm-freemat">\[\bm K_r=\begin{pmatrix}\bm G_{bb}^{-1}&amp;-\bm G_{bb}^{-1}\bm\Phi_b\\-\bm\Phi_b^T\bm G_{bb}^{-1}&amp;\operatorname{diag}(\omega_\ell^2)+\bm\Phi_b^T\bm G_{bb}^{-1}\bm\Phi_b\end{pmatrix} .\tag{15.10}\]</div>
+</section><section data-type="sect2" id="sec-cm-mass"><h3>15.4.3 MacNeal and Rubin</h3>
+<p>Two methods differ in the mass. MacNeal <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> gives a mass only to the modes that were kept, \(\bm M_r=\operatorname{diag}(\bm0,\bm I)\). This choice is the first term of the series <a class="xref" data-type="xref" href="#eq-cm-freemode">(15.7)</a>. Rubin <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> projects the mass matrix on the basis <a class="xref" data-type="xref" href="#eq-cm-freebasis">(15.9)</a>. The inertia of the static shapes then adds the second term. <a class="xref" data-type="xref" href="#fig-cm-dropped">Figure 15.5</a> shows the difference for a single dropped mode. Far below its frequency both follow the true answer; at half of it MacNeal's value is a quarter too low and Rubin's only \(6\,\%\); near \(\omega_\ell\) the true answer grows without limit and no term of the series helps.</p>
+<figure id="fig-cm-dropped"><img alt="Flexibility that a mode with the frequency ω_ gives the interface, divided by its static value, and what remains of it in three models that do not contain the mode." src="_images/ch11_dropped.png?v=f84f0fe9"/><figcaption><strong>Figure 15.5.</strong> Flexibility that a mode with the frequency \(\omega_\ell\) gives the interface, divided by its static value, and what remains of it in three models that do not contain the mode.</figcaption></figure>
+<p>The error of MacNeal's model is of the order \((\omega/\omega_\ell)^2\), that of Rubin's of the order \((\omega/\omega_\ell)^4\). In a Craig–Bampton model the force of a dropped mode is omitted entirely, which is an error of the order \((\omega/\omega_\ell)^2\) relative to the inertia of the part. Craig–Bampton and MacNeal should thus be of similar quality, and Rubin should win as soon as the dropped modes lie well above the band. If a dropped mode lies inside the band, the series does not converge and neither correction helps.</p>
+</section><section data-type="sect2" id="sec-cm-float"><h3>15.4.4 Parts that float</h3>
+<p>The engine alone has six motions without deformation. They are free modes with \(\omega_\ell=0\) and must all be among the modes that are kept, for in the series <a class="xref" data-type="xref" href="#eq-cm-freemode">(15.7)</a> they have no static term. Then <a class="xref" data-type="xref" href="#eq-cm-resflex">Equation (15.8)</a> contains only modes with \(\omega_\ell&gt;0\) and is well defined, although \(\bm K\) is singular. For the computation of \(\bm G\) without the dropped modes, the share of the forces that accelerates the kept modes is removed. What remains is in balance and deforms the part without moving it as a whole.</p>
+</section><section data-type="sect2" id="sec-cm-first"><h3>15.4.5 A first trial with the package</h3>
+<p>The cantilever of <a class="xref" data-type="xref" href="#lst-cm-try">Listing 15.1</a> is cut into three parts, two of which float. The listing reduces each part alone, joins them by both methods and compares the first six frequencies with those of the uncut beam:</p>
+<div data-type="example" id="lst-cm-try"><p class="listing-caption"><strong>Listing 15.1.</strong> A beam from three reduced parts, by Craig–Bampton and by Rubin.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">elements</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_mesh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.material</span><span class="w"> </span><span class="kn">import</span> <span class="n">EI_beam</span><span class="p">,</span> <span class="n">Material</span><span class="p">,</span> <span class="n">Section</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">FESystem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine.cms</span><span class="w"> </span><span class="kn">import</span> <span class="n">couple</span><span class="p">,</span> <span class="n">craig_bampton</span><span class="p">,</span> <span class="n">free_interface_cms</span><span class="p">,</span> <span class="n">reduced_frequencies</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">beam</span><span class="p">(</span><span class="n">length</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">clamped</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>      <span class="c1"># piece of a steel beam</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">generate_mesh</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">L</span><span class="o">=</span><span class="n">length</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">),</span> <span class="n">elements</span><span class="o">.</span><span class="n">Beam2DEulerBernoulli</span><span class="p">())</span>
+    <span class="n">steel</span><span class="p">,</span> <span class="n">section</span> <span class="o">=</span> <span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">210e9</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">7800.0</span><span class="p">),</span> <span class="n">Section</span><span class="p">(</span><span class="n">A</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">I</span><span class="o">=</span><span class="mf">8.33e-6</span><span class="p">)</span>
+    <span class="n">s</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">EI_beam</span><span class="p">(</span><span class="n">steel</span><span class="p">,</span> <span class="n">section</span><span class="p">))</span>
+    <span class="n">s</span><span class="o">.</span><span class="n">assemble_mass</span><span class="p">(</span><span class="mf">78.0</span><span class="p">)</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">clamped</span> <span class="k">else</span> <span class="mi">0</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">K</span><span class="p">)[</span><span class="n">k</span><span class="p">:,</span> <span class="n">k</span><span class="p">:],</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">M</span><span class="p">)[</span><span class="n">k</span><span class="p">:,</span> <span class="n">k</span><span class="p">:]</span>
+
+<span class="n">f</span> <span class="o">=</span> <span class="n">reduced_frequencies</span><span class="p">(</span><span class="o">*</span><span class="n">beam</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span> <span class="mi">6</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>  <span class="c1"># uncut</span>
+
+<span class="n">root</span><span class="p">,</span> <span class="n">middle</span><span class="p">,</span> <span class="n">tip</span> <span class="o">=</span> <span class="n">beam</span><span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span> <span class="n">beam</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">20</span><span class="p">),</span> <span class="n">beam</span><span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="n">end</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">A</span><span class="p">:</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">A</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">A</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>    <span class="c1"># deflection, slope</span>
+<span class="n">cuts</span> <span class="o">=</span> <span class="p">[</span><span class="n">end</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">end</span><span class="p">(</span><span class="n">middle</span><span class="p">),</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]]</span>   <span class="c1"># interfaces of each part</span>
+<span class="n">where</span> <span class="o">=</span> <span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">]]</span>    <span class="c1"># numbers in the assembly</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">error</span><span class="p">(</span><span class="n">reduce</span><span class="p">,</span> <span class="n">modes</span><span class="p">):</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">reduce</span><span class="p">(</span><span class="o">*</span><span class="n">p</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">((</span><span class="n">root</span><span class="p">,</span> <span class="n">middle</span><span class="p">,</span> <span class="n">tip</span><span class="p">),</span> <span class="n">cuts</span><span class="p">,</span> <span class="n">modes</span><span class="p">)]</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">couple</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">where</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">model</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">solve_modal</span><span class="p">(</span><span class="mi">6</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">f</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+
+<span class="n">rubin</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">K</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">m</span><span class="p">:</span> <span class="n">free_interface_cms</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="s2">"rubin"</span><span class="p">,</span> <span class="s2">"interface"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">modes</span> <span class="ow">in</span> <span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">6</span><span class="p">)):</span>
+    <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">c</span><span class="p">),</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span> <span class="o">=</span> <span class="n">error</span><span class="p">(</span><span class="n">craig_bampton</span><span class="p">,</span> <span class="n">modes</span><span class="p">),</span> <span class="n">error</span><span class="p">(</span><span class="n">rubin</span><span class="p">,</span> <span class="n">modes</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"modes </span><span class="si">{</span><span class="n">modes</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> unknowns, Craig-Bampton </span><span class="si">{</span><span class="n">c</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">, Rubin </span><span class="si">{</span><span class="n">r</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">modes (3, 5, 3): 15 unknowns, Craig-Bampton 2e-04, Rubin 1e-05
+modes (4, 7, 4): 19 unknowns, Craig-Bampton 4e-05, Rubin 4e-07
+modes (6, 10, 6): 26 unknowns, Craig-Bampton 1e-05, Rubin 3e-08</pre></div></div>
+
+
+<p>The number of unknowns is the four interface unknowns plus all modes. Craig–Bampton starts at an error of \(2\times10^{-4}\), and Rubin's error falls much faster with the number of modes. The function <code>couple()</code> does not ask how a part was reduced, so the two kinds can also be mixed.</p>
+</section></section><section data-type="sect1" id="sec-cm-ifacered"><h2>15.5 Fewer unknowns at the interface</h2>
+<p>The assembly with 22 Craig–Bampton modes (20, 0 and 2) has 978 interface unknowns. It is a small model in name only. Its matrices are full, and nearly all of it is interface. A finer mesh would make it larger still, without any gain for the vibration.</p>
+<p>In the band of interest the interfaces do not need so many unknowns. The pylon moves almost like a rigid body, and its end faces shift and rotate but hardly warp. The interfaces are therefore allowed to move only in a few shapes, \(\bm u_b=\bm S\bm q\). The shapes come from the assembled model without any modes, that is, from the upper left blocks of <a class="xref" data-type="xref" href="#eq-cm-cbmat">Equation (15.4)</a> added over all parts. Its own lowest vibrations solve</p>
+<div class="math-block" data-type="equation" id="eq-cm-ccm">\[\Bigl(\sum_k\bar{\bm K}_{bb}^{(k)}\Bigr)\bm s=\lambda\Bigl(\sum_k\bar{\bm M}_{bb}^{(k)}\Bigr)\bm s .\tag{15.11}\]</div>
+<p>Castanier et al. <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span> call them <em>characteristic constraint modes</em>. Their frequencies are of no use, being those of the static model, but their shapes are what is needed: the motions that the interfaces perform most easily. The equation needs the interfaces of all parts at once. <a class="xref" data-type="xref" href="#sec-cm-ifacetest">Section 15.6.4</a> shows what happens if each interface is treated alone.</p>
+<p><a class="xref" data-type="xref" href="#alg-cm-cms">Algorithm 15.1</a> collects the steps. The loop over the parts can be carried out by different teams; everything after it needs the reduced matrices only.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch11-1"><p class="admonition-title">Algorithm 15.1: A model of an assembly from reduced parts</p><p><span id="alg-cm-cms"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  \(\bm K^{(k)}\), \(\bm M^{(k)}\) and the interface unknowns of each part, in the same order on both sides; band up to \(f_{\max}\)</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text"><span class="kw loop">for</span> each part \(k\), on its own <span class="kw loop">do</span></span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text" style="padding-left:1.40em">factorize \(\bm K_{ii}\); \(\bm\Psi\gets-\bm K_{ii}^{-1}\bm K_{ib}\)  <span class="algo-cmt">▹ one solution per interface unknown</span></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text" style="padding-left:1.40em">modes up to 1.5 to 3 times \(f_{\max}\), fixed or free; reduced matrices <a class="xref" data-type="xref" href="#eq-cm-cbmat">(15.4)</a> or <a class="xref" data-type="xref" href="#eq-cm-freemat">(15.10)</a></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text"><span class="kw loop">end for</span></span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text">add all matrices at the shared unknowns</span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text">interface shapes \(\bm S\) from <a class="xref" data-type="xref" href="#eq-cm-ccm">Equation (15.11)</a>; project the interface unknowns</span></div>
+<div class="algo-line"><span class="ln">7</span><span class="algo-text">solve; expand each part with its own \(\bm T\); estimate the error by <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a> or <a class="xref" data-type="xref" href="#eq-cm-res">(15.6)</a></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  frequencies and shapes of the assembly</span></div>
+</div>
+</div>
+</section><section data-type="sect1" id="sec-cm-verif"><h2>15.6 Verification on the wing</h2>
+<section data-type="sect2" id="number-of-modes"><h3>15.6.1 Number of modes</h3>
+<p><a class="xref" data-type="xref" href="#tab-cm-cutoff">Table 15.3</a> applies the customary rule to Craig–Bampton models. If the frequencies are compared by their number, modes up to \(1.5\,f_{10}\) give an error of \(10^{-2}\) and modes up to \(3\,f_{10}\) one of \(5\times10^{-3}\). The pylon needs no mode at all, since its first is at 27 600 Hz.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cm-cutoff"><caption><strong>Table 15.3.</strong> Wing, pylon and engine by Craig–Bampton models. All modes of the parts up to a multiple of the tenth frequency \(f_{10}\) are kept. Largest relative error of the first ten frequencies, compared by number and with the mode of the same shape.</caption><thead><tr><th scope="col">Reduced model</th><th scope="col">modes of wing<br/>+ pylon + engine</th><th scope="col">unknowns</th><th scope="col">largest error,<br/>by number</th><th scope="col">largest error,<br/>by shape</th></tr></thead><tbody><tr><td>interfaces only (Guyan)</td><td>0</td><td>978</td><td>3.67</td><td>–</td></tr><tr><td>Craig–Bampton, modes up to \(1\,f_{10}\)</td><td>6 + 0 + 0</td><td>984</td><td>\(6.1\times10^{-2}\)</td><td>\(6.1\times10^{-2}\)</td></tr><tr><td>Craig–Bampton, modes up to \(1.5\,f_{10}\)</td><td>10 + 0 + 0</td><td>988</td><td>\(9.8\times10^{-3}\)</td><td>\(3.4\times10^{-2}\)</td></tr><tr><td>Craig–Bampton, modes up to \(2\,f_{10}\)</td><td>10 + 0 + 1</td><td>989</td><td>\(7.7\times10^{-3}\)</td><td>\(3.3\times10^{-2}\)</td></tr><tr><td>Craig–Bampton, modes up to \(3\,f_{10}\)</td><td>20 + 0 + 2</td><td>1000</td><td>\(5.0\times10^{-3}\)</td><td>\(1.4\times10^{-2}\)</td></tr><tr><td>Craig–Bampton, modes up to \(4\,f_{10}\)</td><td>24 + 0 + 3</td><td>1005</td><td>\(1.0\times10^{-3}\)</td><td>\(1.0\times10^{-3}\)</td></tr><tr><td>Craig–Bampton, modes up to \(6\,f_{10}\)</td><td>37 + 0 + 4</td><td>1019</td><td>\(4.1\times10^{-4}\)</td><td>\(4.1\times10^{-4}\)</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="two-frequencies-that-change-places">Two frequencies that change places.</strong> The last column gives larger values for three of the models. The reason is a pair of close frequencies: the tenth is at 994 Hz and the eleventh at 997 Hz. With modes up to \(1.5\,f_{10}\) the reduced model has frequencies at 1004 and 1028 Hz. The shapes show that the lower one is the <em>eleventh</em> mode of the structure. The tenth is raised by 3.4 % and has passed it. A comparison by number sets the tenth reduced frequency against the tenth true one, two different vibrations, and finds a small error by chance. The list of frequencies suffers little, but a load that excites only one of the two modes would be answered at the wrong frequency. Where frequencies are close, modes have to be compared by their shapes.</p>
+ <p><strong class="run-in" id="frequency-and-coupling">Frequency and coupling.</strong> By shape, the error stays above one per cent up to \(3\,f_{10}\) and falls by more than a factor of ten at \(4\,f_{10}\). A smooth decay with the inverse square of the dropped frequencies, the first factor in <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a>, would not show such a step. It comes from the second factor, the coupling. Between \(3\) and \(4\,f_{10}\) the third mode of the engine enters, at 3 140 Hz. Added alone to the model with 20 and 2 modes it brings the error down to \(10^{-3}\); the four additional modes of the wing without it leave 1.3 %.</p>
+<p>The ranking of all modes by their terms in <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a>, taken from the model with modes up to \(1.5\,f_{10}\), finds this mode by itself. The 20 leading modes, 15, 0 and 5 for the three parts, leave an error of \(2\times10^{-3}\) by shape. The 20 modes of lowest frequency leave 1.9 %. The engine receives more modes than its frequencies would suggest, because they are strongly coupled to its interface.</p>
+</section><section data-type="sect2" id="sec-cm-esttest"><h3>15.6.2 The error estimates</h3>
+<p><a class="xref" data-type="xref" href="#tab-cm-estimate">Table 15.4</a> compares both estimates with the true error. For the first nine modes the ratio of estimate to error lies between 1.00 and 1.11 for the modes left out, and between 0.93 and 1.16 for the residual. For the tenth, compared by number, both seem to be much too small, with 0.70 and 0.57 of the error. Compared with the mode of the same shape they give 1.04 and 0.85.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cm-estimate"><caption><strong>Table 15.4.</strong> Ten frequencies of the assembly with Craig–Bampton modes up to \(1.5\,f_{10}\): error against the full model, and two estimates made without it, Equations <a class="xref" data-type="xref" href="#eq-cm-est">(15.5)</a> and <a class="xref" data-type="xref" href="#eq-cm-res">(15.6)</a>. The tenth reduced mode is compared twice: with the tenth frequency of the full model, and with the eleventh, which has the same shape.</caption><thead><tr><th scope="col">mode</th><th scope="col">frequency (Hz)</th><th scope="col">true error</th><th scope="col">from the modes<br/>left out</th><th scope="col">from the<br/>residual</th></tr></thead><tbody><tr><td>1</td><td>18</td><td>\(4.0\times10^{-6}\)</td><td>\(4.1\times10^{-6}\)</td><td>\(4.7\times10^{-6}\)</td></tr><tr><td>2</td><td>65</td><td>\(1.1\times10^{-4}\)</td><td>\(1.1\times10^{-4}\)</td><td>\(1.1\times10^{-4}\)</td></tr><tr><td>3</td><td>96</td><td>\(3.7\times10^{-4}\)</td><td>\(3.7\times10^{-4}\)</td><td>\(3.7\times10^{-4}\)</td></tr><tr><td>4</td><td>175</td><td>\(1.8\times10^{-3}\)</td><td>\(1.8\times10^{-3}\)</td><td>\(1.8\times10^{-3}\)</td></tr><tr><td>5</td><td>264</td><td>\(2.2\times10^{-3}\)</td><td>\(2.2\times10^{-3}\)</td><td>\(2.2\times10^{-3}\)</td></tr><tr><td>6</td><td>287</td><td>\(4.0\times10^{-4}\)</td><td>\(4.0\times10^{-4}\)</td><td>\(4.0\times10^{-4}\)</td></tr><tr><td>7</td><td>332</td><td>\(6.4\times10^{-4}\)</td><td>\(6.4\times10^{-4}\)</td><td>\(6.3\times10^{-4}\)</td></tr><tr><td>8</td><td>643</td><td>\(1.9\times10^{-3}\)</td><td>\(2.1\times10^{-3}\)</td><td>\(1.9\times10^{-3}\)</td></tr><tr><td>9</td><td>743</td><td>\(8.9\times10^{-4}\)</td><td>\(8.9\times10^{-4}\)</td><td>\(8.3\times10^{-4}\)</td></tr><tr><td>10, by number</td><td>994</td><td>\(9.8\times10^{-3}\)</td><td>\(6.8\times10^{-3}\)</td><td>\(5.6\times10^{-3}\)</td></tr><tr><td>10, by shape</td><td>997</td><td>\(6.5\times10^{-3}\)</td><td>\(6.8\times10^{-3}\)</td><td>\(5.6\times10^{-3}\)</td></tr></tbody></table></div>
+
+<p>The estimates are thus more reliable than the comparison by number. They belong to the shape that the reduced model contains, and they do not say which place this shape has in the list of the full model. They are not bounds.</p>
+</section><section data-type="sect2" id="sec-cm-beam"><h3>15.6.3 Comparison of the methods</h3>
+<p><a class="xref" data-type="xref" href="#tab-cm-methods">Table 15.5</a> and <a class="xref" data-type="xref" href="#fig-cm-methods">Figure 15.6</a> (left) compare the three methods with the same number of modes. With 20 modes all are poor. By number Craig–Bampton looks four times better than Rubin, but its tenth and eleventh modes have changed places; by shape both are wrong by about 2.1 %. The free wing shows why Rubin's method fails here: with 8 modes the first that is dropped lies at 899 Hz, inside the band, where the series of <a class="xref" data-type="xref" href="#sec-cm-mass">Section 15.4.3</a> is useless. More modes for the pylon and the engine do not change the error. With 12 modes of the wing all dropped ones lie above the band, and from there on Rubin's method leads, in the end by a factor of 54. MacNeal's stays close to Craig–Bampton, somewhat worse, as expected.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cm-methods"><caption><strong>Table 15.5.</strong> Three methods with the same number of modes and of unknowns: largest relative error of the first ten frequencies of the assembly, compared by number. For MacNeal and Rubin the order of the modes is that of the full model, for Craig–Bampton it is not in the first two rows.</caption><thead><tr><th scope="col">Modes of wing<br/>+ pylon + engine</th><th scope="col">unknowns</th><th scope="col">Craig–Bampton,<br/>by number</th><th scope="col">Craig–Bampton,<br/>by shape</th><th scope="col">MacNeal</th><th scope="col">Rubin</th></tr></thead><tbody><tr><td>8 + 6 + 6</td><td>998</td><td>\(5.4\times10^{-3}\)</td><td>\(2.3\times10^{-2}\)</td><td>\(8.3\times10^{-2}\)</td><td>\(2.1\times10^{-2}\)</td></tr><tr><td>12 + 6 + 6</td><td>1002</td><td>\(2.6\times10^{-3}\)</td><td>\(1.5\times10^{-2}\)</td><td>\(4.3\times10^{-3}\)</td><td>\(5.6\times10^{-4}\)</td></tr><tr><td>16 + 8 + 8</td><td>1010</td><td>\(1.3\times10^{-3}\)</td><td>\(1.3\times10^{-3}\)</td><td>\(2.5\times10^{-3}\)</td><td>\(2.1\times10^{-4}\)</td></tr><tr><td>20 + 10 + 10</td><td>1018</td><td>\(8.9\times10^{-4}\)</td><td>\(8.9\times10^{-4}\)</td><td>\(1.1\times10^{-3}\)</td><td>\(2.4\times10^{-5}\)</td></tr><tr><td>30 + 16 + 16</td><td>1040</td><td>\(4.4\times10^{-4}\)</td><td>\(4.4\times10^{-4}\)</td><td>\(5.5\times10^{-4}\)</td><td>\(8.2\times10^{-6}\)</td></tr></tbody></table></div>
+
+<figure id="fig-cm-methods"><img alt="Largest error of the first ten frequencies of the wing with pylon and engine (left) and of the first four of a cantilever beam cut in the middle, whose outer half floats (right), compared by number." src="_images/ch11_methods.png?v=c2278986"/><figcaption><strong>Figure 15.6.</strong> Largest error of the first ten frequencies of the wing with pylon and engine (left) and of the first four of a cantilever beam cut in the middle, whose outer half floats (right), compared by number.</figcaption></figure>
+<p>A steel beam of 40 elements, cut into two halves, shows the same without the complications of the wing (<a class="xref" data-type="xref" href="#fig-cm-methods">Figure 15.6</a>, right). Its outer half floats, and its frequencies lie far apart. With two modes in each half Craig–Bampton is the best, with an error of \(10^{-2}\) against \(5\times10^{-2}\) for Rubin. With five modes the errors are \(1.6\times10^{-4}\) for Craig–Bampton, \(4.7\times10^{-4}\) for MacNeal and \(9.9\times10^{-7}\) for Rubin. If both ends of the beam are clamped they are \(9.3\times10^{-5}\), \(2.4\times10^{-4}\) and \(4.3\times10^{-7}\). When the number of modes is doubled from five to ten, the error of Craig–Bampton falls about like the power 4 of the number and that of Rubin like the power 10. All three have the same size and structure and can be exchanged for one another in a program.</p>
+<p>Craig–Bampton nevertheless has practical advantages. It needs no care with floating parts, its frequencies are never too low, and its reduction was faster here. For the wing it took 83 s with 60 modes, and that of Rubin 214 s with 30, since the flexibility was refined by several solutions.</p>
+</section><section data-type="sect2" id="sec-cm-ifacetest"><h3>15.6.4 Shapes for the interfaces</h3>
+<p><a class="xref" data-type="xref" href="#fig-cm-iface">Figure 15.7</a> (left) shows that 12 shapes for all interfaces together suffice. The error of the Craig–Bampton model, by number, is \(6\times10^{-3}\) against \(5\times10^{-3}\) with all 978 unknowns, and the model has 34 unknowns instead of 1000. It is solved in 0.3 ms. Further shapes change nothing, because the modes that were dropped inside the parts now determine the error. Rubin's models profit from more shapes, up to about 20, since their remaining error is smaller.</p>
+<figure id="fig-cm-iface"><img alt="Left: error, by number, against the number of interface shapes, with 20, 0 and 2 modes (Craig–Bampton) and 22, 6 and 6 modes (Rubin) for wing, pylon and engine." src="_images/ch11_interface.png?v=dfb78024"/><figcaption><strong>Figure 15.7.</strong> Left: error, by number, against the number of interface shapes, with 20, 0 and 2 modes (Craig–Bampton) and 22, 6 and 6 modes (Rubin) for wing, pylon and engine. Right: the first five frequencies for nine masses of the engine; the wing and the pylon were reduced once.</figcaption></figure>
+<p>Three other choices fail or cost accuracy.</p>
+ <p><strong class="run-in" id="rigid-interfaces">Rigid interfaces.</strong> The simplest shapes are the six rigid motions of each interface, twelve in all. No eigenvalue problem is needed. The error is 2.2 %, since the faces of the pylon do warp a little where the wing bends. For a first estimate this accuracy may do.</p>
+ <p><strong class="run-in" id="each-interface-by-itself">Each interface by itself.</strong> It would suit the division of labour if each interface could be treated alone, with <a class="xref" data-type="xref" href="#eq-cm-ccm">Equation (15.11)</a> solved for one interface while the other is held. The result is useless. With 12 shapes the error is 254 %, and with 60 still 214 %. The reason lies in the pylon. Its two ends can move freely only <em>together</em>. With one end held, any motion of the other deforms the stiff pylon, and the shapes found in this way are local ripples (<a class="xref" data-type="xref" href="#fig-cm-pylon">Figure 15.8</a>, middle and right). The motion that matters, both ends moving alike (left), is not among them. A test confirms the explanation. The six rigid motions of the pylon as a whole, added to the same 12 shapes, bring the error down to 1.0 %; alone they give 3.3 %. Krattiger et al. <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span> discuss better ways to define shapes for each part.</p>
+<figure id="fig-cm-pylon"><img alt="Interface shapes seen on the pylon; red: its two ends, grey lines: the pylon at rest, displacements enlarged." src="_images/ch11_pylon.png?v=05d422ee"/><figcaption><strong>Figure 15.8.</strong> Interface shapes seen on the pylon; red: its two ends, grey lines: the pylon at rest, displacements enlarged. Left: first shape of the assembled interfaces. The pylon moves almost as a rigid body and is hardly deformed. Middle and right: first shape found for one end while the other is held. The pylon has to deform, and the motion on the left cannot be composed of such shapes.</figcaption></figure>
+ <p><strong class="run-in" id="shapes-from-rubin-s-matrices">Shapes from Rubin's matrices.</strong> The interface block of <a class="xref" data-type="xref" href="#eq-cm-freemat">Equation (15.10)</a>, \(\bm G_{bb}^{-1}\), describes the interface while all kept modes are at rest. Its lowest shapes say nothing about the assembly, and used in this way they gave an error of 259 %. With the shapes of <a class="xref" data-type="xref" href="#eq-cm-ccm">Equation (15.11)</a>, which require the static matrices of each part, the same Rubin models reach \(2\times10^{-4}\) with 12 shapes and \(2\times10^{-5}\) with 30. The first of these models has 46 unknowns and is the most accurate small model of this chapter.</p>
+</section><section data-type="sect2" id="sec-cm-change"><h3>15.6.5 Another engine</h3>
+<p>The advantage of separate parts shows when one of them changes. <a class="xref" data-type="xref" href="#fig-cm-iface">Figure 15.7</a> (right) shows the first five frequencies for engines of \(0.4\) to \(2\) times the mass. The reduced wing and the reduced pylon were not touched. For each engine the block was reduced again in 12 s, joined, and solved. The third frequency falls from 130 to 73 Hz. The first hardly changes, because the engine hangs at the inner part of the wing, where this mode moves little.</p>
+<p>The full model was computed for the lightest and the heaviest engine. For the light one all ten frequencies agree within \(8\times10^{-4}\). For the heavy one the tenth is wrong by 2.8 %, the others by \(7\times10^{-3}\) at most. The heavy block vibrates at lower frequencies by itself, and the two modes that were kept for the original engine are not enough for it. With eight modes for the engine and 20 interface shapes the error falls to \(4\times10^{-5}\). When a part changes, its number of modes therefore has to be chosen again. The rule of <a class="xref" data-type="xref" href="#sec-cm-howmany">Section 15.3.2</a>, applied to the new part, would have asked for more.</p>
+</section><section data-type="sect2" id="sec-cm-time"><h3>15.6.6 Computing time</h3>
+<p>All times are single runs. The first 16 modes of the full assembly took 37 s. The Craig–Bampton reductions of wing, pylon and engine took 93 s together, 83 s of them for the wing with its 531 constraint modes and 60 vibration modes. For a single assembly the reduction is thus a loss. If only the engine changes, each further variant costs 12 s instead of 37 s, and the reduction is a gain from the fourth variant on. The reduced assembly with 12 interface shapes takes 0.3 ms. The small size matters where the assembly is solved many times, for example at each frequency or time step.</p>
+<p>The constraint modes are the expensive part, one solution for each interface unknown. An interface that is meshed more finely than its motion requires is paid for here, even if its shapes are reduced later.</p>
+</section></section><section data-type="sect1" id="sec-cm-comp"><h2>15.7 Nonlinear parts</h2>
+<p>The methods above rest on vibration modes and hence on linear parts. If a part yields or undergoes large displacements, its inside can be reduced by solutions instead, as in <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>. The difficulty is condition (3), since the solutions have to be found while the neighbour is unknown. Ritzert et al. <span class="cites">[<a class="cite" href="#ref-13">13</a>]</span> prescribe the displacement of the interface. It is written as a combination of a few smooth functions, and many combinations are sampled. For each of them the part is solved alone, and the proper orthogonal decomposition of the results gives its basis. Interfaces whose meshes do not match are tied by a mortar operator.</p>
+<p>A small test of this procedure in the package joined two nonlinear membranes with different meshes and 144 unknowns in total. With 12 modes per membrane the displacement of the assembly had an error of \(2.8\times10^{-4}\). The basis of one membrane was then used with a different partner, without new solutions, and the error was \(4.0\times10^{-4}\). In this form the forces are still evaluated on the full mesh, so the gain in time is small. <a class="xref" data-type="xref" href="ch13.html#ch-hyper">Chapter 17</a> removes this obstacle.</p>
+</section><section data-type="sect1" id="sec-cm-impl"><h2>15.8 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-cm-try">Listing 15.1</a> in <a class="xref" data-type="xref" href="#sec-cm-first">Section 15.4.5</a> contains a complete run. <a class="xref" data-type="xref" href="#tab-cm-map">Table 15.6</a> lists the functions behind the concepts of the chapter.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cm-map"><caption><strong>Table 15.6.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls the code. “Stored”: with results of an earlier run.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>reduction to interfaces by statics</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/cms.py#L105-L118" title="Open the source on GitHub: rom_engine/src/rom_engine/cms.py, line 105">[Code: rom_engine.cms.guyan]</a></td><td>yes</td></tr><tr><td>Craig–Bampton model of a part</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/cms.py#L143-L187" title="Open the source on GitHub: rom_engine/src/rom_engine/cms.py, line 143">[Code: rom_engine.cms.craig_bampton]</a></td><td>yes</td></tr><tr><td>Rubin and MacNeal, also for floating parts</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/cms.py#L335-L385" title="Open the source on GitHub: rom_engine/src/rom_engine/cms.py, line 335">[Code: rom_engine.cms.free_interface_cms]</a></td><td>yes</td></tr><tr><td>joining parts; interface shapes of the assembly</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/cms.py#L274-L276" title="Open the source on GitHub: rom_engine/src/rom_engine/cms.py, line 274">[Code: rom_engine.cms.couple]</a></td><td>yes</td></tr><tr><td>frequencies with massless unknowns</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/cms.py#L70-L81" title="Open the source on GitHub: rom_engine/src/rom_engine/cms.py, line 70">[Code: rom_engine.cms.reduced_frequencies]</a></td><td>yes</td></tr><tr><td>parts joined by forces instead of displacements</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/interface_reduction.py#L63-L67" title="Open the source on GitHub: rom_engine/src/rom_engine/interface_reduction.py, line 63">[Code: rom_engine.interface_reduction.dual_craig_bampton]</a></td><td>no</td></tr><tr><td>nonlinear parts from sampled interfaces</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/component_pod.py#L73-L98" title="Open the source on GitHub: rom_engine/src/rom_engine/component_pod.py, line 73">[Code: rom_engine.component_pod.ComponentBasis]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/component_pod.py#L112-L159" title="Open the source on GitHub: rom_engine/src/rom_engine/component_pod.py, line 112">[Code: rom_engine.component_pod.ReducedAssembly]</a></td><td>stored</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-cm-choose"><h2>15.9 Choosing</h2>
+<p><a class="xref" data-type="xref" href="#tab-cm-choose">Table 15.7</a> condenses the results into choices. The accuracy that is needed decides between the methods, and the size of the interfaces decides whether they are reduced as well.</p>
+<div class="table-wrap"><table class="docutils" id="tab-cm-choose"><caption><strong>Table 15.7.</strong> Choices for the reduction of parts.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Choice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>static loads at the interfaces only</td><td>statics alone</td><td><a class="xref" data-type="xref" href="#sec-cm-example">Section 15.2</a></td></tr><tr><td>a few per cent are enough</td><td>Craig–Bampton, modes up to \(1.5\) to \(2\) times the band</td><td><a class="xref" data-type="xref" href="#tab-cm-cutoff">Table 15.3</a></td></tr><tr><td>high accuracy</td><td>Rubin, no dropped mode inside the band</td><td><a class="xref" data-type="xref" href="#tab-cm-methods">Table 15.5</a></td></tr><tr><td>part known from a vibration test</td><td>free modes, Rubin or MacNeal with the measured flexibility</td><td>not tested here</td></tr><tr><td>very stiff small part</td><td>no modes</td><td><a class="xref" data-type="xref" href="#tab-cm-cutoff">Table 15.3</a></td></tr><tr><td>large interfaces</td><td>shapes of the assembled interfaces</td><td><a class="xref" data-type="xref" href="#fig-cm-iface">Figure 15.7</a></td></tr><tr><td>limited number of modes</td><td>rank them by <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a></td><td><a class="xref" data-type="xref" href="#sec-cm-howmany">Section 15.3.2</a></td></tr><tr><td>close frequencies</td><td>compare shapes, not numbers</td><td><a class="xref" data-type="xref" href="#tab-cm-cutoff">Table 15.3</a></td></tr><tr><td>a part changes</td><td>reduce it again, with a new choice of modes</td><td><a class="xref" data-type="xref" href="#sec-cm-change">Section 15.6.5</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-cm-limits"><h2>15.10 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Statics alone fails</span> as soon as a part vibrates within the band: errors of up to 367 %.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Shapes found for one interface while the next is held</span> were useless if a stiff part lies between them.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">A number of modes is valid for one design.</span> With a heavier engine the tenth frequency was off by 2.8 %.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">The estimates of the error</span> were right within about \(15\,\%\), but they belong to a shape. Two close modes changed places, and a comparison by number then misled in both directions.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Shapes of the whole assembly</span> are known only after the parts are joined. The parts have to be exchanged with all their interface unknowns.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Rubin's method</span> fails if so many modes are kept that no flexibility is left; the package then refuses.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">The joints are ideal.</span> Real parts are bolted together. Slip and damping in the joints often decide about the height of the peaks and are not modelled here.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Damping, several materials and non-matching meshes</span> were not part of the wing example, and the frequencies change by several per cent on a finer mesh.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-cm-summary"><h2>15.11 Summary</h2>
+<p>A structure of several parts can be reduced part by part if each part keeps the displacements of its interfaces. The motion of a part is the sum of a static answer to the interfaces and of its own vibration, <a class="xref" data-type="xref" href="#eq-cm-cb">Equation (15.3)</a>. The parts are joined like finite elements.</p>
+<p>The accuracy depends on what becomes of the modes that are left out. With the interface held, their force on the neighbour is lost, and the error follows from <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a> before the full model is known. With the interface free, their flexibility can be kept. In Rubin's form, with its inertia, the error becomes much smaller as soon as no dropped mode lies inside the band. Close frequencies can change places in a reduced model, so modes are compared by their shapes. The interfaces themselves need only a few shapes, if these are taken from the assembly as a whole. In the end 46 unknowns reproduced ten frequencies of a model with 74 880 within \(2\times10^{-4}\), and an engine could be exchanged without touching the wing.</p>
+<p>All of this required the matrices of the parts. The next chapter does without them.</p>
+</section><section data-type="sect1" id="sec-cm-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Give the interface point \(b\) of <a class="xref" data-type="xref" href="#fig-cm-two">Figure 15.3</a> the mass \(m\). Find the three frequencies and those of the model without modes. Which one is now reproduced best?</p>
+</li>
+<li><p><em>(Derivation)</em> Show that the reduced stiffness <a class="xref" data-type="xref" href="#eq-cm-cbmat">(15.4)</a> has no coupling between \(\bm u_b\) and \(\bm\eta\).</p>
+</li>
+<li><p><em>(Derivation)</em> Apply <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a> to the example of <a class="xref" data-type="xref" href="#sec-cm-example">Section 15.2</a> with both modes dropped, using the exact first mode. Compare with the true error of \(41\,\%\) and explain the difference.</p>
+</li>
+<li><p><em>(Implementation)</em> Join a Craig–Bampton root to a Rubin tip in <a class="xref" data-type="xref" href="#lst-cm-try">Listing 15.1</a>. Whose error dominates?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#lst-cm-try">Listing 15.1</a> keep only one mode of the floating tip in Rubin's method. What does the package answer, and why?</p>
+</li>
+<li><p><em>(Implementation)</em> Double the density of the tip in <a class="xref" data-type="xref" href="#lst-cm-try">Listing 15.1</a> and repeat only the necessary steps. Estimate the error by <a class="xref" data-type="xref" href="#eq-cm-est">Equation (15.5)</a>.</p>
+</li>
+<li><p><em>(Interpretation)</em> A supplier delivers a Craig–Bampton model with all modes up to \(50\) Hz. The loads are wanted up to \(60\) Hz. State what is missing and what the supplier has to deliver.</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> J. Eldridge. Coupled loads analysis for Space Shuttle payloads. Technical Report NASA TM-103581, NASA Marshall Space Flight Center, 1992. NTRS 19920015465.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> J. T. Young. Primer on the Craig-Bampton method, 2000. Edited by J. T. Young with input from W. B. Haile; NASA.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> K. J. Nelson, J. Shen, A. R. Kreshock, C. Wieseman, and J. M. Waite. Multi-propeller whirl flutter stability study using multibody dynamics analysis with component mode synthesis element. In <em>AIAA SciTech Forum</em>, 2023. NTRS 20220017981.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> T. Semm, M. F. Spannagl, and M. F. Zaeh. Dynamic substructuring of machine tools considering local damping models. <em>Procedia CIRP</em>, 77:670–674, 2018. doi: <a href="https://doi.org/10.1016/j.procir.2018.08.180">10.1016/j.procir.2018.08.180</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> Robert J. Guyan. Reduction of stiffness and mass matrices. <em>AIAA Journal</em>, 3(2):380, 1965. doi: <a href="https://doi.org/10.2514/3.2874">10.2514/3.2874</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> Walter C. Hurty. Dynamic analysis of structural systems using component modes. <em>AIAA Journal</em>, 3(4):678–685, 1965. doi: <a href="https://doi.org/10.2514/3.2947">10.2514/3.2947</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> Roy R. Craig and Mervyn C. C. Bampton. Coupling of substructures for dynamic analyses. <em>AIAA Journal</em>, 6(7):1313–1319, 1968. doi: <a href="https://doi.org/10.2514/3.4741">10.2514/3.4741</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> Richard H. MacNeal. A hybrid method of component mode synthesis. <em>Computers &amp; Structures</em>, 1(4):581–601, 1971. doi: <a href="https://doi.org/10.1016/0045-7949(71)90031-9">10.1016/0045-7949(71)90031-9</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> Sheldon Rubin. Improved component-mode representation for structural dynamic analysis. <em>AIAA Journal</em>, 13(8):995–1006, 1975. doi: <a href="https://doi.org/10.2514/3.60497">10.2514/3.60497</a>.</li>
+<li id="ref-10"><span class="bibnum">[10]</span> Matthew P. Castanier, Yung-Chang Tan, and Christophe Pierre. Characteristic constraint modes for component mode synthesis. <em>AIAA Journal</em>, 39(6):1182–1187, 2001. doi: <a href="https://doi.org/10.2514/2.1433">10.2514/2.1433</a>.</li>
+<li id="ref-11"><span class="bibnum">[11]</span> D. Krattiger, L. Wu, M. Zacharczuk, M. Buck, R. J. Kuether, M. S. Allen, P. Tiso, and M. R. W. Brake. Interface reduction for Hurty/Craig-Bampton substructured models: Review and improvements. <em>Mechanical Systems and Signal Processing</em>, 114:579–603, 2019. doi: <a href="https://doi.org/10.1016/j.ymssp.2018.05.031">10.1016/j.ymssp.2018.05.031</a>.</li>
+<li id="ref-12"><span class="bibnum">[12]</span> D. de Klerk, D. J. Rixen, and S. N. Voormeeren. General framework for dynamic substructuring: history, review and classification of techniques. <em>AIAA Journal</em>, 46(5):1169–1181, 2008. doi: <a href="https://doi.org/10.2514/1.33274">10.2514/1.33274</a>.</li>
+<li id="ref-13"><span class="bibnum">[13]</span> Stephan Ritzert, Jannick Kehls, Stefanie Reese, and Tim Brepols. Component-based model-order reduction with mortar tied contact for nonlinear quasi-static mechanical problems. <em>International Journal for Numerical Methods in Engineering</em>, 126(8):e70041, 2025. doi: <a href="https://doi.org/10.1002/nme.70041">10.1002/nme.70041</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch10.html">← Frequency-domain reduction</a></div>
+<div><a href="ch12.html">Reduced models without the matrices →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

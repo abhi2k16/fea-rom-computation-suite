@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Getting started — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a aria-current="page" class="current" href="getting-started.html">Getting started</a>
+<a class="toc-h2" href="#part-a-installation-of-the-packages">Part A. Installation of the packages</a>
+<a class="toc-h2" href="#part-b-overview-of-the-book">Part B. Overview of the book</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Getting started</div><section data-type="preface" id="getting-started">
+<header><h1>Getting started</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#getting-started">Getting started</a></p>
+<ol><li><a href="#part-a-installation-of-the-packages">Part A. Installation of the packages</a></li><li><a href="#part-b-overview-of-the-book">Part B. Overview of the book</a></li></ol>
+</nav>
+<p>This chapter has two parts. The first describes the installation of the two packages, so that the listings of the book can be executed. The second is a map of the book: the question of each chapter, the dependence of the chapters on one another, and three ways through the book. The installation takes a few minutes. The steps below were carried out in a fresh environment, and the complete listings of the book were then run with this installation; each printed the lines that stand below it.</p>
+<section data-type="sect1" id="part-a-installation-of-the-packages"><h2>Part A. Installation of the packages</h2>
+ <p><strong class="run-in" id="requirements">Requirements.</strong> The packages need Python 3.9 or newer and two Python libraries, NumPy (1.22 or newer) and SciPy (1.8 or newer). Git is used to obtain the code. Everything else in this chapter is optional and is installed only when a chapter says it is needed.</p>
+ <p><strong class="run-in" id="code-at-the-release-of-the-book">Code at the release of the book.</strong> Every listing, number and code anchor in the book refers to one tagged release of the repository, <code>release-fea1.2.0-rom0.4.0</code>. Clone the repository and check out this tag:</p>
+<div class="highlight" id="code-getting-started-1"><pre data-code-language="python" data-type="programlisting">git clone https://github.com/abhi2k16/fea-rom-computation-suite.git
+cd fea-rom-computation-suite
+git checkout release-fea1.2.0-rom0.4.0
+</pre></div>
+<p>Git reports a detached <code>HEAD</code> state, which is normal for a tag. The command <code>git checkout main</code> returns to the current development branch, which changes and may differ from the book. With SSH the address is <code>git@github.com:abhi2k16/fea-rom-computation-suite.git</code>.</p>
+ <p><strong class="run-in" id="isolated-environment">Isolated environment.</strong> A virtual environment keeps the two packages and their dependencies apart from the rest of the system. On Linux and macOS:</p>
+<div class="highlight" id="code-getting-started-2"><pre data-code-language="python" data-type="programlisting">python -m venv .venv
+source .venv/bin/activate
+</pre></div>
+<p>On Windows, in PowerShell:</p>
+<div class="highlight" id="code-getting-started-3"><pre data-code-language="python" data-type="programlisting">python -m venv .venv
+.venv\Scripts\Activate.ps1
+</pre></div>
+<p>If PowerShell refuses to run the activation script, enter <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> once. With Anaconda, <code>conda create -n fea-rom python=3.11</code> followed by <code>conda activate fea-rom</code> serves the same purpose.</p>
+ <p><strong class="run-in" id="installation-of-both-packages">Installation of both packages.</strong> In editable mode a change of the source takes effect without a new installation:</p>
+<div class="highlight" id="code-getting-started-4"><pre data-code-language="python" data-type="programlisting">pip install -e fea_engine
+pip install -e rom_engine
+</pre></div>
+<p>The package tests and the examples with plots need the following extras:</p>
+<div class="highlight" id="code-getting-started-5"><pre data-code-language="python" data-type="programlisting">pip install -e "fea_engine[plot,dev]"
+pip install -e "rom_engine[fea,dev]"
+</pre></div>
+<p>The <code>fea</code> extra of <code>rom_engine</code> only installs <code>fea_engine</code> for the examples and tests; the library code of <code>rom_engine</code> never imports it (<a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a>).</p>
+ <p><strong class="run-in" id="check-of-the-installation">Check of the installation.</strong> One line confirms that both packages can be imported and that their versions are those of the book:</p>
+<div class="highlight" id="code-getting-started-6"><pre data-code-language="python" data-type="programlisting">python -c "import fea_engine, rom_engine; print(fea_engine.__version__, rom_engine.__version__)"
+</pre></div>
+<p>The output is <code>1.2.0 0.4.0</code>.</p>
+ <p><strong class="run-in" id="a-first-run">A first run.</strong> The following program solves a small cantilever in plane stress. It is a complete problem in its shortest form: a mesh, an element, a material, a support, a load and a solution. Save it as <code>first_run.py</code> and run it with <code>python first_run.py</code>:</p>
+<div data-type="example" id="lst-gs-first"><p class="listing-caption"><strong>Listing 1.</strong> A first complete problem: a plane-stress cantilever loaded at its tip.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">Quad4PlaneStress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.material</span><span class="w"> </span><span class="kn">import</span> <span class="n">Material</span><span class="p">,</span> <span class="n">D_plane_stress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">rectangle_mesh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">FESystem</span>
+
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">rectangle_mesh</span><span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>                  <span class="c1"># 20 nodes, 12 elements</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span><span class="p">())</span>
+<span class="n">s</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">D_plane_stress</span><span class="p">(</span><span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">2.1e11</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">7850.0</span><span class="p">)))</span>
+<span class="n">s</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">select_nodes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"root"</span><span class="p">),</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="n">s</span><span class="o">.</span><span class="n">add_nodal_force</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">select_nodes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">4.0</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"tip"</span><span class="p">),</span> <span class="n">dof_index</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">total_force</span><span class="o">=-</span><span class="mf">1000.0</span><span class="p">)</span>
+<span class="n">U</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">solve_static</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"n_nodes, dim:"</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="s2">" n_dof:"</span><span class="p">,</span> <span class="n">U</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"uy at the tip nodes:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">U</span><span class="o">.</span><span class="n">component</span><span class="p">(</span><span class="s2">"uy"</span><span class="p">,</span> <span class="n">nodes</span><span class="o">=</span><span class="s2">"tip"</span><span class="p">),</span> <span class="mi">9</span><span class="p">))</span>
+</pre></div></div>
+
+<div class="highlight" id="code-getting-started-8"><pre data-code-language="python" data-type="programlisting">n_nodes, dim: (20, 2)  n_dof: 40
+uy at the tip nodes: [-9.01e-07 -9.00e-07 -9.00e-07 -9.01e-07]
+</pre></div>
+<p><a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a> shows how the solution of <a class="xref" data-type="xref" href="#lst-gs-first">Listing 1</a> is read node by node. The mesh is much too coarse for an accurate deflection; <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> explains why.</p>
+ <p><strong class="run-in" id="optional-packages">Optional packages.</strong> The core of both packages needs only NumPy and SciPy, and a plain <code>import fea_engine</code> or <code>import rom_engine</code> never needs the libraries below.</p>
+<div class="table-wrap"><table class="docutils"><thead><tr><th scope="col"><strong>Purpose</strong></th><th scope="col"><strong>Command or package</strong></th></tr></thead><tbody><tr><td>Plots</td><td><code>matplotlib</code> (the <code>plot</code> extra of <code>fea_engine</code>).</td></tr><tr><td>Mesh files other than Abaqus, Gmsh and Ansys text files, and writing of mesh files</td><td><code>pip install meshio</code></td></tr><tr><td>Three-dimensional figures, animations and slices</td><td><code>pip install pyvista imageio</code> (the <code>viz</code> extra of <code>fea_engine</code>); used for many pictures of meshes in this book.</td></tr><tr><td>PyTorch, CPU only</td><td><code>pip install torch --index-url https://download.pytorch.org/whl/cpu</code></td></tr><tr><td>PyTorch with an NVIDIA GPU</td><td><code>pip install torch --index-url https://download.pytorch.org/whl/cu126</code>; <code>cu126</code> must match the driver.</td></tr></tbody></table></div>
+<p>There is no single <code>torch</code> extra, because the right package depends on the hardware. PyTorch is needed only for the parts of the book that say so (the optional backend of <a class="xref" data-type="xref" href="ch06.html#ch-batch">Chapter 7</a> and <a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>); the tests that need it are skipped when it is not installed.</p>
+ <p><strong class="run-in" id="tests">Tests.</strong> The package tests are run from each package folder:</p>
+<div class="highlight" id="code-getting-started-9"><pre data-code-language="python" data-type="programlisting">cd fea_engine &amp;&amp; pytest tests/ -q
+cd ../rom_engine &amp;&amp; pytest tests/ -q
+</pre></div>
+<p>The tests import <code>matplotlib</code> and need the <code>plot</code> and <code>dev</code> extras. The full suites take from several minutes to about half an hour, depending on the computer. A single file runs in a moment, for example <code>pytest <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_backend_selection.py" title="Open the script on GitHub: fea_engine/tests/test_backend_selection.py">tests/test_backend_selection.py</a> -q</code> in the <code>fea_engine</code> folder, which reports four passed tests. <a class="xref" data-type="xref" href="appD.html#ch-map">Appendix D</a> lists the test files by chapter, and <a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a> explains what a passed test shows.</p>
+ <p><strong class="run-in" id="common-problems">Common problems.</strong> Four problems account for most failed starts:</p>
+<ul>
+<li><p><code>ModuleNotFoundError: No module named 'matplotlib'</code> during the tests: install the <code>plot</code> and <code>dev</code> extras.</p>
+</li>
+<li><p>PowerShell refuses to activate the environment: set the execution policy as described above, or use Anaconda.</p>
+</li>
+<li><p>The command <code>pip install torch</code> on a computer without an NVIDIA driver can install a version for CUDA that fails on <code>import torch</code>: use the CPU index of the table.</p>
+</li>
+<li><p>On Windows with an Anaconda installation, loading NumPy and a pip-installed PyTorch in one process can stop with <code>OMP: Error #15</code>. Setting <code>KMP_DUPLICATE_LIB_OK=TRUE</code> helps for the moment; a fresh environment removes the cause. Recent PyTorch CUDA builds have also dropped support for Pascal-generation GPUs; the user guide below names the last version that still supports them.</p>
+</li>
+</ul>
+ <p><strong class="run-in" id="further-documentation">Further documentation.</strong> The repository, <a href="https://github.com/abhi2k16/fea-rom-computation-suite"><code>https://github.com/abhi2k16/fea-rom-computation-suite</code></a>, contains the reference material that this book does not repeat. The table below names the file for each purpose. The links point to the <code>main</code> branch, which changes, whereas the numbers of this book belong to the tag <code>release-fea1.2.0-rom0.4.0</code>. The <a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/CHANGELOG.md">changelog</a> lists the differences.</p>
+<div class="table-wrap"><table class="docutils"><thead><tr><th scope="col"><strong>File</strong></th><th scope="col"><strong>Purpose</strong></th></tr></thead><tbody><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/USER_GUIDE.md"><code>USER_GUIDE.md</code></a></td><td>installation, concepts and worked examples, also for several cores and for the GPU; a companion to Chapters <a class="xref" data-type="xref" href="ch01.html#ch-arch">1</a> and <a class="xref" data-type="xref" href="ch02.html#ch-mesh">2</a>.</td></tr><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/API_REFERENCE.md"><code>API_REFERENCE.md</code></a></td><td>arguments of the classes and functions cited in the text as <span class="anchor">[Code: importable.name]</span>; the first part names the functions for each task, and the examples can be run.</td></tr><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/README.md"><code>README.md</code></a><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/README.md"><code>fea_engine/README.md</code></a><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/README.md"><code>rom_engine/README.md</code></a></td><td>contents of each package, and how the two fit together.</td></tr><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/tree/main/fea_engine/examples"><code>fea_engine/examples</code></a><a href="https://github.com/abhi2k16/fea-rom-computation-suite/tree/main/rom_engine/examples"><code>rom_engine/examples</code></a></td><td>complete scripts, with galleries in the subfolders <code>gallery</code>: cantilever, modal analysis, contact, plasticity, POD bases and others.</td></tr><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a></td><td>changes since the tagged release.</td></tr><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/CITATION.cff"><code>CITATION.cff</code></a><a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/LICENSE"><code>LICENSE</code></a></td><td>citation of the software; terms of use of the code (MIT).</td></tr><tr><td><a href="https://github.com/abhi2k16/fea-rom-computation-suite/issues">Issues page</a></td><td>reports of errors in the code or in this book.</td></tr></tbody></table></div>
+</section><section data-type="sect1" id="part-b-overview-of-the-book"><h2>Part B. Overview of the book</h2>
+ <p><strong class="run-in" id="questions-of-the-chapters">Questions of the chapters.</strong> The book has six parts and five appendices. The following table gives the question that each chapter answers; the Preface describes the parts in more detail.</p>
+<div class="table-wrap"><table class="docutils"><thead><tr><th scope="col"><strong>Part</strong></th><th scope="col"><strong>Chapter</strong></th><th scope="col"><strong>Question</strong></th></tr></thead><tbody><tr><td>I  Foundations</td><td><a class="xref" data-type="xref" href="ch01.html#ch-arch">1</a></td><td>How can a program be organised so that a new element, material or solver changes nothing that exists?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch02.html#ch-mesh">2</a></td><td>What must a mesh satisfy, and where should it be fine?</td></tr><tr><td>II  Full-order physics</td><td><a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a></td><td>How does the deformation of a body become a stiffness matrix, and how can an element be wrong while looking plausible?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch04.html#ch-dyn">4</a></td><td>Which method fits which load in time, and how large may the step be?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch05.html#ch-nonlin">5</a></td><td>How are large deflections and plasticity computed, also when the structure snaps through?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch07.html#ch-contact">6</a></td><td>How is contact enforced exactly instead of with a stiff spring?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch06.html#ch-batch">7</a></td><td>Where does the computing time go, and how much of it is necessary?</td></tr><tr><td>III  Materials and fracture</td><td><a class="xref" data-type="xref" href="ch17.html#ch-homog">8</a></td><td>Where do the nine elastic constants of a ply come from?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch18.html#ch-viscous">9</a></td><td>How does a stiffness matrix learn about time?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch19.html#ch-cohesive">10</a></td><td>When does a delamination grow, if the stress at its tip depends on the mesh?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch20.html#ch-phasefield">11</a></td><td>How can a crack be computed whose path is part of the answer?</td></tr><tr><td>IV  Reduced-order modelling</td><td><a class="xref" data-type="xref" href="ch08.html#ch-pod">12</a></td><td>How can it be avoided to solve nearly the same problem a thousand times?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch09.html#ch-bt">13</a></td><td>Which few unknowns describe the way from an input to an output?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch10.html#ch-freq">14</a></td><td>At which few frequencies must the full model be solved, and how large is the error at the others?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch11.html#ch-cms">15</a></td><td>How are parts reduced by different teams joined to one model?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch12.html#ch-nonint">16</a></td><td>Can a structure be reduced if its matrices are not accessible?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch13.html#ch-hyper">17</a></td><td>How can a nonlinear force be found without visiting the whole mesh?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch13b.html#ch-rcontact">18</a></td><td>Can a few vectors describe contact forces that must never pull?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch21.html#ch-crackrom">19</a></td><td>What can still be reduced when a crack grows?</td></tr><tr><td>V  Verification and validation</td><td><a class="xref" data-type="xref" href="ch14.html#ch-verif">20</a></td><td>Is the number right, and which check would show that it is not?</td></tr><tr><td></td><td><a class="xref" data-type="xref" href="ch22.html#ch-experiments">21</a></td><td>Do the results agree with a testing machine?</td></tr><tr><td>VI  Reproduction studies</td><td><a class="xref" data-type="xref" href="ch16.html#ch-repro">22</a></td><td>What happens when ten published studies are rebuilt?</td></tr><tr><td>Appendices</td><td><a class="xref" data-type="xref" href="appA.html#ch-meshtools">A</a>–<a class="xref" data-type="xref" href="appE.html#ch-gloss">E</a></td><td>The mesh tools, derivatives through a computation, conventions and tolerances, the package tests for each chapter, and a glossary.</td></tr></tbody></table></div>
+ <p><strong class="run-in" id="models">Models.</strong> Each chapter has its own model problem, taken from practice, for example a window in an aircraft skin, a bracket with an equipment box, or a wing with an engine. The numbers of different chapters can therefore not be compared. The mesh and the parameters are given where a model is used.</p>
+ <p><strong class="run-in" id="dependence-of-the-chapters">Dependence of the chapters.</strong> <a class="xref" data-type="xref" href="#fig-gs-deps">Figure 0.1</a> shows the main dependences between the parts. <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> opens the part on reduced models and needs little from the chapters before it except linear elements.</p>
+<figure id="fig-gs-deps"><img alt="Dependence of the chapters." src="_images/tikz_inline_getting-started_1.png?v=66784698"/><figcaption><strong>Figure 0.1.</strong> Dependence of the chapters. An arrow leads from a chapter on full models or materials to a later chapter that uses its model or its method. Within a part, the chapters follow each other; <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> is used by all of Part III, and <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> by all of Part IV. The box at the beginning of each chapter names all chapters it needs.</figcaption></figure>
+<p><strong class="run-in" id="three-ways-through-the-book">Three ways through the book.</strong></p> <ul>
+<li><p><em>Reduction methods, for readers who know finite elements.</em> <a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a>, then Part IV from <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> on. The arrows of <a class="xref" data-type="xref" href="#fig-gs-deps">Figure 0.1</a> show which earlier chapter helps with which later one.</p>
+</li>
+<li><p><em>Composites and bonded joints.</em> Chapters <a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a> and <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">5</a>, then Part III and <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>. <a class="xref" data-type="xref" href="ch21.html#ch-crackrom">Chapter 19</a> makes the computation of a delamination fast.</p>
+</li>
+<li><p><em>Trust in computed results.</em> The guide <em>How to read the numbers</em> after this chapter, then Chapters <a class="xref" data-type="xref" href="ch14.html#ch-verif">20</a> and <a class="xref" data-type="xref" href="ch22.html#ch-experiments">21</a>.</p>
+</li>
+</ul>
+ <p><strong class="run-in" id="layout-of-a-chapter">Layout of a chapter.</strong> A box at the beginning gives the <em>question</em>, the <em>result</em>, and what the chapter <em>needs</em> from others. The first section describes a problem from practice. Then an example with one or two unknowns is solved by hand, and the general theory follows from it. After that come the model problem with its results, the implementation in the packages, a table <em>Choosing</em> that says which method suits which case, the limits, a summary and exercises. Chapters <a class="xref" data-type="xref" href="ch01.html#ch-arch">1</a> and <a class="xref" data-type="xref" href="ch16.html#ch-repro">22</a> and the appendices differ from this order where their subject asks for it.</p>
+ <p><strong class="run-in" id="tags-in-the-boxes-of-limits">Tags in the boxes of limits.</strong> Every item in a box of limits starts with one of three tags. <span class="tag-checked">[Checked here]</span>: the chapter has measured or shown it. <span class="tag-known">[Known]</span>: it follows from the method, and the chapter did not test it. <span class="tag-you">[Check yourself]</span>: it was not examined, so a result may not carry over to another model.</p>
+ <p><strong class="run-in" id="marks-in-the-text">Marks in the text.</strong> Blue boxes inside the text hold definitions and detours; they can be skipped on a first reading. Boxes with a deep-blue edge, titled <em>Implementation note</em>, describe details of the packages. Most listings are complete programs, and the output below them is what they printed. The others say what they continue or need: an earlier listing, a file, or variables that the text names. Code is cited as <span class="anchor">[Code: importable.name]</span>. The table near the end of a chapter connects its concepts with the code. Its column <em>Tested here</em> says whether a computation of the chapter calls the code by name: yes, part, or no. Code that is reached only through another function counts as no.</p>
+ <p><strong class="run-in" id="exercises">Exercises.</strong> There are three kinds, marked in the text: derivations, implementations and interpretations. Many extend a listing. Where a test of the packages belongs to an exercise, it is named.</p>
+</section></section><div class="prev-next">
+<div><a href="preface.html">← Preface</a></div>
+<div><a href="reading-guide.html">How to read the numbers →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

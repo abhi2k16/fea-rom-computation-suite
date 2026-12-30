@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Mesh tools — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a aria-current="page" class="current" href="appA.html">Mesh tools</a>
+<a class="toc-h2" href="#sec-mt-make">A.1 Mesh generation</a>
+<a class="toc-h2" href="#sec-mt-join">A.2 Combination of meshes</a>
+<a class="toc-h2" href="#sec-mt-read">A.3 Mesh files of other programs</a>
+<a class="toc-h3" href="#contents-of-a-mesh-file">A.3.1 Contents of a mesh file</a>
+<a class="toc-h3" href="#solution-with-a-mesh-from-a-file">A.3.2 Solution with a mesh from a file</a>
+<a class="toc-h3" href="#faults-in-a-mesh-file">A.3.3 Faults in a mesh file</a>
+<a class="toc-h2" href="#sec-mt-results">A.4 Results at a node</a>
+<a class="toc-h2" href="#sec-mt-look">A.5 Pictures of meshes and results</a>
+<a class="toc-h3" href="#five-views">A.5.1 Five views</a>
+<a class="toc-h3" href="#misleading-pictures">A.5.2 Misleading pictures</a>
+<a class="toc-h2" href="#sec-mt-dispatch">A.6 Choice of the mesh by the element</a>
+<a class="toc-h2" href="#sec-mt-code">A.7 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-mt-limits">A.8 Limits</a>
+<a class="toc-h2" href="#sec-mt-summary">A.9 Summary</a>
+<a class="toc-h2" href="#sec-mt-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Mesh tools</div><section data-type="appendix" id="ch-meshtools">
+<header><h1>Mesh tools</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-meshtools">Mesh tools</a></p>
+<ol><li><a href="#sec-mt-make">A.1 Mesh generation</a></li><li><a href="#sec-mt-join">A.2 Combination of meshes</a></li><li><a href="#sec-mt-read">A.3 Mesh files of other programs</a><ol><li><a href="#contents-of-a-mesh-file">A.3.1 Contents of a mesh file</a></li><li><a href="#solution-with-a-mesh-from-a-file">A.3.2 Solution with a mesh from a file</a></li><li><a href="#faults-in-a-mesh-file">A.3.3 Faults in a mesh file</a></li></ol></li><li><a href="#sec-mt-results">A.4 Results at a node</a></li><li><a href="#sec-mt-look">A.5 Pictures of meshes and results</a><ol><li><a href="#five-views">A.5.1 Five views</a></li><li><a href="#misleading-pictures">A.5.2 Misleading pictures</a></li></ol></li><li><a href="#sec-mt-dispatch">A.6 Choice of the mesh by the element</a></li><li><a href="#sec-mt-code">A.7 Implementation in the packages</a></li><li><a href="#sec-mt-limits">A.8 Limits</a></li><li><a href="#sec-mt-summary">A.9 Summary</a></li><li><a href="#sec-mt-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<p><a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a> says what a mesh must satisfy. This appendix describes the tools of <code>fea_engine</code> that make a mesh, join several meshes, read a mesh from another program, and draw meshes and results. Its sections are independent of each other and can be read when a task needs them.</p>
+<p>One example is used from <a class="xref" data-type="xref" href="#sec-mt-read">Section A.3</a> on: a steel plate of \(120\times60\times10\) mm with a hole of \(24\) mm diameter. Its left end is clamped, and a force of \(4000\) N pulls the right end sideways. The mesh comes from a file, as it usually does in practice.</p>
+<section data-type="sect1" id="sec-mt-make"><h2>A.1 Mesh generation</h2>
+<p>For simple shapes the package makes meshes itself. <a class="xref" data-type="xref" href="#fig-mt-gallery">Figure A.1</a> shows them, and <a class="xref" data-type="xref" href="#tab-mt-generators">Table A.1</a> lists the functions. All are regular: the shape is divided into blocks with rows and columns, and the elements are quadrilaterals or bricks. For anything else a meshing program is needed (<a class="xref" data-type="xref" href="#sec-mt-read">Section A.3</a>).</p>
+<figure id="fig-mt-gallery"><img alt="Meshes that the package makes." src="_images/appA_gallery.png?v=d6dd67d4"/><figcaption><strong>Figure A.1.</strong> Meshes that the package makes. Colour: size of the elements from violet (small) to yellow (large), for each mesh by itself; one colour where all are of similar size.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-mt-generators"><caption><strong>Table A.1.</strong> Functions that make a mesh, all in <code>fea_engine.mesh</code>. Error: area of all elements against the exact area, with 16 elements around a quarter of the circle. Order: how the error falls from 8 to 64 elements.</caption><thead><tr><th scope="col">Function</th><th scope="col">Makes</th><th scope="col">elements</th><th scope="col">error of the area</th><th scope="col">order</th></tr></thead><tbody><tr><td><code>rectangle_mesh</code></td><td>rectangle</td><td>72</td><td>0</td><td>–</td></tr><tr><td><code>rectangle_with_hole_mesh_quarter</code></td><td>quarter of such a plate</td><td>128</td><td>\(6\times10^{-3}\)</td><td>2.2</td></tr><tr><td><code>hole_in_rectangle_mesh</code></td><td>plate with a round hole</td><td>576</td><td>\(8\times10^{-5}\)</td><td>2.0</td></tr><tr><td><code>notch_in_rectangle_mesh</code></td><td>rectangular notch</td><td>216</td><td>0</td><td>–</td></tr><tr><td><code>fillet_in_rectangle_mesh</code></td><td>rounded corner</td><td>252</td><td>\(6\times10^{-5}\)</td><td>2.0</td></tr><tr><td><code>box_mesh</code>, <code>box_with_hole_mesh</code></td><td>brick, with and without a hole</td></tr><tr><td><code>extrude_mesh</code></td><td>a plane mesh given a thickness</td></tr></tbody></table></div>
+
+<p>The areas serve as a check, since the exact values are known. Shapes with straight edges are exact. Along a circle the elements form a polygon, whose area differs from that of the circle by an amount that falls with the square of the element length. The quarter plate has a much larger error, for another reason: its outer corner is cut off, because no node lies there. The defect is visible in <a class="xref" data-type="xref" href="#fig-mt-gallery">Figure A.1</a> in the plate mirrored from such a quarter. The missing piece shrinks as elements are added. The function <code>hole_in_rectangle_mesh()</code> builds the plate from several blocks and keeps the corners.</p>
+ <p><strong class="run-in" id="graded-meshes">Graded meshes.</strong> Around a hole the elements should be small, and their size should grow gradually. The graded functions take the <em>growth ratio</em> \(\rho\), the size of an element divided by that of its smaller neighbour, and place \(n\) rings between the hole and the outer edge, the \(i\)-th at the fraction \((i/n)^p\) of the way. The first two rings have the ratio \(2^p-1\). For \(p&gt;1\) this ratio is the largest of all, hence</p>
+<div class="math-block" data-type="equation" id="eq-mt-grade">\[p=\log_2(1+\rho),\tag{A.1}\]</div>
+<p>independent of the number of rings. The package gives the same exponents (<a class="xref" data-type="xref" href="#fig-mt-join">Figure A.2</a>, right). For \(\rho=1.2\) this gives \(p=1.14\). The ratio concerns the rings only. Where the blocks of a mesh meet, the size can still jump, as at the narrow strip on the left of the graded plate in <a class="xref" data-type="xref" href="#fig-mt-gallery">Figure A.1</a>.</p>
+<p>A part can have several places with small elements, for example a hole, a rounded corner and a notch. The function <code>plan()</code> of <code>fea_engine.grading</code> then gives each of them the exponent for a common ratio, and warns if the ratio is above 1.5. Whether the mesh is fine <em>enough</em> is a different question, which <a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a> answers with an error estimate.</p>
+</section><section data-type="sect1" id="sec-mt-join"><h2>A.2 Combination of meshes</h2>
+<p>Three functions make a new mesh from existing ones:</p>
+<ul>
+<li><strong><code>mirror_mesh()</code></strong> <p>reflects a mesh at \(x=0\), \(y=0\) or both and keeps the nodes on the mirror lines once. The quarter plate with 153 nodes becomes a full plate with 576, not \(4\cdot153=612\). Its area is 4 times that of the quarter.</p>
+</li>
+<li><strong><code>weld_meshes()</code></strong> <p>puts two meshes together and replaces nodes at the same place by one. In <a class="xref" data-type="xref" href="#fig-mt-join">Figure A.2</a> (left), \(36+36\) nodes become 66.</p>
+</li>
+<li><strong><code>extrude_mesh()</code></strong> <p>gives a plane mesh a thickness, in several layers of bricks.</p>
+</li>
+</ul>
+<figure id="fig-mt-join"><img alt="Left and middle: two meshes joined at an edge." src="_images/appA_join.png?v=7d181895"/><figcaption><strong>Figure A.2.</strong> Left and middle: two meshes joined at an edge. Green nodes belong to both sides, red ones to one side only. Right: exponent for a wanted growth ratio, <a class="xref" data-type="xref" href="#eq-mt-grade">Equation (A.1)</a> (line) and the package (symbols).</figcaption></figure>
+<p>Welding can fail without a message. If the two sides have different divisions, only the nodes that happen to coincide are joined (<a class="xref" data-type="xref" href="#fig-mt-join">Figure A.2</a>, middle). Of the four nodes on the edge of the right part the function joins 2, and it gives no warning, because it cannot know what was intended. Along the rest of the edge the parts can separate or overlap. <a class="xref" data-type="xref" href="ch02.html#ch-mesh">Chapter 2</a> gives a check: the method <code>compute_boundary_mask()</code> of a mesh marks the nodes on open edges, and none of them should lie inside the body.</p>
+</section><section data-type="sect1" id="sec-mt-read"><h2>A.3 Mesh files of other programs</h2>
+<section data-type="sect2" id="contents-of-a-mesh-file"><h3>A.3.1 Contents of a mesh file</h3>
+<p>A mesh file is a list of nodes with their coordinates and a list of elements with the numbers of their nodes. Good files also contain named groups: the nodes to be clamped, the surface to be loaded, the elements of one material. The names are the most useful part, since they connect the mesh to the drawing. Parts of the file of the plate illustrate this:</p>
+<div data-type="example" id="lst-mt-inp"><p class="listing-caption"><strong>Listing A.1.</strong> Parts of the file <code>plate.inp</code> in the form of Abaqus. The part has its own origin and is moved by 200 mm in the assembly.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting">*PART, NAME=PLATE
+*NODE
+4, -140, 15.12, 6.66666667
+6, -110, 30, 0
+...
+*ELEMENT, TYPE=C3D8R, ELSET=BODY
+1001, 964, 1614, 1710, 1850, 1230, 1816, 228, 1469
+...
+*ASSEMBLY, NAME=ALL
+*INSTANCE, NAME=PLATE-1, PART=PLATE
+200., 0., 0.
+*END INSTANCE
+*NSET, NSET=CLAMP, INSTANCE=PLATE-1
+28, 196, 216, 315, 441, 463, 485, 492
+...
+</pre></div></div>
+
+<p>In <a class="xref" data-type="xref" href="#lst-mt-inp">Listing A.1</a> the node numbers have gaps and no order. Such numbering is normal. Loads and supports should therefore be given by name or by place, never by node number.</p>
+<p><a class="xref" data-type="xref" href="#tab-mt-formats">Table A.2</a> lists the formats that the function <code>read_mesh()</code> understands. Materials, loads and supports in a file are <em>not</em> read. They have to be given again, in units that agree with the coordinates. The file does not say which units it uses.</p>
+<div class="table-wrap"><table class="docutils" id="tab-mt-formats"><caption><strong>Table A.2.</strong> Files that <code>read_mesh()</code> understands. The first three need no additional library. The elements are lines, triangles, quadrilaterals, tetrahedra and bricks, also with nodes in the middle of the edges.</caption><thead><tr><th scope="col">File</th><th scope="col">What is read</th><th scope="col">Groups</th></tr></thead><tbody><tr><td>Abaqus <code>.inp</code></td><td>nodes and elements, parts moved and turned, files that include others</td><td>sets of nodes and of elements</td></tr><tr><td>Gmsh <code>.msh</code></td><td>text formats 2.2 and 4.1</td><td>physical groups; those on surfaces and lines become node sets</td></tr><tr><td>Ansys <code>.cdb</code></td><td>text written by the command CDWRITE</td><td>components; one element set per material number</td></tr><tr><td>others, for example <code>.vtu</code></td><td>through the library <code>meshio</code>, if installed</td><td>depends on the format</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="solution-with-a-mesh-from-a-file"><h3>A.3.2 Solution with a mesh from a file</h3>
+<p>The following program reads the file of the plate and solves the problem. Clamp and force use the names of the groups:</p>
+<div data-type="example" id="lst-mt-read"><p class="listing-caption"><strong>Listing A.2.</strong> The plate from file to solution.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">FESystem</span><span class="p">,</span> <span class="n">Hex8Solid3D</span><span class="p">,</span> <span class="n">Material</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.material</span><span class="w"> </span><span class="kn">import</span> <span class="n">D_solid3d</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_mesh</span>
+
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">read_mesh</span><span class="p">(</span><span class="s2">"plate.inp"</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>                     <span class="c1"># nodes, elements, named sets</span>
+<span class="nb">print</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ids</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">node_sets</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+<span class="k">assert</span> <span class="n">mesh</span><span class="o">.</span><span class="n">check_quality</span><span class="p">(</span><span class="n">Hex8Solid3D</span><span class="p">(),</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"size (mm):"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+
+<span class="n">steel</span> <span class="o">=</span> <span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">210e3</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">7.85e-9</span><span class="p">)</span>           <span class="c1"># N, mm, s, as in the file</span>
+<span class="n">system</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Hex8Solid3D</span><span class="p">(),</span> <span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">system</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">D_solid3d</span><span class="p">(</span><span class="n">steel</span><span class="p">))</span>
+<span class="n">system</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="s2">"CLAMP"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"ux"</span><span class="p">,</span> <span class="s2">"uy"</span><span class="p">,</span> <span class="s2">"uz"</span><span class="p">])</span>             <span class="c1"># supports and loads by name</span>
+<span class="n">system</span><span class="o">.</span><span class="n">add_nodal_force</span><span class="p">(</span><span class="s2">"PULL"</span><span class="p">,</span> <span class="s2">"uy"</span><span class="p">,</span> <span class="o">-</span><span class="mf">4000.0</span><span class="p">)</span>
+<span class="n">U</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">solve_static</span><span class="p">()</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">{'CLAMP': 36, 'PULL': 36, 'HOLE': 128}
+size (mm): [120.  60.  10.]</pre></div></div>
+
+
+<p>Two lines of <a class="xref" data-type="xref" href="#lst-mt-read">Listing A.2</a> are checks. The method <code>check_quality()</code> confirms that no element is turned inside out. The printed size reveals the units: the plate is 120 mm long, so the number \(120\) means millimetres, and the modulus must be given in N/mm\(^2\).</p>
+<p>As a test, the mesh was written in the forms of all three programs, each time with other node numbers, and read back. <a class="xref" data-type="xref" href="#tab-mt-files">Table A.3</a> compares the solutions with that of the original mesh, node by node at the same place. The differences follow the number of digits in the files, nine for Abaqus and Gmsh and fourteen for Ansys, and none of them matters in practice. The files were written for this test after the descriptions of the formats; files from the programs themselves can contain things that did not occur here.</p>
+<div class="table-wrap"><table class="docutils" id="tab-mt-files"><caption><strong>Table A.3.</strong> The same plate in three formats. The groups are the clamped end, the loaded end and the hole. In the Gmsh file they are surfaces, in the others nodes. Difference: largest difference of a displacement, relative to the largest displacement.</caption><thead><tr><th scope="col">Written by</th><th scope="col">file</th><th scope="col">nodes</th><th scope="col">elements</th><th scope="col">nodes in the three groups</th><th scope="col">difference</th></tr></thead><tbody><tr><td>Abaqus</td><td><code>.inp</code></td><td>1128</td><td>720</td><td>36 / 36 / 128</td><td>\(7\times10^{-9}\)</td></tr><tr><td>Gmsh</td><td><code>.msh</code></td><td>1128</td><td>720</td><td>36 / 36 / 128</td><td>\(7\times10^{-10}\)</td></tr><tr><td>Ansys</td><td><code>.cdb</code></td><td>1128</td><td>720</td><td>36 / 36 / 128</td><td>\(2\times10^{-13}\)</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="faults-in-a-mesh-file"><h3>A.3.3 Faults in a mesh file</h3>
+<p>For a further test the file of the plate was damaged in five ways. <a class="xref" data-type="xref" href="#tab-mt-faults">Table A.4</a> shows that three of the faults are reported, and that a turned element is found if the quality is checked. A missing element remains unnoticed: the mesh has a hole of the size of one element, and nothing in the file says that it should not. A comparison of the number of elements with that in the other program takes a moment and finds the fault.</p>
+<div class="table-wrap"><table class="docutils" id="tab-mt-faults"><caption><strong>Table A.4.</strong> Five faults in a mesh file.</caption><thead><tr><th scope="col">Fault</th><th scope="col">What happens</th><th scope="col">Noticed</th></tr></thead><tbody><tr><td>a wedge, which the package does not have</td><td>left out with a warning that names its type and number</td><td>yes</td></tr><tr><td>plane elements requested from a file with bricks</td><td>error that lists the shapes in the file</td><td>yes</td></tr><tr><td>file that makes nodes by commands (<code>*NGEN</code>)</td><td>error; the mesh would be incomplete</td><td>yes</td></tr><tr><td>one element with its two faces exchanged</td><td>read as it is; <code>check_quality()</code> returns <code>False</code></td><td>if checked</td></tr><tr><td>one element missing</td><td>read without a message</td><td>no</td></tr></tbody></table></div>
+
+</section></section><section data-type="sect1" id="sec-mt-results"><h2>A.4 Results at a node</h2>
+<p>A solution is one long row of numbers. With three unknowns per node, node \(i\) has the places \(3i\), \(3i+1\) and \(3i+2\). These places need not be computed by hand, because the result knows its nodes, its directions and the named groups. The next lines continue <a class="xref" data-type="xref" href="#lst-mt-read">Listing A.2</a>:</p>
+<div data-type="example" id="lst-mt-result"><p class="listing-caption"><strong>Listing A.3.</strong> Results by node, by direction and by group.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="n">i</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span> <span class="o">-</span> <span class="p">[</span><span class="mi">120</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">10</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"node"</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="s2">"unknowns"</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">i</span><span class="p">,</span> <span class="s2">"to"</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"by unknown:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">U</span><span class="p">)[</span><span class="mi">3</span> <span class="o">*</span> <span class="n">i</span><span class="p">:</span><span class="mi">3</span> <span class="o">*</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">3</span><span class="p">],</span> <span class="mi">5</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"by node:   "</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">U</span><span class="o">.</span><span class="n">nodal</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="mi">5</span><span class="p">))</span>
+
+<span class="n">uy</span> <span class="o">=</span> <span class="n">U</span><span class="o">.</span><span class="n">component</span><span class="p">(</span><span class="s2">"uy"</span><span class="p">,</span> <span class="n">nodes</span><span class="o">=</span><span class="s2">"PULL"</span><span class="p">)</span>                     <span class="c1"># one direction, one group</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"uy at the end:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">uy</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="mi">5</span><span class="p">),</span> <span class="s2">"to"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">uy</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="mi">5</span><span class="p">))</span>
+
+<span class="n">stress</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">von_mises</span><span class="p">(</span><span class="n">U</span><span class="p">)</span>                             <span class="c1"># one value per node, averaged</span>
+<span class="n">k</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">stress</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"largest stress"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">stress</span><span class="p">[</span><span class="n">k</span><span class="p">]),</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"MPa at"</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+
+<span class="n">force</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">reactions</span><span class="p">(</span><span class="n">U</span><span class="p">)</span><span class="o">.</span><span class="n">component</span><span class="p">(</span><span class="s2">"uy"</span><span class="p">,</span> <span class="n">nodes</span><span class="o">=</span><span class="s2">"CLAMP"</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"force at the clamp:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">force</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="s2">"N"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">node 86 unknowns 258 to 260
+by unknown: [ 2.304e-02 -7.670e-02  5.000e-05]
+by node:    [ 2.304e-02 -7.670e-02  5.000e-05]
+uy at the end: -0.0767 to -0.07586
+largest stress 62.8 MPa at [10.8  0.   6.7]
+force at the clamp: 4000.0 N</pre></div></div>
+
+
+<p>Displacements belong to nodes. Stresses do not: each element has its own, and at a common node they differ. The largest stress printed by <a class="xref" data-type="xref" href="#lst-mt-result">Listing A.3</a> is an average over the neighbouring elements (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>). It lies near the clamp, where the bending moment is largest, and not at the hole. The force at the clamp is a cheap check of every analysis, since it must equal the load.</p>
+</section><section data-type="sect1" id="sec-mt-look"><h2>A.5 Pictures of meshes and results</h2>
+<section data-type="sect2" id="five-views"><h3>A.5.1 Five views</h3>
+<p>A wrong support or a missing part is seen in a picture long before it is found in the numbers. The functions are in <code>fea_engine.visualization</code> and use the library PyVista <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>, which is built on VTK <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>. <a class="xref" data-type="xref" href="#fig-mt-views">Figure A.3</a> shows five views that answer most questions:</p>
+<ul>
+<li><strong><code>plot_model()</code></strong> <p>draws the supports and loads that the system has stored, which may differ from the intended ones. This view should come first.</p>
+</li>
+<li><strong><code>plot_deformed()</code></strong> <p>shows the shape under load with a field as colour. An edge that should be fixed and moves is visible at once.</p>
+</li>
+<li><strong><code>slice_field()</code></strong> <p>cuts the body. The largest stress of a solid may lie inside, where no view from outside shows it.</p>
+</li>
+<li><strong><code>threshold_field()</code></strong> <p>keeps only the elements with a value in a given range, here above a third of the largest stress.</p>
+</li>
+<li><strong><code>sample_over_line()</code></strong> <p>returns numbers along a line, to be compared with a formula. Behind the hole the stress follows beam theory. In the section through the hole it also does near the outer edges, but it rises again towards the edge of the hole, where beam theory predicts a decrease. Points outside the body, here in the hole, get no value.</p>
+</li>
+</ul>
+<figure id="fig-mt-views"><img alt="Five views of the plate, titled with the function that makes them." src="_images/appA_views.png?v=2746ae9d"/><figcaption><strong>Figure A.3.</strong> Five views of the plate, titled with the function that makes them. Supports are red points, loads green arrows. The displacement is enlarged 60 times. Bottom: stress along two lines across the plate at half its thickness; dashed: beam theory without the hole.</figcaption></figure>
+<p>Every function that draws a single picture accepts <code>screenshot=</code> with a file name, for computers without a screen; the functions for films receive the name of the film. The function <code>save_vtk()</code> writes mesh and fields to a file for the program ParaView.</p>
+</section><section data-type="sect2" id="misleading-pictures"><h3>A.5.2 Misleading pictures</h3>
+<p>A picture can be drawn correctly and still suggest something wrong. Three cases are common.</p>
+ <p><strong class="run-in" id="the-unknowns-of-a-beam">The unknowns of a beam.</strong> In a solid the unknowns of a node are its displacements in \(x\), \(y\) and \(z\). A plane beam has a deflection and a rotation instead. A drawing function that receives only the mesh takes the first number for a displacement in \(x\), and a beam that bends by 8.23 mm appears to become shorter (<a class="xref" data-type="xref" href="#fig-mt-compare">Figure A.4</a>, left). If the system is passed instead of the mesh, the names of the unknowns are known and the picture is right. The same holds for plates and shells.</p>
+<figure id="fig-mt-compare"><img alt="Left: a beam with a force at its end, drawn from the same solution with and without knowledge of its unknowns; displacements enlarged 40 times." src="_images/appA_compare.png?v=c2e13370"/><figcaption><strong>Figure A.4.</strong> Left: a beam with a force at its end, drawn from the same solution with and without knowledge of its unknowns; displacements enlarged 40 times. Middle: displacement of the plate for a force at the hole. Right: length of the error vector of a reduced model with three shapes.</figcaption></figure>
+ <p><strong class="run-in" id="similar-fields">Similar fields.</strong> A reduced model is often judged by two pictures side by side. The eye does not see differences of a few per cent, and the colours show only lengths: two displacements of the same length in different directions look the same. The function <code>field_error()</code> computes the length of the difference vector at each node, and <code>compare_fields()</code> draws it next to the two fields. In <a class="xref" data-type="xref" href="#fig-mt-compare">Figure A.4</a> the reduced model was made from three loads at the end of the plate and is used for a load at the hole. Its error is 23 % of the displacement over the whole plate and is largest near the hole. The likely reason is that none of the training loads acted there.</p>
+ <p><strong class="run-in" id="changing-colour-ranges">Changing colour ranges.</strong> If each picture of a film has its own range of colours and its own enlargement, a structure nearly at rest looks as strained as one at its peak. The functions <code>animate_history()</code> and <code>animate_mode()</code> use one range and one enlargement for all pictures.</p>
+</section></section><section data-type="sect1" id="sec-mt-dispatch"><h2>A.6 Choice of the mesh by the element</h2>
+<p>Some elements accept any mesh, others do not. The plate and shell elements with rotations derive a local direction from the position of their nodes. If neighbouring elements are turned against each other, these directions differ. The function <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/build_mesh.py#L89-L167" title="Open the source on GitHub: fea_engine/src/fea_engine/build_mesh.py, line 89">[Code: fea_engine.build_mesh.build_mesh]</a> takes this into account. Its input is a rectangle with or without a round hole, a wanted element size and the element. Without a hole the result is a uniform mesh. For a plate element and a hole the function returns the graded mesh of blocks, whose elements are aligned. For any other element with a hole it stops with an error that names the reason; the functions of <a class="xref" data-type="xref" href="#sec-mt-make">Section A.1</a> can then be called directly. The function covers one shape only. The rule about directions is thereby kept in one place, neither in the element nor in the functions that make meshes.</p>
+</section><section data-type="sect1" id="sec-mt-code"><h2>A.7 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#tab-mt-map">Table A.5</a> gives the full names of the functions and says which of them were called for this appendix.</p>
+<div class="table-wrap"><table class="docutils" id="tab-mt-map"><caption><strong>Table A.5.</strong> Where the tools live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this appendix calls the code.</caption><thead><tr><th scope="col">Task</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>join meshes</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L933-L958" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 933">[Code: fea_engine.mesh.mirror_mesh]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L870-L889" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 870">[Code: fea_engine.mesh.weld_meshes]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L1338-L1353" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 1338">[Code: fea_engine.mesh.extrude_mesh]</a></td><td>yes</td></tr><tr><td>exponent for a growth ratio, plan</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/grading.py#L113-L153" title="Open the source on GitHub: fea_engine/src/fea_engine/grading.py, line 113">[Code: fea_engine.grading.grade_for_growth_ratio]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/grading.py#L303-L335" title="Open the source on GitHub: fea_engine/src/fea_engine/grading.py, line 303">[Code: fea_engine.grading.plan]</a></td><td>yes</td></tr><tr><td>read and write files</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh_io.py#L240-L258" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh_io.py, line 240">[Code: fea_engine.mesh_io.read_mesh]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh_io.py#L316-L322" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh_io.py, line 316">[Code: fea_engine.mesh_io.write_mesh]</a></td><td>yes</td></tr><tr><td>results by node and group</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/fields.py#L36-L333" title="Open the source on GitHub: fea_engine/src/fea_engine/fields.py, line 36">[Code: fea_engine.fields.FEField]</a></td><td>yes</td></tr><tr><td>pictures of model and results</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_glyphs.py#L146-L179" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_glyphs.py, line 146">[Code: fea_engine.visualization.plot_model]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_plot.py#L460-L489" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_plot.py, line 460">[Code: fea_engine.visualization.plot_deformed]</a></td><td>part</td></tr><tr><td>sections, lines</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_sections.py#L62-L66" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_sections.py, line 62">[Code: fea_engine.visualization.slice_field]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_sections.py#L78-L87" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_sections.py, line 78">[Code: fea_engine.visualization.threshold_field]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_probes.py#L46-L68" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_probes.py, line 46">[Code: fea_engine.visualization.sample_over_line]</a></td><td>yes</td></tr><tr><td>error field; films</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_comparison.py#L37-L62" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_comparison.py, line 37">[Code: fea_engine.visualization.field_error]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/visualization/pyvista_animation.py#L80-L118" title="Open the source on GitHub: fea_engine/src/fea_engine/visualization/pyvista_animation.py, line 80">[Code: fea_engine.visualization.animate_history]</a></td><td>part</td></tr><tr><td>mesh that suits the element</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/build_mesh.py#L89-L167" title="Open the source on GitHub: fea_engine/src/fea_engine/build_mesh.py, line 89">[Code: fea_engine.build_mesh.build_mesh]</a></td><td>yes</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-mt-limits"><h2>A.8 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Meshes, not drawings.</span> A CAD file cannot be read. A meshing program must come first.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">A file does not know what is missing.</span> Lost elements and wrong units give no message.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Files of the programs themselves.</span> The three formats were tested with files written for this book and for the tests of the package.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Meshing commands in a file</span> (<code>*NGEN</code> and similar) are refused, as are binary files.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">A picture is no check of a solution.</span> Colours and enlargement are chosen so that something can be seen.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-mt-summary"><h2>A.9 Summary</h2>
+<p>Simple shapes can be meshed in the package, with elements that grow at a chosen ratio. Meshes can be mirrored, joined and given a thickness; when joining, the divisions at the common edge must agree. For all other shapes a file of another program is read, with its named groups, which then carry supports, loads and results. The plate of this appendix gave the same solution from three kinds of files.</p>
+<p>Four checks belong to every mesh from outside. Before the computation, a picture shows the model with its supports and loads, <code>check_quality()</code> finds turned elements, and the number of elements and the size are compared with the other program. After the computation, the force at the supports is compared with the load. In the tests of this appendix, only the count of the elements revealed the missing one.</p>
+</section><section data-type="sect1" id="sec-mt-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Show that rings at the fractions \((i/n)^p\) of the way have the largest growth ratio between the first two, and derive <a class="xref" data-type="xref" href="#eq-mt-grade">Equation (A.1)</a>. Which condition must \(p\) satisfy?</p>
+</li>
+<li><p><em>(Implementation)</em> Weld two meshes with 5 and 3 divisions at the common edge, pull at one side, and draw the deformed shape. Where do the parts separate?</p>
+</li>
+<li><p><em>(Implementation)</em> Export a mesh with named groups from another program, and read it. Do the number of elements, the size and the groups agree?</p>
+</li>
+<li><p><em>(Implementation)</em> Turn the load of the plate so that it bends the plate out of its plane. Which of the five views would have revealed a wrong direction?</p>
+</li>
+<li><p><em>(Interpretation)</em> The error in <a class="xref" data-type="xref" href="#fig-mt-compare">Figure A.4</a> is large near the hole. What does this say about the three loads from which the reduced model was made, and which load should be added?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> C. Bane Sullivan and Alexander A. Kaszynski. PyVista: 3d plotting and mesh analysis through a streamlined interface for the visualization toolkit (VTK). <em>Journal of Open Source Software</em>, 4(37):1450, 2019. doi: <a href="https://doi.org/10.21105/joss.01450">10.21105/joss.01450</a>.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> Will Schroeder, Ken Martin, and Bill Lorensen. <em>The Visualization Toolkit: An Object-Oriented Approach to 3D Graphics</em>. Kitware, Clifton Park, NY, 4 edition, 2006. ISBN 978-1-930934-19-1.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch16.html">← Reproduction studies</a></div>
+<div><a href="appB.html">Derivatives of a computation and PyTorch →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Dynamics: modal, transient and harmonic response — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a aria-current="page" class="current" href="ch04.html">Dynamics</a>
+<a class="toc-h2" href="#sec-dy-problem">4.1 The problem</a>
+<a class="toc-h2" href="#sec-dy-one">4.2 One mass on a spring</a>
+<a class="toc-h2" href="#sec-dy-modal">4.3 Natural frequencies and modes</a>
+<a class="toc-h3" href="#orthogonality-of-the-modes">4.3.1 Orthogonality of the modes</a>
+<a class="toc-h3" href="#consistent-and-lumped-mass">4.3.2 Consistent and lumped mass</a>
+<a class="toc-h3" href="#sec-dy-damping">4.3.3 Damping</a>
+<a class="toc-h2" href="#sec-dy-newmark">4.4 Implicit integration: Newmark</a>
+<a class="toc-h3" href="#assumptions-within-a-step">4.4.1 Assumptions within a step</a>
+<a class="toc-h3" href="#sec-dy-clock">4.4.2 Stability and period error</a>
+<a class="toc-h3" href="#numerical-damping">4.4.3 Numerical damping</a>
+<a class="toc-h2" href="#sec-dy-explicit">4.5 Explicit integration and the critical step</a>
+<a class="toc-h3" href="#the-central-difference-method">4.5.1 The central-difference method</a>
+<a class="toc-h3" href="#the-largest-stable-step">4.5.2 The largest stable step</a>
+<a class="toc-h3" href="#sec-dy-wave">4.5.3 Propagation of a wave</a>
+<a class="toc-h2" href="#sec-dy-modsup">4.6 Modal superposition</a>
+<a class="toc-h2" href="#sec-dy-freq">4.7 Frequency domain and random loads</a>
+<a class="toc-h2" href="#sec-dy-bracket">4.8 A bracket with an equipment box</a>
+<a class="toc-h3" href="#motion-of-the-base">4.8.1 Motion of the base</a>
+<a class="toc-h3" href="#displacement-and-acceleration">4.8.2 Displacement and acceleration</a>
+<a class="toc-h2" href="#sec-dy-choose">4.9 Choosing</a>
+<a class="toc-h2" href="#sec-dy-impl">4.10 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-dy-limits">4.11 Limits</a>
+<a class="toc-h2" href="#sec-dy-summary">4.12 Summary</a>
+<a class="toc-h2" href="#sec-dy-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Dynamics: modal, transient and harmonic response</div><section data-type="chapter" id="ch-dyn">
+<header><h1>Chapter 4. Dynamics: modal, transient and harmonic response</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-dyn">Chapter 4. Dynamics: modal, transient and harmonic response</a></p>
+<ol><li><a href="#sec-dy-problem">4.1 The problem</a></li><li><a href="#sec-dy-one">4.2 One mass on a spring</a></li><li><a href="#sec-dy-modal">4.3 Natural frequencies and modes</a><ol><li><a href="#orthogonality-of-the-modes">4.3.1 Orthogonality of the modes</a></li><li><a href="#consistent-and-lumped-mass">4.3.2 Consistent and lumped mass</a></li><li><a href="#sec-dy-damping">4.3.3 Damping</a></li></ol></li><li><a href="#sec-dy-newmark">4.4 Implicit integration: Newmark</a><ol><li><a href="#assumptions-within-a-step">4.4.1 Assumptions within a step</a></li><li><a href="#sec-dy-clock">4.4.2 Stability and period error</a></li><li><a href="#numerical-damping">4.4.3 Numerical damping</a></li></ol></li><li><a href="#sec-dy-explicit">4.5 Explicit integration and the critical step</a><ol><li><a href="#the-central-difference-method">4.5.1 The central-difference method</a></li><li><a href="#the-largest-stable-step">4.5.2 The largest stable step</a></li><li><a href="#sec-dy-wave">4.5.3 Propagation of a wave</a></li></ol></li><li><a href="#sec-dy-modsup">4.6 Modal superposition</a></li><li><a href="#sec-dy-freq">4.7 Frequency domain and random loads</a></li><li><a href="#sec-dy-bracket">4.8 A bracket with an equipment box</a><ol><li><a href="#motion-of-the-base">4.8.1 Motion of the base</a></li><li><a href="#displacement-and-acceleration">4.8.2 Displacement and acceleration</a></li></ol></li><li><a href="#sec-dy-choose">4.9 Choosing</a></li><li><a href="#sec-dy-impl">4.10 Implementation in the packages</a></li><li><a href="#sec-dy-limits">4.11 Limits</a></li><li><a href="#sec-dy-summary">4.12 Summary</a></li><li><a href="#sec-dy-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> The same equation, \(\bm M\ddot{\bm u}+\bm C\dot{\bm u}+\bm K\bm u=\bm f\), can be solved in very different ways, and each way fails differently. An explicit run grows without bound if its step is one per cent too long. An implicit run is stable at any step and may still put every wave in the wrong place. A sum over a few modes can give the right displacement and a wrong acceleration. Which method fits which load, and how can each be checked before it is trusted?</p><p><strong>Result.</strong> A single mass on a spring contains nearly everything: resonance, the growth of an explicit run, the slow clock of an implicit one, and the response to random shaking. Modes carry these results over to a structure. The error formulas derived by hand predict the computed errors: 0.24 % for Newmark at 160 steps per period, 0.24 % computed. A bracket with an equipment box, shaken at random, needs one mode for its displacement and five for its acceleration, where the usual design formula is 28 % too low.</p><p><strong>Needs.</strong> The stiffness and mass matrices of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> on elements, consistent or lumped, on the free degrees of freedom after the supports are applied.</p></div></aside>
+<section data-type="sect1" id="sec-dy-problem"><h2>4.1 The problem</h2>
+<p><a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> on elements balances loads and elastic forces, \(\bm K\bm u=\bm f\). The displacement then depends on how large the load is and where it acts, but not on how fast it was applied. Such a balance is sufficient as long as the load changes slowly. When the load changes quickly, the mass of the structure has to be accelerated, and part of the load is spent on the acceleration. The response then depends on the history of the load, and it may be much larger than the static one, or smaller, or arrive when the load is long gone. This chapter adds inertia and damping.</p>
+<figure id="fig-dy-idea"><img alt="An aluminium bracket that carries an equipment box of 1 kg (Section 4.8); its base is shaken horizontally." src="_images/ch04_opening.png?v=e0ed2e21"/><figcaption><strong>Figure 4.1.</strong> An aluminium bracket that carries an equipment box of \(1\) kg (<a class="xref" data-type="xref" href="#sec-dy-bracket">Section 4.8</a>); its base is shaken horizontally. Top: acceleration at the top of the box for shaking at a single frequency, relative to that of the base, with the shapes in which the bracket vibrates (enlarged). Modes 1 and 5 dominate at the top of the box; the grey ones contribute hardly or not at all. Bottom: a quarter of a second of shaking without any pattern, as during a launch, at the base and at the box.</figcaption></figure>
+<p>The change is visible in <a class="xref" data-type="xref" href="#fig-dy-idea">Figure 4.1</a>. A bracket with a box is shaken at its base with a constant strength, and only the frequency is varied. At low frequency the box moves with the base, as if everything were rigid. Near 68 Hz it is shaken about thirty times as strongly as the base, although the force has not grown at all. At higher frequencies it is almost at rest while the base moves underneath, up to a second peak near \(1450\) Hz. The static stiffness of the bracket explains none of these effects. The explanation lies in the shapes in which the bracket can vibrate by itself, its <em>modes</em>, each with its own frequency. A load that acts in the rhythm of a mode, and in a direction in which the mode moves, builds up a large motion. A mode that does not fit the direction of the load remains silent, whatever the frequency.</p>
+<p>The lower picture is closer to practice. The base is shaken by a mixture of all frequencies, without any pattern. The box does not follow this mixture. It responds mainly in the rhythm of its first mode, on which a fast tremor of the fifth is superposed. Such a motion can be followed step by step in time, added up from the modes, or described by frequencies from the beginning. These are the three approaches of the chapter. They solve the same equation, and each has its own way of failing.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> Dynamic loads differ less in their size than in their time scale, and the time scale decides which approach is suitable. In <a class="xref" data-type="xref" href="#tab-dy-where">Table 4.1</a> it ranges from a second for a walking crowd to microseconds for an impact.</p>
+<div class="table-wrap"><table class="docutils" id="tab-dy-where"><caption><strong>Table 4.1.</strong> Three structures whose loads differ mainly in their time scale.</caption><thead><tr><th scope="col">Structure</th><th scope="col">Load and time scale</th><th scope="col">What matters</th></tr></thead><tbody><tr><td>footbridge</td><td>sideways push of walking people, about one per second</td><td>If this is close to a natural frequency of the bridge, small forces build up a large motion over many periods. Frequency and damping decide.</td></tr><tr><td>equipment on a launcher</td><td>engine noise and turbulence, a mixture of all frequencies up to some thousand per second</td><td>The load is described only by its statistics. Design estimates treat the equipment as a single mass, which can be far from the result with several modes <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</td></tr><tr><td>part under impact</td><td>a blow of microseconds</td><td>A wave runs through the part. What matters happens within the time the wave needs for its length, long before the part as a whole begins to move.</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="why-it-matters">Why it matters.</strong> The London Millennium Bridge opened on 10 June 2000 and was closed two days later, because it swayed sideways under the crowd. Nothing broke. The lowest sideways frequencies of the bridge, however, \(0.49\) Hz in the middle span and \(0.77\) Hz in the south span, lay in the range that walking people excite <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>. To move them out of this range the stiffness would have had to grow about tenfold. The engineers added damping instead, with 37 viscous dampers. They explained the motion by people falling into step with the bridge. Later work argues that walking in step is a consequence, and that pedestrians reduce the damping of a bridge even without it <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>. In both explanations the outcome is decided by frequency and damping, two quantities that no static analysis contains.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> With the finite elements of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> on elements the motion of a linear structure follows</p>
+<div class="math-block" data-type="equation" id="eq-dy-eom">\[\bm M\ddot{\bm u}+\bm C\dot{\bm u}+\bm K\bm u=\bm f(t),\qquad \bm u(0)=\bm u_0,\ \dot{\bm u}(0)=\bm v_0 .\tag{4.1}\]</div>
+<p>At every instant the inertia, damping and elastic forces balance the load. The vector \(\bm u(t)\) collects the free nodal displacements, and \(\bm M\), \(\bm C\), \(\bm K\) are the mass, damping and stiffness matrices. The equation is discrete in space and still continuous in time. Computing in steps of length \(\Delta t\) introduces an additional challenge, for the solution consists of many vibrations at once. Let the structure have the natural frequencies \(\omega_1\le\omega_2\le\dots\le\omega_{\max}\). In a computation the vibration \(i\) appears with a frequency \(\bar\omega_i\) instead of \(\omega_i\), and its amplitude is multiplied by a factor \(\rho_i\) in every step. The conditions are</p>
+<div class="math-block" data-type="equation" id="eq-dy-cond">\[\begin{array}{ll}
+\text{(1) no growth:} &amp; \rho_i\le1\quad\text{for \emph{every} vibration up to }\omega_{\max},\\[2pt]
+\text{(2) right clock:} &amp; \bar\omega_i\approx\omega_i\quad\text{for every vibration that the load excites},\\[2pt]
+\text{(3) nothing missing:} &amp; \text{all vibrations that contribute to the wanted quantity are kept.}
+\end{array}\tag{4.2}\]</div>
+<p>The first condition also applies to vibrations without any practical interest, because a single one that grows destroys the solution. The second and third depend on the load and on the wanted result.</p>
+ <p><strong class="run-in" id="why-it-is-hard">Why it is hard.</strong> The time scales lie far apart. The beam of this chapter has 20 elements, and its fastest vibration is 6812 times faster than its slowest. For the bracket of <a class="xref" data-type="xref" href="#sec-dy-bracket">Section 4.8</a>, the largest stable step of the explicit method divides one period of the first mode into 60 600 parts. A method either follows the fast vibrations at this cost, or steps over them and has to do so without harm.</p>
+ <p><strong class="run-in" id="what-others-contributed">What others contributed.</strong> Newmark <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> gave the family of implicit methods that most structural programs use. Strang and Fix <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> explained how fast computed frequencies converge. For random loads Miles <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> reduced the structure to one mass and obtained a formula that is still the first estimate in design. The textbooks of Bathe <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> and Zienkiewicz et al. <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> treat time integration in depth.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Frequency, period, mode, damping ratio</p><p>A vibration with the <em>period</em> \(T\) repeats \(f=1/T\) times per second; \(f\) is the <em>frequency</em> in hertz, and \(\omega=2\pi f\) the angular frequency that appears in the equations. A <em>mode</em> is a shape in which a structure can vibrate at one frequency, all points moving in phase. The <em>damping ratio</em> \(\zeta\) compares the damping with the amount at which a displaced structure returns to rest without swinging, \(\zeta=1\). Structures often lie at a few per cent or below.</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> A steel cantilever of length \(L=2\) m with a square section of \(10\) cm is modelled with 20 Euler–Bernoulli elements (\(E=210\) GPa, \(\rho=7800\) kg/m\(^3\), \(A=0.01\) m\(^2\), \(I=8.33\times10^{-6}\) m\(^4\)). It serves for the implicit, modal and frequency-domain methods. Beam theory gives its frequencies in closed form, \(\omega_i=\beta_i^2\sqrt{EI/(\rho AL^4)}\) with \(\beta_1=1.875\), \(\beta_2=4.694\) and \(\beta_3=7.855\). The computed modes (<a class="xref" data-type="xref" href="#fig-dy-model">Figure 4.2</a>) have one more point at rest from one to the next, and their frequencies rise with \(\beta_i^2\). The first frequency is 20.951 Hz against 20.951 Hz from the formula, and the first three agree to \(1.6\times10^{-5}\). The explicit method uses a thin bar instead, \(1\) m long, with a wave speed that is known. <a class="xref" data-type="xref" href="#tab-dy-symbols">Table 4.2</a> lists the symbols.</p>
+<figure id="fig-dy-model"><img alt="The first three modes of the cantilever, computed with 20 elements." src="_images/ch04_model.png?v=13557126"/><figcaption><strong>Figure 4.2.</strong> The first three modes of the cantilever, computed with 20 elements. The dark shape is one extreme position, the light one the other.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-dy-symbols"><caption><strong>Table 4.2.</strong> Symbols of this chapter.</caption><tbody><tr><td>\(\bm M\), \(\bm C\), \(\bm K\)</td><td>mass, damping, stiffness matrix</td><td>\(\Delta t\), \(\Delta t_c\)</td><td>time step; largest stable step</td></tr><tr><td>\(\omega_i\), \(f_i\), \(T_i\)</td><td>natural frequency (rad/s, Hz); period</td><td>\(\bar\omega\), \(\rho\)</td><td>computed frequency; growth per step</td></tr><tr><td>\(\bm\phi_i\), \(\bm\Phi\)</td><td>mode; matrix of all modes</td><td>\(\beta\), \(\gamma\)</td><td>parameters of Newmark's method</td></tr><tr><td>\(q_i\)</td><td>amplitude of mode \(i\)</td><td>\(\alpha_R\), \(\beta_R\)</td><td>constants of Rayleigh damping</td></tr><tr><td>\(\zeta\)</td><td>damping ratio</td><td>\(H(f)\)</td><td>response to a unit load of frequency \(f\)</td></tr><tr><td>\(\Omega\)</td><td>frequency of a harmonic load</td><td>\(S(f)\)</td><td>power spectral density</td></tr><tr><td>\(c\), \(h\)</td><td>wave speed; element length</td><td>\(L_i\)</td><td>participation of mode \(i\) in a shaking base</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-dy-one"><h2>4.2 One mass on a spring</h2>
+<p>A mass \(m\) on a spring \(k\) with a damper \(c\) obeys \(m\ddot u+c\dot u+ku=f(t)\) (<a class="xref" data-type="xref" href="#fig-dy-one">Figure 4.3</a>). Divided by \(m\), with \(\omega=\sqrt{k/m}\) and \(\zeta=c/(2m\omega)\),</p>
+<div class="math-block" data-type="equation" id="eq-dy-one">\[\ddot u+2\zeta\omega\,\dot u+\omega^2u=\frac{f(t)}m .\tag{4.3}\]</div>
+<p>Every mode of a structure obeys this equation, as <a class="xref" data-type="xref" href="#sec-dy-modal">Section 4.3</a> shows. Its answers to three loads are therefore derived first.</p>
+<figure id="fig-dy-one"><img alt="One mass on a spring." src="_images/ch04_oscillator.png?v=34144d60"/><figcaption><strong>Figure 4.3.</strong> One mass on a spring. Middle: a load that is applied suddenly and stays; the deflection overshoots to nearly twice the static value. Right: a load that oscillates; the deflection depends on the ratio of its frequency to that of the mass.</figcaption></figure>
+ <p><strong class="run-in" id="a-sudden-load">A sudden load.</strong> A constant force \(P\) appears at \(t=0\). Without damping the solution that starts at rest is \(u=\frac Pk(1-\cos\omega t)\). The deflection swings between zero and <em>twice</em> the static value \(P/k\). With damping the first peak is</p>
+<div class="math-block" data-type="equation" id="eq-dy-peak">\[\frac{u_{\max}}{P/k}=1+e^{-\pi\zeta/\sqrt{1-\zeta^2}} ,\tag{4.4}\]</div>
+<p>which is 1.969 for \(\zeta=1\,\%\). Damping hardly helps against a sudden load, because the peak comes after half a period.</p>
+ <p><strong class="run-in" id="an-oscillating-load">An oscillating load.</strong> For \(f=Pe^{i\Omega t}\) the motion settles to \(u=Ue^{i\Omega t}\), and <a class="xref" data-type="xref" href="#eq-dy-one">Equation (4.3)</a> becomes an algebraic one:</p>
+<div class="math-block" data-type="equation" id="eq-dy-frf">\[\frac{U}{P/k}=\frac{1}{1-r^2+2i\zeta r},\qquad r=\frac{\Omega}{\omega} .\tag{4.5}\]</div>
+<p>For a slow load, \(r\ll1\), the response is static. For a fast one, \(r\gg1\), it falls like \(1/r^2\), for the mass has no time to move. In between, at \(r=1\), the elastic and inertia forces cancel and only the damping resists: the amplitude is \(1/(2\zeta)\) times the static one, 50 times for \(\zeta=1\,\%\). At resonance the damping alone limits the motion, in contrast to the sudden load; <a class="xref" data-type="xref" href="#fig-dy-one">Figure 4.3</a> shows both cases for three damping ratios. The peak also provides a way to measure the damping. The amplitude has fallen to \(1/\sqrt2\) of its largest value where \(|1-r^2|=2\zeta r\), that is, for small damping at \(r\approx1\pm\zeta\). The width of the peak at this height is \(2\zeta f\).</p>
+ <p><strong class="run-in" id="a-random-load">A random load.</strong> The force is known only by its <em>power spectral density</em> \(S\), its mean square per hertz. A linear system multiplies each frequency by \(H\), so the mean square of the response is \(\int|H|^2S\,\mathrm df\). If \(S\) is constant around the peak, the integral can be done with <a class="xref" data-type="xref" href="#eq-dy-frf">Equation (4.5)</a>:</p>
+<div class="math-block" data-type="equation" id="eq-dy-miles">\[\sigma_u^2=\frac{S}{k^2}\int_0^\infty\frac{\mathrm df}{(1-r^2)^2+(2\zeta r)^2}=\frac{S}{k^2}\,\frac{\pi f_1}{4\zeta} .\tag{4.6}\]</div>
+<p>This formula is due to Miles <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>. The <em>root mean square</em> \(\sigma_u\) falls only with the square root of the damping. For the shaking of a base with the spectrum \(W\) in g\(^2\)/Hz the corresponding integral gives, for small damping, the acceleration of the mass, \(\sqrt{\tfrac\pi2f_1QW}\) with \(Q=1/(2\zeta)\), the form found in design rules.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Power spectral density</p><p>A random load such as road or acoustic excitation cannot be described by its time history, only statistically. Its <em>power spectral density</em> (PSD) \(S(f)\) describes how the mean square of the load is distributed over frequency: the mean square is \(\int S\,\mathrm df\), and the <em>root-mean-square</em> (RMS) value is its square root. Here \(S\) is one-sided, defined for \(f\ge0\), with units of load squared per hertz. For a <em>stationary</em> load, one whose statistics do not change in time, a linear structure maps the input PSD to the output PSD through the frequency response function, \(S_{out}(f)=|H(f)|^2S_{in}(f)\). The response is therefore obtained from a frequency sweep followed by an integration over frequency.</p>
+</aside>
+</section><section data-type="sect1" id="sec-dy-modal"><h2>4.3 Natural frequencies and modes</h2>
+<section data-type="sect2" id="orthogonality-of-the-modes"><h3>4.3.1 Orthogonality of the modes</h3>
+<p>Without load and damping, a motion \(\bm u=\bm\phi\sin\omega t\) satisfies <a class="xref" data-type="xref" href="#eq-dy-eom">Equation (4.1)</a> if</p>
+<div class="math-block" data-type="equation" id="eq-dy-eig">\[\bm K\bm\phi_i=\omega_i^2\bm M\bm\phi_i .\tag{4.7}\]</div>
+<p>There are as many solutions as unknowns. For two solutions with different frequencies, the equation for \(i\) is multiplied by \(\bm\phi_j^T\), the one for \(j\) by \(\bm\phi_i^T\), and the results are subtracted. Since \(\bm K\) and \(\bm M\) are symmetric, the left sides cancel: \[
+0=(\omega_i^2-\omega_j^2)\,\bm\phi_j^T\bm M\bm\phi_i\qquad\Rightarrow\qquad\bm\phi_j^T\bm M\bm\phi_i=0 .
+\] <a class="xref" data-type="xref" href="#eq-dy-eig">Equation (4.7)</a> then gives \(\bm\phi_j^T\bm K\bm\phi_i=0\) as well. The modes are <em>orthogonal</em> with respect to both matrices. Scaled such that \(\bm\phi_i^T\bm M\bm\phi_i=1\), they satisfy \(\bm\phi_i^T\bm K\bm\phi_i=\omega_i^2\); for the beam this holds to \(1.7\times10^{-15}\) for the mass and \(1.7\times10^{-9}\) for the stiffness.</p>
+<p>Any motion is a sum of modes, \(\bm u=\sum_iq_i(t)\,\bm\phi_i\). Inserted in <a class="xref" data-type="xref" href="#eq-dy-eom">Equation (4.1)</a> and multiplied by \(\bm\phi_i^T\), all terms but one vanish, and</p>
+<div class="math-block" data-type="equation" id="eq-dy-modal">\[\ddot q_i+2\zeta_i\omega_i\dot q_i+\omega_i^2q_i=\bm\phi_i^{T}\bm f(t) .\tag{4.8}\]</div>
+<p>Each of these equations is <a class="xref" data-type="xref" href="#eq-dy-one">Equation (4.3)</a> with unit mass. The structure is a set of independent single masses, each driven by the share \(\bm\phi_i^T\bm f\) of the load, its <em>participation</em>. The step requires that \(\bm C\) is diagonal in the modes too, which is discussed in <a class="xref" data-type="xref" href="#sec-dy-damping">Section 4.3.3</a>.</p>
+<p>The class <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/solver.py#L61-L2888" title="Open the source on GitHub: fea_engine/src/fea_engine/solver.py, line 61">[Code: fea_engine.solver.FESystem]</a> solves <a class="xref" data-type="xref" href="#eq-dy-eig">Equation (4.7)</a> with <code>solve_modal(n_modes)</code> and returns frequencies in hertz and mass-normalised shapes. For a sparse system it uses a shift-invert Lanczos iteration for the lowest modes, otherwise a dense solver.</p>
+</section><section data-type="sect2" id="consistent-and-lumped-mass"><h3>4.3.2 Consistent and lumped mass</h3>
+<p>The <em>consistent</em> mass matrix spreads the mass of an element through its shape functions. The <em>lumped</em> one puts point masses at the nodes. For a bar of equal two-node elements of length \(h\), the effect of this choice on the frequencies can be given exactly. The balance at an inner node \(j\) reads, for a vibration with the frequency \(\omega\), \[
+\frac{EA}{h}\,(-u_{j-1}+2u_j-u_{j+1})=\omega^2\rho Ah\times
+\begin{cases}u_j&amp;\text{lumped}\\\tfrac16(u_{j-1}+4u_j+u_{j+1})&amp;\text{consistent.}\end{cases}
+\] A wave \(u_j=\sin(kjh)\) satisfies both, since \(u_{j-1}+u_{j+1}=2\cos(kh)\,u_j\). With the wave speed \(c=\sqrt{E/\rho}\) the frequencies are</p>
+<div class="math-block" data-type="equation" id="eq-dy-massfreq">\[\omega_{\text{lumped}}^2=\frac{4c^2}{h^2}\sin^2\frac{kh}2\approx c^2k^2\Bigl(1-\frac{(kh)^2}{12}\Bigr),\qquad
+\omega_{\text{cons.}}^2=\frac{6c^2}{h^2}\,\frac{1-\cos kh}{2+\cos kh}\approx c^2k^2\Bigl(1+\frac{(kh)^2}{12}\Bigr) .\tag{4.9}\]</div>
+<p>The exact value is \(c^2k^2\). Lumping makes the bar too slow and the consistent matrix makes it too fast, by the same amount in the leading term. The average of the two matrices cancels it. A bar that is fixed at one end, where \(k=\pi/(2L)\), confirms the result (<a class="xref" data-type="xref" href="#fig-dy-mass">Figure 4.4</a>, right): on 4 elements the first eigenvalue \(\omega_1^2\) is 1.29 % too high or 1.28 % too low, and <a class="xref" data-type="xref" href="#eq-dy-massfreq">Equation (4.9)</a> predicts all ten values to \(6.8\times10^{-13}\). The error of the average falls with order 4.0 instead of 2.0, to \(1.5\times10^{-9}\) on 64 elements.</p>
+<p>The cubic beam element is more accurate from the start (<a class="xref" data-type="xref" href="#fig-dy-mass">Figure 4.4</a>, left). For a differential equation of order \(2m\) and elements of degree \(p\) the error of an eigenvalue is of order \(2(p+1-m)\) <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>; here \(p=3\) and \(m=2\) give 4, and 4.0 is measured.</p>
+<figure id="fig-dy-mass"><img alt="Accuracy of computed frequencies." src="_images/ch04_mass.png?v=8fd68bdf"/><figcaption><strong>Figure 4.4.</strong> Accuracy of computed frequencies. Left: first frequency of the cantilever. Right: first eigenvalue \(\omega_1^2\) of a bar with three mass matrices; crosses: leading term of <a class="xref" data-type="xref" href="#eq-dy-massfreq">Equation (4.9)</a>.</figcaption></figure>
+</section><section data-type="sect2" id="sec-dy-damping"><h3>4.3.3 Damping</h3>
+<p>Damping comes from joints, friction and the material, and cannot be computed from the geometry. In practice the damping ratio of some modes is measured, and a matrix is chosen that reproduces it. The usual choice is \(\bm C=\alpha_R\bm M+\beta_R\bm K\), <em>Rayleigh damping</em>, because it is diagonal in the modes. Inserted in <a class="xref" data-type="xref" href="#eq-dy-modal">Equation (4.8)</a> it gives mode \(i\) the ratio</p>
+<div class="math-block" data-type="equation" id="eq-dy-rayleigh">\[\zeta_i=\frac{\alpha_R}{2\omega_i}+\frac{\beta_R\,\omega_i}{2},\qquad\text{and}\quad
+\alpha_R=\frac{2\zeta\,\omega_a\omega_b}{\omega_a+\omega_b},\quad \beta_R=\frac{2\zeta}{\omega_a+\omega_b}\tag{4.10}\]</div>
+<p>give the same ratio \(\zeta\) at two chosen frequencies \(\omega_a\) and \(\omega_b\). Between them the damping is lower, and outside it is higher, since the mass part grows towards low and the stiffness part towards high frequencies (<a class="xref" data-type="xref" href="#fig-dy-damping">Figure 4.5</a>, left). With \(1\,\%\) at modes 1 and 3 of the beam, mode 2 has 0.49 % and mode 6 already 4.6 %. The code is <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/damping.py#L21-L39" title="Open the source on GitHub: fea_engine/src/fea_engine/damping.py, line 21">[Code: fea_engine.damping.RayleighDamping]</a> with the method <code>calibrate()</code>. If only a few modes are used, each can have its own ratio, and no matrix is needed (<a class="xref" data-type="xref" href="#sec-dy-modsup">Section 4.6</a>).</p>
+<figure id="fig-dy-damping"><img alt="Left: damping ratio of Rayleigh damping, fitted to 1 at the first and third mode of the beam." src="_images/ch04_damping.png?v=f42c0f98"/><figcaption><strong>Figure 4.5.</strong> Left: damping ratio of Rayleigh damping, fitted to \(1\,\%\) at the first and third mode of the beam. Right: damping by the time integration, <a class="xref" data-type="xref" href="#sec-dy-newmark">Section 4.4</a>: the amplitude of each mode after 100 steps with \(\gamma=0.6\), without any physical damping.</figcaption></figure>
+</section></section><section data-type="sect1" id="sec-dy-newmark"><h2>4.4 Implicit integration: Newmark</h2>
+<section data-type="sect2" id="assumptions-within-a-step"><h3>4.4.1 Assumptions within a step</h3>
+<p>Displacement and velocity are known at the time \(t_n\). Within a step the acceleration changes in an unknown way. The simplest assumption is that its mean over the step is the mean of its values at both ends, and the same for the velocity:</p>
+<div class="math-block" data-type="equation" id="eq-dy-trapez">\[\bm v_{n+1}=\bm v_n+\tfrac{\Delta t}2(\bm a_n+\bm a_{n+1}),\qquad \bm u_{n+1}=\bm u_n+\tfrac{\Delta t}2(\bm v_n+\bm v_{n+1}) .\tag{4.11}\]</div>
+<p>Together with equilibrium at the new time, <a class="xref" data-type="xref" href="#eq-dy-eom">Equation (4.1)</a> at \(t_{n+1}\), these are three equations for three unknowns. Newmark's family <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> replaces the weights \(\tfrac12\) by two parameters,</p>
+<div class="math-block" data-type="equation" id="eq-dy-newmark">\[\begin{aligned}
+\bm u_{n+1}&amp;=\bm u_n+\Delta t\,\bm v_n+\Delta t^2\bigl[(\tfrac12-\beta)\,\bm a_n+\beta\,\bm a_{n+1}\bigr],\\
+\bm v_{n+1}&amp;=\bm v_n+\Delta t\,\bigl[(1-\gamma)\,\bm a_n+\gamma\,\bm a_{n+1}\bigr] ,
+\end{aligned}\tag{4.12}\]</div>
+<p>and contains <a class="xref" data-type="xref" href="#eq-dy-trapez">Equation (4.11)</a> for \(\beta=\tfrac14\), \(\gamma=\tfrac12\). Solving the first line for \(\bm a_{n+1}\), inserting both in equilibrium and collecting \(\bm u_{n+1}\) on the left leaves one linear system with the matrix \[
+\bm K_{eff}=\bm K+\frac1{\beta\Delta t^2}\bm M+\frac{\gamma}{\beta\Delta t}\bm C .
+\] The method is <em>implicit</em>, because the new displacement appears on both sides of the balance. The steps are:</p>
+<div class="admonition algbox" data-type="example" id="alg-ch04-1"><p class="admonition-title">Algorithm 4.1: Implicit Newmark (\(\beta=\tfrac14\), \(\gamma=\tfrac12\)) for the linear problem</p><p><span id="alg-dy-newmark"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  \(\bm M,\bm C,\bm K\), load \(\bm f(t)\), initial state \((\bm u_0,\bm v_0)\), step \(\Delta t\), number of steps</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">\(\bm a_0\gets\bm M^{-1}(\bm f_0-\bm C\bm v_0-\bm K\bm u_0)\)</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text">\(\bm K_{eff}\gets\bm K+\frac{1}{\beta\Delta t^2}\bm M+\frac{\gamma}{\beta\Delta t}\bm C\); factor \(\bm K_{eff}\) <em>once</em></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text"><span class="kw loop">for</span> \(n=0,1,\dots\) <span class="kw loop">do</span></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text" style="padding-left:1.40em">rhs \(\gets\bm f_{n+1}+\bm M\big(\tfrac{\bm u_n}{\beta\Delta t^2}+\tfrac{\bm v_n}{\beta\Delta t}+(\tfrac1{2\beta}-1)\bm a_n\big)+\bm C\big(\tfrac{\gamma\bm u_n}{\beta\Delta t}+(\tfrac\gamma\beta-1)\bm v_n+\tfrac{\Delta t}2(\tfrac\gamma\beta-2)\bm a_n\big)\)</span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text" style="padding-left:1.40em">solve \(\bm K_{eff}\bm u_{n+1}=\) rhs by back-substitution</span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text" style="padding-left:1.40em">\(\bm a_{n+1}\gets\frac{\bm u_{n+1}-\bm u_n}{\beta\Delta t^2}-\frac{\bm v_n}{\beta\Delta t}-(\tfrac1{2\beta}-1)\bm a_n\); \(\bm v_{n+1}\gets\bm v_n+\Delta t[(1-\gamma)\bm a_n+\gamma\bm a_{n+1}]\)</span></div>
+<div class="algo-line"><span class="ln">7</span><span class="algo-text"><span class="kw loop">end for</span></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  displacement history \(\bm u_n\)</span></div>
+</div>
+</div>
+<p>For a linear structure \(\bm K_{eff}\) does not change. The method <code>solve_transient_implicit()</code> factors it once, as in <a class="xref" data-type="xref" href="#alg-dy-newmark">Algorithm 4.1</a>, and each step costs one back-substitution. Loads are given as <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/loads.py#L44-L52" title="Open the source on GitHub: fea_engine/src/fea_engine/loads.py, line 44">[Code: fea_engine.loads.TimeHistoryLoad]</a>, a fixed pattern (<a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/loads.py#L28-L40" title="Open the source on GitHub: fea_engine/src/fea_engine/loads.py, line 28">[Code: fea_engine.loads.LoadPattern]</a>) times a function of time. If the stiffness changes during the run, each step needs Newton's method (<a class="xref" data-type="xref" href="ch05.html#sec-nl-transient">Section 5.8</a> on nonlinear transient response).</p>
+</section><section data-type="sect2" id="sec-dy-clock"><h3>4.4.2 Stability and period error</h3>
+<p>Without load and damping, <a class="xref" data-type="xref" href="#eq-dy-trapez">Equation (4.11)</a> states that the mean velocity of a step is \((\bm u_{n+1}-\bm u_n)/\Delta t\) and the mean acceleration \((\bm v_{n+1}-\bm v_n)/\Delta t\). The mean of equilibrium at both ends of the step, multiplied by \((\bm u_{n+1}-\bm u_n)^T\), gives</p>
+<div class="math-block" data-type="equation" id="eq-dy-energy">\[\tfrac12\bm v_{n+1}^T\bm M\bm v_{n+1}+\tfrac12\bm u_{n+1}^T\bm K\bm u_{n+1}=\tfrac12\bm v_n^T\bm M\bm v_n+\tfrac12\bm u_n^T\bm K\bm u_n .\tag{4.13}\]</div>
+<p>The energy is the same after every step, whatever the length of the step. Nothing can grow, and condition (1) of <a class="xref" data-type="xref" href="#eq-dy-cond">Equation (4.2)</a> holds for all vibrations. For the beam, started with all its modes at once and a step of \(T_1/20\), the energy stays constant to \(3.2\times10^{-12}\) over five periods.</p>
+<p>Condition (2) is not satisfied in the same way. For a single vibration, eliminating the velocities from <a class="xref" data-type="xref" href="#eq-dy-trapez">Equation (4.11)</a> leaves \[
+\frac{u_{n+1}-2u_n+u_{n-1}}{\Delta t^2}=-\omega^2\,\frac{u_{n+1}+2u_n+u_{n-1}}4 .
+\] The solution is again a vibration, \(u_n=\cos(\bar\omega n\Delta t)\). Inserting it with \(u_{n+1}+u_{n-1}=2\cos(\bar\omega\Delta t)\,u_n\) gives</p>
+<div class="math-block" data-type="equation" id="eq-dy-period">\[\tan\frac{\bar\omega\Delta t}2=\frac{\omega\Delta t}2\qquad\Rightarrow\qquad\frac{\bar T-T}{T}\approx\frac{(\omega\Delta t)^2}{12} .\tag{4.14}\]</div>
+<p>Every period becomes longer. The slow vibrations are nearly right and the fast ones far too slow, but none of them grows (<a class="xref" data-type="xref" href="#fig-dy-stabmap">Figure 4.6</a>, left and middle).</p>
+ <p><strong class="run-in" id="a-test">A test.</strong> The beam starts with the velocity of its first mode. The exact solution of the discrete model is \(\bm u=\bm\phi_1\sin(\omega_1t)/\omega_1\), so only the time integration is tested. After \(N\) periods the computed vibration lags by the phase angle \(2\pi N(\omega\Delta t)^2/12\), and this angle is also the relative error of the displacement at its zero crossings. For \(N=3\) and 160 steps per period the formula gives 0.24 %, and 0.24 % is measured (<a class="xref" data-type="xref" href="#fig-dy-stabmap">Figure 4.6</a>, right). At 40 steps the error is 4 %, at 10 steps 58 %. The observed order is 1.98. The amplitude is right to \(8.1\times10^{-5}\) for 20 steps or more, so nearly the whole error is one of phase. A record of many periods therefore needs a finer step than a short one, since the lag grows with the number of periods.</p>
+<figure id="fig-dy-stabmap"><img alt="Two integrators in terms of ωΔ t." src="_images/ch04_stability.png?v=97b3a0ba"/><figcaption><strong>Figure 4.6.</strong> Two integrators in terms of \(\omega\Delta t\). Left: largest growth of a vibration in one step; above 1 the solution explodes. Middle: error of the period; dotted: the estimate of <a class="xref" data-type="xref" href="#eq-dy-period">Equation (4.14)</a>. Right: Newmark for the beam; crosses: the hand estimate.</figcaption></figure>
+</section><section data-type="sect2" id="numerical-damping"><h3>4.4.3 Numerical damping</h3>
+<p>Fast vibrations that the mesh cannot represent anyway may disturb a result. With \(\gamma&gt;\tfrac12\) and \(\beta=\tfrac14(\gamma+\tfrac12)^2\) Newmark's method remains stable and damps them. The growth per step falls below one, most of all for large \(\omega\Delta t\). <a class="xref" data-type="xref" href="#fig-dy-damping">Figure 4.5</a> (right) shows the result of the package with \(\gamma=0.6\) and 40 steps per first period: after 100 steps mode 2 has 0.020 of its amplitude left and mode 3 \(2\times10^{-6}\). The price is that mode 1 also loses amplitude, down to 0.88, and that the order falls from two to one. The computed histories agree with the matrix of a single step to \(1.2\times10^{-8}\). The default, \(\gamma=\tfrac12\), adds no damping.</p>
+</section></section><section data-type="sect1" id="sec-dy-explicit"><h2>4.5 Explicit integration and the critical step</h2>
+<section data-type="sect2" id="the-central-difference-method"><h3>4.5.1 The central-difference method</h3>
+<p>The <em>central-difference</em> method takes equilibrium at the <em>old</em> time, where the displacements are known, and replaces acceleration and velocity by differences:</p>
+<div class="math-block" data-type="equation" id="eq-dy-central">\[\bm M\,\frac{\bm u_{n+1}-2\bm u_n+\bm u_{n-1}}{\Delta t^2}+\bm C\,\frac{\bm u_{n+1}-\bm u_{n-1}}{2\Delta t}+\bm K\bm u_n=\bm f_n .\tag{4.15}\]</div>
+<p>The new displacement appears only next to \(\bm M\) and \(\bm C\). If these are diagonal, each component follows by a division. A step costs one product with \(\bm K\) and no solve.</p>
+</section><section data-type="sect2" id="the-largest-stable-step"><h3>4.5.2 The largest stable step</h3>
+<p>For a single undamped vibration, \(u_{n+1}+u_{n-1}=(2-\omega^2\Delta t^2)\,u_n\). With \(u_n=\cos(\bar\omega n\Delta t)\) as before,</p>
+<div class="math-block" data-type="equation" id="eq-dy-sine">\[\sin\frac{\bar\omega\Delta t}2=\frac{\omega\Delta t}2 .\tag{4.16}\]</div>
+<p>The tangent in <a class="xref" data-type="xref" href="#eq-dy-period">Equation (4.14)</a> reaches every value, whereas the sine does not exceed one. For \(\omega\Delta t&gt;2\) there is no vibration that satisfies the scheme; the solutions are powers of a number larger than one in magnitude, with alternating sign, and they grow without bound. Condition (1) has to hold for the fastest vibration of the mesh, so</p>
+<div class="math-block" data-type="equation" id="eq-dy-crit">\[\Delta t\le\Delta t_c=\frac{2}{\omega_{max}} ,\tag{4.17}\]</div>
+<p>with \(\omega_{max}\) from the mass matrix that the method uses. Below the limit the periods are too <em>short</em> (<a class="xref" data-type="xref" href="#fig-dy-stabmap">Figure 4.6</a>, middle).</p>
+ <p><strong class="run-in" id="meaning-of-the-limit">Meaning of the limit.</strong> By <a class="xref" data-type="xref" href="#eq-dy-massfreq">Equation (4.9)</a> the fastest vibration of a bar with lumped mass is \(\omega_{max}=2c/h\), and the limit is \(\Delta t_c=h/c\), the time in which a wave crosses one element. A scheme that passes information from node to node, one element per step, cannot follow a wave that is faster. A single small or stiff element therefore dictates the step of the whole model.</p>
+ <p><strong class="run-in" id="effect-of-damping">Effect of damping.</strong> With the damping term of <a class="xref" data-type="xref" href="#eq-dy-central">Equation (4.15)</a> a vibration \(u_n=z^n\) satisfies \[
+z^2-\frac{2-x^2}{1+\zeta x}\,z+\frac{1-\zeta x}{1+\zeta x}=0,\qquad x=\omega\Delta t .
+\] The solution leaves the stable range where a root passes \(z=-1\). Inserting \(z=-1\) gives \(4-x^2=0\), that is \(x=2\) for every damping ratio: damping does not change the limit. The bar below was run with mass-proportional damping of \(10\) and \(50\,\%\) at its highest mode. The run stays bounded at \(0.999\,\Delta t_c\) and grows at \(1.02\,\Delta t_c\), as without damping. Many explicit codes take the damping force from the middle of the <em>previous</em> step, so that it is known in advance. Then the limit does fall, to \(\Delta t_c(\sqrt{1+\zeta^2}-\zeta)\), that is to 0.62 of its value at \(50\,\%\). The form of the damping term has to be known before the step of a code is chosen. The method with its critical step is:</p>
+<div class="admonition algbox" data-type="example" id="alg-ch04-2"><p class="admonition-title">Algorithm 4.2: Central differences with the critical step</p><p><span id="alg-dy-central"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  lumped (diagonal) \(\bm M\), diagonal or zero \(\bm C\), \(\bm K\), load, \((\bm u_0,\bm v_0)\)</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">\(\omega_{\max}\gets\) largest eigenfrequency of \((\bm K,\bm M)\); \(\Delta t_c\gets2/\omega_{\max}\); choose \(\Delta t\le f\,\Delta t_c\) with \(f&lt;1\)</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text">\(\bm a_0\gets\bm M^{-1}(\bm f_0-\bm C\bm v_0-\bm K\bm u_0)\); \(\bm u_{-1}\gets\bm u_0-\Delta t\,\bm v_0+\tfrac{\Delta t^2}{2}\bm a_0\)</span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text"><span class="kw loop">for</span> \(n=0,1,\dots\) <span class="kw loop">do</span></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text" style="padding-left:1.40em">\(\bm u_{n+1}\gets\big(\tfrac{\bm M}{\Delta t^2}+\tfrac{\bm C}{2\Delta t}\big)^{-1}\big[\bm f_n-\bm K\bm u_n+\tfrac{2\bm M}{\Delta t^2}\bm u_n-\big(\tfrac{\bm M}{\Delta t^2}-\tfrac{\bm C}{2\Delta t}\big)\bm u_{n-1}\big]\)  <span class="algo-cmt">▹ element-wise division</span></span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text"><span class="kw loop">end for</span></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  displacement history; no linear system is solved</span></div>
+</div>
+</div>
+<p>The code is <code>solve_transient_explicit()</code>, listed in <a class="xref" data-type="xref" href="#alg-dy-central">Algorithm 4.2</a>. It does <em>not</em> check the step.</p>
+ <p><strong class="run-in" id="numerical-test">Numerical test.</strong> <a class="xref" data-type="xref" href="#lst-dy-try">Listing 4.1</a> integrates a thin bar with a short pulse at the tip at fractions of the critical step. The last amplitude divided by an early one is about \(1\) if the solution is bounded:</p>
+<div data-type="example" id="lst-dy-try"><p class="listing-caption"><strong>Listing 4.1.</strong> Central differences on a lumped-mass bar at fractions of the critical step.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scipy.linalg</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">FESystem</span><span class="p">,</span> <span class="n">Material</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span><span class="p">,</span> <span class="n">D_plane_stress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">rectangle_mesh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.loads</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeHistoryLoad</span><span class="p">,</span> <span class="n">LoadPattern</span>
+
+<span class="n">E</span><span class="p">,</span> <span class="n">rho</span><span class="p">,</span> <span class="n">L</span> <span class="o">=</span> <span class="mf">1.0e9</span><span class="p">,</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="mf">1.0</span>                         <span class="c1"># a thin bar, 20 elements, lumped mass</span>
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">rectangle_mesh</span><span class="p">(</span><span class="n">Lx</span><span class="o">=</span><span class="n">L</span><span class="p">,</span> <span class="n">Ly</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">nx</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">ny</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span><span class="p">(),</span> <span class="n">thickness</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+<span class="n">s</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">D_plane_stress</span><span class="p">(</span><span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="n">E</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="n">rho</span><span class="p">)),</span> <span class="n">thickness</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+<span class="n">s</span><span class="o">.</span><span class="n">assemble_lumped_mass</span><span class="p">(</span><span class="n">rho</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">thickness</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+<span class="n">mesh</span><span class="o">.</span><span class="n">select_nodes</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"root"</span><span class="p">)</span>
+<span class="n">s</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="s2">"root"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"ux"</span><span class="p">]);</span> <span class="n">s</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">)),</span> <span class="p">[</span><span class="s2">"uy"</span><span class="p">])</span>
+<span class="n">free</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">free_dofs</span>
+<span class="n">K</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">K</span><span class="o">.</span><span class="n">toarray</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">K</span><span class="p">,</span> <span class="s2">"toarray"</span><span class="p">)</span> <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">K</span><span class="p">)[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">free</span><span class="p">,</span> <span class="n">free</span><span class="p">)]</span>
+<span class="n">Ml</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">M_lumped</span><span class="o">.</span><span class="n">toarray</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">M_lumped</span><span class="p">,</span> <span class="s2">"toarray"</span><span class="p">)</span> <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">M_lumped</span><span class="p">)[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">free</span><span class="p">,</span> <span class="n">free</span><span class="p">)]</span>
+<span class="n">dtc</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">Ml</span><span class="p">,</span> <span class="n">eigvals_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>        <span class="c1"># critical step: 2 / omega_max</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"critical step </span><span class="si">{</span><span class="n">dtc</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+
+<span class="n">tip</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">L</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">)</span>
+<span class="n">load</span> <span class="o">=</span> <span class="n">TimeHistoryLoad</span><span class="p">(</span><span class="n">LoadPattern</span><span class="p">(</span><span class="n">tip</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="mf">1.0e5</span> <span class="k">if</span> <span class="n">t</span> <span class="o">&lt;</span> <span class="mi">20</span> <span class="o">*</span> <span class="n">dtc</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>   <span class="c1"># a short pulse</span>
+<span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.9</span><span class="p">,</span> <span class="mf">0.99</span><span class="p">,</span> <span class="mf">1.01</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">):</span>                          <span class="c1"># fractions of the critical step</span>
+    <span class="n">t</span><span class="p">,</span> <span class="n">U</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">solve_transient_explicit</span><span class="p">(</span><span class="n">load</span><span class="p">,</span> <span class="mi">600</span> <span class="o">*</span> <span class="n">r</span> <span class="o">*</span> <span class="n">dtc</span><span class="p">,</span> <span class="n">r</span> <span class="o">*</span> <span class="n">dtc</span><span class="p">)</span>
+    <span class="n">amp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">U</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"dt = </span><span class="si">{</span><span class="n">r</span><span class="si">:</span><span class="s2">4.2f</span><span class="si">}</span><span class="s2"> dtc: late/early amplitude </span><span class="si">{</span><span class="n">amp</span><span class="p">[</span><span class="o">-</span><span class="mi">50</span><span class="p">:]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">amp</span><span class="p">[</span><span class="mi">100</span><span class="p">:</span><span class="mi">200</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">, "</span>
+          <span class="sa">f</span><span class="s2">"largest |u| </span><span class="si">{</span><span class="n">amp</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.1e</span><span class="si">}</span><span class="s2"> m"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">critical step 5.004e-05 s
+dt = 0.90 dtc: late/early amplitude 1.01, largest |u| 1.1e-02 m
+dt = 0.99 dtc: late/early amplitude 0.987, largest |u| 1.1e-02 m
+dt = 1.01 dtc: late/early amplitude 1.65e+49, largest |u| 2.7e+68 m
+dt = 1.10 dtc: late/early amplitude 3.13e+154, largest |u| 9.2e+225 m</pre></div></div>
+
+
+<p>A step one per cent above the limit leads to displacements of the order of \(10^{68}\) m, without a warning; one per cent below it the answer is bounded. The same runs are collected in <a class="xref" data-type="xref" href="#tab-dy-stab">Table 4.3</a>. In <a class="xref" data-type="xref" href="#fig-dy-explicit">Figure 4.7</a> the unstable runs are straight lines on the logarithmic scale, so the growth is exponential from the start. There is no gradual loss of accuracy that could serve as a sign.</p>
+<div class="table-wrap"><table class="docutils" id="tab-dy-stab"><caption><strong>Table 4.3.</strong> Central differences on a lumped mass around the critical step, for the bar of <a class="xref" data-type="xref" href="#lst-dy-try">Listing 4.1</a>. “Late/early” is the largest displacement of the last 50 steps divided by that of steps 100–200.</caption><thead><tr><th scope="col">\(\Delta t/\Delta t_c\)</th><th scope="col">late/early amplitude</th><th scope="col">largest \(|u|\) (m)</th></tr></thead><tbody><tr><td>0.5</td><td>0.96</td><td>\(1.1\times10^{-2}\)</td></tr><tr><td>0.9</td><td>1.01</td><td>\(1.1\times10^{-2}\)</td></tr><tr><td>0.99</td><td>0.99</td><td>\(1.1\times10^{-2}\)</td></tr><tr><td>1.01</td><td>\(1.6\times10^{49}\)</td><td>\(2.7\times10^{68}\)</td></tr><tr><td>1.1</td><td>\(3.1\times10^{154}\)</td><td>\(9.2\times10^{225}\)</td></tr></tbody></table></div>
+
+<figure id="fig-dy-explicit"><img alt="Largest displacement of the bar for three step lengths, on a logarithmic scale." src="_images/ch04_explicit.png?v=5bb4a511"/><figcaption><strong>Figure 4.7.</strong> Largest displacement of the bar for three step lengths, on a logarithmic scale.</figcaption></figure>
+ <p><strong class="run-in" id="two-estimates-of-the-critical-step">Two estimates of the critical step.</strong> The method <code>critical_timestep()</code> uses the <em>consistent</em> mass. For this bar it returns \(2.7\times10^{-5}\) s, a factor 1.83 below the \(5.0\times10^{-5}\) s that govern the lumped scheme. Two-node bars would give \(\sqrt3=1.73\) by <a class="xref" data-type="xref" href="#eq-dy-massfreq">Equation (4.9)</a>. The four-node elements also have vibrations across the bar, and with them the factor is \(\tfrac12\sqrt{13.5}=1.84\). The value is safe and wastes steps. The method <code>critical_timestep_local(wave_speed)</code> takes the shortest distance between nodes of an element divided by the wave speed and needs no matrices; here it gives 1.00 times the lumped value. On distorted or very flat elements it can be too large.</p>
+</section><section data-type="sect2" id="sec-dy-wave"><h3>4.5.3 Propagation of a wave</h3>
+<p>The bar, now with 100 elements, receives a short push at its free end. A pulse runs to the clamp and returns. <a class="xref" data-type="xref" href="#fig-dy-wave">Figure 4.8</a> compares it with the exact solution, a shape that moves with the speed \(c\). Central differences at the step \(h/c\) follow it with an error of \(2.6\times10^{-3}\) of the largest displacement. The small error has a reason: for \(\Delta t=h/c\) Equations <a class="xref" data-type="xref" href="#eq-dy-sine">(4.16)</a> and <a class="xref" data-type="xref" href="#eq-dy-massfreq">(4.9)</a> give \(\bar\omega=ck\), the exact frequency for every wave length. The errors of the lumped mass and of the time step cancel. A smaller step therefore makes the solution worse: with half of it the error is \(2.3\times10^{-2}\).</p>
+<p>Newmark's method with the same step has an error of 3.1 %. With five times the step it is stable and useless, 30 %: the short waves in the pulse travel too slowly and trail behind. For waves the implicit method has no advantage, since accuracy demands the same small step that stability demands of the explicit one.</p>
+<figure id="fig-dy-wave"><img alt="A stress pulse in a bar that is clamped at x=0, at three times." src="_images/ch04_wave.png?v=ff4cf0fc"/><figcaption><strong>Figure 4.8.</strong> A stress pulse in a bar that is clamped at \(x=0\), at three times. The pulse starts at the free end on the right. Newmark with a large step remains bounded, but the pulse comes apart.</figcaption></figure>
+</section></section><section data-type="sect1" id="sec-dy-modsup"><h2>4.6 Modal superposition</h2>
+<p>If only \(m\) modes respond, it is enough to solve the \(m\) equations <a class="xref" data-type="xref" href="#eq-dy-modal">(4.8)</a> and add up \(\bm u\approx\sum_{i\le m}\bm\phi_iq_i\). The method <code>solve_modal_superposition()</code> integrates them with the rule of <a class="xref" data-type="xref" href="#eq-dy-trapez">Equation (4.11)</a>. After the eigenproblem no large system is solved, and each further load costs almost nothing.</p>
+ <p><strong class="run-in" id="loss-by-omitted-modes">Loss by omitted modes.</strong> A sudden force \(P\) acts at the tip of the beam, with \(\zeta=1\,\%\) in every mode. With all 39 modes the peak is 1.932 times the static deflection. With one mode it is 1.911 (<a class="xref" data-type="xref" href="#fig-dy-modsup">Figure 4.9</a>, left). <a class="xref" data-type="xref" href="#eq-dy-peak">Equation (4.4)</a> predicts 1.969 times the static deflection <em>of this mode</em>. Mode \(i\) carries the share \(\phi_i(\text{tip})^2/\omega_i^2\) of the static flexibility, and the first mode has 0.971 of it; the product \(0.971\times1.969\) is the computed peak. The rest is missing, also in the static part of the answer.</p>
+ <p><strong class="run-in" id="the-static-correction">The static correction.</strong> The omitted modes are fast. If the load changes slowly compared with them, each follows it without delay, \(q_i\approx\bm\phi_i^T\bm f/\omega_i^2\). Their sum is the difference between the complete static solution and the static part of the retained modes:</p>
+<div class="math-block" data-type="equation" id="eq-dy-static">\[\bm u(t)\approx\sum_{i\le m}\bm\phi_iq_i(t)+\Bigl(\bm K^{-1}-\sum_{i\le m}\frac{\bm\phi_i\bm\phi_i^T}{\omega_i^2}\Bigr)\bm f(t) .\tag{4.18}\]</div>
+<p>The correction costs one static solution. For the beam with one mode the error falls from 2.9 % to 1.4 %, with four modes from \(5.2\times10^{-4}\) to \(1.9\times10^{-4}\) (<a class="xref" data-type="xref" href="#fig-dy-modsup">Figure 4.9</a>, right). The error does not vanish, because a sudden load also makes the omitted modes swing. In the left part of the figure these vibrations are the difference between the smooth corrected curve and the complete solution, which is sometimes above and sometimes below it. The correction is evaluated here outside the package, which does not contain it.</p>
+<figure id="fig-dy-modsup"><img alt="Sudden load at the tip of the beam." src="_images/ch04_modal.png?v=d62c95dc"/><figcaption><strong>Figure 4.9.</strong> Sudden load at the tip of the beam. Left: deflection around the first peak with one mode, with one mode and the static correction, and with all modes. Right: largest error; for the corrected curve the first \(0.02\) periods are left out, during which the correction acts too early.</figcaption></figure>
+<p>A Newmark run of the complete system with Rayleigh damping, \(1\,\%\) at modes 1 and 3, gives the same peak of 1.932. The peak depends almost only on the first mode, so this comparison says nothing about the damping of the others.</p>
+</section><section data-type="sect1" id="sec-dy-freq"><h2>4.7 Frequency domain and random loads</h2>
+<p>For a harmonic load \(\bm f=\bm F_0e^{i\Omega t}\) the steady motion \(\bm u=\bm U_0e^{i\Omega t}\) satisfies</p>
+<div class="math-block" data-type="equation" id="eq-dy-harm">\[(-\Omega^2\bm M+i\Omega\bm C+\bm K)\,\bm U_0=\bm F_0 .\tag{4.19}\]</div>
+<p>The method <code>solve_harmonic(Omega, F0)</code> solves this complex system at one frequency and <code>solve_frequency_sweep()</code> at many. At \(\Omega=0\) it is the static problem: the tip deflection differs from \(PL^3/(3EI)\) by \(6.2\times10^{-13}\). A sweep consists of independent solutions:</p>
+<div class="admonition algbox" data-type="example" id="alg-ch04-3"><p class="admonition-title">Algorithm 4.3: Frequency sweep of the steady-state response</p><p><span id="alg-dy-sweep"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  \(\bm M,\bm C,\bm K\), load amplitude \(\bm F_0\), frequencies \(\Omega_1,\dots,\Omega_m\)</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text"><span class="kw loop">for</span> \(j=1,\dots,m\) <span class="kw loop">do</span></span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text" style="padding-left:1.40em">solve \((-\Omega_j^2\bm M+i\Omega_j\bm C+\bm K)\bm U_j=\bm F_0\)  <span class="algo-cmt">▹ one complex solve</span></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text"><span class="kw loop">end for</span></span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  complex amplitudes \(\bm U_j\) (receptance at any dof by reading the entry)</span></div>
+</div>
+</div>
+<p>With the modes the same answer is a sum of terms <a class="xref" data-type="xref" href="#eq-dy-frf">(4.5)</a>,</p>
+<div class="math-block" data-type="equation" id="eq-dy-receptance">\[H(\Omega)=\sum_i\frac{\phi_i(x)\,\phi_i(x_f)}{\omega_i^2-\Omega^2+2i\zeta_i\omega_i\Omega} ,\tag{4.20}\]</div>
+<p>for a unit load at \(x_f\) and the response at \(x\). For the tip of the beam, the sum and the direct solution of <a class="xref" data-type="xref" href="#alg-dy-sweep">Algorithm 4.3</a> cannot be told apart in <a class="xref" data-type="xref" href="#fig-dy-harm">Figure 4.10</a>; they differ by \(7.6\times10^{-8}\) of the largest value. The first peak lies at 20.9 Hz and is 49 times the static deflection, close to the \(0.971/(2\zeta)=48.5\) of the first mode alone. Its width at \(1/\sqrt2\) of the height gives back a damping ratio of 0.99 %, where \(1\,\%\) was put in. Between the peaks the terms of modes 1 and 2 have opposite sign. At about \(92\) Hz they cancel, and the tip almost stands still.</p>
+<figure id="fig-dy-harm"><img alt="Response of the tip to an oscillating load at the tip, Rayleigh damping with 1 at modes 1 and 3." src="_images/ch04_harmonic.png?v=fda1b33e"/><figcaption><strong>Figure 4.10.</strong> Response of the tip to an oscillating load at the tip, Rayleigh damping with \(1\,\%\) at modes 1 and 3. Left: direct solution and sum over modes. Right: the first peak and its width.</figcaption></figure>
+<p>A sweep needs one complex factorisation for each frequency, a sum over modes hardly any work. The sum is wrong if the damping matrix is not diagonal in the modes, and the direct solution fails for an undamped structure at resonance.</p>
+ <p><strong class="run-in" id="random-load">Random load.</strong> The method <code>solve_random_vibration(freqs, psd, F0, dof)</code> multiplies \(|H|^2\) by the spectrum of the load and integrates over the frequencies given. For a force at the tip with a constant spectrum of \(1\) N\(^2\)/Hz, <a class="xref" data-type="xref" href="#eq-dy-miles">Equation (4.6)</a> with the first mode gives a root mean square of \(6.00\times10^{-5}\) m. The package gives \(6.03\times10^{-5}\) m, 0.4 % more, with frequencies placed densely around the first peak. With 80 equally spaced frequencies up to \(160\) Hz the error is \(+37\,\%\). The peak is only \(0.4\) Hz wide, and a grid of \(2\) Hz hits or misses it by chance. The code integrates over the given frequencies and does not warn.</p>
+</section><section data-type="sect1" id="sec-dy-bracket"><h2>4.8 A bracket with an equipment box</h2>
+<p>The last example uses the methods together, on a three-dimensional model (<a class="xref" data-type="xref" href="#fig-dy-bracket">Figure 4.11</a>). An L-shaped aluminium bracket, \(6\) mm thick and \(60\) mm wide, carries a box of \(1\) kg on its upright. Two pads fasten it to a base that shakes. The model has 95 bricks with 20 nodes, because eight-node bricks would lock in bending (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> on elements), and 2 082 free unknowns. The box is a solid block with the mass of the equipment. The damping is \(2\,\%\) at modes 1 and 5. Dimensions and load were chosen for this example and are not those of a real unit.</p>
+<figure id="fig-dy-bracket"><img alt="The bracket." src="_images/ch04_meshes_dark.png?v=fe58ded3"/><figcaption><strong>Figure 4.11.</strong> The bracket. Left: with its box on the table of a shaker; green: direction of shaking. Table, screws and plugs are only drawn. Right: the mesh, coloured by element size, and the first four modes, with colours from no motion (dark) to largest motion (light). In the model the box is a solid block and the two pads (grey) are fixed.</figcaption></figure>
+<section data-type="sect2" id="motion-of-the-base"><h3>4.8.1 Motion of the base</h3>
+<p>If the base moves by \(u_b(t)\) along \(x\), every point moves by \(u_b\) plus its displacement relative to the base. Only the relative part strains the bracket. With \(\bm r\) the vector that has a 1 at every unknown along \(x\), inertia acts on the sum of both, and <a class="xref" data-type="xref" href="#eq-dy-eom">Equation (4.1)</a> becomes</p>
+<div class="math-block" data-type="equation" id="eq-dy-base">\[\bm M\ddot{\bm u}+\bm C\dot{\bm u}+\bm K\bm u=-\bm M\bm r\,\ddot u_b,\qquad\text{mode }i:\ \ddot q_i+2\zeta_i\omega_i\dot q_i+\omega_i^2q_i=-L_i\,\ddot u_b,\quad L_i=\bm\phi_i^T\bm M\bm r .\tag{4.21}\]</div>
+<p>The numbers \(L_i^2\) have the dimension of a mass. Their sum over all modes is the moving mass \(\bm r^T\bm M\bm r\), so each states how much of the mass takes part in a mode. By the shares in <a class="xref" data-type="xref" href="#tab-dy-bracket">Table 4.4</a>, shaking along \(x\) sets modes 1, 3 and 5 in motion, the nodding ones. Modes 2 and 4 move sideways and stay at rest, by symmetry.</p>
+<p>A large share does not mean a large motion at every point. The response of a point to the shaking contains the product \(\phi_iL_i\) of its own motion in the mode and the participation. For the top of the box this product is 1.16 for mode 1, 0.0004 for mode 3 and \(-0.17\) for mode 5. Mode 3 moves four times as much mass as mode 5, but in it the lower part of the box swings along \(x\) while the top face only goes up and down. In <a class="xref" data-type="xref" href="#fig-dy-idea">Figure 4.1</a> the third mode is therefore hardly visible. At the lower edge of the box it would be.</p>
+<div class="table-wrap"><table class="docutils" id="tab-dy-bracket"><caption><strong>Table 4.4.</strong> The bracket: natural frequencies and the share of the total mass of 1.17 kg that takes part in each mode when the base shakes along one axis. The sums do not reach 100, because part of the mass is at the pads and part moves in faster modes.</caption><thead><tr><th scope="col">mode</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">all below 2000 Hz</th></tr></thead><tbody><tr><td>frequency (Hz)</td><td>68</td><td>140</td><td>341</td><td>484</td><td>1453</td></tr><tr><td>share of the mass along \(x\) (%)</td><td>77</td><td>0</td><td>12</td><td>0</td><td>3</td><td>93</td></tr><tr><td>share of the mass along \(y\) (%)</td><td>0</td><td>81</td><td>0</td><td>4</td><td>0</td><td>86</td></tr><tr><td>share of the mass along \(z\) (%)</td><td>7</td><td>0</td><td>74</td><td>0</td><td>15</td><td>96</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="displacement-and-acceleration"><h3>4.8.2 Displacement and acceleration</h3>
+<p>The base shakes with a constant spectrum of \(0.04\) g\(^2\)/Hz between \(20\) and \(2000\) Hz, which is 8.9 g root mean square. The spectrum of the acceleration at the top of the box (<a class="xref" data-type="xref" href="#fig-dy-brrandom">Figure 4.12</a>, left) has two peaks, at modes 1 and 5, and lies below that of the base in between. The sweep of the package and the sum over all modes agree to \(3.2\times10^{-8}\).</p>
+<figure id="fig-dy-brrandom"><img alt="Random shaking of the base along x." src="_images/ch04_bracket.png?v=efbee2b6"/><figcaption><strong>Figure 4.12.</strong> Random shaking of the base along \(x\). Left: spectrum of the acceleration at the top of the box and at the base. Right: root mean square collected from \(20\) Hz up to the frequency on the axis; dashed: Miles' formula for mode 1 with its participation.</figcaption></figure>
+ <p><strong class="run-in" id="displacement">Displacement.</strong> The box moves by 0.642 mm root mean square relative to the base. Mode 1 alone gives this to better than \(0.1\,\%\), and Miles' formula <a class="xref" data-type="xref" href="#eq-dy-miles">(4.6)</a> for this mode gives 0.644 mm.</p>
+ <p><strong class="run-in" id="acceleration">Acceleration.</strong> The acceleration of the box is 14.4 g. With one mode it is 12.1, with three 12.1, with five 14.4. The right side of <a class="xref" data-type="xref" href="#fig-dy-brrandom">Figure 4.12</a> shows the reason: the sum rises at 68 Hz and a second time at the fifth mode near \(1450\) Hz. Acceleration is displacement times \(\omega^2\), so a fast mode that hardly moves can accelerate strongly. The example illustrates condition (3) of <a class="xref" data-type="xref" href="#eq-dy-cond">Equation (4.2)</a>: how many modes are needed depends on the quantity.</p>
+ <p><strong class="run-in" id="the-design-formula">The design formula.</strong> Used as in a first estimate, with the frequency of mode 1 and nothing else, Miles' formula gives 10.3 g, 28 % too low. The bracket is not one mass: the top of the box moves more than the centre of the vibrating mass, by the factor \(\phi_1L_1=1.16\). With this factor the formula gives 12.1 g, still 16 % low, because mode 5 is missing. The same formula with the values of mode 5 gives 7.9 g. The two modes lie far apart, so their mean squares add, and the root of the sum is 14.4 g, the result of the complete model. Miles' formula is thus accurate for each mode; the error of the estimate comes from the reduction to one mode. Whether that reduction errs to one side or the other depends on the structure; Mehta et al. <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> found that it can differ significantly from results with several modes. A common design value for the largest acceleration is three times the root mean square, here 43 g.</p>
+ <p><strong class="run-in" id="suitable-method-for-the-bracket">Suitable method for the bracket.</strong> The explicit method would need steps of \(2.4\times10^{-7}\) s, 60 600 for each period of the first mode, and the motion must be followed over many periods to obtain a mean value. Newmark's method would need a step that resolves the fifth mode, and also a long record. In the frequency domain the random load is no more difficult than a harmonic one. The choice follows from the load, not from the structure.</p>
+</section></section><section data-type="sect1" id="sec-dy-choose"><h2>4.9 Choosing</h2>
+<p>The choice follows from the load and from the wanted quantity. For a load that is periodic, or random and steady, the frequency domain is suitable. If the result depends on the time in which a wave crosses the part, the explicit method is. In the remaining cases a sum over modes is the cheapest approach if few of them respond, and Newmark's method the general one. <a class="xref" data-type="xref" href="#tab-dy-choose">Table 4.5</a> compares the costs: the explicit step is the cheapest and the shortest, the implicit one needs a factorisation and can be long. For nonlinear structures <code>fea_engine</code> has transient drivers of their own, described in <a class="xref" data-type="xref" href="ch05.html#sec-nl-transient">Section 5.8</a> on nonlinear transient response, and a separate scheme for contact in <a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a> on contact.</p>
+<div class="table-wrap"><table class="docutils" id="tab-dy-choose"><caption><strong>Table 4.5.</strong> The dynamic solvers of <code>fea_engine</code>.</caption><thead><tr><th scope="col">method</th><th scope="col">cost per step</th><th scope="col">suitable for</th></tr></thead><tbody><tr><td><code>solve_transient_implicit</code></td><td>one back-substitution after one factorisation</td><td>structural dynamics, time scales of the first modes; step chosen for accuracy</td></tr><tr><td><code>solve_transient_explicit</code></td><td>one product with \(\bm K\) (diagonal \(\bm M\))</td><td>wave propagation and impact; step bounded by <a class="xref" data-type="xref" href="#eq-dy-crit">Equation (4.17)</a></td></tr><tr><td><code>solve_modal_superposition</code></td><td>\(m\) scalar updates after the eigenproblem</td><td>response dominated by few modes, many load cases</td></tr><tr><td><code>solve_harmonic</code>, sweep, <code>solve_random_vibration</code></td><td>one complex solve per frequency</td><td>steady-state response to periodic loads, and to stationary random loads through the sweep</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-dy-impl"><h2>4.10 Implementation in the packages</h2>
+<p>All methods of the chapter belong to one class, <code>FESystem</code> (<a class="xref" data-type="xref" href="#tab-dy-map">Table 4.6</a>). They share its matrices and supports, so one model can be solved in several ways and the results compared.</p>
+<div class="table-wrap"><table class="docutils" id="tab-dy-map"><caption><strong>Table 4.6.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls, by name, the code listed in the row: yes (every name), part, or no. Code reached only through another routine counts as no, so the column is a lower bound on what this book exercises.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>eigenproblem, implicit and explicit integration, modal superposition, harmonic response and random loads</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/solver.py#L61-L2888" title="Open the source on GitHub: fea_engine/src/fea_engine/solver.py, line 61">[Code: fea_engine.solver.FESystem]</a> (<code>solve_modal</code>, <code>solve_transient_implicit</code>, <code>solve_transient_explicit</code>, <code>critical_timestep</code>, <code>solve_modal_superposition</code>, <code>solve_harmonic</code>, <code>solve_frequency_sweep</code>, <code>solve_random_vibration</code>)</td><td>yes</td></tr><tr><td>loads</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/loads.py#L44-L52" title="Open the source on GitHub: fea_engine/src/fea_engine/loads.py, line 44">[Code: fea_engine.loads.TimeHistoryLoad]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/loads.py#L28-L40" title="Open the source on GitHub: fea_engine/src/fea_engine/loads.py, line 28">[Code: fea_engine.loads.LoadPattern]</a></td><td>yes</td></tr><tr><td>damping</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/damping.py#L21-L39" title="Open the source on GitHub: fea_engine/src/fea_engine/damping.py, line 21">[Code: fea_engine.damping.RayleighDamping]</a></td><td>yes</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-dy-limits"><h2>4.11 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Linear dynamics only.</span> The methods assume constant matrices. Systems with constraints (<code>add_constraint</code>) are refused by every dynamic solver except the modal one.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The explicit step is not checked by the code</span> (<a class="xref" data-type="xref" href="#tab-dy-stab">Table 4.3</a>). The method <code>critical_timestep()</code> uses the consistent mass and is conservative for the lumped scheme.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Sweeps can miss a peak.</span> With a frequency grid wider than the resonance the random response of the beam had an error of \(+37\,\%\).</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Modal superposition</span> in the package has no static correction and does not check whether the number of modes is adequate. The number has to be tested for the wanted quantity, not for the displacement.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Rayleigh damping</span> is right at two frequencies only (<a class="xref" data-type="xref" href="#fig-dy-damping">Figure 4.5</a>). It is a fit, not a model of the cause.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Random vibration</span> assumes a linear structure and a load whose statistics do not change, and returns a single output. A launch lasts minutes and is not steady.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">The bracket is not a validation.</span> Its dimensions and load are invented, joints are rigid, and the box is a solid block. Measured frequencies of real units depend on their fastening.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Not run here:</span> HHT and generalised-\(\alpha\) methods, damping matrices that couple the modes, moving loads, and the feedback between people and a bridge.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-dy-summary"><h2>4.12 Summary</h2>
+<p>The chapter asked which method fits which load and how each can be checked. A single mass on a spring gave the measures: a sudden load doubles the static deflection, a resonant one multiplies it by \(1/(2\zeta)\), and a random one gives a mean value that depends on the frequency and the square root of the damping. Since the modes of a structure separate, <a class="xref" data-type="xref" href="#eq-dy-modal">Equation (4.8)</a>, these results hold for each mode.</p>
+<p>Two formulas compare the time integrators. For Newmark's rule a tangent, <a class="xref" data-type="xref" href="#eq-dy-period">Equation (4.14)</a>, allows any step and makes every period too long. For central differences a sine, <a class="xref" data-type="xref" href="#eq-dy-sine">Equation (4.16)</a>, has no solution beyond \(\omega\Delta t=2\), where the solution grows without bound; damping does not move this limit in the form used here. For a wave the explicit method at its limit is nearly exact, and the implicit one with a large step is stable and wrong.</p>
+<p>Modes make long runs and many loads cheap. The bracket showed the risk. One mode was enough for its displacement, five were needed for its acceleration, and the design formula with one mode was 28 % too low. <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> on nonlinear problems makes the equations themselves nonlinear, and the reduction methods from <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> on projection onwards take up the idea of describing a motion by a few shapes.</p>
+</section><section data-type="sect1" id="sec-dy-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Implementation)</em> Repeat the accuracy study of Newmark's method (<a class="xref" data-type="xref" href="#fig-dy-stabmap">Figure 4.6</a>, right) with <code>gamma=0.6</code> and <code>beta=0.3025</code>. Which order results, and what happens to the amplitude?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#lst-dy-try">Listing 4.1</a>, replace the lumped mass by the consistent one and find the threshold again. Does it agree with <code>critical_timestep()</code>?</p>
+</li>
+<li><p><em>(Derivation)</em> Insert \(u_n=z^n\) in the scheme with a damping force from the previous half step, \(\bm C(\bm u_n-\bm u_{n-1})/\Delta t\), and derive the limit \(\Delta t_c(\sqrt{1+\zeta^2}-\zeta)\).</p>
+</li>
+<li><p><em>(Interpretation)</em> Move the output of <a class="xref" data-type="xref" href="#fig-dy-harm">Figure 4.10</a> from the tip to the middle of the beam. Which peaks change most, and does the tip still stand still between the peaks?</p>
+</li>
+<li><p><em>(Derivation)</em> For a fixed–free bar of one two-node element, find the lowest eigenvalue with the consistent mass matrix \(\tfrac{\rho AL}{6}\left[\begin{smallmatrix}2&amp;1\\1&amp;2\end{smallmatrix}\right]\) and with the lumped matrix, and show that their errors against the exact \((\pi/2)^2E/(\rho L^2)\) are about \(+21.6\,\%\) and \(-18.9\,\%\). What does the average of the two matrices give?</p>
+</li>
+<li><p><em>(Derivation)</em> Derive the energy balance, <a class="xref" data-type="xref" href="#eq-dy-energy">Equation (4.13)</a>, step by step. Where does the argument fail for \(\gamma=0.6\)?</p>
+</li>
+<li><p><em>(Implementation)</em> Shake the bracket along \(y\) and along \(z\) (function <code>exp_bracket</code> in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/packages_book/book_v4/scripts/ch04_assets.py" title="Open the script on GitHub: packages_book/book_v4/scripts/ch04_assets.py">ch04_assets.py</a></code>). How many modes does the acceleration need in each case? Compare with <a class="xref" data-type="xref" href="#tab-dy-bracket">Table 4.4</a>.</p>
+</li>
+<li><p><em>(Interpretation)</em> A supplier proves with Miles' formula that a unit withstands random shaking. Which two numbers of the analysis have to be known before the proof can be accepted?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> R. Mehta, E. Erwin, S. Suryanarayan, and M. M. R. Krishna. Improved estimation of random vibration loads in launch vehicles. In <em>AIAA, AHS, and ASEE Aerospace Design Conference</em>, 1993. AIAA Paper 93-1092, NTRS 19930046984.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> T. Fitzpatrick and R. Ridsdill Smith. Stabilising the London Millennium Bridge. <em>Ingenia</em>, (9), 2001. Royal Academy of Engineering.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> I. Belykh, M. Bocian, A. R. Champneys, K. Daley, R. Jeter, J. H. G. Macdonald, and A. McRobie. Emergence of the London Millennium Bridge instability without synchronisation. <em>Nature Communications</em>, 12:7223, 2021. doi: <a href="https://doi.org/10.1038/s41467-021-27568-y">10.1038/s41467-021-27568-y</a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> Nathan M. Newmark. A method of computation for structural dynamics. <em>Journal of the Engineering Mechanics Division, ASCE</em>, 85(3):67–94, 1959. doi: <a href="https://doi.org/10.1061/JMCEA3.0000098">10.1061/JMCEA3.0000098</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> G. Strang and G. J. Fix. <em>An Analysis of the Finite Element Method</em>. Prentice-Hall, Englewood Cliffs, NJ, 1973.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> J. W. Miles. On structural fatigue under random loading. <em>Journal of the Aeronautical Sciences</em>, 21(11):753–762, 1954. doi: <a href="https://doi.org/10.2514/8.3199">10.2514/8.3199</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> Klaus-Jürgen Bathe. <em>Finite Element Procedures</em>. K. J. Bathe, Watertown, MA, 2 edition, 2014. ISBN 9780979004957.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> O. C. Zienkiewicz, R. L. Taylor, and J. Z. Zhu. <em>The Finite Element Method: Its Basis and Fundamentals</em>. Butterworth-Heinemann, Oxford, 7 edition, 2013. ISBN 9781856176330.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch03.html">← Linear continua and structural elements</a></div>
+<div><a href="ch05.html">Nonlinear statics and dynamics →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Verification of computed results — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a aria-current="page" class="current" href="ch14.html">Verification of computed results</a>
+<a class="toc-h2" href="#sec-vf-problem">20.1 The problem</a>
+<a class="toc-h2" href="#sec-vf-hand">20.2 A bar on three meshes by hand</a>
+<a class="toc-h2" href="#sec-vf-code">20.3 Tests of a program</a>
+<a class="toc-h3" href="#sec-vf-chosen">20.3.1 A chosen solution and its load</a>
+<a class="toc-h3" href="#sec-vf-first">20.3.2 A first trial with the package</a>
+<a class="toc-h3" href="#sec-vf-patch">20.3.3 The patch test and the stress</a>
+<a class="toc-h3" href="#sec-vf-faults">20.3.4 Ten planted faults</a>
+<a class="toc-h2" href="#sec-vf-solution">20.4 Tests of a solution</a>
+<a class="toc-h3" href="#sec-vf-panel">20.4.1 A skin panel with a reinforced hole</a>
+<a class="toc-h3" href="#sec-vf-meshtest">20.4.2 The mesh</a>
+<a class="toc-h3" href="#sec-vf-corner">20.4.3 A stress that does not exist</a>
+<a class="toc-h3" href="#sec-vf-rom">20.4.4 The reduced model</a>
+<a class="toc-h3" href="#sec-vf-input">20.4.5 The input</a>
+<a class="toc-h3" href="#sec-vf-budget">20.4.6 The error budget</a>
+<a class="toc-h2" href="#sec-vf-cost">20.5 The cost of a query</a>
+<a class="toc-h2" href="#sec-vf-map">20.6 The checks of this book</a>
+<a class="toc-h2" href="#sec-vf-impl">20.7 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-vf-choose">20.8 Choosing</a>
+<a class="toc-h2" href="#sec-vf-limits">20.9 Limits</a>
+<a class="toc-h2" href="#sec-vf-summary">20.10 Summary</a>
+<a class="toc-h2" href="#sec-vf-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Verification of computed results</div><section data-type="chapter" id="ch-verif">
+<header><h1>Chapter 20. Verification of computed results</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-verif">Chapter 20. Verification of computed results</a></p>
+<ol><li><a href="#sec-vf-problem">20.1 The problem</a></li><li><a href="#sec-vf-hand">20.2 A bar on three meshes by hand</a></li><li><a href="#sec-vf-code">20.3 Tests of a program</a><ol><li><a href="#sec-vf-chosen">20.3.1 A chosen solution and its load</a></li><li><a href="#sec-vf-first">20.3.2 A first trial with the package</a></li><li><a href="#sec-vf-patch">20.3.3 The patch test and the stress</a></li><li><a href="#sec-vf-faults">20.3.4 Ten planted faults</a></li></ol></li><li><a href="#sec-vf-solution">20.4 Tests of a solution</a><ol><li><a href="#sec-vf-panel">20.4.1 A skin panel with a reinforced hole</a></li><li><a href="#sec-vf-meshtest">20.4.2 The mesh</a></li><li><a href="#sec-vf-corner">20.4.3 A stress that does not exist</a></li><li><a href="#sec-vf-rom">20.4.4 The reduced model</a></li><li><a href="#sec-vf-input">20.4.5 The input</a></li><li><a href="#sec-vf-budget">20.4.6 The error budget</a></li></ol></li><li><a href="#sec-vf-cost">20.5 The cost of a query</a></li><li><a href="#sec-vf-map">20.6 The checks of this book</a></li><li><a href="#sec-vf-impl">20.7 Implementation in the packages</a></li><li><a href="#sec-vf-choose">20.8 Choosing</a></li><li><a href="#sec-vf-limits">20.9 Limits</a></li><li><a href="#sec-vf-summary">20.10 Summary</a></li><li><a href="#sec-vf-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A program computes the stress at a hole. The picture looks reasonable, a finer mesh changes the result by less than one per cent, and the reduced model agrees with the full one to six digits. Is the number right?</p><p><strong>Result.</strong> Not necessarily. A program with a wrong shear stiffness passes all three tests and gives a peak stress that is 12 % too low. Ten such faults are planted here, to see which check finds which. Four checks together find all of them, and refining the mesh alone finds one. For a skin panel with a reinforced hole the contributions of the mesh, the reduced basis and the input data to the error are then compared. The comparison decides what is worth improving. For this panel it is the input data.</p><p><strong>Needs.</strong> Finite elements and the patch test from <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>, and reduced models with their error bound from <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>.</p></div></aside>
+<section data-type="sect1" id="sec-vf-problem"><h2>20.1 The problem</h2>
+<p>The chapters before this one have produced many numbers, and nearly every one was accompanied by a check: a formula, a finer mesh, a second solver, the full model behind a reduced one. This chapter turns to the checks themselves: what a passed check proves, which errors it would have missed, and which of several errors deserves attention.</p>
+<p>These matters are harder than they look, because a wrong result rarely looks wrong. A program that crashes is harmless. The dangerous one delivers a smooth stress field, balanced forces and a value that hardly changes when the mesh is refined.</p>
+<p><a class="xref" data-type="xref" href="#fig-vf-opening">Figure 20.1</a> shows such a case. A large sheet with a round hole is pulled. The exact answer has been known for more than a century: at the edge of the hole the stress is three times the applied one. The left picture comes from a correct program. For the one in the centre a single number was changed: a factor one half is missing in the shear stiffness, as happens when two definitions of the shear strain are mixed up. The two pictures can hardly be told apart. On finer meshes both programs settle down, the correct one at 3.00 and the other at 2.65. The second value is not random either. The faulty program solves the problem of a <em>different material</em> correctly, a sheet that is too stiff in shear, for which theory gives a factor of 2.64 <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</p>
+<figure id="fig-vf-opening"><img alt="Piece of a large sheet with a round hole, pulled from both sides." src="_images/ch14_opening.png?v=284924fb"/><figcaption><strong>Figure 20.1.</strong> Piece of a large sheet with a round hole, pulled from both sides. Left and centre: stress computed by a correct program and by one in which the shear stiffness is twice as large as it should be. Right: largest stress on finer and finer meshes; dashed: the exact value \(3\).</figcaption></figure>
+<p>Mesh refinement thus answers one question well, namely whether the mesh is fine enough for the equations <em>in the program</em>. It does not say whether they are the intended equations. For that something from outside is needed: here, the number three.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> <a class="xref" data-type="xref" href="#tab-vf-where">Table 20.1</a> lists cases from practice and research. They have in common that the computation itself ran without complaint. What was missing was a comparison that could have failed.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-where"><caption><strong>Table 20.1.</strong> Four kinds of error, each with a case.</caption><thead><tr><th scope="col">Case</th><th scope="col">Kind of error</th><th scope="col">What is known from the literature</th></tr></thead><tbody><tr><td>offshore platform, 1991</td><td>unsuitable mesh</td><td>The shear stress in a cell wall was underestimated by 47 %, and the platform sank (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>). A more careful analysis afterwards predicted the failure close to the depth at which it occurred <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>.</td></tr><tr><td>damage by foam on a space shuttle, 2003</td><td>model used outside its range</td><td>The piece of foam was about 400 times larger than those of the tests behind the formula, and this uncertainty was not reported to those who decided. A NASA standard for models followed <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>.</td></tr><tr><td>programs for flow</td><td>mistakes in the code</td><td>Salari and Knupp <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> planted mistakes and tried to find them in a blind test, with solutions chosen beforehand.</td></tr><tr><td>composites</td><td>scatter of the input</td><td>In <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a> the measured strength and toughness differ from one specimen to the next, and predictions inherit this scatter.</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="consequences">Consequences.</strong> A stress that is 12 % too low at a hole is not a detail. The life of a metal part under repeated load falls with a high power of the stress. If the power is five, the true life is little more than half of the life computed with 2.65.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> Let \(y\) be the wanted quantity, for example the stress at one point of a real part. The number \(\hat y\) on the screen differs from it for several reasons, and it helps to name them one by one:</p>
+<div class="math-block" data-type="equation" id="eq-vf-sum">\[y-\hat y=\underbrace{(y-y_m)}_{\text{model}}+\underbrace{(y_m-y_p)}_{\text{input}}+\underbrace{(y_p-y_h)}_{\text{mesh}}+\underbrace{(y_h-y_N)}_{\text{reduced basis}}+\underbrace{(y_N-\hat y)}_{\text{program}} .\tag{20.1}\]</div>
+<p>Here \(y_m\) is the exact solution of the chosen equations with the true data, \(y_p\) the same with the available data, \(y_h\) the exact solution on a mesh, and \(y_N\) that of the reduced model. Nothing has been assumed; terms were added and subtracted. The determination of the first term is called <em>validation</em>. It needs measurements and is the subject of <a class="xref" data-type="xref" href="ch22.html#ch-experiments">Chapter 21</a>. The others are the subject of this chapter. The last one ought to be zero, and the proof of this is called <em>code verification</em>. The mesh and the basis can be made as good as desired, at a price; the estimate of what is left is <em>solution verification</em>. The input cannot be improved by computing, but its effect can be computed.</p>
+ <p><strong class="run-in" id="difficulties">Difficulties.</strong> Each term can only be seen if the others are small or known. A mistake in the program hides behind a coarse mesh, and two errors of opposite sign look like none. In <a class="xref" data-type="xref" href="#fig-vf-opening">Figure 20.1</a> the coarsest mesh gives almost exactly three, by luck: the next finer mesh is worse. A check, finally, sees only what it exercises. A bar in tension says nothing about shear.</p>
+ <p><strong class="run-in" id="related-work">Related work.</strong> Oberkampf and Trucano <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> give an extensive account of the terms used here and of their history. Roache <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> explains how an exact solution can be made for any equation, which is the strongest tool of this chapter. Salari and Knupp <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> found with it, in their words, mistakes that “can (and cannot) be exposed”.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Order of a method</p><p>If the error becomes four times smaller when the elements are halved, it is proportional to \(h^2\), where \(h\) is the element size. The method is then of <em>order</em> two for this quantity. The order is a property of the method that theory predicts. This property makes a sharp test possible: a program must not only become more accurate, it must do so <em>at the right rate</em>.</p>
+</aside>
+<p><a class="xref" data-type="xref" href="#tab-vf-symbols">Table 20.2</a> lists the symbols.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-symbols"><caption><strong>Table 20.2.</strong> Symbols of this chapter.</caption><tbody><tr><td>\(y\), \(\hat y\)</td><td>wanted and computed quantity</td><td>\(s\)</td><td>stiffness of skin and ring / skin</td></tr><tr><td>\(h\), \(p\)</td><td>element size, order</td><td>\(t_x\), \(t_y\)</td><td>stress applied to the panel</td></tr><tr><td>\(\bm b\)</td><td>body force</td><td>\(\bm V\), \(\bm q\)</td><td>basis, reduced unknowns</td></tr><tr><td>\(\bm D\), \(\bm\varepsilon\)</td><td>elasticity matrix, strain</td><td>\(\bm r\), \(\|\cdot\|_0\)</td><td>residual, energy norm for \(s=1\)</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-vf-hand"><h2>20.2 A bar on three meshes by hand</h2>
+<p>A bar of length \(1\) and stiffness \(1\) is fixed at the left end and carries a load of \(1\) per length. Its displacement satisfies \(-u''=1\) with \(u(0)=0\) and \(u'(1)=0\), so</p>
+<div class="math-block" data-type="equation" id="eq-vf-bar">\[u=x-\tfrac12x^2 .\tag{20.2}\]</div>
+<p>It is computed with 1, 2 and 4 elements of equal length with linear displacement. For this simple equation the finite element solution is exact at the nodes (<a class="xref" data-type="xref" href="#fig-vf-hand">Figure 20.2</a>, left). The exactness is a trap. A check that compares nodal values finds no error on any mesh, and no order can be measured.</p>
+<p>Between the nodes the solution is a straight line instead of a parabola. The difference is largest in the middle of an element, where it is \(h^2/8\). Its integral over an element is \(h^3/12\), and over all \(1/h\) elements \(h^2/12\). The mean displacement of the bar, exactly \(\tfrac13\), therefore comes out as</p>
+<div class="math-block" data-type="equation" id="eq-vf-mean">\[v_h=\tfrac13-\tfrac1{12}h^2:\qquad v_1=\tfrac14,\quad v_{1/2}=\tfrac5{16},\quad v_{1/4}=\tfrac{21}{64} .\tag{20.3}\]</div>
+<p>The order is two.</p>
+<figure id="fig-vf-hand"><img alt="Bar under its own weight." src="_images/ch14_hand.png?v=d2c9f472"/><figcaption><strong>Figure 20.2.</strong> Bar under its own weight. Left: displacement. Right: mean displacement on three meshes, for a correct program and for one whose load is \(10\,\%\) too large. The stars are the limits extrapolated from the three values.</figcaption></figure>
+ <p><strong class="run-in" id="without-the-exact-solution">Without the exact solution.</strong> If the answer \(\tfrac13\) is not known, the form \(v_h=v_0+Ch^p\) with three unknowns \(v_0\), \(C\) and \(p\) is assumed, and three meshes determine them. When \(h\) is halved, the steps from one mesh to the next shrink by the factor \(2^p\). Hence</p>
+<div class="math-block" data-type="equation" id="eq-vf-three">\[2^p=\frac{v_1-v_{1/2}}{v_{1/2}-v_{1/4}}=\frac{1/16}{1/64}=4,\qquad v_0=v_{1/4}+\frac{v_{1/4}-v_{1/2}}{2^p-1}=\frac{21}{64}+\frac1{192}=\frac13 .\tag{20.4}\]</div>
+<p>Three rough values give the order and the exact limit. The procedure is called <em>Richardson extrapolation</em>.</p>
+ <p><strong class="run-in" id="with-a-mistake">With a mistake.</strong> The program may apply a load that is \(10\,\%\) too large. All values then grow by \(10\,\%\). The ratio of the steps is still four, the order is still two, and the extrapolated limit is 0.3667 instead of \(\tfrac13\). Everything looks as before, and the result is wrong. The difference appears only if the <em>exact</em> solution is used: then the error does not go to zero, and the measured order drops to nothing. The two kinds of convergence must therefore be kept apart. The first, among the meshes, measures the mesh. The second, towards a known solution, tests the program.</p>
+</section><section data-type="sect1" id="sec-vf-code"><h2>20.3 Tests of a program</h2>
+<section data-type="sect2" id="sec-vf-chosen"><h3>20.3.1 A chosen solution and its load</h3>
+<p>The second kind of test needs an exact solution, and for most equations none is known. The question can be turned around. The displacement is chosen, and the load that produces it is computed, which only requires differentiation. For the bar the choice \(u=\sin(\pi x/2)\) satisfies both end conditions, and the load that belongs to it is \(b=-u''=(\pi^2/4)\sin(\pi x/2)\). The program receives this load, and its answer is compared with the sine. The procedure is the <em>method of manufactured solutions</em> <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>.</p>
+<p>In two or three dimensions the steps are the same. The strain follows from the chosen displacement, the stress from the strain, and the load from equilibrium,</p>
+<div class="math-block" data-type="equation" id="eq-vf-mms">\[\bm b=-\operatorname{div}\bigl(\bm D\,\bm\varepsilon(\bm u)\bigr).\tag{20.5}\]</div>
+<p>The solution need not make sense physically. It should be smooth, and it should not be too simple: if a term of the equation vanishes for the chosen field, a mistake in this term is not seen. The example uses two products of sines on a square (<a class="xref" data-type="xref" href="#fig-vf-chosen">Figure 20.3</a>, left),</p>
+<div class="math-block" data-type="equation" id="eq-vf-field">\[u_x=\sin\pi x\,\sin\pi y,\qquad u_y=\tfrac12\sin\pi x\,\sin\pi y ,\tag{20.6}\]</div>
+<p>with all displacements zero on the outline and a distorted mesh, so that no element is a square.</p>
+<figure id="fig-vf-chosen"><img alt="Left: chosen displacement on the deformed mesh, enlarged, and the body force that belongs to it." src="_images/ch14_chosen.png?v=894e1348"/><figcaption><strong>Figure 20.3.</strong> Left: chosen displacement on the deformed mesh, enlarged, and the body force that belongs to it. Right: error on four meshes for the correct program and with four planted faults. The error is the root mean square over all nodes.</figcaption></figure>
+</section><section data-type="sect2" id="sec-vf-first"><h3>20.3.2 A first trial with the package</h3>
+<p><a class="xref" data-type="xref" href="#lst-vf-try">Listing 20.1</a> tests the four-node element of the package with the chosen solution and then plants a fault, a missing factor in the shear stiffness. The load always belongs to the correct material:</p>
+<div data-type="example" id="lst-vf-try"><p class="listing-caption"><strong>Listing 20.1.</strong> A chosen solution finds a wrong shear stiffness, three meshes alone do not.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">D_plane_stress</span><span class="p">,</span> <span class="n">FESystem</span><span class="p">,</span> <span class="n">Material</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">convergence</span> <span class="k">as</span> <span class="n">cv</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
+
+<span class="n">D</span> <span class="o">=</span> <span class="n">D_plane_stress</span><span class="p">(</span><span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">1.0</span><span class="p">))</span>
+<span class="n">wrong</span> <span class="o">=</span> <span class="n">D</span> <span class="o">*</span> <span class="p">[[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]]</span>   <span class="c1"># factor 1/2 forgotten</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">u</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>                                        <span class="c1"># chosen displacement</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">s</span><span class="p">,</span> <span class="n">s</span> <span class="o">/</span> <span class="mi">2</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">D_used</span><span class="p">):</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span> <span class="k">for</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">g</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">g</span><span class="p">])</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">))</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">Mesh</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">c_</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">2</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">system</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span><span class="p">(),</span> <span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">system</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">D_used</span><span class="p">)</span>
+    <span class="n">F</span> <span class="o">=</span> <span class="n">cv</span><span class="o">.</span><span class="n">body_load</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span><span class="p">(),</span>
+                     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">cv</span><span class="o">.</span><span class="n">manufactured_body_force</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">x</span><span class="p">))</span>
+    <span class="n">inner</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(((</span><span class="n">X</span> <span class="o">&gt;</span> <span class="mf">1e-9</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">X</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="o">-</span> <span class="mf">1e-9</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">K</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">K</span><span class="o">.</span><span class="n">tocsr</span><span class="p">()[</span><span class="n">inner</span><span class="p">][:,</span> <span class="n">inner</span><span class="p">]</span><span class="o">.</span><span class="n">tocsc</span><span class="p">()</span>
+    <span class="n">v</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">size</span><span class="p">);</span> <span class="n">v</span><span class="p">[</span><span class="n">inner</span><span class="p">]</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">spsolve</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">F</span><span class="p">[</span><span class="n">inner</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">v</span><span class="p">[</span><span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">)],</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">v</span> <span class="o">-</span> <span class="n">u</span><span class="p">(</span><span class="n">X</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">())</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span>
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">D_used</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"correct"</span><span class="p">,</span> <span class="n">D</span><span class="p">),</span> <span class="p">(</span><span class="s2">"faulty"</span><span class="p">,</span> <span class="n">wrong</span><span class="p">)):</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="p">[</span><span class="mi">8</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">]</span>
+    <span class="n">centre</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">run</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">D_used</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">n</span><span class="p">])</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">p</span><span class="p">,</span> <span class="n">limit</span> <span class="o">=</span> <span class="n">cv</span><span class="o">.</span><span class="n">three_mesh_estimate</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">centre</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">cv</span><span class="o">.</span><span class="n">pairwise_orders</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">error</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: centre from three meshes </span><span class="si">{</span><span class="n">limit</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">, order </span><span class="si">{</span><span class="n">p</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">; "</span>
+          <span class="sa">f</span><span class="s2">"order towards the chosen solution </span><span class="si">{</span><span class="n">q</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">correct: centre from three meshes 1.0000, order 2.01; order towards the chosen solution 1.96
+faulty: centre from three meshes 0.8079, order 2.02; order towards the chosen solution -0.05</pre></div></div>
+
+
+<p>The displacement in the centre was chosen as \(1\). The three meshes report a clean order in both cases, and only the comparison with the chosen solution shows that the second program is wrong.</p>
+</section><section data-type="sect2" id="sec-vf-patch"><h3>20.3.3 The patch test and the stress</h3>
+<p>The patch test of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> prescribes a linear displacement on the outline of a few distorted elements. The program must return the same linear field inside. A comparison of the displacements alone suggests itself, but it is nearly blind. For a linear field the stress \(\bm D\bm\varepsilon\) is constant, and the force at an inner node is</p>
+<div class="math-block" data-type="equation" id="eq-vf-patch">\[\bm f=\int\bm B^T\,\mathrm dA\;\bm D\bm\varepsilon=\bm0 ,\tag{20.7}\]</div>
+<p>because the integral of the derivatives of an inner shape function is zero. It is zero for <em>every</em> matrix \(\bm D\), right or wrong. The displacements therefore pass with any material, and only the stress reveals it.</p>
+</section><section data-type="sect2" id="sec-vf-faults"><h3>20.3.4 Ten planted faults</h3>
+<p>The usual checks were themselves put to a test. A small program for plane elasticity with four-node elements was written. Without a fault its stiffness matrix agrees with that of the package to rounding. Then ten faults were put in, one at a time. All of them are mistakes that occur in practice: a forgotten factor, a wrong sign, plane strain in place of plane stress, a wrong integration rule, a load distributed wrongly. Each faulty program went through nine checks on four problems (<a class="xref" data-type="xref" href="#fig-vf-tests">Figure 20.4</a>):</p>
+<ul>
+<li><p>the number of <em>free motions</em>: a plane body without supports can move in three ways without strain, so its stiffness matrix must have exactly three zero eigenvalues;</p>
+</li>
+<li><p>the patch test, for displacement and for stress;</p>
+</li>
+<li><p>a bar in tension, whose extension is known;</p>
+</li>
+<li><p>the order of convergence towards the chosen solution <a class="xref" data-type="xref" href="#eq-vf-field">(20.6)</a>;</p>
+</li>
+<li><p>the order from three meshes of a beam, without a known solution, <a class="xref" data-type="xref" href="#eq-vf-three">Equation (20.4)</a>;</p>
+</li>
+<li><p>deflection and first frequency of the beam against the formulas of beam theory;</p>
+</li>
+<li><p>a reduced model of the beam against the full one.</p>
+</li>
+</ul>
+<figure id="fig-vf-tests"><img alt="Problems used to test the small program." src="_images/ch14_tests.png?v=b1a9997a"/><figcaption><strong>Figure 20.4.</strong> Problems used to test the small program. Grey: supports. Arrows: prescribed displacements (patch test) or loads.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-vf-faults"><caption><strong>Table 20.3.</strong> Faults found by each check. Green: found, with the value that gives the fault away; values of a correct program are in brackets, zero elsewhere. A fault counts as found if an exact check is off by more than rounding, an order by more than \(0.3\), and a beam formula by more than \(3\,\%\); the correct program differs from these formulas by 0.9 % and 0.7 %.</caption><thead><tr><th scope="col"></th><th scope="col">free mo-</th><th class="section" colspan="2" scope="colgroup">patch test</th><th scope="col"></th><th scope="col">bar in</th><th class="section" colspan="2" scope="colgroup">order</th><th scope="col"></th><th class="section" colspan="2" scope="colgroup">beam formula</th><th scope="col"></th><th scope="col">reduced</th></tr><tr><th scope="col">planted fault</th><th scope="col">tions (3)</th><th scope="col">displ.</th><th scope="col">stress</th><th scope="col">tension</th><th scope="col">chosen</th><th scope="col">3 meshes</th><th scope="col">deflec-</th><th scope="col">fre-</th><th scope="col">against</th></tr><tr><th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col">(2)</th><th scope="col">(2)</th><th scope="col">tion</th><th scope="col">quency</th><th scope="col">full</th></tr></thead><tbody><tr><td>shear stiffness doubled</td><td>–</td><td>–</td><td class="cell-yes">100 %</td><td>–</td><td class="cell-yes">0.0</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><td>plane strain for plane stress</td><td>–</td><td>–</td><td class="cell-yes">35 %</td><td class="cell-yes">9 %</td><td class="cell-yes">0.0</td><td>–</td><td class="cell-yes">\(-10\,\%\)</td><td class="cell-yes">\(+4\,\%\)</td><td>–</td></tr><tr><td>sign of Poisson's ratio</td><td>–</td><td>–</td><td class="cell-yes">86 %</td><td>–</td><td class="cell-yes">0.0</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><td>weights \(2\,\%\) too small</td><td>–</td><td>–</td><td class="cell-yes">2 %</td><td class="cell-yes">2 %</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><td>Jacobian of the centre only</td><td class="cell-yes">2</td><td class="cell-yes">2.7 %</td><td class="cell-yes">0.6 %</td><td class="cell-yes">0.9 %</td><td class="cell-yes">0.3</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><td>one integration point</td><td class="cell-yes">5</td><td>–</td><td>–</td><td>–</td><td class="cell-yes">1.5</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><td>body force \(10\,\%\) too large</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="cell-yes">0.0</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><td>edge load wrong at corners</td><td>–</td><td>–</td><td>–</td><td class="cell-yes">14 %</td><td>–</td><td class="cell-yes">3.5</td><td>–</td><td>–</td><td>–</td></tr><tr><td>mass halved</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="cell-yes">\(+40\,\%\)</td><td>–</td></tr><tr><td>reduced load \(10\,\%\) too small</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="cell-yes">10 %</td></tr><tr><td>found, of ten</td><td>2</td><td>1</td><td>5</td><td>4</td><td>6</td><td>1</td><td>1</td><td>2</td><td>1</td></tr></tbody></table></div>
+
+<p><a class="xref" data-type="xref" href="#tab-vf-faults">Table 20.3</a> shows the result.</p>
+ <p><strong class="run-in" id="single-checks">Single checks.</strong> No single check finds everything. The best one is the chosen solution, with 6 of ten. It misses the wrong integration weights, because stiffness and load were scaled by the same factor, and all faults in parts of the program that it does not use: the edge load, the mass and the reduced model. Displacements alone make the patch test nearly blind, as <a class="xref" data-type="xref" href="#eq-vf-patch">Equation (20.7)</a> predicted: one fault instead of 5.</p>
+ <p><strong class="run-in" id="convergence-without-a-known-solution">Convergence without a known solution.</strong> The order from three meshes finds one fault in ten, a load that depends on the mesh. In 8 cases it is the same as that of the correct program, 1.8, which is below two because of the corners at the clamped end. In the tenth case, the single integration point, the order is \(2.0\). The faulty program comes closer to the theory than the correct one.</p>
+ <p><strong class="run-in" id="formulas">Formulas.</strong> A formula is only as good as its tolerance. Doubling the shear stiffness brings the deflection of the slender beam to 2.1 % below the formula, while the correct program is 0.9 % below it. Neither value would cause an objection. The frequency of the faulty program is even closer to the formula, 0.04 % against 0.7 %. A slender beam is the wrong place to look for errors in shear.</p>
+ <p><strong class="run-in" id="the-reduced-model">The reduced model.</strong> A reduced model inherits all faults of the full one. The comparison finds only the mistake made in the reduction itself. Agreement to ten digits says that the reduction is good, and nothing else.</p>
+ <p><strong class="run-in" id="a-sufficient-set">A sufficient set.</strong> Four checks suffice for these ten faults: the bar in tension, the chosen solution, a frequency and the comparison with the full model. No other set of four does. Each covers a part of the program that the others do not touch: edge loads, stiffness and body forces, mass, reduction. The practical rule follows: <em>the parts of the program on which a result depends are listed, and each gets at least one check with a known answer</em>. That all ten were found proves nothing about an eleventh.</p>
+<p>A further check is a second program, written independently. It finds every difference, but it is seldom available, and two programs may share a misunderstanding.</p>
+</section></section><section data-type="sect1" id="sec-vf-solution"><h2>20.4 Tests of a solution</h2>
+<section data-type="sect2" id="sec-vf-panel"><h3>20.4.1 A skin panel with a reinforced hole</h3>
+<p>From here on the program is taken as correct, and the accuracy of a particular result is examined. The example is a square piece of aluminium skin, 120 mm wide, with a hole of 24 mm diameter (<a class="xref" data-type="xref" href="#fig-vf-panel">Figure 20.5</a>). A bonded ring stiffens the edge of the hole. The ratio \(s\) of the stiffness of skin and ring together to that of the skin alone lies between \(1\) (no ring) and \(4\). The panel is pulled by \(t_x\) in one direction and by \(t_y\) in the other, with a ratio between \(0\) and \(1\), as in a fuselage under pressure. The wanted quantity is the stress of the skin at the edge of the hole, divided by \(t_x\). In the design case \(s=2\) and \(t_y/t_x=0.5\).</p>
+<figure id="fig-vf-panel"><img alt="Skin panel with a reinforced hole." src="_images/ch14_panel.png?v=9527cb17"/><figcaption><strong>Figure 20.5.</strong> Skin panel with a reinforced hole. Left: geometry and loads. Centre: mesh of the quarter that is computed, with 32 elements around it; the final mesh is four times finer in each direction. Right: stress of the skin in the design case.</figcaption></figure>
+<p>There is no formula for this panel. But there is one for a close relative, the hole in a large sheet without a ring. A square is cut out of this sheet, the exact stresses of the large sheet are applied on its four edges, and the same mesh and the same program are used. The peak must be exactly \(3\). The procedure can be recommended in general: the test uses the nearest problem with a known answer, with the mesh that will be used later.</p>
+</section><section data-type="sect2" id="sec-vf-meshtest"><h3>20.4.2 The mesh</h3>
+<p><a class="xref" data-type="xref" href="#tab-vf-mesh">Table 20.4</a> gives the results, and they contain three warnings. First, the coarsest mesh with four-node elements has an error below \(0.1\,\%\) and the next one an error of \(1.5\,\%\). A single mesh proves nothing. Second, the stress converges slowly for these elements, because it is a derivative of the displacement and is evaluated at the edge: theory gives order one. With 8-node elements the order is two. Third, the estimate from three meshes is not to be trusted blindly. For the three finest meshes with four nodes it gives an order of 0.53 and a limit of 2.989. The meshes are still too coarse for the assumption behind <a class="xref" data-type="xref" href="#eq-vf-three">Equation (20.4)</a>. With the theoretical order instead of the estimated one, the last two meshes give 3.002. If estimated and theoretical order disagree, a finer mesh is needed, or at least a wider margin.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-mesh"><caption><strong>Table 20.4.</strong> Stress at the edge of the hole on five meshes with two kinds of elements: piece of a large sheet, exact value \(3\), with its error; and design case of the panel.</caption><thead><tr><th class="section" colspan="4" scope="colgroup">4-node elements</th><th scope="col"></th><th class="section" colspan="4" scope="colgroup">8-node elements</th></tr><tr><th scope="col">unknowns</th><th scope="col">large sheet</th><th scope="col">error</th><th scope="col">panel</th><th scope="col">unknowns</th><th scope="col">large sheet</th><th scope="col">error</th><th scope="col">panel</th></tr></thead><tbody><tr><td>126</td><td>2.997</td><td>0.09 %</td><td>1.981</td><td>102</td><td>2.988</td><td>0.39 %</td><td>1.948</td></tr><tr><td>442</td><td>3.046</td><td>1.53 %</td><td>1.987</td><td>346</td><td>3.019</td><td>0.64 %</td><td>1.959</td></tr><tr><td>1 650</td><td>3.037</td><td>1.23 %</td><td>1.974</td><td>1 266</td><td>3.009</td><td>0.29 %</td><td>1.954</td></tr><tr><td>6 370</td><td>3.022</td><td>0.74 %</td><td>1.964</td><td>4 834</td><td>3.003</td><td>0.09 %</td><td>1.951</td></tr><tr><td>25 026</td><td>3.012</td><td>0.40 %</td><td>1.957</td><td>18 882</td><td>3.001</td><td>0.02 %</td><td>1.950</td></tr></tbody></table></div>
+
+<p>For the design case the 8-node elements, extrapolated with order two, give 1.949, which serves as reference. The finest mesh with four nodes, 25 026 unknowns, is then 0.39 % too high. An 8-node mesh with 1 266 unknowns is 0.21 % off. It is more accurate with one twentieth of the unknowns.</p>
+</section><section data-type="sect2" id="sec-vf-corner"><h3>20.4.3 A stress that does not exist</h3>
+<p>Mesh refinement can also fail for a good reason. If the round hole is replaced by a square cut-out of the same width with sharp corners (<a class="xref" data-type="xref" href="#fig-vf-mesh">Figure 20.6</a>, right), the peak stress rises from 2.3 to 5.2, and it does not stop. In the elastic model the stress at a sharp inner corner is infinite. Near the corner it grows like \(r^{-0.4555}\) with the distance \(r\), so each halving of the elements should enlarge the step from one mesh to the next by \(2^{0.4555}=1.37\). The measured factor is 1.37.</p>
+<p>The program is right, and so is the mesh. The question is wrong. <a class="xref" data-type="xref" href="#eq-vf-three">Equation (20.4)</a> exposes this, since the steps grow and no limit exists. The mean displacement of the loaded edge, computed in the same runs, changes by only 0.02 % on the last mesh. Whether a mesh is fine enough depends on the quantity. For a sharp corner the real radius can be modelled, or a quantity used that has a limit, such as the energy release rate of <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>.</p>
+<figure id="fig-vf-mesh"><img alt="Left: error of the stress at the hole in a large sheet, exact value 3." src="_images/ch14_mesh.png?v=180aa709"/><figcaption><strong>Figure 20.6.</strong> Left: error of the stress at the hole in a large sheet, exact value \(3\). Right: peak stress of the panel without a ring, for a round hole and for a square cut-out with sharp corners.</figcaption></figure>
+</section><section data-type="sect2" id="sec-vf-rom"><h3>20.4.4 The reduced model</h3>
+<p>If the panel is needed for many rings and loads, a reduced model pays. The stiffness matrix is \(\bm K(s)=\bm K_0+(s-1)\bm K_1\), where \(\bm K_1\) belongs to the ring. The training consists of six values of \(s\) and both loads, 12 solutions, of which the first \(N\) shapes are kept, as in <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>. The test uses 40 random cases that were not among the training ones.</p>
+<p><a class="xref" data-type="xref" href="#fig-vf-budget">Figure 20.7</a> (left) shows the error of the stress. The number of shapes follows from the other errors. The mesh is 0.39 % off, and a basis that is a hundred times better does not improve the result. A sensible rule is a basis error of about a tenth of the mesh error. Five shapes satisfy it. The model below has six, with 0.001 %.</p>
+<p>An error bound gives the same answer without the full solutions. Because \(s\ge1\), the stiffness \(\bm K(s)\) is nowhere softer than \(\bm K_0\). With the error \(\bm e\) and the residual \(\bm r=\bm f-\bm K(s)\bm V\bm q=\bm K(s)\bm e\), this gives</p>
+<div class="math-block" data-type="equation" id="eq-vf-bound">\[\|\bm e\|_0^2=\bm e^T\bm K_0\bm e\le\bm e^T\bm K(s)\bm e=\bm e^T\bm r\le\|\bm e\|_0\,\|\bm r\|_*,\qquad\text{so}\quad\|\bm e\|_0\le\|\bm r\|_*=\sqrt{\bm r^T\bm K_0^{-1}\bm r} .\tag{20.8}\]</div>
+<p>The first inequality uses the stiffness, the last one the inequality of Cauchy and Schwarz. In the tests the bound was between 1.00 and 2.8 times the true error. It holds for the energy norm. A bound for the stress at one point can be derived from it, but here it was 159 times too large in the median, which is of little use.</p>
+ <p><strong class="run-in" id="a-load-that-was-not-trained">A load that was not trained.</strong> All training loads were uniform. If \(t_x\) falls like a parabola from the middle of the edge to its ends, the reduced model does not refuse. With all 12 shapes it gives the stress at the hole almost exactly, with an error of \(8\times10^{-6}\), but the stress above the hole at the outer edge is wrong by up to 78 %. The case shows how misleading one quantity can be. The bound is not misled. It reports 34 % of the energy norm, and the true error is 34 %. After three static solutions for the new load are added to the basis, the error of both stresses is below \(10^{-8}\).</p>
+<p>The good value at the hole has a mechanical reason. The training solutions differ by the ring. If the ring becomes stiffer, the panel changes as if additional forces acted on the ring, and only there. The 12 shapes therefore contain the answers of the panel to several patterns of forces on the ring. By projection the error does no work on the forces that belong to the basis, so for these patterns the displacement of the ring is right, whatever the load on the outer edge. In the computation the strain energy of the ring is represented within \(2\times10^{-5}\), although the whole field is wrong by a third. With six shapes fewer such patterns are present, and the stress at the hole is off by 0.3 %. Nothing of the kind protects the outer edge.</p>
+</section><section data-type="sect2" id="sec-vf-input"><h3>20.4.5 The input</h3>
+<p>The last contribution comes from the data. The stiffness ratio \(s\) is assumed to be known within \(5\,\%\), the load within \(3\,\%\), and the load ratio within \(0.05\) (standard deviations, normally distributed and independent of each other; illustrative values). The reduced model computes 20 000 random cases in 0.4 s, for which the full one would take 2.2 hours. The stress scatters by 4.7 %. Each source alone gives 2.7 %, 3.0 % and 2.4 %. Independent contributions add like the sides of a right-angled triangle, \(\sqrt{2.7^2+3.0^2+2.4^2}\,\%=4.7\,\%\), as observed. One case in twenty lies above 2.11, compared with 1.957 for the nominal data.</p>
+</section><section data-type="sect2" id="sec-vf-budget"><h3>20.4.6 The error budget</h3>
+<p><a class="xref" data-type="xref" href="#fig-vf-budget">Figure 20.7</a> (right) puts the terms of <a class="xref" data-type="xref" href="#eq-vf-sum">Equation (20.1)</a> side by side. The input contributes more than ten times as much as the mesh, and the mesh about 700 times as much as the basis. Three conclusions follow.</p>
+<figure id="fig-vf-budget"><img alt="Left: largest error of the stress at the hole in 40 test cases against the size of the reduced model, compared with the error of the mesh and the scatter due to the input." src="_images/ch14_budget.png?v=1acc1c1a"/><figcaption><strong>Figure 20.7.</strong> Left: largest error of the stress at the hole in 40 test cases against the size of the reduced model, compared with the error of the mesh and the scatter due to the input. Right: all contributions for the design case.</figcaption></figure>
+<p>A finer mesh or a larger basis would be wasted. If the mesh error vanished, the total would still be 4.7 %. The next step is to measure the load and the ring better. And the mesh could have been much coarser from the start. The 8-node mesh with 1 266 unknowns is accurate enough, and one solution on it takes 5 ms instead of 394. Before a model is reduced, the full model should have the right size.</p>
+<p>The result can now be reported as a stress of \(1.95\,t_x\) with a standard deviation of 4.7 %, almost all of it from the data. What is missing is the model error: bending of the skin, the adhesive under the ring, plasticity. Only a test can determine it. <a class="xref" data-type="xref" href="#tab-vf-record">Table 20.5</a> collects the evidence in the form in which it might accompany the number.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-record"><caption><strong>Table 20.5.</strong> Record of evidence for the stress at the reinforced hole.</caption><thead><tr><th scope="col">Question</th><th scope="col">Evidence</th><th scope="col">Result</th></tr></thead><tbody><tr><td>Is the program right?</td><td>hole in a large sheet, exact value 3, same meshes, two kinds of elements</td><td>3.002 and 3.000 after extrapolation</td></tr><tr><td>Do the forces balance?</td><td>reaction at the plane of symmetry / applied load</td><td>equal within \(10^{-7}\)</td></tr><tr><td>Is the mesh fine enough?</td><td>five meshes, extrapolated</td><td>0.39 %</td></tr><tr><td>Is the basis large enough?</td><td>40 cases not trained; bound</td><td>0.001 %</td></tr><tr><td>What do the data contribute?</td><td>20 000 random cases</td><td>4.7 %</td></tr><tr><td>Is the model right?</td><td>–</td><td>open, needs a test</td></tr></tbody></table></div>
+
+</section></section><section data-type="sect1" id="sec-vf-cost"><h2>20.5 The cost of a query</h2>
+<p>Reduced models are advertised by their speed. For the panel, the small system with six unknowns is solved in 0.018 ms and the full one in 394 ms, which is 20 000 times faster. But the solution of the small system is not yet a stress. The usual way returns to the full displacement \(\bm V\bm q\) and computes the stress at all nodes, which takes the same time as after a full solution. The whole query then takes 55 ms instead of 443, and only a factor of 8.1 is left (<a class="xref" data-type="xref" href="#tab-vf-cost">Table 20.6</a>).</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-cost"><caption><strong>Table 20.6.</strong> Cost of one query for the panel with 25 026 unknowns and six shapes. Medians of repeated runs on one core.</caption><thead><tr><th scope="col">One query</th><th scope="col">time (ms)</th><th scope="col">faster by</th></tr></thead><tbody><tr><td>full model: solve, all stresses, reaction</td><td>443</td></tr><tr><td>reduced, stresses computed on the full mesh</td><td>55</td><td>8.1</td></tr><tr><td>reduced, stored products</td><td>0.30</td><td>1 500</td></tr><tr><td>full solution alone</td><td>394</td></tr><tr><td>reduced solution alone</td><td>0.018</td><td>20 000</td></tr></tbody></table></div>
+
+<p>The loss is avoidable. Stresses and reactions are linear in the displacement. If \(\bm S\) is the matrix that turns a displacement into stresses,</p>
+<div class="math-block" data-type="equation" id="eq-vf-stored">\[\bm\sigma=\bm S\,\bm V\bm q=(\bm S\bm V)\,\bm q ,\tag{20.9}\]</div>
+<p>and the product \(\bm S\bm V\), one stress field for each shape, can be computed once. The reaction depends on the ring as well, so there is one product for \(\bm K_0\) and one for \(\bm K_1\). The von Mises stress is not linear, but it follows from the stored components. The query now takes 0.30 ms, including the largest von Mises stress over all nodes and the reaction, and the results are the same to rounding. The factor is 1 500. The products cost 0.4 s once.</p>
+<p>The preparation, with training, projection and stored products, took 3.3 s, so the reduced model pays from about 8 queries on. A statement about speed should therefore name four things: what is included in a query, what the full model was compared with, how large it was, and what the preparation cost. The comparison should also be with a <em>good</em> full model. Against the 8-node mesh of <a class="xref" data-type="xref" href="#sec-vf-budget">Section 20.4.6</a>, which is solved in 5 ms, the gain is far smaller.</p>
+</section><section data-type="sect1" id="sec-vf-map"><h2>20.6 The checks of this book</h2>
+<p><a class="xref" data-type="xref" href="#tab-vf-map">Table 20.7</a> lists one check from several chapters and what it was compared with. They follow the rule of <a class="xref" data-type="xref" href="#sec-vf-faults">Section 20.3.4</a>, one known answer for each part.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-map"><caption><strong>Table 20.7.</strong> One check from each of several chapters.</caption><thead><tr><th scope="col">Ch.</th><th scope="col">What is tested</th><th scope="col">Compared with</th><th scope="col">Result</th></tr></thead><tbody><tr><td><a class="xref" data-type="xref" href="ch03.html#ch-elem">3</a></td><td>8 continuum elements, patch test</td><td>exact solution, displacement and stress</td><td>worst error \(1.7\times10^{-14}\)</td></tr><tr><td><a class="xref" data-type="xref" href="ch04.html#ch-dyn">4</a></td><td>Newmark time integration</td><td>order of the theory, 2</td><td>1.98</td></tr><tr><td><a class="xref" data-type="xref" href="ch05.html#ch-nonlin">5</a></td><td>tangent stiffness</td><td>differences of the internal force</td><td>\(9.1\times10^{-11}\)</td></tr><tr><td><a class="xref" data-type="xref" href="ch07.html#ch-contact">6</a></td><td>contact solver</td><td>Lemke's method</td><td>differences up to \(6.7\times10^{-16}\)</td></tr><tr><td><a class="xref" data-type="xref" href="ch18.html#ch-viscous">9</a></td><td>steps for creep, halved</td><td>error four times smaller</td><td>4.0 times</td></tr><tr><td><a class="xref" data-type="xref" href="ch19.html#ch-cohesive">10</a></td><td>beam that delaminates</td><td>beam theory</td><td>8 % apart; cause named</td></tr><tr><td><a class="xref" data-type="xref" href="ch08.html#ch-pod">12</a></td><td>error bound of the plate</td><td>true error</td><td>1.00 to 3.4 times the error</td></tr><tr><td><a class="xref" data-type="xref" href="ch10.html#ch-freq">14</a></td><td>error bound over frequency</td><td>true error</td><td>finite at all 99 frequencies</td></tr><tr><td><a class="xref" data-type="xref" href="ch11.html#ch-cms">15</a></td><td>substructures with all modes</td><td>undivided model</td><td>\(7\times10^{-9}\)</td></tr><tr><td><a class="xref" data-type="xref" href="ch12.html#ch-nonint">16</a></td><td>fitted panel, random pressure</td><td>full model, rms value</td><td>3.2 % apart</td></tr><tr><td><a class="xref" data-type="xref" href="ch22.html#ch-experiments">21</a></td><td>predictions for materials and joints</td><td>published tests</td><td>see there</td></tr></tbody></table></div>
+
+<p>The rows differ in weight. The first five compare with something exact or with an independent method, and they test the program. The rows on reduced models compare with the full model, so they say nothing about it. Only the last row compares with nature. A long table of small numbers does not replace the examination, row by row, of the errors that could still be there.</p>
+</section><section data-type="sect1" id="sec-vf-impl"><h2>20.7 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-vf-try">Listing 20.1</a> in <a class="xref" data-type="xref" href="#sec-vf-first">Section 20.3.2</a> contains a complete test. <a class="xref" data-type="xref" href="#tab-vf-code">Table 20.8</a> lists the functions behind the concepts of the chapter.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-code"><caption><strong>Table 20.8.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls the code.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>order and limit from three meshes</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/convergence.py#L67-L87" title="Open the source on GitHub: fea_engine/src/fea_engine/convergence.py, line 67">[Code: fea_engine.convergence.three_mesh_estimate]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/convergence.py#L59-L64" title="Open the source on GitHub: fea_engine/src/fea_engine/convergence.py, line 59">[Code: fea_engine.convergence.richardson]</a></td><td>yes</td></tr><tr><td>load for a chosen solution</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/convergence.py#L90-L118" title="Open the source on GitHub: fea_engine/src/fea_engine/convergence.py, line 90">[Code: fea_engine.convergence.manufactured_body_force]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/convergence.py#L121-L139" title="Open the source on GitHub: fea_engine/src/fea_engine/convergence.py, line 121">[Code: fea_engine.convergence.body_load]</a></td><td>yes</td></tr><tr><td>study over several meshes</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/convergence.py#L161-L183" title="Open the source on GitHub: fea_engine/src/fea_engine/convergence.py, line 161">[Code: fea_engine.convergence.run_study]</a></td><td>no</td></tr><tr><td>stresses at nodes and elements</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/recovery.py#L365-L373" title="Open the source on GitHub: fea_engine/src/fea_engine/recovery.py, line 365">[Code: fea_engine.recovery.stress]</a></td><td>yes</td></tr><tr><td>stresses and reactions from stored products</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/stored_outputs.py#L27-L66" title="Open the source on GitHub: rom_engine/src/rom_engine/stored_outputs.py, line 27">[Code: rom_engine.stored_outputs.StoredOutputs]</a></td><td>yes</td></tr><tr><td>basis orthonormal in the energy</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/energy_bound.py#L41-L56" title="Open the source on GitHub: rom_engine/src/rom_engine/energy_bound.py, line 41">[Code: rom_engine.energy_bound.energy_orthonormal]</a></td><td>yes</td></tr><tr><td>report on a reduced model, choice of its size</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/validation.py#L107-L128" title="Open the source on GitHub: rom_engine/src/rom_engine/validation.py, line 107">[Code: rom_engine.validation.validate_rom]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/validation.py#L152-L159" title="Open the source on GitHub: rom_engine/src/rom_engine/validation.py, line 152">[Code: rom_engine.validation.select_basis_size]</a></td><td>no</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-vf-choose"><h2>20.8 Choosing</h2>
+<p><a class="xref" data-type="xref" href="#tab-vf-choose">Table 20.9</a> assigns a check to each purpose.</p>
+<div class="table-wrap"><table class="docutils" id="tab-vf-choose"><caption><strong>Table 20.9.</strong> Checks and their purposes.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Check</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>new element, material or load in a program</td><td>chosen solution with its order; patch test with stress</td><td><a class="xref" data-type="xref" href="#tab-vf-faults">Table 20.3</a></td></tr><tr><td>mass or time integration</td><td>a frequency known in closed form; order in time</td><td><a class="xref" data-type="xref" href="#tab-vf-faults">Table 20.3</a></td></tr><tr><td>a foreign program</td><td>nearest problem with a known answer, on the same mesh</td><td><a class="xref" data-type="xref" href="#tab-vf-mesh">Table 20.4</a></td></tr><tr><td>result of a single computation</td><td>three meshes; compare the order with theory</td><td><a class="xref" data-type="xref" href="#eq-vf-three">Equation (20.4)</a></td></tr><tr><td>stress at a sharp corner</td><td>none: the value has no limit</td><td><a class="xref" data-type="xref" href="#fig-vf-mesh">Figure 20.6</a></td></tr><tr><td>reduced model</td><td>cases not trained, a bound, and the error of the mesh as a yardstick</td><td><a class="xref" data-type="xref" href="#fig-vf-budget">Figure 20.7</a></td></tr><tr><td>new kind of load for a reduced model</td><td>look at the bound; add solutions for this load</td><td><a class="xref" data-type="xref" href="#sec-vf-rom">Section 20.4.4</a></td></tr><tr><td>uncertain data</td><td>random cases with the reduced model</td><td><a class="xref" data-type="xref" href="#sec-vf-input">Section 20.4.5</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-vf-limits"><h2>20.9 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Three meshes can mislead.</span> For the hole they gave an order of 0.53 instead of \(1\) and a limit that is 2.989 instead of \(3\).</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">A chosen solution tests only what it uses.</span> Edge loads, mass and a common factor escaped it.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">A reduced model does not refuse a new load.</span> One quantity was right and another wrong by 78 %. The bound showed it.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Smooth solutions only.</span> The predicted order holds for smooth solutions. At corners, cracks and contact edges it is lower, and a manufactured solution does not test how a program behaves there.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Ten faults are a sample.</span> They were chosen by the author, who knew what to look for. In a blind test the result may be worse.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Nonlinear and transient problems</span> were not part of the study. Manufactured solutions exist for them as well, but the history of the material has to be chosen too.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">The model error of the panel is unknown.</span> No panel was tested.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-vf-summary"><h2>20.10 Summary</h2>
+<p>A result can be wrong because of the model, the input, the mesh, the reduced basis or the program, <a class="xref" data-type="xref" href="#eq-vf-sum">Equation (20.1)</a>, and each has its own check. A program is tested against a known answer. If there is none, one can be made: the displacement is chosen and the load computed. Ten planted faults showed that each check is blind to some mistakes and that a few checks, chosen so that they cover different parts, are far better than many of the same kind. Convergence among meshes and agreement between reduced and full model are useful, but they do not test the program.</p>
+<p>A solution is tested by refining the mesh and comparing the observed order with the expected one. The errors should then be placed side by side. For the skin panel the scatter of the input was more than ten times larger than the error of the mesh, and the error of the basis did not count. The budget says where to work next, and also where to stop.</p>
+<p>The next chapter turns to the one term that computing cannot settle, the difference between the model and the real part.</p>
+</section><section data-type="sect1" id="sec-vf-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Show that the finite element solution of the bar is exact at the nodes. Use the fact that a function that is linear on both sides of a node can be used as test function.</p>
+</li>
+<li><p><em>(Derivation)</em> Three meshes with element sizes \(h\), \(h/3\) and \(h/9\) give \(2.70\), \(2.90\) and \(2.92\). Find the order and the limit. How do the formulas change if the ratio of the sizes is not constant?</p>
+</li>
+<li><p><em>(Derivation)</em> Choose \(u=x-x^3/3\) for the bar. Check the end conditions and compute the load. Why would \(u=x-x^2/2\) be a poor choice for testing the integration of the load?</p>
+</li>
+<li><p><em>(Derivation)</em> The weights of the integration are all too small by the same factor. Show that a chosen solution with given displacements on the outline cannot reveal this, and that a bar in tension does.</p>
+</li>
+<li><p><em>(Implementation)</em> Plant another fault in <a class="xref" data-type="xref" href="#lst-vf-try">Listing 20.1</a>, for example a wrong sign of Poisson's ratio or two exchanged nodes of an element. Which checks find it?</p>
+</li>
+<li><p><em>(Implementation)</em> Extend <a class="xref" data-type="xref" href="#lst-vf-try">Listing 20.1</a> to 8-node elements. Which order does theory predict for the displacement?</p>
+</li>
+<li><p><em>(Interpretation)</em> A report states: “The mesh was refined until the peak stress changed by less than \(2\,\%\), and the reduced model agrees with the full one within \(0.01\,\%\).” Which terms of <a class="xref" data-type="xref" href="#eq-vf-sum">Equation (20.1)</a> does this cover, and what remains open?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> S. G. Lekhnitskii. <em>Anisotropic Plates</em>. Gordon and Breach, New York, 1968.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> SINTEF. The sinking of the Sleipner A offshore platform. Excerpt of the report by SINTEF Civil and Environmental Engineering, compiled by D. N. Arnold, University of Minnesota. <a href="https://www-users.cse.umn.edu/~arnold/disasters/sleipner.html"><code>https://www-users.cse.umn.edu/~arnold/disasters/sleipner.html</code></a>.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> S. R. Blattnig, J. M. Luckring, J. H. Morrison, A. J. Sylvester, R. K. Tripathi, and T. A. Zang. NASA standard for models and simulations: philosophy and requirements overview. Paper of the American Institute of Aeronautics and Astronautics, NTRS 20130012917, 2009.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> K. Salari and P. Knupp. Code verification by the method of manufactured solutions. Technical Report SAND2000-1444, Sandia National Laboratories, 2000.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> W. L. Oberkampf and T. G. Trucano. Verification and validation in computational fluid dynamics. <em>Progress in Aerospace Sciences</em>, 38:209–272, 2002.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> P. J. Roache. Code verification by the method of manufactured solutions. <em>Journal of Fluids Engineering</em>, 124(1):4–10, 2002. doi: <a href="https://doi.org/10.1115/1.1436090">10.1115/1.1436090</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch21.html">← Reduced-order models for cracking and damage</a></div>
+<div><a href="ch22.html">Comparison with experiments →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

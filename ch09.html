@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Systems-and-control reduction: balanced truncation and Krylov methods — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a aria-current="page" class="current" href="ch09.html">Systems-and-control reduction</a>
+<a class="toc-h2" href="#sec-bt-what">13.1 The problem</a>
+<a class="toc-h2" href="#sec-bt-two">13.2 Two masses by hand</a>
+<a class="toc-h2" href="#sec-bt-math">13.3 Mathematical structure</a>
+<a class="toc-h3" href="#sec-bt-modes">13.3.1 Excitation and sight of a mode</a>
+<a class="toc-h3" href="#sec-bt-static">13.3.2 The static part of the dropped modes</a>
+<a class="toc-h3" href="#sec-bt-balance">13.3.3 Balanced truncation</a>
+<a class="toc-h3" href="#sec-bt-units">13.3.4 Scaling</a>
+<a class="toc-h3" href="#sec-bt-krylov">13.3.5 Krylov vectors</a>
+<a class="toc-h3" href="#sec-bt-undamped">13.3.6 Krylov vectors without damping</a>
+<a class="toc-h3" href="#sec-bt-passive">13.3.7 Passivity</a>
+<a class="toc-h3" href="#sec-bt-first">13.3.8 A first trial with the package</a>
+<a class="toc-h2" href="#sec-bt-verif">13.4 Verification</a>
+<a class="toc-h3" href="#sec-bt-errors">13.4.1 Errors of the arm</a>
+<a class="toc-h3" href="#distribution-of-the-errors-over-the-band">13.4.2 Distribution of the errors over the band</a>
+<a class="toc-h3" href="#bound-and-order-of-matching">13.4.3 Bound and order of matching</a>
+<a class="toc-h3" href="#cost">13.4.4 Cost</a>
+<a class="toc-h3" href="#sec-bt-control">13.4.5 A misleading model</a>
+<a class="toc-h2" href="#sec-bt-impl">13.5 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-bt-choose">13.6 Choosing</a>
+<a class="toc-h2" href="#sec-bt-limits">13.7 Limits</a>
+<a class="toc-h2" href="#sec-bt-summary">13.8 Summary</a>
+<a class="toc-h2" href="#sec-bt-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Systems-and-control reduction: balanced truncation and Krylov methods</div><section data-type="chapter" id="ch-bt">
+<header><h1>Chapter 13. Systems-and-control reduction: balanced truncation and Krylov methods</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-bt">Chapter 13. Systems-and-control reduction: balanced truncation and Krylov methods</a></p>
+<ol><li><a href="#sec-bt-what">13.1 The problem</a></li><li><a href="#sec-bt-two">13.2 Two masses by hand</a></li><li><a href="#sec-bt-math">13.3 Mathematical structure</a><ol><li><a href="#sec-bt-modes">13.3.1 Excitation and sight of a mode</a></li><li><a href="#sec-bt-static">13.3.2 The static part of the dropped modes</a></li><li><a href="#sec-bt-balance">13.3.3 Balanced truncation</a></li><li><a href="#sec-bt-units">13.3.4 Scaling</a></li><li><a href="#sec-bt-krylov">13.3.5 Krylov vectors</a></li><li><a href="#sec-bt-undamped">13.3.6 Krylov vectors without damping</a></li><li><a href="#sec-bt-passive">13.3.7 Passivity</a></li><li><a href="#sec-bt-first">13.3.8 A first trial with the package</a></li></ol></li><li><a href="#sec-bt-verif">13.4 Verification</a><ol><li><a href="#sec-bt-errors">13.4.1 Errors of the arm</a></li><li><a href="#distribution-of-the-errors-over-the-band">13.4.2 Distribution of the errors over the band</a></li><li><a href="#bound-and-order-of-matching">13.4.3 Bound and order of matching</a></li><li><a href="#cost">13.4.4 Cost</a></li><li><a href="#sec-bt-control">13.4.5 A misleading model</a></li></ol></li><li><a href="#sec-bt-impl">13.5 Implementation in the packages</a></li><li><a href="#sec-bt-choose">13.6 Choosing</a></li><li><a href="#sec-bt-limits">13.7 Limits</a></li><li><a href="#sec-bt-summary">13.8 Summary</a></li><li><a href="#sec-bt-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> An actuator pushes on a positioning arm, and a sensor reads the motion of its tip. The controller needs a model of the arm that is small enough to run in real time. The shape of the arm in between is of no use to it. If only the way from the force to the sensor counts, which few unknowns describe it, and how good can the model be?</p><p><strong>Result.</strong> A mode of vibration matters if the force excites it <em>and</em> the sensor sees it. Balanced truncation ranks all states by this double test and gives an error bound in advance: \(3\times10^{-4}\) of the largest response with eight states, against \(2\times10^{-1}\) for the four lowest modes. Krylov vectors match the response at low frequency, need one factorization of the full model, and reach \(6\times10^{-9}\) with 24 states. For light damping the vectors should be computed without the damping. The part of the response that all dropped modes share is static and can be added back.</p><p><strong>Needs.</strong> Vibration modes and damping from <a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>, and projection from <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>.</p></div></aside>
+<section data-type="sect1" id="sec-bt-what"><h2>13.1 The problem</h2>
+<p><a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> on projection approximated the complete displacement field of a structure, and its error was measured over all unknowns. Often this is more than is needed. When a structure is a component of a larger system, the rest of the system is connected to it at a few places only. It applies forces there and reacts to the displacements at these places. The deformation in between has no effect on it. The pair of a force that goes in and a displacement that comes out is called a <em>port</em>, and a reduced model of the structure is good if it behaves at the port as the full model does.</p>
+<p><a class="xref" data-type="xref" href="#fig-bt-arm">Figure 13.1</a> shows the port of this chapter. A controller reads the position of the tip of an arm and computes the force of an actuator from it. To do so in time it carries a model of the arm, which must be small. The finite element model has 8 880 unknowns. If its matrices are \(\bm M\), \(\bm C\) and \(\bm K\), the vector \(\bm b\) describes where the force acts and the vector \(\bm c\) what the sensor reads, it is</p>
+<div class="math-block" data-type="equation" id="eq-bt-mck">\[\bm M\ddot{\bm q}+\bm C\dot{\bm q}+\bm K\bm q=\bm b\,u(t),\qquad y=\bm c^T\bm q ,\tag{13.1}\]</div>
+<p>where \(\bm q\) holds the \(n\) displacements. The controller is not interested in \(\bm q\). For a force \(e^{st}\) the sensor signal is \(H(s)\,e^{st}\) with the <em>transfer function</em></p>
+<div class="math-block" data-type="equation" id="eq-bt-tf">\[H(s)=\bm c^T\bigl(s^2\bm M+s\bm C+\bm K\bigr)^{-1}\bm b ,\tag{13.2}\]</div>
+<p>and for \(s=i\omega\) this is the <em>frequency response</em>: a single complex number for each frequency, which contains everything that can be observed at the port.</p>
+<figure id="fig-bt-arm"><img alt="The model problem and its port: a positioning arm, an actuator that applies the force u near the pivot, and a sensor that measures the vertical displacement y of one corner of the tip." src="_images/ch09_loop_dark.png?v=404e1650"/><figcaption><strong>Figure 13.1.</strong> The model problem and its port: a positioning arm, an actuator that applies the force \(u\) near the pivot, and a sensor that measures the vertical displacement \(y\) of one corner of the tip. The controller needs a model of the arm to choose the force, but only of the relation between \(u\) and \(y\). The mesh on the arm is the one used in the computations; everything around the arm is only drawn.</figcaption></figure>
+<p><a class="xref" data-type="xref" href="#fig-bt-response">Figure 13.2</a> shows this response and at the same time the idea of the chapter. The arm vibrates in many shapes. Four of them produce peaks at the sensor, others leave no trace, although their frequencies lie in between. Mode 2 is an ordinary vibration of the arm. It bends sideways, however, while the actuator pushes vertically, so it has no influence at the port. A reduced model that takes the modes in the order of their frequencies spends half of its unknowns on vibrations that cannot be seen, and misses two that can. The balanced model of the same size follows the full response so closely that the two curves cannot be distinguished.</p>
+<figure id="fig-bt-response"><img alt="Frequency response of the arm between actuator and sensor, with the shape of the arm at its natural frequencies (enlarged)." src="_images/ch09_response.png?v=14cb41c1"/><figcaption><strong>Figure 13.2.</strong> Frequency response of the arm between actuator and sensor, with the shape of the arm at its natural frequencies (enlarged). Modes 1, 3, 5 and 7 bend the arm vertically and appear as peaks. Modes 2 and 4 (grey) move it sideways or twist it; the force does not excite them, and no peak is found at their frequencies (dotted). A model with the four lowest modes contains two of the four peaks, a balanced model of the same size all four.</figcaption></figure>
+<p>A state of the structure therefore counts for the port only if two conditions hold <em>together</em>: the force must be able to excite it, and the sensor must be able to see it. An approximation that is good in the sense of <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>, for the whole displacement field, may be poor at the port, and a model that is excellent at the port may contain no useful information about the field.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> Ports appear wherever a structure meets something that is not described by finite elements: a control loop, a drive, another component that is known only by measurement. <a class="xref" data-type="xref" href="#tab-bt-where">Table 13.1</a> lists examples from the literature. In all of them a finite element model exists and is too large for the purpose.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bt-where"><caption><strong>Table 13.1.</strong> Structures that are seen through a port.</caption><thead><tr><th scope="col">Structure</th><th scope="col">Port</th><th scope="col">What is known from the literature</th></tr></thead><tbody><tr><td>large flexible spacecraft</td><td>thrusters or wheels; attitude and shape sensors</td><td>The equations for the design of a controller can only be solved for models of small order. Su and Craig <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> divide the finite element model into parts and reduce each of them by its modes, by balancing or by Krylov vectors.</td></tr><tr><td>the same, with a given place of the sensors</td><td>actuators and sensors at chosen nodes</td><td>A reduction usually mixes all displacements, and the sensor positions lose their meaning. Yae and Joeng <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> transform a balanced model back so that its states are displacements of selected nodes.</td></tr><tr><td>machine tools</td><td>drives; position of the tool</td><td>Accuracy of the workpiece depends on vibration between drive and tool. Faßbender and Soppa <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> compare several Krylov methods with reduction to modes on finite element models of machine tools.</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="consequences">Consequences.</strong> Two reasons for a small model have to be distinguished. The first is time. One point of the curve in <a class="xref" data-type="xref" href="#fig-bt-response">Figure 13.2</a> takes 0.3 s with the full model and the whole curve 2 minutes, while a controller has to give its answer within one step of its clock, again and again. The second is more serious. A model that lacks a visible mode is not only inaccurate, it can be misleading. In <a class="xref" data-type="xref" href="#sec-bt-control">Section 13.4.5</a> a model of the two lowest modes predicts that the arm is stable for every gain of a simple controller. The arm itself begins to oscillate at a moderate gain, excited by the very mode that the model leaves out.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> The requirements on the reduced transfer function \(H_r\) are</p>
+<div class="math-block" data-type="equation" id="eq-bt-cond">\[\begin{array}{ll}
+\text{(1) same answer:} &amp; |H(i\omega)-H_r(i\omega)|\le\varepsilon\max|H|\ \text{for all }\omega\text{ in the band},\\[2pt]
+\text{(2) stability:} &amp; \text{every free motion of the reduced model decays},\\[2pt]
+\text{(3) passivity:} &amp; \text{no energy is created (force and sensor at the same place)},\\[2pt]
+\text{(4) few states:} &amp; r\ll 2n .
+\end{array}\tag{13.3}\]</div>
+<p>The first condition replaces the error of the displacement field in <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> by the error at the port. The second and the third are properties that the arm has by nature, since its damping only removes energy. A reduced model does not inherit them by itself. If it creates energy, however little, a calculation in which it is coupled to other components may grow without limit, although each part looks harmless alone. The fourth counts <em>states</em>, the numbers that must be known at one instant to predict the future. Each unknown of a vibrating structure counts twice, with its displacement and with its velocity.</p>
+ <p><strong class="run-in" id="difficulties">Difficulties.</strong> Compared with a basis from training solutions, the port introduces an additional challenge: neither the frequencies nor the shapes show by themselves which modes matter. The arm has 7 natural frequencies in the band of interest, and which of them are visible depends on the places of the actuator and the sensor. The modes that are left out are not without effect either: a stiff mode far above the band still gives way a little under any force. And the properties (2) and (3) may be lost in a reduction that is accurate by the measure of condition (1).</p>
+ <p><strong class="run-in" id="related-work">Related work.</strong> Two families of methods meet these requirements. Moore <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> introduced <em>balanced</em> coordinates, in which the double test of excitation and visibility becomes a single number for each state; Enns <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> and Glover <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> proved a bound for the error of dropping the smallest. The other family matches the transfer function at a chosen frequency. It arose in the simulation of electric circuits, with Pillage and Rohrer <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> and, in a numerically stable form with <em>Krylov</em> vectors, Feldmann and Freund <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>. Bai and Su <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> extended it to equations of second order such as <a class="xref" data-type="xref" href="#eq-bt-mck">(13.1)</a>. Both families are treated in the textbook of Antoulas <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span>, and Besselink et al. <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span> compare them with the methods of structural dynamics.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Rayleigh damping, collocated</p><p><em>Rayleigh damping</em> is \(\bm C=\alpha\bm M+\beta\bm K\); then every mode vibrates on its own with the damping ratio \(\zeta_\ell=\tfrac12(\alpha/\omega_\ell+\beta\omega_\ell)\). A port is <em>collocated</em> if the sensor reads the displacement at the force and in its direction, \(\bm b=\bm c\).</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> The arm of <a class="xref" data-type="xref" href="#fig-bt-arm">Figure 13.1</a> is made of aluminium, \(300\) mm long and \(12\) mm thick, and its width falls from \(40\) mm at the pivot to \(20\) mm at the tip. It is clamped at the pivot. The actuator pushes vertically on the centre line at \(75\) mm, the sensor reads the vertical motion of one corner of the tip. With 480 bricks of 20 nodes there are 8 880 unknowns, hence twice as many states. The first natural frequency is 135 Hz, and the Rayleigh damping gives ratios of 0.3 to 1.3 % in the band, which reaches to \(30\) times the first frequency. <a class="xref" data-type="xref" href="#tab-bt-symbols">Table 13.2</a> lists the symbols of the chapter.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bt-symbols"><caption><strong>Table 13.2.</strong> Symbols of this chapter.</caption><tbody><tr><td>\(u\), \(y\)</td><td>force; sensor signal</td><td>\(\bm P\), \(\bm Q\)</td><td>Gramians: reach and sight</td></tr><tr><td>\(\bm b\), \(\bm c\)</td><td>place of the force, of the sensor</td><td>\(\sigma_i\)</td><td>Hankel singular values</td></tr><tr><td>\(H\), \(H_r\)</td><td>transfer function, full and reduced</td><td>\(m_j\)</td><td>moments of \(H\)</td></tr><tr><td>\(\bm\phi_\ell\), \(\omega_\ell\), \(\zeta_\ell\)</td><td>mode, frequency, damping ratio</td><td>\(\bm\Phi\), \(k\)</td><td>second-order basis, its size</td></tr><tr><td>\(R_\ell\)</td><td>residue of a mode</td><td>\(\bm x\), \(r\)</td><td>states; their number</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-bt-two"><h2>13.2 Two masses by hand</h2>
+<p>Two unit masses are each held by a spring of stiffness \(1\) and connected by a third one of the same stiffness (<a class="xref" data-type="xref" href="#fig-bt-two">Figure 13.3</a>). A force pushes on the first mass, and a sensor reads the second, \[
+\bm K=\begin{pmatrix}2&amp;-1\\-1&amp;2\end{pmatrix},\qquad\bm b=\begin{pmatrix}1\\0\end{pmatrix},\qquad\bm c=\begin{pmatrix}0\\1\end{pmatrix}.
+\] In the first mode both masses move together, \(\bm\phi_1=(1,1)/\sqrt2\) with \(\omega_1^2=1\). In the second they move against each other, \(\bm\phi_2=(1,-1)/\sqrt2\) with \(\omega_2^2=3\). Without damping the response at the sensor is the sum of the two, \[
+H(\omega)=\frac{\tfrac12}{1-\omega^2}+\frac{-\tfrac12}{3-\omega^2} .
+\] Each numerator is a product: what the mode has at the force, times what it has at the sensor. For the first mode both are \(1/\sqrt2\). For the second they have opposite signs, so its part is negative. This sign will matter for the controller in <a class="xref" data-type="xref" href="#sec-bt-control">Section 13.4.5</a>.</p>
+<figure id="fig-bt-two"><img alt="Two masses, force on the first and sensor at the second." src="_images/ch09_two.png?v=a7d48a92"/><figcaption><strong>Figure 13.3.</strong> Two masses, force on the first and sensor at the second. Left: the masses at rest and in their two modes. Right: response at the sensor from both modes, from the first alone, and from the first with the static part of the second; drawn with a little damping, so that the peaks stay finite.</figcaption></figure>
+<p><em>A mode that cannot be seen.</em> If the force pushes on both masses equally, \(\bm b=(1,1)^T\), the second mode is not excited, \(\bm\phi_2^T\bm b=0\). Its part of the response vanishes, wherever the sensor is. A reduced model may then drop it without any error, although its frequency lies in the band.</p>
+<p><em>A mode that is dropped although it can be seen.</em> With the force on the first mass, the first mode alone gives \(H(0)=\tfrac12\) instead of \(\tfrac13\). At low frequency the second mode does not vibrate, but it still gives way, by \(-\tfrac12/3=-\tfrac16\). Adding this constant repairs the response at \(\omega=0\) and nearly up to the first resonance (<a class="xref" data-type="xref" href="#fig-bt-two">Figure 13.3</a>, right). It is known without the mode, from one static solution.</p>
+<p>The two effects, the product and the constant, reappear in the arm.</p>
+</section><section data-type="sect1" id="sec-bt-math"><h2>13.3 Mathematical structure</h2>
+<section data-type="sect2" id="sec-bt-modes"><h3>13.3.1 Excitation and sight of a mode</h3>
+<p>With modes of unit modal mass and Rayleigh damping the transfer function is a sum,</p>
+<div class="math-block" data-type="equation" id="eq-bt-modal">\[H(i\omega)=\sum_{\ell=1}^{n}\frac{R_\ell}{\omega_\ell^2-\omega^2+2i\zeta_\ell\omega_\ell\omega},\qquad R_\ell=(\bm c^T\bm\phi_\ell)(\bm\phi_\ell^T\bm b) .\tag{13.4}\]</div>
+<p>The <em>residue</em> \(R_\ell\) is the product of the strength with which the force excites the mode and the strength with which the sensor sees it. If one factor vanishes the mode is invisible, whatever the other one is. At its own frequency the mode reaches the height \(|R_\ell|/2\zeta_\ell\omega_\ell^2\).</p>
+<p>For the arm these heights are shown in <a class="xref" data-type="xref" href="#fig-bt-rank">Figure 13.4</a> (left). Of the first eight modes only 1, 3, 5 and 7 appear. The others bend sideways or twist, and the actuator on the centre line does not excite them; their heights are at the level of round-off. The four <em>lowest</em> modes therefore contain two useful ones. The four <em>highest peaks</em> belong to modes 1, 3, 5, 7 and give an error of \(2\times10^{-4}\) instead of \(2\times10^{-1}\).</p>
+<figure id="fig-bt-rank"><img alt="The arm." src="_images/ch09_rank.png?v=b1aa4048"/><figcaption><strong>Figure 13.4.</strong> The arm. Left: height of the resonance peak of each mode at the sensor; missing bars are at round-off. Right: Hankel singular values, and the estimate of <a class="xref" data-type="xref" href="#eq-bt-hsv">Equation (13.8)</a>.</figcaption></figure>
+</section><section data-type="sect2" id="sec-bt-static"><h3>13.3.2 The static part of the dropped modes</h3>
+<p>Far below its own frequency a mode still responds. For \(\omega\ll\omega_\ell\) its term becomes \(R_\ell/\omega_\ell^2\), a constant: the mode follows the force like a spring. All dropped modes together thus act as one spring, and its flexibility is known without computing them, from one static solution of the full model:</p>
+<div class="math-block" data-type="equation" id="eq-bt-static">\[H(i\omega)\approx\sum_{\text{kept}}\frac{R_\ell}{\omega_\ell^2-\omega^2+2i\zeta_\ell\omega_\ell\omega}+\Bigl(\bm c^T\bm K^{-1}\bm b-\sum_{\text{kept}}\frac{R_\ell}{\omega_\ell^2}\Bigr) .\tag{13.5}\]</div>
+<p>The term in brackets is the <em>static correction</em>, the number \(-\tfrac16\) of the two masses. It adds no state. Its effect is largest between the resonances, where the response is small: for the lowest modes of the arm, 24 states, the <em>mean relative</em> error falls from \(2\times10^{-4}\) to \(4\times10^{-6}\).</p>
+</section><section data-type="sect2" id="sec-bt-balance"><h3>13.3.3 Balanced truncation</h3>
+<p>The ranking by residues uses modes. For strong or uneven damping the modes do not vibrate on their own, and a more general test is needed. With the states \(\bm x=(\bm q,\dot{\bm q})\) the model reads \[
+\dot{\bm x}=\bm A\bm x+\bm Bu,\qquad y=\bm C_o\bm x,
+\] \[
+\bm A=\begin{pmatrix}\bm0&amp;\bm I\\-\bm M^{-1}\bm K&amp;-\bm M^{-1}\bm C\end{pmatrix},\quad\bm B=\begin{pmatrix}\bm0\\\bm M^{-1}\bm b\end{pmatrix},\quad\bm C_o=(\bm c^T\ \ \bm0) .
+\] Two energies decide about a state \(\bm x_0\): the input energy \(\int u^2\,dt\) that is needed to reach it from rest, and the output energy \(\int y^2\,dt\) that it produces when it is released. For a stable system they are \(\bm x_0^T\bm P^{-1}\bm x_0\) and \(\bm x_0^T\bm Q\bm x_0\), with the <em>Gramians</em> \[
+\bm P=\int_0^\infty e^{\bm At}\bm B\bm B^Te^{\bm A^Tt}\,dt,\qquad\bm Q=\int_0^\infty e^{\bm A^Tt}\bm C_o^T\bm C_oe^{\bm At}\,dt .
+\] The first integral contains the motion after an impulse, multiplied by itself. The derivative of the integrand is \(\bm A(\cdot)+(\cdot)\bm A^T\), and integrated from \(0\) to \(\infty\) it gives \(-\bm B\bm B^T\), since the motion dies out. The integrals therefore need not be computed; \(\bm P\) and \(\bm Q\) solve the <em>Lyapunov equations</em></p>
+<div class="math-block" data-type="equation" id="eq-bt-lyap">\[\bm A\bm P+\bm P\bm A^T+\bm B\bm B^T=\bm0,\qquad\bm A^T\bm Q+\bm Q\bm A+\bm C_o^T\bm C_o=\bm0 .\tag{13.6}\]</div>
+ <p><strong class="run-in" id="by-hand-one-mass-one-spring-one-damper">By hand: one mass, one spring, one damper.</strong> For unit mass and stiffness and a damper \(c\), the states are \(\bm x=(q,\dot q)\). Inserting a symmetric \(2\times2\) matrix into Equations <a class="xref" data-type="xref" href="#eq-bt-lyap">(13.6)</a> gives three linear equations for each Gramian, with the solutions \[
+\bm P=\frac1{2c}\begin{pmatrix}1&amp;0\\0&amp;1\end{pmatrix},\qquad\bm Q=\frac1{2c}\begin{pmatrix}c^2+1&amp;c\\c&amp;1\end{pmatrix} .
+\] For \(c=3\) the states that are easy to reach form a circle, and those that produce the same output an oblique ellipse (<a class="xref" data-type="xref" href="#fig-bt-balance">Figure 13.5</a>, left). Displacement and velocity are both easy to reach, but the sensor sees mostly the displacement. Neither of the two can be dropped as it stands. In suitable new coordinates, however, both figures have the same axes and \(\bm P=\bm Q=\operatorname{diag}(\sigma_1,\sigma_2)\). These are the <em>balanced</em> coordinates (right). In them a state \(x_i\) costs the input energy \(x_i^2/\sigma_i\) and returns the output energy \(\sigma_ix_i^2\), so that \(\sigma_i^2\) is the share of the energy that comes back at the sensor. The numbers \(\sigma_i\) do not depend on the coordinates, because \(\sigma_i^2\) are the eigenvalues of \(\bm P\bm Q\); they are called <em>Hankel singular values</em>. Here \(\sigma_1=0.550\) and \(\sigma_2=0.050\). Dropping the second state leaves an error of 0.101, or 10 % of the largest response.</p>
+<p>For weak damping, \(c=0.2\), the values are 2.762 and 2.262. They are almost equal: a vibration needs displacement <em>and</em> velocity, and dropping one of them destroys it. Vibrating modes always bring pairs.</p>
+<figure id="fig-bt-balance"><img alt="The oscillator with c=3." src="_images/ch09_balance.png?v=d1fb8534"/><figcaption><strong>Figure 13.5.</strong> The oscillator with \(c=3\). Blue: states that can be reached with a given input energy. Orange: states whose free motion gives the same output energy. In balanced coordinates (right) the axes agree. The first state is easy to reach and easy to see, the second neither.</figcaption></figure>
+ <p><strong class="run-in" id="the-bound">The bound.</strong> The \(r\) balanced states with the largest \(\sigma_i\) are kept. The reduced model is stable if \(\sigma_r&gt;\sigma_{r+1}\) <span class="cites">[<a class="cite" href="#ref-12">12</a>]</span>, and</p>
+<div class="math-block" data-type="equation" id="eq-bt-bound">\[\max_\omega|H(i\omega)-H_r(i\omega)|\ \le\ 2\,(\sigma_{r+1}+\sigma_{r+2}+\cdots) .\tag{13.7}\]</div>
+<p>This bound is known before any response is computed. For the oscillator it is \(2\sigma_2=0.101\), the error itself. On the arm it exceeded the error by a factor of 2 to 219, because the errors of many small states do not add up at the same frequency.</p>
+<p>The factor \(2\) has a simple origin. A model with a single state, \(\dot x=-\gamma x+\beta u\), \(y=\delta x\), has the Gramians \(\beta^2/2\gamma\) and \(\delta^2/2\gamma\), hence \(\sigma=|\beta\delta|/2\gamma\). Its largest response, reached at zero frequency, is \(|\beta\delta|/\gamma=2\sigma\). A state that is dropped thus costs twice its \(\sigma\). In a larger model the states are coupled, and the theorem states that the last one costs no more than it would alone. The model that remains is again balanced, with the same \(\sigma_i\), so the step can be repeated, and the costs add up to <a class="xref" data-type="xref" href="#eq-bt-bound">Equation (13.7)</a>.</p>
+ <p><strong class="run-in" id="what-balancing-finds-for-a-structure">What balancing finds for a structure.</strong> For one lightly damped mode the calculation above gives \(\sigma\approx1/(2c)\). With the modal quantities restored, each mode contributes a pair</p>
+<div class="math-block" data-type="equation" id="eq-bt-hsv">\[\sigma\approx\frac{|R_\ell|}{4\zeta_\ell\omega_\ell^2} ,\tag{13.8}\]</div>
+<p>half the height of its peak. <a class="xref" data-type="xref" href="#fig-bt-rank">Figure 13.4</a> (right) compares this estimate with the computed values of the arm. For the first seven pairs the ratio lies between 0.95 and 1.15; later ones differ more. For light damping and separate frequencies balanced truncation therefore does the same as the ranking of <a class="xref" data-type="xref" href="#sec-bt-modes">Section 13.3.1</a>: it keeps the modes with the highest peaks. Its own merit is that it needs no such assumptions and brings a bound.</p>
+<p><a class="xref" data-type="xref" href="#alg-bt-sqrt">Algorithm 13.1</a> contains the computation. It is a projection with two different sets of vectors: \(\bm T\) holds the states that are allowed, and \(\bm W\) those on which the equations are tested. In the frame of <a class="xref" data-type="xref" href="ch08.html#sec-pod-what">Section 12.6</a> it is the case \(\bm W\ne\bm V\). The first set is chosen by what the force can reach, the second by what the sensor can see.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch09-1"><p class="admonition-title">Algorithm 13.1: Balanced truncation by square roots</p><p><span id="alg-bt-sqrt"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  stable \((\bm A,\bm B,\bm C_o)\) in <em>scaled</em> units, order \(r\) or tolerance</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">solve Equations <a class="xref" data-type="xref" href="#eq-bt-lyap">(13.6)</a>; factor \(\bm P=\bm S\bm S^T\), \(\bm Q=\bm R\bm R^T\)</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text">singular value decomposition \(\bm R^T\bm S=\bm U\bm\Sigma\bm V^T\), \(\sigma_i=\Sigma_{ii}\)</span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text">choose \(r\) from the bound <a class="xref" data-type="xref" href="#eq-bt-bound">(13.7)</a> if it is not given</span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text">\(\bm T\gets\bm S\bm V_r\bm\Sigma_r^{-1/2}\), \(\bm W\gets\bm R\bm U_r\bm\Sigma_r^{-1/2}\)</span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  \(\bm A_r=\bm W^T\bm A\bm T\), \(\bm B_r=\bm W^T\bm B\), \(\bm C_{o,r}=\bm C_o\bm T\), and the bound</span></div>
+</div>
+</div>
+</section><section data-type="sect2" id="sec-bt-units"><h3>13.3.4 Scaling</h3>
+<p>The theory does not depend on units; the computation does. In SI units the velocity of a mode is \(\omega_\ell\) times its displacement, and in \(\bm P\) numbers of very different size stand side by side. On a steel beam of 48 unknowns, whose highest frequency is \(1\times10^{4}\) times the first, balanced truncation with eight states had an error of \(3\times10^{-2}\) in SI units. With the time measured in units of \(1/\omega_1\) and the unknowns scaled to unit mass, the same code on the same beam gave \(6\times10^{-6}\). <em>The matrices have to be scaled before the Lyapunov equations are solved.</em></p>
+<p>The other obstacle is size. The solution of Equations <a class="xref" data-type="xref" href="#eq-bt-lyap">(13.6)</a> needs dense matrices and a time that grows with the cube of the number of states. The 8 880 unknowns of the arm are out of reach. The arm is therefore first reduced to its 80 lowest modes, which alone give an error of \(2\times10^{-7}\).</p>
+</section><section data-type="sect2" id="sec-bt-krylov"><h3>13.3.5 Krylov vectors</h3>
+<p>A second idea avoids modes and Gramians. The response at low frequency is expanded in powers of \(s\), \[
+H(s)=m_0+m_1s+m_2s^2+\cdots .
+\] The \(m_j\) are called <em>moments</em>. They follow from the matrices by inserting \(\bm q=\bm z_0+\bm z_1s+\bm z_2s^2+\cdots\) into \((s^2\bm M+s\bm C+\bm K)\bm q=\bm b\) and collecting equal powers:</p>
+<div class="math-block" data-type="equation" id="eq-bt-rec">\[\bm K\bm z_0=\bm b,\qquad\bm K\bm z_1=-\bm C\bm z_0,\qquad\bm K\bm z_j=-\bm C\bm z_{j-1}-\bm M\bm z_{j-2},\qquad m_j=\bm c^T\bm z_j .\tag{13.9}\]</div>
+<p>The first vector is the static deflection. Each further one is the static answer to the damping and inertia forces of those before it, and all need only <em>one</em> factorization of \(\bm K\). <a class="xref" data-type="xref" href="#fig-bt-krylov">Figure 13.6</a> shows such vectors for the arm, computed without damping.</p>
+<figure id="fig-bt-krylov"><img alt="Krylov vectors of the arm without damping." src="_images/ch09_krylov.png?v=a609ada2"/><figcaption><strong>Figure 13.6.</strong> Krylov vectors of the arm without damping. Left: the static deflection under the force, and the next two vectors, each the static answer to the inertia of the one before; drawn along the centre line. Middle: what each vector adds after the part contained in the earlier ones is removed; the small kink at \(75\) mm is the place of the actuator. Right: the response with one, two and three vectors. All agree at frequency zero, and each new vector extends the agreement.</figcaption></figure>
+<p>The vectors look almost alike, since every step makes the deflection more like the first mode. The new part of each is small and appears only when the earlier vectors are subtracted (middle). These differences carry the information: with each of them the reduced response follows the full one up to a higher frequency (right).</p>
+<p>If a basis \(\bm\Phi\) contains \(\bm z_0,\dots,\bm z_{k-1}\), the projected model</p>
+<div class="math-block" data-type="equation" id="eq-bt-second">\[\bm M_r=\bm\Phi^T\bm M\bm\Phi,\quad\bm C_r=\bm\Phi^T\bm C\bm\Phi,\quad\bm K_r=\bm\Phi^T\bm K\bm\Phi,\quad\bm b_r=\bm\Phi^T\bm b,\quad\bm c_r=\bm\Phi^T\bm c\tag{13.10}\]</div>
+<p>has the same first \(k\) moments. The reason is simple: the exact \(\bm z_0\) lies in the basis and satisfies the reduced equation, so the reduced model finds it, then \(\bm z_1\), and so on. With \(\bm b=\bm c\) and symmetric matrices the error of the state enters twice, and \(2k\) moments agree. This way of building the basis from the recurrence <a class="xref" data-type="xref" href="#eq-bt-rec">(13.9)</a> is SOAR <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span>. <a class="xref" data-type="xref" href="#tab-bt-moments">Table 13.3</a> confirms the count for a small system: with the sensor at the force twice as many moments agree as with the sensor elsewhere.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bt-moments"><caption><strong>Table 13.3.</strong> Number of moments of a symmetric system with nine unknowns that agree with those of the model reduced to \(k\) vectors.</caption><thead><tr><th scope="col"></th><th scope="col"></th><th class="section" colspan="3" scope="colgroup">sensor at the force</th><th scope="col"></th><th class="section" colspan="3" scope="colgroup">sensor elsewhere</th></tr><tr><th scope="col">damping</th><th scope="col">vectors from</th><th scope="col">\(k=1\)</th><th scope="col">\(2\)</th><th scope="col">\(3\)</th><th scope="col">\(1\)</th><th scope="col">\(2\)</th><th scope="col">\(3\)</th></tr></thead><tbody><tr><td>general</td><td>SOAR</td><td>2</td><td>4</td><td>6</td><td>1</td><td>2</td><td>3</td></tr><tr><td>general</td><td>undamped structure</td><td>2</td><td>2</td><td>2</td><td>1</td><td>1</td><td>1</td></tr><tr><td>Rayleigh</td><td>SOAR</td><td>2</td><td>4</td><td>6</td><td>1</td><td>2</td><td>3</td></tr><tr><td>Rayleigh</td><td>undamped structure</td><td>2</td><td>4</td><td>6</td><td>1</td><td>2</td><td>3</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="sec-bt-undamped"><h3>13.3.6 Krylov vectors without damping</h3>
+<p>For the lightly damped arm SOAR stops improving at an error of \(2\times10^{-2}\) (<a class="xref" data-type="xref" href="#tab-bt-compare">Table 13.4</a>). The theory is right; the vectors are almost dependent. For Rayleigh damping, with \(\bm G=\bm K^{-1}\bm M\), the product \(\bm K^{-1}\bm C\) equals \(\alpha\bm G+\beta\bm I\), and \[
+\bm z_1=-(\alpha\bm G+\beta\bm I)\bm z_0,\qquad\bm z_2=(\alpha\bm G+\beta\bm I)^2\bm z_0-\bm G\bm z_0,\qquad\dots
+\] All vectors are combinations of \(\bm z_0,\bm G\bm z_0,\bm G^2\bm z_0,\dots\), and \(\bm z_j\) contains the new direction \(\bm G^j\bm z_0\) only with the factor \(\alpha^j\). In units of the first frequency \(\alpha\) is about twice the damping ratio, here near \(0.01\). After a few steps the new part drowns in round-off.</p>
+<p>The vectors \(\bm G^j\bm z_0\) themselves can, however, be computed directly and made orthogonal after each step. They are the Krylov vectors of the structure <em>without</em> damping, those of <a class="xref" data-type="xref" href="#fig-bt-krylov">Figure 13.6</a>. They span the same space, so for Rayleigh damping the same moments agree (<a class="xref" data-type="xref" href="#tab-bt-moments">Table 13.3</a>, last row), and no new direction is lost. The damping matrix is still projected by <a class="xref" data-type="xref" href="#eq-bt-second">Equation (13.10)</a>. On the arm this lowers the error with 24 states from \(2\times10^{-2}\) to \(6\times10^{-9}\). For other damping matrices the undamped vectors match fewer moments (second row). If the damping is light they are still a sensible first choice, to be checked; if it is strong, as with dampers at single points, SOAR is the better method.</p>
+ <p><strong class="run-in" id="first-order-krylov-vectors">First-order Krylov vectors.</strong> The usual Krylov method works on the states \((\bm q,\dot{\bm q})\), with vectors of twice the length. For the arm it gives the same accuracy, \(5\times10^{-9}\) with 24 states. The second-order form has two advantages. The reduced model consists again of a mass, a damping and a stiffness matrix. And it cannot create energy, as the next section shows.</p>
+</section><section data-type="sect2" id="sec-bt-passive"><h3>13.3.7 Passivity</h3>
+<p>Multiplied by \(\dot{\bm q}^T\), <a class="xref" data-type="xref" href="#eq-bt-mck">Equation (13.1)</a> becomes a balance of power. The energy \(\mathcal E=\tfrac12\dot{\bm q}^T\bm M\dot{\bm q}+\tfrac12\bm q^T\bm K\bm q\) changes as</p>
+<div class="math-block" data-type="equation" id="eq-bt-passive">\[\dot{\mathcal E}=u\,\bm b^T\dot{\bm q}-\dot{\bm q}^T\bm C\dot{\bm q}\ \le\ u\,\bm b^T\dot{\bm q} .\tag{13.11}\]</div>
+<p>The stored energy grows at most by the power of the force. The derivation needs only that \(\bm M\) and \(\bm K\) are positive definite and \(\bm C\) is not negative. The matrices of <a class="xref" data-type="xref" href="#eq-bt-second">Equation (13.10)</a> inherit this, since \(\bm w^T\bm\Phi^T\bm M\bm\Phi\bm w\) is the energy of the displacement \(\bm\Phi\bm w\). <em>Every</em> second-order projection is therefore stable and, at a collocated port, passive: modes, POD, SOAR, undamped vectors. Balanced truncation and first-order Krylov models are not of this form. Balanced truncation guarantees stability, but not passivity; for a Krylov model of first order both must be checked.</p>
+<p>At a port with the sensor elsewhere the right-hand side is no longer the power of the measured quantity, and passivity contains no information about it. <a class="xref" data-type="xref" href="#sec-bt-control">Section 13.4.5</a> shows the consequence.</p>
+</section><section data-type="sect2" id="sec-bt-first"><h3>13.3.8 A first trial with the package</h3>
+<p><a class="xref" data-type="xref" href="#lst-bt-try">Listing 13.1</a> builds a small arm of bricks and compares balanced truncation with undamped Krylov vectors. All matrices of the second model stay sparse:</p>
+<div data-type="example" id="lst-bt-try"><p class="listing-caption"><strong>Listing 13.1.</strong> Two reduced models of the port of a small arm.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span><span class="o">,</span><span class="w"> </span><span class="nn">scipy.sparse</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sp</span><span class="o">,</span><span class="w"> </span><span class="nn">scipy.sparse.linalg</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">D_solid3d</span><span class="p">,</span> <span class="n">FESystem</span><span class="p">,</span> <span class="n">Material</span><span class="p">,</span> <span class="n">elements</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">box_mesh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine.balanced_truncation</span><span class="w"> </span><span class="kn">import</span> <span class="n">BalancedTruncationROM</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine.soar</span><span class="w"> </span><span class="kn">import</span> <span class="n">SOARROM</span>
+
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">box_mesh</span><span class="p">(</span><span class="mf">300.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">);</span> <span class="n">X</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span>            <span class="c1"># N, mm, t, s</span>
+<span class="n">fe</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">elements</span><span class="o">.</span><span class="n">Hex8Solid3D</span><span class="p">(),</span> <span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">fe</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">D_solid3d</span><span class="p">(</span><span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">70e3</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.33</span><span class="p">)));</span> <span class="n">fe</span><span class="o">.</span><span class="n">assemble_mass</span><span class="p">(</span><span class="mf">2.7e-9</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="n">fe</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">),</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]);</span> <span class="n">free</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fe</span><span class="o">.</span><span class="n">free_dofs</span><span class="p">)</span>
+<span class="n">K</span><span class="p">,</span> <span class="n">M</span> <span class="o">=</span> <span class="p">(</span><span class="n">sp</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">(</span><span class="n">sp</span><span class="o">.</span><span class="n">csr_matrix</span><span class="p">(</span><span class="n">A</span><span class="p">)[</span><span class="n">free</span><span class="p">][:,</span> <span class="n">free</span><span class="p">])</span> <span class="k">for</span> <span class="n">A</span> <span class="ow">in</span> <span class="p">(</span><span class="n">fe</span><span class="o">.</span><span class="n">K</span><span class="p">,</span> <span class="n">fe</span><span class="o">.</span><span class="n">M</span><span class="p">))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">port</span><span class="p">(</span><span class="o">*</span><span class="n">point</span><span class="p">):</span>                                        <span class="c1"># unit vertical force or sensor</span>
+    <span class="n">node</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(((</span><span class="n">X</span> <span class="o">-</span> <span class="n">point</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">free</span> <span class="o">==</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">node</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+
+<span class="n">b</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">port</span><span class="p">(</span><span class="mi">75</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">12</span><span class="p">),</span> <span class="n">port</span><span class="p">(</span><span class="mi">300</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span>
+<span class="n">lam</span><span class="p">,</span> <span class="n">V</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">eigsh</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mi">0</span><span class="p">);</span> <span class="n">w1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">lam</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="n">C</span> <span class="o">=</span> <span class="mf">0.009</span> <span class="o">*</span> <span class="n">w1</span> <span class="o">*</span> <span class="n">M</span> <span class="o">+</span> <span class="mf">0.0009</span> <span class="o">/</span> <span class="n">w1</span> <span class="o">*</span> <span class="n">K</span>                     <span class="c1"># about half a percent of damping</span>
+<span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span>                            <span class="c1"># in units of w1</span>
+<span class="n">H</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">c</span> <span class="o">@</span> <span class="n">sl</span><span class="o">.</span><span class="n">spsolve</span><span class="p">((</span><span class="n">K</span> <span class="o">-</span> <span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">w1</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">M</span> <span class="o">+</span> <span class="mi">1</span><span class="n">j</span> <span class="o">*</span> <span class="n">x</span> <span class="o">*</span> <span class="n">w1</span> <span class="o">*</span> <span class="n">C</span><span class="p">)</span><span class="o">.</span><span class="n">tocsc</span><span class="p">(),</span> <span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">w</span><span class="p">])</span>
+
+<span class="c1"># balanced truncation: 40 modes first, time in units of 1 / w1</span>
+<span class="n">L</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">lam</span><span class="p">)</span> <span class="o">/</span> <span class="n">w1</span> <span class="o">**</span> <span class="mi">2</span><span class="p">;</span> <span class="n">I</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">40</span><span class="p">)</span>
+<span class="n">bt</span> <span class="o">=</span> <span class="n">BalancedTruncationROM</span><span class="o">.</span><span class="n">from_MCK</span><span class="p">(</span><span class="n">I</span><span class="p">,</span> <span class="n">L</span><span class="p">,</span> <span class="n">V</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">b</span> <span class="o">/</span> <span class="n">w1</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">V</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">c</span><span class="p">,</span> <span class="n">C</span><span class="o">=</span><span class="mf">0.009</span> <span class="o">*</span> <span class="n">I</span> <span class="o">+</span> <span class="mf">0.0009</span> <span class="o">*</span> <span class="n">L</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="c1"># Krylov vectors of the undamped structure, second-order model: 8 unknowns = 16 states</span>
+<span class="n">kr</span> <span class="o">=</span> <span class="n">SOARROM</span><span class="o">.</span><span class="n">from_MCK</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">K</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">C</span><span class="o">=</span><span class="n">C</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">basis</span><span class="o">=</span><span class="s2">"undamped"</span><span class="p">)</span>
+
+<span class="n">error</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">h</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">h</span> <span class="o">-</span> <span class="n">H</span><span class="p">))</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">H</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">)</span><span class="si">}</span><span class="s2"> unknowns, first frequency </span><span class="si">{</span><span class="n">w1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> Hz"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"balanced truncation, 8 states: error </span><span class="si">{</span><span class="n">error</span><span class="p">(</span><span class="n">bt</span><span class="o">.</span><span class="n">frequency_response</span><span class="p">(</span><span class="n">w</span><span class="p">))</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">, "</span>
+      <span class="sa">f</span><span class="s2">"bound </span><span class="si">{</span><span class="n">bt</span><span class="o">.</span><span class="n">h_infinity_error_bound</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">H</span><span class="p">))</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">, stable: </span><span class="si">{</span><span class="n">bt</span><span class="o">.</span><span class="n">is_stable</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"undamped Krylov, 16 states: error </span><span class="si">{</span><span class="n">error</span><span class="p">(</span><span class="n">kr</span><span class="o">.</span><span class="n">frequency_response</span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">w1</span><span class="p">))</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">, stable: </span><span class="si">{</span><span class="n">kr</span><span class="o">.</span><span class="n">is_stable</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">2400 unknowns, first frequency 120 Hz
+balanced truncation, 8 states: error 2e-04, bound 8e-03, stable: True
+undamped Krylov, 16 states: error 5e-08, stable: True</pre></div></div>
+
+
+<p>Eight states follow the whole band with an error of \(2\times10^{-4}\), and the bound, forty times larger, holds. The Krylov model has twice as many states and is a few thousand times more accurate.</p>
+</section></section><section data-type="sect1" id="sec-bt-verif"><h2>13.4 Verification</h2>
+<section data-type="sect2" id="sec-bt-errors"><h3>13.4.1 Errors of the arm</h3>
+<p><a class="xref" data-type="xref" href="#tab-bt-compare">Table 13.4</a> and <a class="xref" data-type="xref" href="#fig-bt-error">Figure 13.7</a> compare eight reductions of the arm and check condition (1). With eight states the choice of the modes decides: the balanced model is about 800 times more accurate than the four lowest modes, and the four modes with the highest peaks are as good. Krylov vectors need more states, because they must first reach the last of the four peaks. Then they improve fastest, and with 24 states they lead.</p>
+<p>The static part of the dropped modes costs no state. With 24 states it lowers the error from \(2\times10^{-6}\) to \(6\times10^{-8}\) for the ranked modes and from \(1\times10^{-6}\) to \(6\times10^{-8}\) for balanced truncation. Without it more modes hardly help: 12 lowest modes give \(2\times10^{-5}\), 16 give \(3\times10^{-5}\). The small increase is possible because the dropped modes contribute with both signs and partly cancel.</p>
+<p>Conditions (2) and (3) follow from the construction for some methods and have to be checked for others (<a class="xref" data-type="xref" href="#sec-bt-passive">Section 13.3.7</a>); all models of the table are stable.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bt-compare"><caption><strong>Table 13.4.</strong> The arm: largest error over the band, relative to the largest response.</caption><thead><tr><th scope="col"></th><th class="section" colspan="5" scope="colgroup">states</th></tr><tr><th scope="col">reduced model from</th><th scope="col">8</th><th scope="col">12</th><th scope="col">16</th><th scope="col">24</th><th scope="col">32</th></tr></thead><tbody><tr><td>lowest modes</td><td>\(2\times10^{-1}\)</td><td>\(3\times10^{-2}\)</td><td>\(2\times10^{-4}\)</td><td>\(2\times10^{-5}\)</td><td>\(3\times10^{-5}\)</td></tr><tr><td>modes ranked by the port</td><td>\(2\times10^{-4}\)</td><td>\(5\times10^{-5}\)</td><td>\(1\times10^{-5}\)</td><td>\(2\times10^{-6}\)</td><td>\(1\times10^{-6}\)</td></tr><tr><td> with static part of the rest</td><td>\(1\times10^{-4}\)</td><td>\(7\times10^{-6}\)</td><td>\(5\times10^{-7}\)</td><td>\(6\times10^{-8}\)</td><td>\(3\times10^{-8}\)</td></tr><tr><td>balanced truncation</td><td>\(3\times10^{-4}\)</td><td>\(4\times10^{-5}\)</td><td>\(7\times10^{-6}\)</td><td>\(1\times10^{-6}\)</td><td>\(7\times10^{-7}\)</td></tr><tr><td> with static part of the rest</td><td>\(1\times10^{-4}\)</td><td>\(2\times10^{-5}\)</td><td>\(7\times10^{-6}\)</td><td>\(6\times10^{-8}\)</td><td>\(2\times10^{-8}\)</td></tr><tr><td>SOAR</td><td>\(2\times10^{-1}\)</td><td>\(2\times10^{-1}\)</td><td>\(2\times10^{-2}\)</td><td>\(2\times10^{-2}\)</td><td>\(2\times10^{-2}\)</td></tr><tr><td>second-order Krylov, undamped</td><td>\(1\times10^{-1}\)</td><td>\(5\times10^{-4}\)</td><td>\(1\times10^{-5}\)</td><td>\(6\times10^{-9}\)</td><td>\(6\times10^{-9}\)</td></tr><tr><td>first-order Krylov</td><td>\(1\times10^{-1}\)</td><td>\(5\times10^{-4}\)</td><td>\(1\times10^{-5}\)</td><td>\(5\times10^{-9}\)</td><td>\(5\times10^{-9}\)</td></tr></tbody></table></div>
+
+<figure id="fig-bt-error"><img alt="The arm: error of five reductions over the whole band against the number of states." src="_images/ch09_arm.png?v=b5b2b6f0"/><figcaption><strong>Figure 13.7.</strong> The arm: error of five reductions over the whole band against the number of states.</figcaption></figure>
+</section><section data-type="sect2" id="distribution-of-the-errors-over-the-band"><h3>13.4.2 Distribution of the errors over the band</h3>
+<p><a class="xref" data-type="xref" href="#fig-bt-local">Figure 13.8</a> shows the errors of three models with 16 states over the band. Balanced truncation spreads its error evenly, since its bound holds for all frequencies at once. The undamped Krylov model is almost exact at low frequency, where it was matched, and its error rises towards the upper end of the band. The more vectors, the further its reach. SOAR begins equally well, but its error is larger by a factor of a thousand in the upper half, where the lost directions are missing. The rule is: <em>few states, balanced truncation; a sufficient number, Krylov vectors</em>. For a band far from zero the matching point is placed inside it.</p>
+<figure id="fig-bt-local"><img alt="The arm, 16 states: error against frequency." src="_images/ch09_local.png?v=9e2fcce2"/><figcaption><strong>Figure 13.8.</strong> The arm, 16 states: error against frequency.</figcaption></figure>
+</section><section data-type="sect2" id="bound-and-order-of-matching"><h3>13.4.3 Bound and order of matching</h3>
+<p>Two statements of the theory are tested on the steel beam of <a class="xref" data-type="xref" href="#sec-bt-units">Section 13.3.4</a>, whose force and sensor are both at the tip (<a class="xref" data-type="xref" href="#fig-bt-beam">Figure 13.9</a>). The bound of <a class="xref" data-type="xref" href="#eq-bt-bound">Equation (13.7)</a> holds at every size tested and is 1.5 to 19 times the error. The error of \(k\) undamped vectors falls towards low frequency with the power 4.0 for one vector and 8.7 for two. These powers are close to \(4k\) and larger than the \(2k\) of the count of moments. Without damping the response contains only powers of \(s^2\), so \(2k\) matched terms reach to \(s^{4k}\), and with light damping the terms between are too small to be seen.</p>
+<figure id="fig-bt-beam"><img alt="A cantilever beam with force and sensor at the tip." src="_images/ch09_beam.png?v=72499334"/><figcaption><strong>Figure 13.9.</strong> A cantilever beam with force and sensor at the tip. Left: bound and error of balanced truncation. Right: relative error of one and two undamped Krylov vectors; the flat part is round-off.</figcaption></figure>
+</section><section data-type="sect2" id="cost"><h3>13.4.4 Cost</h3>
+<p>All times are single runs with one thread. The 80 modes of the arm took 1.7 s, balanced truncation of the modal model 0.02 s, and twelve Krylov vectors 0.2 s with a sparse factorization. One frequency of the reduced model with 24 states takes 25 \(\mu\)s, against 0.3 s for the full one. The preparation costs less than ten frequencies of the full model, so a reduced model pays within its first response curve.</p>
+</section><section data-type="sect2" id="sec-bt-control"><h3>13.4.5 A misleading model</h3>
+<p>A simple controller damps the arm by a force against the measured velocity, \(u=-g\,\dot y\). The question is how large the gain \(g\) may be. <a class="xref" data-type="xref" href="#fig-bt-control">Figure 13.10</a> shows the growth rate of the least damped motion.</p>
+<p>With the two lowest modes as a model, <em>every</em> gain is stable. The first mode is damped more and more until the sideways second mode, which the controller does not reach, is the least damped one, and the curve becomes level. With 40 modes the arm becomes unstable at \(g=4.7\cdot10^{-3}\) N s/mm. The cause is mode 3. At the actuator it moves up while the tip moves down, so \(R_3&lt;0\), as for the second mode of the two masses in <a class="xref" data-type="xref" href="#sec-bt-two">Section 13.2</a>, and the controller pushes in the wrong direction. A model that contains mode 3 predicts the limit correctly, as does one with three Krylov vectors. Two Krylov vectors give \(5.4\cdot10^{-3}\), on the unsafe side.</p>
+<p>If the sensor is moved to the actuator, no gain makes the arm unstable, as <a class="xref" data-type="xref" href="#eq-bt-passive">Equation (13.11)</a> demands: the controller only takes energy out.</p>
+<figure id="fig-bt-control"><img alt="Velocity feedback from the tip: growth rate of the least damped motion against the gain." src="_images/ch09_control.png?v=5aaa18f6"/><figcaption><strong>Figure 13.10.</strong> Velocity feedback from the tip: growth rate of the least damped motion against the gain. Above zero the arm oscillates by itself.</figcaption></figure>
+</section></section><section data-type="sect1" id="sec-bt-impl"><h2>13.5 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-bt-try">Listing 13.1</a> in <a class="xref" data-type="xref" href="#sec-bt-first">Section 13.3.8</a> shows the main calls. <a class="xref" data-type="xref" href="#tab-bt-map">Table 13.5</a> assigns the concepts of the chapter to the code.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bt-map"><caption><strong>Table 13.5.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls the code.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>balanced truncation and its bound</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/balanced_truncation.py#L400-L507" title="Open the source on GitHub: rom_engine/src/rom_engine/balanced_truncation.py, line 400">[Code: rom_engine.balanced_truncation.BalancedTruncationROM]</a></td><td>yes</td></tr><tr><td>the same, static value kept</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/balanced_truncation.py#L510-L659" title="Open the source on GitHub: rom_engine/src/rom_engine/balanced_truncation.py, line 510">[Code: rom_engine.balanced_truncation.SingularPerturbationROM]</a></td><td>yes</td></tr><tr><td>SOAR, undamped vectors</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/soar.py#L176-L295" title="Open the source on GitHub: rom_engine/src/rom_engine/soar.py, line 176">[Code: rom_engine.soar.soar_basis]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/soar.py#L298-L337" title="Open the source on GitHub: rom_engine/src/rom_engine/soar.py, line 298">[Code: rom_engine.soar.undamped_krylov_basis]</a></td><td>yes</td></tr><tr><td>second-order reduced model</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/soar.py#L340-L469" title="Open the source on GitHub: rom_engine/src/rom_engine/soar.py, line 340">[Code: rom_engine.soar.SOARROM]</a></td><td>yes</td></tr><tr><td>first-order Krylov model</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/krylov.py#L237-L360" title="Open the source on GitHub: rom_engine/src/rom_engine/krylov.py, line 237">[Code: rom_engine.krylov.KrylovROM]</a></td><td>yes</td></tr><tr><td>test of passivity on a frequency grid</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/passivity.py#L97-L120" title="Open the source on GitHub: rom_engine/src/rom_engine/passivity.py, line 97">[Code: rom_engine.passivity.passivity_margin]</a></td><td>no</td></tr><tr><td>balancing with weights for a band</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/rom_engine/src/rom_engine/balanced_truncation.py#L662-L781" title="Open the source on GitHub: rom_engine/src/rom_engine/balanced_truncation.py, line 662">[Code: rom_engine.balanced_truncation.FrequencyWeightedBalancedTruncationROM]</a></td><td>no</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-bt-choose"><h2>13.6 Choosing</h2>
+<p><a class="xref" data-type="xref" href="#tab-bt-choose">Table 13.6</a> collects the rules. One check is common to all of them: a comparison with the full model at some frequencies that were not used, at the peaks and between them.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bt-choose"><caption><strong>Table 13.6.</strong> Choices for the reduction of a port.</caption><thead><tr><th scope="col">Need</th><th scope="col">Choice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>few states, light damping</td><td>modes ranked by \(|R_\ell|/2\zeta_\ell\omega_\ell^2\), with static correction</td><td><a class="xref" data-type="xref" href="#tab-bt-compare">Table 13.4</a></td></tr><tr><td>few states, strong or uneven damping; a bound</td><td>balanced truncation, after scaling and a reduction to modes</td><td><a class="xref" data-type="xref" href="#sec-bt-balance">Section 13.3.3</a></td></tr><tr><td>high accuracy, large sparse model</td><td>Krylov vectors of the undamped structure</td><td><a class="xref" data-type="xref" href="#tab-bt-compare">Table 13.4</a></td></tr><tr><td>strong damping at single points</td><td>SOAR</td><td><a class="xref" data-type="xref" href="#tab-bt-moments">Table 13.3</a></td></tr><tr><td>to be coupled to other parts</td><td>any second-order projection</td><td><a class="xref" data-type="xref" href="#sec-bt-passive">Section 13.3.7</a></td></tr><tr><td>controller design</td><td>keep every mode with a visible peak, whatever its frequency; test the design on a larger model</td><td><a class="xref" data-type="xref" href="#fig-bt-control">Figure 13.10</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-bt-limits"><h2>13.7 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">The lowest modes are not the important ones.</span> Half of the first four are invisible at the port of the arm.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Lyapunov equations need scaled units.</span> In SI units the error was \(3\times10^{-2}\) instead of \(6\times10^{-6}\).</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">SOAR loses its directions for light damping.</span> The package warns if it returns fewer vectors than requested, but not if they are of little use.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The bound</span> counts from the model that was balanced. The error of the modes dropped before comes on top, and the bound is absolute, not relative to the response at each frequency.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Krylov models have no error bound</span> of this kind; the next chapter gives one.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">One force and one sensor.</span> With several of them each Krylov step adds one vector per force, and balanced truncation works unchanged. The code allows it; it was not tested here.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Damping</span> was of Rayleigh type throughout, apart from the small system of <a class="xref" data-type="xref" href="#tab-bt-moments">Table 13.3</a>. Close natural frequencies were not studied.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">The controller</span> is the simplest possible, without delay or noise.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-bt-summary"><h2>13.8 Summary</h2>
+<p>A controller sees only a force and a sensor of the arm. The transfer function <a class="xref" data-type="xref" href="#eq-bt-modal">(13.4)</a> is a sum over modes, and a mode counts by the product of excitation and sight; two masses show it by hand. Balanced truncation makes this test for any stable system, by the Gramians of Equations <a class="xref" data-type="xref" href="#eq-bt-lyap">(13.6)</a>, and bounds the error by twice the sum of the singular values that are dropped. Krylov vectors follow from the static deflection by repeated solutions with one factorization, <a class="xref" data-type="xref" href="#eq-bt-rec">Equation (13.9)</a>, and match the response at low frequency.</p>
+<p>Three practical points decide about the result: units, the static part of the dropped modes, and the damping, which is better left out of the basis when it is light. And a small model may be accurate at low frequency and still mislead a controller, if a mode is missing that the sensor sees. The next chapter stays with the frequency response, chooses the frequencies for a basis by itself, and gives an error bound for them.</p>
+</section><section data-type="sect1" id="sec-bt-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Solve Equations <a class="xref" data-type="xref" href="#eq-bt-lyap">(13.6)</a> for the oscillator with unit mass and stiffness and confirm \(\bm P\) and \(\bm Q\). For which \(c\) is \(\sigma_1/\sigma_2=10\)?</p>
+</li>
+<li><p><em>(Derivation)</em> Show that \(\sigma_i^2\), the eigenvalues of \(\bm P\bm Q\), do not change under \(\bm x=\bm T\bm x'\).</p>
+</li>
+<li><p><em>(Derivation)</em> Prove that a model with \(\bm z_0\) and \(\bm z_1\) in its basis has the moments \(m_0\) and \(m_1\), and that \(m_2\) and \(m_3\) agree as well if \(\bm b=\bm c\).</p>
+</li>
+<li><p><em>(Implementation)</em> Move the actuator in <a class="xref" data-type="xref" href="#lst-bt-try">Listing 13.1</a> away from the centre line. Which modes appear in the response, and what happens to the error of eight states?</p>
+</li>
+<li><p><em>(Implementation)</em> Add the static correction of <a class="xref" data-type="xref" href="#eq-bt-static">Equation (13.5)</a> to the balanced model of <a class="xref" data-type="xref" href="#lst-bt-try">Listing 13.1</a>.</p>
+</li>
+<li><p><em>(Implementation)</em> Replace the Rayleigh damping by one strong damper at the tip. Compare SOAR with the undamped vectors.</p>
+</li>
+<li><p><em>(Interpretation)</em> A reduced model of a machine predicts that a controller is stable for all gains. Which property of the model has to be checked first, and how?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> T.-J. Su and R. R. Craig. A decentralized linear quadratic control design method for flexible structures. Technical Report CAR-90-1, NASA-CR-187860, University of Texas at Austin, 1990.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> K. H. Yae and K. Y. Joeng. Model reduction in the physical coordinate system. In <em>Proceedings of the 3rd Annual Conference on Aerospace Computational Control</em>, volume 2. Jet Propulsion Laboratory, 1989. NTRS 19900013758.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> H. Faßbender and A. Soppa. Machine tool simulation based on reduced order FE models. <em>Mathematics and Computers in Simulation</em>, 82(3):404–413, 2011.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> B. C. Moore. Principal component analysis in linear systems: Controllability, observability, and model reduction. <em>IEEE Transactions on Automatic Control</em>, 26(1):17–32, 1981. doi: <a href="https://doi.org/10.1109/TAC.1981.1102568">10.1109/TAC.1981.1102568</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> Dale F. Enns. Model reduction with balanced realizations: An error bound and a frequency weighted generalization. In <em>Proceedings of the 23rd IEEE Conference on Decision and Control</em>, pages 127–132, Las Vegas, NV, 1984. doi: <a href="https://doi.org/10.1109/CDC.1984.272286">10.1109/CDC.1984.272286</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> Keith Glover. All optimal Hankel-norm approximations of linear multivariable systems and their \(L^\infty\)-error bounds. <em>International Journal of Control</em>, 39(6):1115–1193, 1984. doi: <a href="https://doi.org/10.1080/00207178408933239">10.1080/00207178408933239</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> Lawrence T. Pillage and Ronald A. Rohrer. Asymptotic waveform evaluation for timing analysis. <em>IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems</em>, 9(4):352–366, 1990. doi: <a href="https://doi.org/10.1109/43.45867">10.1109/43.45867</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> Peter Feldmann and Roland W. Freund. Efficient linear circuit analysis by Padé approximation via the Lanczos process. <em>IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems</em>, 14(5):639–649, 1995. doi: <a href="https://doi.org/10.1109/43.384428">10.1109/43.384428</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> Zhaojun Bai and Yangfeng Su. SOAR: A second-order Arnoldi method for the solution of the quadratic eigenvalue problem. <em>SIAM Journal on Matrix Analysis and Applications</em>, 26(3):640–659, 2005. doi: <a href="https://doi.org/10.1137/S0895479803438523">10.1137/S0895479803438523</a>.</li>
+<li id="ref-10"><span class="bibnum">[10]</span> Athanasios C. Antoulas. <em>Approximation of Large-Scale Dynamical Systems</em>. Advances in Design and Control. SIAM, Philadelphia, 2005. doi: <a href="https://doi.org/10.1137/1.9780898718713">10.1137/1.9780898718713</a>.</li>
+<li id="ref-11"><span class="bibnum">[11]</span> B. Besselink, U. Tabak, A. Lutowska, N. van de Wouw, H. Nijmeijer, D. J. Rixen, M. E. Hochstenbach, and W. H. A. Schilders. A comparison of model reduction techniques from structural dynamics, numerical mathematics and systems and control. <em>Journal of Sound and Vibration</em>, 332(19):4403–4422, 2013. doi: <a href="https://doi.org/10.1016/j.jsv.2013.03.025">10.1016/j.jsv.2013.03.025</a>.</li>
+<li id="ref-12"><span class="bibnum">[12]</span> Lars Pernebo and Leonard M. Silverman. Model reduction via balanced state space representations. <em>IEEE Transactions on Automatic Control</em>, 27(2):382–387, 1982. doi: <a href="https://doi.org/10.1109/TAC.1982.1102945">10.1109/TAC.1982.1102945</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch08.html">← Projection-based reduction</a></div>
+<div><a href="ch10.html">Frequency-domain reduction →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

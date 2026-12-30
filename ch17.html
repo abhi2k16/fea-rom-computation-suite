@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Homogenization: ply stiffness from fibres and matrix — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a aria-current="page" class="current" href="ch17.html">Homogenization</a>
+<a class="toc-h2" href="#sec-ho-problem">8.1 The problem</a>
+<a class="toc-h2" href="#sec-ho-theory">8.2 Averages, energy and bounds</a>
+<a class="toc-h3" href="#sec-ho-bar">8.2.1 The smallest example: a bar of two layers</a>
+<a class="toc-h3" href="#the-average-strain">8.2.2 The average strain</a>
+<a class="toc-h3" href="#equality-of-energies">8.2.3 Equality of energies</a>
+<a class="toc-h3" href="#sec-ho-bounds">8.2.4 Upper and lower bounds</a>
+<a class="toc-h3" href="#sec-ho-layers">8.2.5 An exact case: flat layers</a>
+<a class="toc-h3" href="#sec-ho-cylinder">8.2.6 A closed form for the shear modulus</a>
+<a class="toc-h2" href="#sec-ho-discrete">8.3 The unit cell as a finite element problem</a>
+<a class="toc-h3" href="#the-linear-systems">8.3.1 The linear systems</a>
+<a class="toc-h3" href="#periodic-sides">8.3.2 Periodic sides</a>
+<a class="toc-h3" href="#sec-ho-section">8.3.3 The flat cross-section</a>
+<a class="toc-h3" href="#sec-ho-conditions">8.3.4 Boundary conditions</a>
+<a class="toc-h2" href="#sec-ho-verify">8.4 Verification</a>
+<a class="toc-h2" href="#sec-ho-plies">8.5 Comparison with measured plies</a>
+<a class="toc-h3" href="#two-plies-from-the-literature">8.5.1 Two plies from the literature</a>
+<a class="toc-h3" href="#sec-ho-sensitivity">8.5.2 Sensitivity to the input</a>
+<a class="toc-h3" href="#comparison-with-simple-formulas">8.5.3 Comparison with simple formulas</a>
+<a class="toc-h2" href="#sec-ho-random">8.6 Random arrangements of fibres</a>
+<a class="toc-h2" href="#sec-ho-laminate">8.7 From the ply to the laminate</a>
+<a class="toc-h2" href="#sec-ho-use">8.8 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-ho-choose">8.9 Choosing</a>
+<a class="toc-h2" href="#sec-ho-limits">8.10 Limits</a>
+<a class="toc-h2" href="#sec-ho-summary">8.11 Summary</a>
+<a class="toc-h2" href="#sec-ho-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Homogenization: ply stiffness from fibres and matrix</div><section data-type="chapter" id="ch-homog">
+<header><h1>Chapter 8. Homogenization: ply stiffness from fibres and matrix</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-homog">Chapter 8. Homogenization: ply stiffness from fibres and matrix</a></p>
+<ol><li><a href="#sec-ho-problem">8.1 The problem</a></li><li><a href="#sec-ho-theory">8.2 Averages, energy and bounds</a><ol><li><a href="#sec-ho-bar">8.2.1 The smallest example: a bar of two layers</a></li><li><a href="#the-average-strain">8.2.2 The average strain</a></li><li><a href="#equality-of-energies">8.2.3 Equality of energies</a></li><li><a href="#sec-ho-bounds">8.2.4 Upper and lower bounds</a></li><li><a href="#sec-ho-layers">8.2.5 An exact case: flat layers</a></li><li><a href="#sec-ho-cylinder">8.2.6 A closed form for the shear modulus</a></li></ol></li><li><a href="#sec-ho-discrete">8.3 The unit cell as a finite element problem</a><ol><li><a href="#the-linear-systems">8.3.1 The linear systems</a></li><li><a href="#periodic-sides">8.3.2 Periodic sides</a></li><li><a href="#sec-ho-section">8.3.3 The flat cross-section</a></li><li><a href="#sec-ho-conditions">8.3.4 Boundary conditions</a></li></ol></li><li><a href="#sec-ho-verify">8.4 Verification</a></li><li><a href="#sec-ho-plies">8.5 Comparison with measured plies</a><ol><li><a href="#two-plies-from-the-literature">8.5.1 Two plies from the literature</a></li><li><a href="#sec-ho-sensitivity">8.5.2 Sensitivity to the input</a></li><li><a href="#comparison-with-simple-formulas">8.5.3 Comparison with simple formulas</a></li></ol></li><li><a href="#sec-ho-random">8.6 Random arrangements of fibres</a></li><li><a href="#sec-ho-laminate">8.7 From the ply to the laminate</a></li><li><a href="#sec-ho-use">8.8 Implementation in the packages</a></li><li><a href="#sec-ho-choose">8.9 Choosing</a></li><li><a href="#sec-ho-limits">8.10 Limits</a></li><li><a href="#sec-ho-summary">8.11 Summary</a></li><li><a href="#sec-ho-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A ply consists of carbon fibres thinner than a hair and the epoxy between them. A laminate analysis treats it as one uniform material with nine elastic constants. Where do these constants come from, and how far can they be trusted?</p><p><strong>Result.</strong> A cell with two fibres and periodic sides gives all of them from one two-dimensional mesh in 0.1 s: \(E_1=136.5\), \(E_2=8.30\) and \(G_{12}=3.81\) GPa for the ply of the model problem. The mesh error is a small fraction of a percent, but the input is far less certain: against one measured ply \(G_{12}\) is within 2 %, against another it is 30 % too low.</p><p><strong>Needs.</strong> The element stiffness and the material matrix of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> on elements. Nothing from the chapters on dynamics or on nonlinear problems is needed.</p></div></aside>
+<section data-type="sect1" id="sec-ho-problem"><h2>8.1 The problem</h2>
+<p>Every element of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> needs a material matrix. For steel the matrix follows from two numbers that stand in every table. A carbon/epoxy ply differs in two ways. The ply is stiff along the fibres and soft across them, so it needs more numbers. And no supplier delivers it with a data sheet for every composition, because it is made of two materials in a proportion that the manufacturer of the part decides. <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a> on delamination starts from ply stiffnesses as given data. The present chapter computes them.</p>
+ <p><strong class="run-in" id="where-ply-stiffness-is-needed">Where ply stiffness is needed.</strong> A laminate analysis asks for the ply stiffness before anything else. Four situations go beyond looking up a value:</p>
+<ul>
+<li><p><em>Before the material exists.</em> A new combination of fibre and resin, or another fibre content, has to be judged before plates are made and cut. Chamis <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> names this as the purpose of such calculations: tests take time and money and need the composite to exist, whereas a calculation can vary the fibre content freely.</p>
+</li>
+<li><p><em>Constants without a measurement.</em> Plates are thin, and tests load them in their plane. A three-dimensional analysis, for example of a free edge or of a delamination, also needs the stiffness through the thickness and the shear stiffness \(G_{23}\) in the plane across the fibres. These two are often assumed.</p>
+</li>
+<li><p><em>Fibre content that varies.</em> Resin flows out during pressing, and corners are pressed differently from flat parts. When the fibre content rises from \(55\) to \(65\,\%\), the computed \(E_1\) and \(E_2\) of the model ply rise by 18 % each and \(G_{12}\) by 27 %.</p>
+</li>
+<li><p><em>Stress inside the ply.</em> The first cracks run through the resin between fibres. A uniform ply has no such place. The cell of this chapter returns the local stress that belongs to a given mean stress.</p>
+</li>
+</ul>
+<p><a class="xref" data-type="xref" href="#fig-ho-scales">Figure 8.1</a> shows the three sizes that are involved: the laminate, the single ply with its fibres, and the small cell that is computed.</p>
+<figure id="fig-ho-scales"><img alt="Three sizes of the same material." src="_images/ch17_scales_dark.png?v=829c0f3c"/><figcaption><strong>Figure 8.1.</strong> Three sizes of the same material. Left: a laminate, its plies cut back to show the direction of the fibres in each (drawn, not computed). Middle: one ply cut across its fibres, which are drawn as if they reached out of the epoxy. Right: the cell that is computed, with its mesh. Blue: fibre; yellow: epoxy. The pink frames show what the next picture enlarges.</figcaption></figure>
+ <p><strong class="run-in" id="size-of-a-direct-computation">Size of a direct computation.</strong> A fibre is about \(7.6\) µ m thick, and a ply of \(0.13\) mm has some fourteen fibres across its thickness in the example of Chamis <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>. A section through one ply, one metre wide, holds 1.6 million fibres. With the mesh used below, the section would need 2.6 billion nodes, for one ply and in two dimensions. Such a computation is out of reach, and its result would hardly be used, because a structural analysis does not ask for the stress at each of these fibres. The quantity needed is the <em>average</em> behaviour.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> Averaging introduces an additional challenge. The stress in the ply is not the average stiffness times the average strain, because the soft resin strains more than the stiff fibres. The local fields have to be found first. Let the material consist of repetitions of a <em>unit cell</em> \(\Omega\) of volume \(|\Omega|\). The average over the cell is written as</p>
+<div class="math-block" data-type="equation" id="eq-ho-average">\[\langle a\rangle=\frac1{|\Omega|}\int_\Omega a\,\mathrm dV\tag{8.1}\]</div>
+<p>The structure imposes the uniform mean strain \(\bar{\bm\varepsilon}\) on this small piece. The displacement is then</p>
+<div class="math-block" data-type="equation" id="eq-ho-split">\[\bm u(\bm x)=\bar{\bm\varepsilon}\,\bm x+\bm w(\bm x),\tag{8.2}\]</div>
+<p>a uniform deformation plus a <em>fluctuation</em> \(\bm w\) that repeats from cell to cell. The fluctuation is caused by the difference between fibre and resin and satisfies</p>
+<div class="math-block" data-type="equation" id="eq-ho-strong">\[\begin{gathered}
+\operatorname{div}\bm\sigma=\bm 0,\qquad \bm\sigma=\bm C(\bm x)\,\bigl(\bar{\bm\varepsilon}+\bm\varepsilon(\bm w)\bigr)\quad\text{in }\Omega,\\
+\bm w\ \text{equal},\quad \bm\sigma\bm n\ \text{opposite on opposite sides of }\Omega .
+\end{gathered}\tag{8.3}\]</div>
+<p>These relations express equilibrium, the material law at the point \(\bm x\), and the two conditions of a repeating material: neighbouring cells fit together without gaps, and they pull on each other with equal and opposite forces. <a class="xref" data-type="xref" href="#eq-ho-strong">Equation (8.3)</a> is linear, so the mean stress \(\bar{\bm\sigma}=\langle\bm\sigma\rangle\) depends linearly on the mean strain. The matrix between them,</p>
+<div class="math-block" data-type="equation" id="eq-ho-ceff">\[\bar{\bm\sigma}=\bar{\bm C}\,\bar{\bm\varepsilon},\tag{8.4}\]</div>
+<p>is the <em>effective stiffness</em>, the material matrix of the ply. Its computation is called <em>homogenization</em>.</p>
+<p>Consider a cell discretised with \(n\) displacement degrees of freedom \(\bm w\in\mathbb R^n\). The periodic conditions leave \(n_q&lt;n\) of them independent, \(\bm w=\bm T\bm q\). The discrete problem, derived in <a class="xref" data-type="xref" href="#sec-ho-discrete">Section 8.3</a>, is</p>
+<div class="math-block" data-type="equation" id="eq-ho-min">\[\tfrac12\,\bar{\bm\varepsilon}^T\bar{\bm C}\,\bar{\bm\varepsilon}=\min_{\bm q\in\mathbb R^{n_q}}\ \frac1{2|\Omega|}\int_\Omega\bigl(\bar{\bm\varepsilon}+\bm B\bm T\bm q\bigr)^T\bm C\,\bigl(\bar{\bm\varepsilon}+\bm B\bm T\bm q\bigr)\,\mathrm dV
+\qquad\text{for every }\bar{\bm\varepsilon}\in\mathbb R^6,\tag{8.5}\]</div>
+<p>with the strain matrix \(\bm B\) of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>. Among all fluctuations that fit together, the solution is the one with the least energy, and this least energy defines the stiffness. Six mean strains, one for each component, give the six columns of \(\bar{\bm C}\). <a class="xref" data-type="xref" href="#tab-ho-symbols">Table 8.1</a> lists the symbols.</p>
+<p>Unlike delamination, the problem has no history and no iteration. Three other points make it hard. The boundary conditions belong to a piece of material that has been cut out of its surroundings, and the action of the surroundings has to be replaced by a rule. Real fibres do not lie in a regular pattern, so the choice of the cell is not obvious. And the result can be no better than the data of fibre and resin, some of which are difficult to measure: Duan et al. <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> call the elastic data of carbon fibres in other directions than their axis still largely unknown. Periodic cells are treated in detail by Michel et al. <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>, and the boundary conditions in discrete form by Miehe and Koch <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span>.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ho-symbols"><caption><strong>Table 8.1.</strong> Symbols. Direction 1 is the fibre, 2 and 3 lie across it; in the cell they are \(z\), \(x\) and \(y\). Strain and stress are vectors in the order \(xx,yy,zz,xy,yz,zx\) with \(\gamma_{xy}=2\varepsilon_{xy}\). The matrix called \(\bm D\) in <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a> is written \(\bm C\) here.</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>\(\Omega\), \(|\Omega|\)</td><td>unit cell and its volume</td><td>\(f\)</td><td>fibre fraction by volume</td></tr><tr><td>\(\langle\cdot\rangle\)</td><td>average over the cell</td><td>\(\bm C\), \(\bm S=\bm C^{-1}\)</td><td>stiffness, compliance of a phase</td></tr><tr><td>\(\bar{\bm\varepsilon}\), \(\bar{\bm\sigma}\)</td><td>mean strain and mean stress</td><td>\(\bar{\bm C}\)</td><td>effective stiffness</td></tr><tr><td>\(\bm w\)</td><td>fluctuation of the displacement</td><td>\(E_1,E_2,E_3\)</td><td>moduli along and across the fibres</td></tr><tr><td>\(\bm T\), \(\bm q\)</td><td>periodicity, independent unknowns</td><td>\(G_{12},G_{13},G_{23}\)</td><td>shear moduli</td></tr><tr><td>\(\bm t=\bm\sigma\bm n\)</td><td>traction on a side</td><td>\(\nu_{12},\nu_{13},\nu_{23}\)</td><td>Poisson's ratios</td></tr></tbody></table></div>
+
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Nine constants, or five</p><p>A material with three planes of symmetry at right angles is <em>orthotropic</em>. In its own axes the compliance has no entries that couple normal and shear components: \[
+\bm S=\begin{bmatrix}1/E_1&amp;-\nu_{12}/E_1&amp;-\nu_{13}/E_1\\-\nu_{12}/E_1&amp;1/E_2&amp;-\nu_{23}/E_2\\-\nu_{13}/E_1&amp;-\nu_{23}/E_2&amp;1/E_3\end{bmatrix}\oplus\operatorname{diag}\Bigl(\frac1{G_{12}},\frac1{G_{23}},\frac1{G_{13}}\Bigr).
+\] The matrix contains nine constants. If all directions across the fibres are alike, the material is <em>transversely isotropic</em>: \(E_2=E_3\), \(G_{12}=G_{13}\), \(\nu_{12}=\nu_{13}\) and \(G_{23}=E_2/(2(1+\nu_{23}))\), which leaves five. A carbon fibre is itself of this kind; epoxy is isotropic and has two.</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> The computations use one ply, unless stated otherwise. Its fibres fill \(f=0.59\) of the volume and lie in a <em>hexagonal</em> pattern, every fibre with six neighbours at the same distance. The smallest rectangular cell of this pattern holds two fibres: one in the middle and four quarters in the corners. The fibre has \(E_1=229\), \(E_2=18.4\) and \(G_{12}=16.6\) GPa, \(\nu_{12}=0.239\) and \(\nu_{23}=0.311\), typical values for a carbon fibre of standard stiffness. The epoxy has \(E=3.35\) GPa and \(\nu=0.35\). Fibre and epoxy are bonded and linear elastic. Lengths are measured in fibre radii, because the result does not depend on the size of the fibre. The stiffness of the ply is not an input; it follows from the solution. <a class="xref" data-type="xref" href="#fig-ho-model">Figure 8.2</a> shows the cell pulled across the fibres.</p>
+<figure id="fig-ho-model"><img alt="The model problem, pulled from left to right with a mean stress across the fibres (1550 triangles with six nodes, 3 219 nodes)." src="_images/ch17_model.png?v=0228f0d8"/><figcaption><strong>Figure 8.2.</strong> The model problem, pulled from left to right with a mean stress across the fibres (\(1550\) triangles with six nodes, 3 219 nodes). Left: deformed cell, displacements enlarged, with the original outline dashed. Middle and right: stress and strain in the pulling direction, relative to their means.</figcaption></figure>
+<p>The epoxy deforms most. The mean strain of the fibres in the pulling direction is 0.52 of that of the ply, and the mean strain of the epoxy 1.69 of it. The largest strain, 2.9 times the mean, occurs in the narrow resin bridges between neighbouring fibres. The stress varies far less than the strain, between 0.30 and 1.52 times the mean stress in the epoxy, because a force across the fibres has to pass through both materials one after the other. The solution satisfies three equalities: the average stress equals \(\bar{\bm C}\bar{\bm\varepsilon}\) to \(2\times10^{-14}\), the average strain equals the imposed one to \(2\times10^{-15}\), and the energy of the local fields equals \(\tfrac12\bar{\bm\sigma}^T\bar{\bm\varepsilon}\) to \(5\times10^{-15}\). The third equality was not imposed. The next section derives it and shows why it makes the average meaningful.</p>
+</section><section data-type="sect1" id="sec-ho-theory"><h2>8.2 Averages, energy and bounds</h2>
+<p>Three questions are answered before any mesh is made: the meaning of the minimum in <a class="xref" data-type="xref" href="#eq-ho-min">Equation (8.5)</a>, the reason why its value may be called the stiffness of the ply, and the limits between which it must lie. The first is answered with an example that has a single unknown.</p>
+<section data-type="sect2" id="sec-ho-bar"><h3>8.2.1 The smallest example: a bar of two layers</h3>
+<p>A bar with a cross-section of unit area repeats the same two layers along its length: a stiff one with modulus \(E_a\) over the fraction \(f\) of the period \(L\), and a soft one with \(E_b\) over the rest. The bar is stretched by the mean strain \(\bar\varepsilon\). By <a class="xref" data-type="xref" href="#eq-ho-split">Equation (8.2)</a> its displacement is \(\bar\varepsilon x+w(x)\) with \(w(0)=w(L)\). Inside a layer nothing changes with \(x\), so the strain is constant there: \(\bar\varepsilon+a\) in the stiff layer and \(\bar\varepsilon+b\) in the soft one. The fluctuation returns to its start after one period only if</p>
+<div class="math-block" data-type="equation" id="eq-ho-barfit">\[f\,a+(1-f)\,b=0 .\tag{8.6}\]</div>
+<p>One free number is left, \(a\), and the energy per volume as a function of it is</p>
+<div class="math-block" data-type="equation" id="eq-ho-barenergy">\[\Psi(a)=\tfrac12 f E_a(\bar\varepsilon+a)^2+\tfrac12(1-f)E_b\Bigl(\bar\varepsilon-\frac{f\,a}{1-f}\Bigr)^2 .\tag{8.7}\]</div>
+<p>The condition \(\Psi'(a)=0\) gives \(E_a(\bar\varepsilon+a)=E_b(\bar\varepsilon+b)\): <em>the minimum of the energy is the state in which both layers carry the same stress</em>, which is equilibrium. Inserted into <a class="xref" data-type="xref" href="#eq-ho-barenergy">Equation (8.7)</a>, this state gives</p>
+<div class="math-block" data-type="equation" id="eq-ho-barresult">\[\Psi_{\min}=\tfrac12\bar E\,\bar\varepsilon^2,\qquad \frac1{\bar E}=\frac f{E_a}+\frac{1-f}{E_b} .\tag{8.8}\]</div>
+<p><a class="xref" data-type="xref" href="#fig-ho-bar">Figure 8.3</a> shows the solution and the energy for \(E_a=4\), \(E_b=1\) and \(f=0.4\). The energy has a single minimum, away from the uniform strain. The solution stretches the stiff layer by only 0.36 and the soft one by 1.43 times the mean strain, and \(\bar E=1.43\). The assumption that both layers strain equally, \(a=b=0\), gives \(fE_a+(1-f)E_b=2.2\), which is too stiff by half. The bar already contains the elements of the general problem: a fluctuation that fits together, an energy whose minimum is the stiffness, and an assumed field that gives an upper bound. In a fibre composite the single unknown \(a\) is replaced by a field.</p>
+<figure id="fig-ho-bar"><img alt="A bar with E_a=4, E_b=1 and f=0.4." src="_images/ch17_bar.png?v=52e00da1"/><figcaption><strong>Figure 8.3.</strong> A bar with \(E_a=4\), \(E_b=1\) and \(f=0.4\). Left: the displacement is a uniform part plus a zigzag that repeats. Right: energy of all displacements that fit together, <a class="xref" data-type="xref" href="#eq-ho-barenergy">Equation (8.7)</a>. The lowest point gives the effective modulus; the uniform strain gives a value that is too high.</figcaption></figure>
+</section><section data-type="sect2" id="the-average-strain"><h3>8.2.2 The average strain</h3>
+<p>For the general cell, it has to be shown that \(\bar{\bm\varepsilon}\) in <a class="xref" data-type="xref" href="#eq-ho-split">Equation (8.2)</a> is the average of the strain. The average strain is \(\bar{\bm\varepsilon}+\langle\bm\varepsilon(\bm w)\rangle\). The divergence theorem turns the second term into an integral over the sides,</p>
+<div class="math-block" data-type="equation" id="eq-ho-avstrain">\[\langle\bm\varepsilon(\bm w)\rangle=\frac1{|\Omega|}\int_{\partial\Omega}\tfrac12\bigl(\bm w\otimes\bm n+\bm n\otimes\bm w\bigr)\,\mathrm dA .\tag{8.9}\]</div>
+<p>On two opposite sides \(\bm w\) is the same and the normal \(\bm n\) has opposite signs, so the two contributions to <a class="xref" data-type="xref" href="#eq-ho-avstrain">Equation (8.9)</a> cancel. The average strain is therefore \(\bar{\bm\varepsilon}\), whatever happens inside. The derivation assumes that \(\bm w\) is continuous: if the fibre separates from the resin, the opening of the gap adds to the average strain.</p>
+</section><section data-type="sect2" id="equality-of-energies"><h3>8.2.3 Equality of energies</h3>
+<p>The effective stiffness should reproduce the mean stress and also store the right energy, since a finite element solution of the structure is an energy minimum. The energy per volume of the cell is \(\tfrac12\langle\bm\sigma^T\bm\varepsilon\rangle\), and the ply model stores \(\tfrac12\bar{\bm\sigma}^T\bar{\bm\varepsilon}\). In general the average of a product is not the product of the averages. For the cell the two agree. Inserting \(\bm\varepsilon=\bar{\bm\varepsilon}+\bm\varepsilon(\bm w)\) and using the divergence theorem with \(\operatorname{div}\bm\sigma=\bm0\) gives</p>
+<div class="math-block" data-type="equation" id="eq-ho-hill">\[\langle\bm\sigma^T\bm\varepsilon\rangle-\bar{\bm\sigma}^T\bar{\bm\varepsilon}
+=\langle\bm\sigma^T\bm\varepsilon(\bm w)\rangle
+=\frac1{|\Omega|}\int_{\partial\Omega}\bm t\cdot\bm w\,\mathrm dA .\tag{8.10}\]</div>
+<p>The difference is the work of the tractions on the fluctuation at the sides of the cell. For periodic conditions this work vanishes, because \(\bm w\) is equal and \(\bm t\) opposite on opposite sides. The equality is the energy condition of Hill <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>. It decides which boundary conditions are allowed in a cell computation: those for which the right side of <a class="xref" data-type="xref" href="#eq-ho-hill">Equation (8.10)</a> is zero. Three choices satisfy the condition, and <a class="xref" data-type="xref" href="#sec-ho-conditions">Section 8.3.4</a> compares them.</p>
+</section><section data-type="sect2" id="sec-ho-bounds"><h3>8.2.4 Upper and lower bounds</h3>
+<p>The minimum in <a class="xref" data-type="xref" href="#eq-ho-min">Equation (8.5)</a> can be bounded from above and from below without solving a system of equations.</p>
+ <p><strong class="run-in" id="uniform-strain">Uniform strain.</strong> The choice \(\bm w=\bm0\) is one of the allowed fluctuations, so its energy is not below the minimum:</p>
+<div class="math-block" data-type="equation" id="eq-ho-voigt">\[\bar{\bm\varepsilon}^T\bar{\bm C}\,\bar{\bm\varepsilon}\ \le\ \bar{\bm\varepsilon}^T\langle\bm C\rangle\,\bar{\bm\varepsilon},
+\qquad\langle\bm C\rangle=f\,\bm C_f+(1-f)\,\bm C_m .\tag{8.11}\]</div>
+<p>The average of the stiffnesses, named after Voigt, is an upper bound for every mean strain.</p>
+ <p><strong class="run-in" id="uniform-stress">Uniform stress.</strong> The lower bound needs an argument from the side of the stress. At each point and for any constant stress \(\bm s\), \[
+\bigl(\bm\sigma-\bm s\bigr)^T\bm S\,\bigl(\bm\sigma-\bm s\bigr)\ \ge\ 0
+\quad\Longrightarrow\quad
+\bm\sigma^T\bm\varepsilon\ \ge\ 2\,\bm s^T\bm\varepsilon-\bm s^T\bm S\,\bm s .
+\] When this inequality is averaged over the cell, <a class="xref" data-type="xref" href="#eq-ho-hill">Equation (8.10)</a> replaces the left side by \(\bar{\bm\varepsilon}^T\bar{\bm C}\bar{\bm\varepsilon}\), and the right side becomes \(2\bm s^T\bar{\bm\varepsilon}-\bm s^T\langle\bm S\rangle\bm s\). The best choice of \(\bm s\) is \(\langle\bm S\rangle^{-1}\bar{\bm\varepsilon}\), which gives</p>
+<div class="math-block" data-type="equation" id="eq-ho-reuss">\[\bar{\bm\varepsilon}^T\langle\bm S\rangle^{-1}\bar{\bm\varepsilon}\ \le\ \bar{\bm\varepsilon}^T\bar{\bm C}\,\bar{\bm\varepsilon} .\tag{8.12}\]</div>
+<p>The inverse of the average compliance, named after Reuss, is a lower bound. For the bar of <a class="xref" data-type="xref" href="#sec-ho-bar">Section 8.2.1</a> the lower bound is exact, because there the stress is uniform.</p>
+<p>Both bounds hold for any arrangement of the two materials. The price of this generality is their distance, which <a class="xref" data-type="xref" href="#fig-ho-bounds">Figure 8.4</a> shows for all fibre fractions and <a class="xref" data-type="xref" href="#tab-ho-constants">Table 8.2</a> for the model ply.</p>
+<figure id="fig-ho-bounds"><img alt="Stiffness of the ply against fibre fraction." src="_images/ch17_bounds.png?v=50f433f3"/><figcaption><strong>Figure 8.4.</strong> Stiffness of the ply against fibre fraction. Shaded: the range between uniform stress and uniform strain, which no arrangement of the fibres can leave. Points: hexagonal cell. Red: <a class="xref" data-type="xref" href="#eq-ho-cylinder">Equation (8.15)</a>.</figcaption></figure>
+<p>The computed points rise with the fibre fraction and stay in the lower part of the shaded range, for \(G_{12}\) close to its edge; <a class="xref" data-type="xref" href="#sec-ho-cylinder">Section 8.2.6</a> explains why. For the model ply the bounds allow \(E_2\) between 6.5 and 12.5 GPa and \(G_{12}\) between 2.7 and 10.3 GPa, a factor of 3.8. Along the fibres the bounds are even farther apart, but the upper one is nearly exact, because both materials are stretched equally. The rule of mixtures</p>
+<div class="math-block" data-type="equation" id="eq-ho-mixture">\[E_1\approx f\,E_{1f}+(1-f)\,E_m\tag{8.13}\]</div>
+<p>gives 136.48 against the computed 136.50 GPa. The small excess has a cause: the epoxy would contract more than the fibre, they hold each other back, and this costs energy. The fibres carry 99 % of a load along them. <a class="xref" data-type="xref" href="#tab-ho-constants">Table 8.2</a> also contains the square pattern, to which <a class="xref" data-type="xref" href="#sec-ho-verify">Section 8.4</a> returns: with the same materials and the same fraction, its \(E_2\) is 11 % higher.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ho-constants"><caption><strong>Table 8.2.</strong> Constants of the model ply. The outer columns follow from the stiffnesses <a class="xref" data-type="xref" href="#eq-ho-reuss">(8.12)</a> and <a class="xref" data-type="xref" href="#eq-ho-voigt">(8.11)</a>. They bound the moduli, but not Poisson's ratios.</caption><thead><tr><th scope="col">Constant</th><th scope="col">uniform stress</th><th scope="col">hexagonal cell</th><th scope="col">square cell</th><th scope="col">uniform strain</th></tr></thead><tbody><tr><td>\(E_1\) (GPa)</td><td>8.0</td><td>136.5</td><td>136.5</td><td>136.6</td></tr><tr><td>\(E_2\) (GPa)</td><td>6.47</td><td>8.30</td><td>9.19</td><td>12.49</td></tr><tr><td>\(G_{12}\) (GPa)</td><td>2.73</td><td>3.81</td><td>3.96</td><td>10.30</td></tr><tr><td>\(G_{23}\) (GPa)</td><td>2.41</td><td>2.91</td><td>2.55</td><td>4.65</td></tr><tr><td>\(\nu_{12}\)</td><td>0.348</td><td>0.280</td><td>0.279</td><td>0.258</td></tr><tr><td>\(\nu_{23}\)</td><td>0.342</td><td>0.427</td><td>0.370</td><td>0.343</td></tr></tbody></table></div>
+
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Sharper bounds</p><p>If the mixture is known to be alike in all directions, the range shrinks. Hashin and Shtrikman <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> derive bounds that use only this fact and the fractions. For \(30\,\%\) glass particles (\(E=73\) GPa, \(\nu=0.22\)) in the epoxy of this chapter, the shear modulus lies between 2.3 and 6.5 GPa, whereas uniform stress and uniform strain allow 1.7 to 9.8 GPa. The function is <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L99-L108" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 99">[Code: fea_engine.homogenization.hashin_shtrikman]</a>. These bounds do not apply to a ply, which is not alike in all directions.</p>
+</aside>
+</section><section data-type="sect2" id="sec-ho-layers"><h3>8.2.5 An exact case: flat layers</h3>
+<p>For flat layers the local fields are known, for any number of layers and any materials. Let \(\bm n\) be the normal of the layers. Equilibrium at the interfaces makes the three stress components on the layer plane continuous, and the bond makes the three strain components within the plane continuous. Inside a layer nothing depends on the position, so these six quantities are uniform in the <em>whole</em> stack. The components are sorted into the group \(o\) out of the plane and the group \(i\) in the plane. Each layer obeys \[
+\begin{bmatrix}\bm\sigma_o\\\bm\sigma_i\end{bmatrix}=\begin{bmatrix}\bm C_{oo}&amp;\bm C_{oi}\\\bm C_{io}&amp;\bm C_{ii}\end{bmatrix}\begin{bmatrix}\bm\varepsilon_o\\\bm\varepsilon_i\end{bmatrix},
+\] where \(\bm\sigma_o\) and \(\bm\varepsilon_i\) are the uniform ones. The other two follow as \[
+\bm\varepsilon_o=\bm C_{oo}^{-1}\bm\sigma_o-\bm C_{oo}^{-1}\bm C_{oi}\,\bm\varepsilon_i,\qquad
+\bm\sigma_i=\bm C_{io}\bm C_{oo}^{-1}\bm\sigma_o+\bigl(\bm C_{ii}-\bm C_{io}\bm C_{oo}^{-1}\bm C_{oi}\bigr)\bm\varepsilon_i ,
+\] Both are averaged over the layers, and the result is solved for the stresses. With \[
+\bm A=\langle\bm C_{oo}^{-1}\rangle,\qquad \bm R=\langle\bm C_{oo}^{-1}\bm C_{oi}\rangle,\qquad
+\bm P=\langle\bm C_{ii}-\bm C_{io}\bm C_{oo}^{-1}\bm C_{oi}\rangle
+\] the effective stiffness is</p>
+<div class="math-block" data-type="equation" id="eq-ho-laminate">\[\bar{\bm C}_{oo}=\bm A^{-1},\qquad \bar{\bm C}_{oi}=\bm A^{-1}\bm R,\qquad \bar{\bm C}_{ii}=\bm P+\bm R^T\bm A^{-1}\bm R .\tag{8.14}\]</div>
+<p>Out of the plane the compliances are averaged, as in the bar; the first term of \(\bar{\bm C}_{ii}\) averages stiffnesses. The result serves twice: as a test with a known answer in <a class="xref" data-type="xref" href="#sec-ho-verify">Section 8.4</a>, and as the step from ply to laminate in <a class="xref" data-type="xref" href="#sec-ho-laminate">Section 8.7</a>.</p>
+</section><section data-type="sect2" id="sec-ho-cylinder"><h3>8.2.6 A closed form for the shear modulus</h3>
+<p>For shear along the fibres one more case can be solved by hand, and the solution explains why \(G_{12}\) of a ply lies close to its lower bound. When the ply is sheared by \(\gamma\) along the fibres, every point moves only along the fibre direction \(z\), by \(u_z(x,y)\). Within each material equilibrium reduces to \(\Delta u_z=0\). Following Hashin and Rosen <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span>, one fibre of radius \(r_f\) is placed in a tube of epoxy with the outer radius \(r_o\), where \(f=r_f^2/r_o^2\). In polar coordinates around the fibre the solution is \[
+u_z=A\,r\cos\theta\ \ (r&lt;r_f),\qquad u_z=\Bigl(B\,r+\frac Dr\Bigr)\cos\theta\ \ (r_f&lt;r&lt;r_o).
+\] Displacement and shear stress must agree at \(r=r_f\), and at \(r=r_o\) the displacement must be that of a uniform material, \(\gamma\,r\cos\theta\). With \(g=G_f/G_m\), \[
+A=B+\frac D{r_f^2},\qquad g\,A=B-\frac D{r_f^2},\qquad B+\frac D{r_o^2}=\gamma .
+\] The first two give \(B=\tfrac12A(1+g)\) and \(D/r_f^2=\tfrac12A(1-g)\). The stress at the outer radius is \(G_m(B-D/r_o^2)\cos\theta\). A uniform material with the modulus \(G_{12}\) would have \(G_{12}\,\gamma\cos\theta\) there. Equating the two and dividing by the third equation gives</p>
+<div class="math-block" data-type="equation" id="eq-ho-cylinder">\[G_{12}=G_m\,\frac{B-D/r_o^2}{B+D/r_o^2}=G_m\,\frac{G_f(1+f)+G_m(1-f)}{G_f(1-f)+G_m(1+f)} .\tag{8.15}\]</div>
+<p>A tube with this property can replace a piece of the uniform material without disturbing its surroundings. A material filled with such tubes of all sizes therefore has exactly this modulus. For very stiff fibres the formula becomes \(G_m(1+f)/(1-f)\): at \(f=0.59\) the shear modulus of the ply stays below four times that of the epoxy, however stiff the fibre is.</p>
+<p>For the model ply <a class="xref" data-type="xref" href="#eq-ho-cylinder">Equation (8.15)</a> gives 3.80 GPa, and the hexagonal cell is 0.3 % above it. Up to a fibre fraction of \(0.7\) the two differ by at most 1.3 % (<a class="xref" data-type="xref" href="#fig-ho-bounds">Figure 8.4</a>, right). At \(0.8\) the fibres almost touch, the narrow bridges between them stiffen the cell, and the difference is 4 %.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">The same equation as heat flow</p><p>The equation for \(u_z\) is that of heat conduction, with \(G\) in the place of the conductivity and \(u_z\) in the place of the temperature. The same cell, or the same formula, therefore gives the conductivity of the ply across its fibres.</p>
+</aside>
+</section></section><section data-type="sect1" id="sec-ho-discrete"><h2>8.3 The unit cell as a finite element problem</h2>
+<section data-type="sect2" id="the-linear-systems"><h3>8.3.1 The linear systems</h3>
+<p>With \(\bm\varepsilon(\bm w)=\bm B\bm w\), the integral in <a class="xref" data-type="xref" href="#eq-ho-min">Equation (8.5)</a> becomes \[
+\tfrac12|\Omega|\,\bar{\bm\varepsilon}^T\langle\bm C\rangle\bar{\bm\varepsilon}+\bm w^T\bm F\,\bar{\bm\varepsilon}+\tfrac12\bm w^T\bm K\bm w,\qquad
+\bm K=\int_\Omega\bm B^T\bm C\bm B\,\mathrm dV,\quad \bm F=\int_\Omega\bm B^T\bm C\,\mathrm dV .
+\] Here \(\bm K\) is the stiffness matrix of <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>. The matrix \(\bm F\in\mathbb R^{n\times6}\) holds the nodal forces that each unit strain would cause if no point were allowed to fluctuate. These forces are zero inside each material and act on the outline of the fibre, where the stiffness jumps. Inserting \(\bm w=\bm T\bm q\) and setting the derivative to zero, once for each unit strain, gives six linear systems with the same matrix:</p>
+<div class="math-block" data-type="equation" id="eq-ho-system">\[\bm T^T\bm K\bm T\,\bm Q=-\bm T^T\bm F,\qquad \bm W=\bm T\bm Q\in\mathbb R^{n\times6} .\tag{8.16}\]</div>
+<p>One factorization serves all six. The minimum follows by inserting the solution, for which \(\bm W^T\bm K\bm W=-\bm W^T\bm F\):</p>
+<div class="math-block" data-type="equation" id="eq-ho-discrete">\[\bar{\bm C}=\langle\bm C\rangle+\frac1{|\Omega|}\bm W^T\bm F=\langle\bm C\rangle-\frac1{|\Omega|}\bm W^T\bm K\,\bm W .\tag{8.17}\]</div>
+<p>The first term is the uniform-strain bound, <a class="xref" data-type="xref" href="#eq-ho-voigt">Equation (8.11)</a>. The second is the energy that the fluctuations save, and since \(\bm K\) has no negative eigenvalue, it can only lower the stiffness. A finite element mesh restricts the fluctuations, so the computed stiffness is always too high and falls towards the exact value when the mesh is refined by adding nodes.</p>
+</section><section data-type="sect2" id="periodic-sides"><h3>8.3.2 Periodic sides</h3>
+<p>The matrix \(\bm T\) expresses that a node on the right side moves with its partner on the left, and a node on the upper side with its partner below. All four corners move together. Each row of \(\bm T\) contains at most a single one, so the elimination only adds up rows and columns of \(\bm K\). The <em>fluctuations</em> are equal; the displacements differ by \(\bar{\bm\varepsilon}\) times the distance between the sides. A uniform shift of \(\bm w\) costs no energy, so one node is held. Rotation needs no attention, because a rotating cell does not fit to its neighbours. The method needs a mesh with the same nodes on opposite sides, which the mesh generator of the package provides.</p>
+<p>Together with <a class="xref" data-type="xref" href="#eq-ho-system">Equation (8.16)</a>, these conditions give <a class="xref" data-type="xref" href="#alg-ho-cell">Algorithm 8.1</a>.</p>
+<div class="admonition algbox" data-type="example" id="alg-ch17-1"><p class="admonition-title">Algorithm 8.1: Effective stiffness of a unit cell</p><p><span id="alg-ho-cell"></span></p>
+<div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  mesh of the cell with matching sides, stiffness \(\bm C\) of each phase</span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text">assemble \(\bm K\), \(\bm F\) and \(\langle\bm C\rangle\) over all integration points</span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text">for each node find its partner on the opposite side; build \(\bm T\); hold one node</span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text">factorize \(\bm T^T\bm K\bm T\) and solve for the six columns of \(\bm Q\)  <span class="algo-cmt">▹ <a class="xref" data-type="xref" href="#eq-ho-system">Equation (8.16)</a></span></span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text">\(\bm W=\bm T\bm Q\), \(\bar{\bm C}=\langle\bm C\rangle+\bm W^T\bm F/|\Omega|\)</span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text">invert \(\bar{\bm C}\) and read off the moduli and Poisson's ratios</span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  \(\bar{\bm C}\); the local strain \(\bar{\bm\varepsilon}+\bm B\bm W\bar{\bm\varepsilon}\) for any mean strain, without a new solution</span></div>
+</div>
+</div>
+</section><section data-type="sect2" id="sec-ho-section"><h3>8.3.3 The flat cross-section</h3>
+<p>A ply is three-dimensional, but its cross-section is the same everywhere along the fibres. The load, a uniform mean strain, does not depend on \(z\) either. If \(\bm w(x,y,z)\) is a solution, so is the same field shifted along \(z\). The solution is unique up to a uniform shift, so \(\bm w\) does not depend on \(z\), and a flat cross-section is sufficient as a cell. The state is not plane strain. All three displacements are kept, with their derivatives in \(x\) and \(y\):</p>
+<div class="math-block" data-type="equation" id="eq-ho-section">\[\bm\varepsilon(\bm w)=\Bigl(\frac{\partial w_x}{\partial x},\ \frac{\partial w_y}{\partial y},\ 0,\ \frac{\partial w_x}{\partial y}+\frac{\partial w_y}{\partial x},\ \frac{\partial w_z}{\partial y},\ \frac{\partial w_z}{\partial x}\Bigr)^T .\tag{8.18}\]</div>
+<p>The mean strain along the fibre and both shears along the fibre enter through \(\bar{\bm\varepsilon}\), so that <a class="xref" data-type="xref" href="#eq-ho-section">Equation (8.18)</a> gives all six columns of \(\bar{\bm C}\) from the flat mesh.</p>
+<p>If the materials are orthotropic with one axis along \(z\), the problem splits further. The four mean strains \(xx\), \(yy\), \(zz\) and \(xy\) involve only \(w_x\) and \(w_y\). The two shears along the fibre involve only \(w_z\) and lead to the scalar problem of <a class="xref" data-type="xref" href="#sec-ho-cylinder">Section 8.2.6</a>. Therefore \(G_{12}\) depends on nothing but the two shear moduli and the arrangement of the fibres, as the sensitivities in <a class="xref" data-type="xref" href="#tab-ho-sensitivity">Table 8.4</a> will confirm.</p>
+</section><section data-type="sect2" id="sec-ho-conditions"><h3>8.3.4 Boundary conditions</h3>
+<p>Periodic conditions assume a repeating material. For a piece cut out of a material that does not repeat, two other conditions also make the right side of <a class="xref" data-type="xref" href="#eq-ho-hill">Equation (8.10)</a> vanish.</p>
+<ul>
+<li><p><em>Displacements prescribed:</em> \(\bm w=\bm0\) on all sides. The sides stay flat.</p>
+</li>
+<li><p><em>Uniform tractions:</em> only the average strain is prescribed, \(\langle\bm\varepsilon(\bm w)\rangle=\bm0\), and the sides are otherwise free. The multiplier \(\bm\lambda\) of this constraint makes \(\int_\Omega\bm\varepsilon(\bm v)^T(\bm\sigma-\bm\lambda)\,\mathrm dV=0\) for all \(\bm v\). Hence \(\bm\sigma\bm n=\bm\lambda\bm n\) on the sides, a uniform traction, and \(\bm\lambda\) is the mean stress.</p>
+</li>
+</ul>
+<p>The three sets of allowed fluctuations are nested: those that vanish on the sides are periodic, and those that are periodic have zero average strain. Since a minimum over a larger set is not larger, the stiffnesses are ordered,</p>
+<div class="math-block" data-type="equation" id="eq-ho-order">\[\bar{\bm C}_{\text{traction}}\ \le\ \bar{\bm C}_{\text{periodic}}\ \le\ \bar{\bm C}_{\text{displacement}} ,\tag{8.19}\]</div>
+<p>where \(\le\) compares the energies for every mean strain. The three solutions for a window of four cells in shear are drawn in <a class="xref" data-type="xref" href="#fig-ho-conditions">Figure 8.5</a>. Prescribed displacements keep the sides straight, and the window is about a tenth stiffer than with the other two conditions, whose shapes and stiffnesses can hardly be told apart in this case. <a class="xref" data-type="xref" href="#sec-ho-verify">Section 8.4</a> shows that the order of the errors changes when the window is pulled instead of sheared.</p>
+<figure id="fig-ho-conditions"><img alt="Four square cells sheared across the fibres by the same mean strain, displacements enlarged." src="_images/ch17_conditions.png?v=1a874a16"/><figcaption><strong>Figure 8.5.</strong> Four square cells sheared across the fibres by the same mean strain, displacements enlarged. Flat sides are too stiff. \(\bar C_{44}\) is the computed shear stiffness \(G_{23}\).</figcaption></figure>
+</section></section><section data-type="sect1" id="sec-ho-verify"><h2>8.4 Verification</h2>
+<p>The tests of this section show whether <a class="xref" data-type="xref" href="#eq-ho-min">Equation (8.5)</a> is solved correctly. The agreement with real plies is the subject of <a class="xref" data-type="xref" href="#sec-ho-plies">Section 8.5</a>.</p>
+ <p><strong class="run-in" id="the-pieces-of-material-and-their-meshes">The pieces of material and their meshes.</strong> The geometries of the chapter are collected in <a class="xref" data-type="xref" href="#fig-ho-meshes">Figure 8.6</a>. The cell of the model ply is flat in the computation; the picture extends it along the fibre to show what it represents. Its mesh has 1 550 triangles with six nodes, of equal size, because neither fibre nor epoxy has a place that needs much finer elements. The random cell with \(30\) fibres has 8 800 triangles. Fibre and epoxy share their nodes on the outline of the fibre, which is the perfect bond assumed in this chapter. The layers of the first test need only \(30\) quadrilaterals. In the sheet of the second test the hole is left without elements (1 816 triangles for a hole radius of \(0.6\)).</p>
+<figure id="fig-ho-meshes"><img alt="Geometry and meshes of this chapter." src="_images/ch17_meshes_dark.png?v=0e3a0244"/><figcaption><strong>Figure 8.6.</strong> Geometry and meshes of this chapter. Top: the cell of the model ply with the directions \(1\) (fibre), \(2\) and \(3\); a laminate as in <a class="xref" data-type="xref" href="#sec-ho-laminate">Section 8.7</a>, its plies cut back, not meshed because its stiffness has a closed form; the layered cell. Bottom: meshes of the model ply, of a random cell and of the sheet with holes (grey). Blue: fibre; yellow: epoxy. The meshes are plane; the depth is only drawn. Opposite sides have matching nodes.</figcaption></figure>
+ <p><strong class="run-in" id="flat-layers">Flat layers.</strong> A cell with layers of epoxy and fibre material must reproduce <a class="xref" data-type="xref" href="#eq-ho-laminate">Equation (8.14)</a>. All \(36\) entries agree to \(5\times10^{-15}\) of the largest one, already on a coarse mesh, because the exact fluctuation is the zigzag of <a class="xref" data-type="xref" href="#fig-ho-bar">Figure 8.3</a> and the elements contain it.</p>
+ <p><strong class="run-in" id="sheet-with-holes">Sheet with holes.</strong> For a thin sheet with a square pattern of circular holes, Qin <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span> lists values of a boundary element method, taken from earlier work, next to values of a finite element model. For hole radii from \(0.1\) to \(0.8\) of half the cell size, seven of the eight values agree with the cell within 0.0002 of the modulus of the sheet (<a class="xref" data-type="xref" href="#fig-ho-verify">Figure 8.7</a>, right). The eighth differs by 0.0020. The finite element value in the same published table agrees with the cell, so the odd value is probably a misprint. The modulus falls faster than the remaining area of material: uniform strain would give one minus the hole fraction, the dotted line, whereas the stress has to flow around the holes and leaves the material behind them nearly unloaded.</p>
+<figure id="fig-ho-verify"><img alt="Left: error of the model ply against element size, relative to a mesh with elements of 1/32 of the fibre radius." src="_images/ch17_verify.png?v=e66b938f"/><figcaption><strong>Figure 8.7.</strong> Left: error of the model ply against element size, relative to a mesh with elements of \(1/32\) of the fibre radius. Right: modulus of a sheet with a square pattern of holes, compared with published values <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>.</figcaption></figure>
+ <p><strong class="run-in" id="mesh">Mesh.</strong> The left diagram of <a class="xref" data-type="xref" href="#fig-ho-verify">Figure 8.7</a> shows straight lines on logarithmic axes, steeper for six nodes than for three. With six-node triangles and elements of one eighth of the fibre radius, the default, \(E_2\) is 0.01 % too high; with half a radius, 0.6 %. Three-node triangles have 0.6 and 4.8 %. The error is always on the stiff side, as <a class="xref" data-type="xref" href="#eq-ho-discrete">Equation (8.17)</a> demands. For a ply cell the mesh error is thus negligible compared with the uncertainty of the input.</p>
+ <p><strong class="run-in" id="symmetry">Symmetry.</strong> The hexagonal pattern looks the same after a turn by \(60^\circ\), which is enough to make the stiffness alike in <em>all</em> directions across the fibre. The computed constants satisfy \(G_{23}=E_2/(2(1+\nu_{23}))\) within \(0.01\,\%\), although the mesh does not have this symmetry. The square pattern lacks the property. Its modulus across the fibres is 9.19 GPa along the rows of fibres and 7.56 GPa at \(45^\circ\) to them. A real ply has no such preferred direction, which is the reason to prefer the hexagonal cell.</p>
+ <p><strong class="run-in" id="boundary-conditions-and-size">Boundary conditions and size.</strong> For <a class="xref" data-type="xref" href="#fig-ho-window">Figure 8.8</a> the square cell is repeated \(1\), \(4\), \(16\) and \(64\) times, and the three conditions of <a class="xref" data-type="xref" href="#sec-ho-conditions">Section 8.3.4</a> are applied. The periodic result does not change (\(7\times10^{-13}\)), since one cell already contains the whole solution. The other two conditions enclose it, in the order of <a class="xref" data-type="xref" href="#eq-ho-order">Equation (8.19)</a>, and approach it slowly: the error halves when the width of the window doubles. An error confined to a layer along the sides behaves in this way, because the share of the layer in the window halves. The less accurate condition depends on the load. In shear, prescribed displacements are 21.2 % too stiff on one cell and still 2.2 % on \(64\), while uniform tractions are nearly exact. In tension the uniform tractions have the larger error, 18.5 and 1.9 %.</p>
+<figure id="fig-ho-window"><img alt="Stiffness of the square pattern from windows of growing size." src="_images/ch17_window.png?v=80351746"/><figcaption><strong>Figure 8.8.</strong> Stiffness of the square pattern from windows of growing size. Periodic conditions are exact on one cell; the other two enclose the answer and approach it as one over the window size.</figcaption></figure>
+</section><section data-type="sect1" id="sec-ho-plies"><h2>8.5 Comparison with measured plies</h2>
+<p>The verified cell is now applied to plies for which measurements exist. The section then asks which input decides the result and how close simple formulas come.</p>
+<section data-type="sect2" id="two-plies-from-the-literature"><h3>8.5.1 Two plies from the literature</h3>
+<p><a class="xref" data-type="xref" href="#tab-ho-plies">Table 8.3</a> compares the hexagonal cell with two plies. The first, HTS45/LY556, was measured by Bru et al. <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span>. The values of the second, AS4/3501-6, belong to the data set of Soden et al. <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span>; they were taken here from secondary listings, not from the paper itself. In both cases fibre and epoxy enter with <em>typical</em> values, not with data of the material that was tested. The comparison therefore shows the accuracy that can be expected without better data.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ho-plies"><caption><strong>Table 8.3.</strong> Computed and measured ply constants. Inputs: the fibre of the model problem, with \(E_1=225\) GPa for AS4; epoxy with \(E=3.35\) (LY556) and \(4.2\) GPa (3501-6), \(\nu=0.35\); fibre fractions \(0.59\) and \(0.60\).</caption><thead><tr><th scope="col">Ply</th><th scope="col"></th><th scope="col">\(E_1\) (GPa)</th><th scope="col">\(E_2\) (GPa)</th><th scope="col">\(G_{12}\) (GPa)</th><th scope="col">\(\nu_{12}\)</th></tr></thead><tbody><tr><td>HTS45/LY556</td><td>cell</td><td>136</td><td>8.3</td><td>3.81</td><td>0.28</td></tr><tr><td></td><td>measured</td><td>136</td><td>7.7</td><td>3.75</td><td>0.28</td></tr><tr><td></td><td>difference</td><td>\(0\,\%\)</td><td>\(+8\,\%\)</td><td>\(+2\,\%\)</td><td>\(0\,\%\)</td></tr><tr><td>AS4/3501-6</td><td>cell</td><td>137</td><td>9.7</td><td>4.65</td><td>0.28</td></tr><tr><td></td><td>measured</td><td>126</td><td>11.0</td><td>6.60</td><td>0.28</td></tr><tr><td></td><td>difference</td><td>\(+8\,\%\)</td><td>\(-12\,\%\)</td><td>\(-30\,\%\)</td><td>\(0\,\%\)</td></tr></tbody></table></div>
+
+<p>All constants of the first ply lie within 8 % of the measurement. The second ply shows the opposite case: its \(G_{12}\) is 30 % too low. A stiffer epoxy than assumed does not explain the difference. To reach the measured \(G_{12}\), the modulus of the epoxy would have to be 6.9 instead of \(4.2\) GPa, and then \(E_2\) would be 15 % too high. One wrong number cannot account for both, so the cause remains open. Candidates are the fibre data, the fibre fraction of the test plates, and the way the shear modulus was evaluated from a curve that is not straight.</p>
+</section><section data-type="sect2" id="sec-ho-sensitivity"><h3>8.5.2 Sensitivity to the input</h3>
+<p>In <a class="xref" data-type="xref" href="#tab-ho-sensitivity">Table 8.4</a> one input at a time is raised by \(10\,\%\). The modulus along the fibres depends almost only on the fibre and its fraction. Across the fibres and in shear, the modulus of the epoxy matters about two to four times as much as the corresponding modulus of the fibre. The fibre fraction has the largest effect of all: \(10\,\%\) more fibres raise \(G_{12}\) by almost \(16\,\%\), because the resin bridges become narrower. The fibre fraction of the plate should therefore be measured before any other input is refined.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ho-sensitivity"><caption><strong>Table 8.4.</strong> Change of the ply constants in percent if one input rises by \(10\,\%\). The shear modulus \(G_{12}\) does not react to \(E_1\), \(E_2\) or \(\nu_{12}\) of the fibre, as <a class="xref" data-type="xref" href="#sec-ho-section">Section 8.3.3</a> predicts. It does react to \(\nu\) of the epoxy, because \(G_m=E/(2(1+\nu))\).</caption><thead><tr><th scope="col">Input, raised by \(10\,\%\)</th><th scope="col">\(E_1\)</th><th scope="col">\(E_2\)</th><th scope="col">\(G_{12}\)</th><th scope="col">\(G_{23}\)</th><th scope="col">\(\nu_{12}\)</th></tr></thead><tbody><tr><td>fibre \(E_1\)</td><td>\(+9.9\)</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>fibre \(E_2\)</td><td>0</td><td>\(+3.4\)</td><td>0</td><td>\(+3.3\)</td><td>\(-0.1\)</td></tr><tr><td>fibre \(G_{12}\)</td><td>0</td><td>0</td><td>\(+1.9\)</td><td>0</td><td>0</td></tr><tr><td>fibre \(\nu_{12}\)</td><td>0</td><td>0</td><td>0</td><td>0</td><td>\(+5.4\)</td></tr><tr><td>epoxy \(E\)</td><td>\(+0.1\)</td><td>\(+6.2\)</td><td>\(+7.8\)</td><td>\(+6.3\)</td><td>\(+0.1\)</td></tr><tr><td>epoxy \(\nu\)</td><td>0</td><td>\(+3.8\)</td><td>\(-2.0\)</td><td>\(+0.1\)</td><td>\(+5.3\)</td></tr><tr><td>fibre fraction \(f\)</td><td>\(+9.8\)</td><td>\(+10.5\)</td><td>\(+15.7\)</td><td>\(+11.7\)</td><td>\(-2.2\)</td></tr></tbody></table></div>
+
+</section><section data-type="sect2" id="comparison-with-simple-formulas"><h3>8.5.3 Comparison with simple formulas</h3>
+<p>Before finite element computations were common, ply constants came from formulas, which are still used in early design. Chamis <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span> gives</p>
+<div class="math-block" data-type="equation" id="eq-ho-chamis">\[E_2=\frac{E_m}{1-\sqrt f\,(1-E_m/E_{2f})},\qquad G_{12}=\frac{G_m}{1-\sqrt f\,(1-G_m/G_{12f})} .\tag{8.20}\]</div>
+<p>Both have the form of the uniform-stress result <a class="xref" data-type="xref" href="#eq-ho-barresult">(8.8)</a> with \(\sqrt f\) in the place of \(f\): a square fibre of area \(f\) in a cell of unit area has the width \(\sqrt f\). For the model ply they give 9.0 and 4.3 GPa, compared with 8.30 and 3.81 from the cell and the measured \(7.7\) and \(3.75\). All curves of <a class="xref" data-type="xref" href="#fig-ho-fraction">Figure 8.9</a> rise more steeply with every percent of fibres, and the differences between them are largest where the fibres come close to each other. The formulas lie above the hexagonal cell over the whole range, and in this comparison the cell is closer to the measurement. For \(G_{12}\) <a class="xref" data-type="xref" href="#eq-ho-cylinder">Equation (8.15)</a> is as simple and closer still to the cell. No formula provides the local stresses, and neither formula nor cell can replace better fibre data.</p>
+<figure id="fig-ho-fraction"><img alt="Ply stiffness against fibre fraction for two regular patterns, the simple formula (8.20), and the measured HTS45/LY556 ply." src="_images/ch17_fraction.png?v=03d697ba"/><figcaption><strong>Figure 8.9.</strong> Ply stiffness against fibre fraction for two regular patterns, the simple formula <a class="xref" data-type="xref" href="#eq-ho-chamis">(8.20)</a>, and the measured HTS45/LY556 ply.</figcaption></figure>
+</section></section><section data-type="sect1" id="sec-ho-random"><h2>8.6 Random arrangements of fibres</h2>
+<p>A micrograph of a ply shows no hexagons. Fibres nearly touch in some places, and resin pockets remain in others (<a class="xref" data-type="xref" href="#fig-ho-scales">Figure 8.1</a>, middle). A random material has no unit cell. The usual substitute is a cell with many randomly placed fibres that is then repeated. Such a cell is called <em>representative</em> if a larger one, or another arrangement, no longer changes the result. Kanit et al. <span class="cites">[<a class="cite" href="#ref-11">11</a>]</span> turn this requirement into a statistical question: one large cell, or the mean of several smaller ones, can be used as long as the smaller ones have no systematic error. <a class="xref" data-type="xref" href="#fig-ho-random">Figure 8.10</a> and <a class="xref" data-type="xref" href="#tab-ho-random">Table 8.5</a> contain the results for 52 arrangements with \(12\), \(30\) and \(60\) fibres, all with \(f=0.59\) and a gap of at least \(0.12\) radii between fibres.</p>
+<figure id="fig-ho-random"><img alt="Left: stress in the pulling direction in a cell with 30 randomly placed fibres." src="_images/ch17_random.png?v=684067b2"/><figcaption><strong>Figure 8.10.</strong> Left: stress in the pulling direction in a cell with \(30\) randomly placed fibres. Middle and right: each point is one modulus of one arrangement; the squares show mean and standard deviation, the dashed lines the hexagonal cell.</figcaption></figure>
+<p>Five results follow.</p>
+<ul>
+<li><p><em>Scatter.</em> The standard deviation of \(E_2\) and \(E_3\) falls from 3.7 % with \(12\) fibres to 0.9 % with \(30\) and 0.7 % with \(60\). With \(12\) fibres the values lie in separate groups rather than around their mean; the cause was not examined. A single cell with \(12\) fibres is not representative.</p>
+</li>
+<li><p><em>Mean.</em> With \(60\) fibres the mean \(E_2\) is 1 % and the mean \(G_{12}\) 5 % above the hexagonal cell. The regular pattern keeps the fibres as far apart as possible; in a random one, close pairs stiffen the ply. With \(12\) fibres the mean \(G_{12}\) is higher still, 4.16 instead of 4.01 GPa. Such a difference in the <em>mean</em> is a systematic error, which more small cells would not remove.</p>
+</li>
+<li><p><em>Symmetry.</em> A single random cell is not exactly orthotropic. The entries that should vanish reach \(1\times10^{-3}\) of the largest stiffness.</p>
+</li>
+<li><p><em>Stress peaks.</em> The stress that \(1\,\%\) of the epoxy exceeds is 1.60 times the mean, instead of 1.51 in the hexagonal cell.</p>
+</li>
+<li><p><em>Smallest gap.</em> When fibres may approach to \(0.05\) instead of \(0.12\) radii, the mean \(E_2\) rises by 0.4 %, \(G_{12}\) by 3.0 % and the stress peak by 0.5 % (ten arrangements each, \(30\) fibres). Shear along the fibres reacts most to the narrow bridges. The stress in the bridges themselves is hidden in the last \(1\,\%\) and was not examined.</p>
+</li>
+</ul>
+<div class="table-wrap"><table class="docutils" id="tab-ho-random"><caption><strong>Table 8.5.</strong> Random arrangements: mean and standard deviation over the cells, in GPa. The last column is the stress in the pulling direction that \(1\,\%\) of the epoxy exceeds, relative to the mean stress across the fibres.</caption><thead><tr><th scope="col">Fibres</th><th scope="col">cells</th><th scope="col">\(E_2,E_3\)</th><th scope="col">\(G_{12},G_{13}\)</th><th scope="col">\(G_{23}\)</th><th scope="col">\(E_1\)</th><th scope="col">stress peak</th></tr></thead><tbody><tr><td>12</td><td>20</td><td>\(8.48\pm0.32\)</td><td>\(4.16\pm0.22\)</td><td>\(2.97\pm0.09\)</td><td>136.50</td><td>1.63</td></tr><tr><td>30</td><td>20</td><td>\(8.41\pm0.08\)</td><td>\(4.00\pm0.07\)</td><td>\(2.94\pm0.03\)</td><td>136.50</td><td>1.58</td></tr><tr><td>60</td><td>12</td><td>\(8.42\pm0.06\)</td><td>\(4.01\pm0.04\)</td><td>\(2.94\pm0.03\)</td><td>136.50</td><td>1.60</td></tr><tr><td>hexagonal</td><td>1</td><td>8.30</td><td>3.81</td><td>2.91</td><td>136.50</td><td>1.51</td></tr></tbody></table></div>
+
+<p>For stiffness, the hexagonal cell is therefore a good substitute: it differs from the random cells by at most 5 %, less than the largest differences between computed and measured plies in <a class="xref" data-type="xref" href="#tab-ho-plies">Table 8.3</a>. For questions of strength it cannot replace them: the pattern has no close pairs and no resin pockets, and a crack starts at the worst place, not at the average one.</p>
+</section><section data-type="sect1" id="sec-ho-laminate"><h2>8.7 From the ply to the laminate</h2>
+<p>The step from the plies to the laminate needs no cell. A stack of plies is a case of <a class="xref" data-type="xref" href="#sec-ho-layers">Section 8.2.5</a>, and <a class="xref" data-type="xref" href="#eq-ho-laminate">Equation (8.14)</a> is exact for a stack that repeats or is held flat. Each ply enters with its stiffness turned into the axes of the laminate. The effect of the stacking on the modulus in the plane is drawn in <a class="xref" data-type="xref" href="#fig-ho-laminate">Figure 8.11</a>.</p>
+<figure id="fig-ho-laminate"><img alt="Young's modulus in the plane against the direction of the pull, for one ply and two laminates made of it." src="_images/ch17_laminate.png?v=5a557e43"/><figcaption><strong>Figure 8.11.</strong> Young's modulus in the plane against the direction of the pull, for one ply and two laminates made of it.</figcaption></figure>
+<p>The narrow lobe of the single ply shows how quickly its stiffness is lost: pulled at \(10^\circ\) to the fibres, the ply has 69 GPa instead of 136.5. Plies at \(0\) and \(90^\circ\) give \(E=72.7\) GPa in both directions, but the shear modulus stays that of the ply, 3.81 GPa. With \(\pm45^\circ\) plies added, the curve becomes a circle: the laminate is alike in all directions of the plane, with \(E=51.4\) GPa and \(\nu=0.316\). The relation \(G=E/(2(1+\nu))\) holds to rounding, a check of the turned stiffnesses.</p>
+<p>The laminate also shows the effect of an error of the ply constants. All constants that depend on the epoxy, \(E_2\), \(E_3\) and the three shear moduli, are raised by \(20\,\%\). The modulus of the \(0/90\) laminate along its fibres then rises by 1.2 % and that of the laminate with four directions by 2.3 %, but the shear modulus of the \(0/90\) laminate rises by the full 20 %. Where fibres run along the load, typical values are sufficient. Where the resin carries the load, as in shear of a \(0/90\) laminate or between the plies in <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">Chapter 10</a>, they are not.</p>
+</section><section data-type="sect1" id="sec-ho-use"><h2>8.8 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-ho-ply">Listing 8.1</a> computes the model ply, the stress in its epoxy, and a laminate of two such plies at right angles:</p>
+<div data-type="example" id="lst-ho-ply"><p class="listing-caption"><strong>Listing 8.1.</strong> From fibre and epoxy to ply and laminate (less than a second).</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">Material</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.homogenization</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">UnitCell</span><span class="p">,</span> <span class="n">engineering_constants</span><span class="p">,</span> <span class="n">fibre_cell_mesh</span><span class="p">,</span>
+                                       <span class="n">laminate_stiffness</span><span class="p">,</span> <span class="n">orthotropic_solid</span><span class="p">)</span>
+
+<span class="n">epoxy</span> <span class="o">=</span> <span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">3.35</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.35</span><span class="p">)</span>                                <span class="c1"># GPa</span>
+<span class="n">fibre</span> <span class="o">=</span> <span class="n">orthotropic_solid</span><span class="p">(</span><span class="n">E1</span><span class="o">=</span><span class="mi">229</span><span class="p">,</span> <span class="n">E2</span><span class="o">=</span><span class="mf">18.4</span><span class="p">,</span> <span class="n">E3</span><span class="o">=</span><span class="mf">18.4</span><span class="p">,</span> <span class="n">G12</span><span class="o">=</span><span class="mf">16.6</span><span class="p">,</span> <span class="n">G13</span><span class="o">=</span><span class="mf">16.6</span><span class="p">,</span>
+                          <span class="n">G23</span><span class="o">=</span><span class="mf">18.4</span> <span class="o">/</span> <span class="mf">2.622</span><span class="p">,</span> <span class="n">nu12</span><span class="o">=</span><span class="mf">0.239</span><span class="p">,</span> <span class="n">nu13</span><span class="o">=</span><span class="mf">0.239</span><span class="p">,</span> <span class="n">nu23</span><span class="o">=</span><span class="mf">0.311</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="s2">"z"</span><span class="p">)</span>
+
+<span class="n">mesh</span><span class="p">,</span> <span class="n">phase</span> <span class="o">=</span> <span class="n">fibre_cell_mesh</span><span class="p">(</span><span class="mf">0.59</span><span class="p">,</span> <span class="s2">"hexagonal"</span><span class="p">)</span>                 <span class="c1"># 0 = epoxy, 1 = fibre</span>
+<span class="n">cell</span> <span class="o">=</span> <span class="n">UnitCell</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="p">[</span><span class="n">epoxy</span><span class="p">,</span> <span class="n">fibre</span><span class="p">],</span> <span class="n">phase</span><span class="p">)</span>
+<span class="n">ply</span> <span class="o">=</span> <span class="n">engineering_constants</span><span class="p">(</span><span class="n">cell</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="s2">"periodic"</span><span class="p">))</span>
+<span class="n">some</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"E1"</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">,</span> <span class="s2">"G12"</span><span class="p">,</span> <span class="s2">"G23"</span><span class="p">,</span> <span class="s2">"nu12"</span><span class="p">,</span> <span class="s2">"nu23"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"ply:     "</span><span class="p">,</span> <span class="s2">"  "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">ply</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="si">:</span><span class="s2">.4g</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">some</span><span class="p">))</span>
+
+<span class="n">pull</span> <span class="o">=</span> <span class="n">cell</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">stress</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>                    <span class="c1"># pull across the fibres</span>
+<span class="n">in_epoxy</span> <span class="o">=</span> <span class="n">pull</span><span class="p">[</span><span class="s2">"stress"</span><span class="p">][</span><span class="n">phase</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"epoxy:    stress </span><span class="si">{</span><span class="n">in_epoxy</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">in_epoxy</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> times the mean"</span><span class="p">)</span>
+
+<span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"E1"</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">,</span> <span class="s2">"E3"</span><span class="p">,</span> <span class="s2">"G12"</span><span class="p">,</span> <span class="s2">"G13"</span><span class="p">,</span> <span class="s2">"G23"</span><span class="p">,</span> <span class="s2">"nu12"</span><span class="p">,</span> <span class="s2">"nu13"</span><span class="p">,</span> <span class="s2">"nu23"</span><span class="p">)</span>
+<span class="n">C0</span><span class="p">,</span> <span class="n">C90</span> <span class="o">=</span> <span class="p">(</span><span class="n">orthotropic_solid</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">ply</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">names</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="s2">"xy"</span><span class="p">)</span>
+<span class="n">S</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">laminate_stiffness</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">],</span> <span class="p">[</span><span class="n">C0</span><span class="p">,</span> <span class="n">C90</span><span class="p">],</span> <span class="s2">"z"</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"laminate: Ex </span><span class="si">{</span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">S</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">  Ey </span><span class="si">{</span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">S</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">  Gxy </span><span class="si">{</span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">S</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">ply:      E1 136.5  E2 8.301  G12 3.815  G23 2.908  nu12 0.2799  nu23 0.4273
+epoxy:    stress 0.30 to 1.52 times the mean
+laminate: Ex 72.7  Ey 72.7  Gxy 3.815</pre></div></div>
+
+
+<p>The printed constants are those of <a class="xref" data-type="xref" href="#tab-ho-constants">Table 8.2</a>, and the laminate is the \(0/90\) laminate of <a class="xref" data-type="xref" href="#sec-ho-laminate">Section 8.7</a>. <a class="xref" data-type="xref" href="#tab-ho-map">Table 8.6</a> assigns the concepts of the chapter to the code.</p>
+<div class="admonition implnote" data-type="note"><p class="admonition-title">Implementation note</p><p><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L131-L295" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 131">[Code: fea_engine.homogenization.UnitCell]</a> accepts flat cells with triangles or quadrilaterals and box-shaped cells with tetrahedra or hexahedra, linear or quadratic. The option <code>kind="full"</code> is <a class="xref" data-type="xref" href="#eq-ho-section">Equation (8.18)</a>; <code>kind="plane stress"</code> treats a thin sheet. Holes are left out of the mesh; averages still use the volume of the whole box. <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L423-L516" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 423">[Code: fea_engine.homogenization.fibre_cell_mesh]</a> draws each fibre as a polygon whose <em>area</em> is that of the circle, so that the fibre fraction is exact on every mesh. <code>engineering_constants</code> also returns <code>coupling</code>, the largest stiffness entry that an orthotropic material would not have. For the model ply it is \(1\times10^{-16}\). A larger value means that the nine constants do not describe the cell.</p>
+</div>
+<div class="table-wrap"><table class="docutils" id="tab-ho-map"><caption><strong>Table 8.6.</strong> Where the concepts of this chapter live in the repository. “Tested here” says whether a computation of this chapter calls the code.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>cell, three boundary conditions, local fields</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L131-L295" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 131">[Code: fea_engine.homogenization.UnitCell]</a></td><td>yes</td></tr><tr><td>meshes of fibre cells</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L423-L516" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 423">[Code: fea_engine.homogenization.fibre_cell_mesh]</a></td><td>yes</td></tr><tr><td>nine constants and stiffness</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L67-L74" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 67">[Code: fea_engine.homogenization.orthotropic_solid]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L77-L86" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 77">[Code: fea_engine.homogenization.engineering_constants]</a></td><td>yes</td></tr><tr><td>bounds</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L90-L96" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 90">[Code: fea_engine.homogenization.voigt_reuss]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L99-L108" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 99">[Code: fea_engine.homogenization.hashin_shtrikman]</a></td><td>yes</td></tr><tr><td>flat layers</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/homogenization.py#L111-L127" title="Open the source on GitHub: fea_engine/src/fea_engine/homogenization.py, line 111">[Code: fea_engine.homogenization.laminate_stiffness]</a></td><td>yes</td></tr><tr><td>turned ply for two-dimensional fracture</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/phase_field_anisotropic.py#L28-L40" title="Open the source on GitHub: fea_engine/src/fea_engine/phase_field_anisotropic.py, line 28">[Code: fea_engine.phase_field_anisotropic.orthotropic_stiffness]</a></td><td>no</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-ho-choose"><h2>8.9 Choosing</h2>
+<p>The results of the chapter lead to the recommendations of <a class="xref" data-type="xref" href="#tab-ho-choose">Table 8.7</a>. The most effective one concerns the input and not the computation: the fibre fraction has to be measured first.</p>
+<div class="table-wrap"><table class="docutils" id="tab-ho-choose"><caption><strong>Table 8.7.</strong> Choices for the stiffness of a ply.</caption><thead><tr><th scope="col">Choice</th><th scope="col">Rule</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>pattern</td><td>hexagonal for stiffness; not square, which prefers a direction</td><td><a class="xref" data-type="xref" href="#sec-ho-verify">Section 8.4</a></td></tr><tr><td>random cells</td><td>for stress peaks; at least \(30\) fibres and several arrangements</td><td><a class="xref" data-type="xref" href="#tab-ho-random">Table 8.5</a></td></tr><tr><td>boundary conditions</td><td>periodic; the other two only to enclose the answer of a cut-out sample</td><td><a class="xref" data-type="xref" href="#fig-ho-window">Figure 8.8</a></td></tr><tr><td>elements</td><td>six-node triangles, one eighth of the fibre radius</td><td><a class="xref" data-type="xref" href="#fig-ho-verify">Figure 8.7</a></td></tr><tr><td>fibre fraction</td><td>measure it first</td><td><a class="xref" data-type="xref" href="#tab-ho-sensitivity">Table 8.4</a></td></tr><tr><td>fibre data across the axis</td><td>typical values; vary them and state the range</td><td>Duan et al. <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>, <a class="xref" data-type="xref" href="#tab-ho-plies">Table 8.3</a></td></tr><tr><td>ply to laminate</td><td><a class="xref" data-type="xref" href="#eq-ho-laminate">Equation (8.14)</a>, no cell</td><td><a class="xref" data-type="xref" href="#sec-ho-laminate">Section 8.7</a></td></tr></tbody></table></div>
+
+<p>Three checks cost little. The average strain and the energy equality of <a class="xref" data-type="xref" href="#sec-ho-theory">Section 8.2</a> must hold to rounding. All moduli must lie between the bounds of Equations <a class="xref" data-type="xref" href="#eq-ho-voigt">(8.11)</a> and <a class="xref" data-type="xref" href="#eq-ho-reuss">(8.12)</a>. The third check compares \(E_1\) with <a class="xref" data-type="xref" href="#eq-ho-mixture">Equation (8.13)</a>: a visible difference means that the fibre fraction of the mesh is wrong.</p>
+</section><section data-type="sect1" id="sec-ho-limits"><h2>8.10 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Input data.</span> With typical fibre data, \(G_{12}\) of one measured ply is 30 % too low (<a class="xref" data-type="xref" href="#tab-ho-plies">Table 8.3</a>). The mesh error is more than a thousand times smaller.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Separated sizes.</span> The mean strain is assumed uniform over the cell. Near a free edge, a crack tip or the interface between plies, it changes over a few fibres, and the effective stiffness is an approximation there.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Elastic and bonded.</span> Epoxy creeps, yields and cracks, and fibres can separate from it. <a class="xref" data-type="xref" href="ch18.html#ch-viscous">Chapter 9</a> treats time-dependent epoxy and <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">Chapter 11</a> cracks; the effective stiffness of this chapter ends where they begin.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Straight, parallel fibres.</span> Waviness and woven plies need a three-dimensional cell. The class accepts one, but only layered cells and a sphere in a cube were tested.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Random arrangements.</span> The generator keeps a minimum gap, places fibres evenly at the start and then moves them. Whether its arrangements resemble those of a given ply was not checked against micrographs.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Not run here:</span> residual stress from cooling, thermal expansion, moisture, pores and a separate layer around the fibre.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-ho-summary"><h2>8.11 Summary</h2>
+<p>A ply is treated as one material although it consists of two. Its displacement is a uniform part plus a fluctuation that repeats, <a class="xref" data-type="xref" href="#eq-ho-split">Equation (8.2)</a>, and the fluctuation with the least energy defines the effective stiffness, <a class="xref" data-type="xref" href="#eq-ho-min">Equation (8.5)</a>. A bar of two layers shows the principle with a single unknown. Uniform strain and uniform stress bound the result. Along the fibres uniform strain is nearly exact; across them and in shear the two bounds are far apart, and the cell has to be computed.</p>
+<p>The finite element problem has one matrix, six right sides, and sides that move together. A flat mesh is sufficient, because nothing changes along the fibre. Periodic conditions give the exact answer for a repeating pattern on a single cell, while prescribed displacements and uniform tractions need large windows.</p>
+<p>The computation is far more accurate than its data. The resin and the fibre fraction decide \(E_2\) and \(G_{12}\), and with typical data one ply agreed with its test and another did not. For cells with \(30\) random fibres the moduli scatter by one to two percent and lie one to five percent above those of the hexagonal pattern. The step from the ply to the laminate is exact for flat stacks, and there the fibres hide most of the uncertainty, except where the resin carries the load.</p>
+</section><section data-type="sect1" id="sec-ho-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> Repeat <a class="xref" data-type="xref" href="#sec-ho-bar">Section 8.2.1</a> for two layers side by side, both stretched along their length. Which of the two bounds is exact now, and what is the fluctuation?</p>
+</li>
+<li><p><em>(Derivation)</em> Show that <a class="xref" data-type="xref" href="#eq-ho-hill">Equation (8.10)</a> also vanishes for prescribed displacements and for uniform tractions.</p>
+</li>
+<li><p><em>(Derivation)</em> Let the fibre in <a class="xref" data-type="xref" href="#eq-ho-cylinder">Equation (8.15)</a> be a hole. How much shear stiffness is left at \(f=0.5\)? Compare with \(1-f\) and explain the difference with <a class="xref" data-type="xref" href="#fig-ho-verify">Figure 8.7</a>.</p>
+</li>
+<li><p><em>(Implementation)</em> Replace the carbon fibre in <a class="xref" data-type="xref" href="#lst-ho-ply">Listing 8.1</a> by glass with \(E=73\) GPa and \(\nu=0.22\). Which constants rise although the fibre is softer along its axis, and why?</p>
+</li>
+<li><p><em>(Implementation)</em> Solve the cell of <a class="xref" data-type="xref" href="#lst-ho-ply">Listing 8.1</a> with <code>"displacement"</code> and <code>"traction"</code> and check <a class="xref" data-type="xref" href="#eq-ho-order">Equation (8.19)</a> with the eigenvalues of the differences. Why is a comparison of single entries of \(\bar{\bm C}\) not enough?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#sec-ho-random">Section 8.6</a> the smallest gap between fibres was \(0.12\) radii. Take one cell with \(30\) fibres and <code>min_gap=0.05</code> and refine the mesh. Does the <em>largest</em> strain in the epoxy converge, and where does it occur?</p>
+</li>
+<li><p><em>(Interpretation)</em> A data sheet gives \(E_1=140\), \(E_2=9\) and \(G_{12}=5.5\) GPa for a ply with \(60\,\%\) carbon fibres in an epoxy with \(E=3.4\) GPa. Which of the three numbers is questionable, and which equation of this chapter shows it?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> C. C. Chamis. Simplified composite micromechanics equations for hygral, thermal, and mechanical properties. Technical Report NASA TM-83320, NASA Lewis Research Center, 1983. NTRS 19830011546.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> S. Duan, F. Liu, T. Pettersson, C. Creighton, and L. E. Asp. Determination of transverse and shear moduli of single carbon fibres. <em>Carbon</em>, 158:772–782, 2020. doi: <a href="https://doi.org/10.1016/j.carbon.2019.11.054">10.1016/j.carbon.2019.11.054</a>.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> J. C. Michel, H. Moulinec, and P. Suquet. Effective properties of composite materials with periodic microstructure: a computational approach. <em>Computer Methods in Applied Mechanics and Engineering</em>, 172:109–143, 1999. doi: <a href="https://doi.org/10.1016/S0045-7825(98)00227-8">10.1016/S0045-7825(98)00227-8</a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> C. Miehe and A. Koch. Computational micro-to-macro transitions of discretized microstructures undergoing small strains. <em>Archive of Applied Mechanics</em>, 72:300–317, 2002. doi: <a href="https://doi.org/10.1007/s00419-002-0212-2">10.1007/s00419-002-0212-2</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> R. Hill. Elastic properties of reinforced solids: some theoretical principles. <em>Journal of the Mechanics and Physics of Solids</em>, 11:357–372, 1963. doi: <a href="https://doi.org/10.1016/0022-5096(63)90036-X">10.1016/0022-5096(63)90036-X</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> Z. Hashin and S. Shtrikman. A variational approach to the theory of the elastic behaviour of multiphase materials. <em>Journal of the Mechanics and Physics of Solids</em>, 11:127–140, 1963.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> Z. Hashin and B. W. Rosen. The elastic moduli of fiber-reinforced materials. <em>Journal of Applied Mechanics</em>, 31:223–232, 1964.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> Q.-H. Qin. Micromechanical properties of unidirectional composites filled with single and clustered shaped fibers. <em>Science and Engineering of Composite Materials</em>, 25(1):143–152, 2018. doi: <a href="https://doi.org/10.1515/secm-2016-0088">10.1515/secm-2016-0088</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> T. Bru, P. Hellström, R. Gutkin, D. Ramantani, and G. Peterson. Characterisation of the mechanical and fracture properties of a uni-weave carbon fibre/epoxy non-crimp fabric composite. <em>Data in Brief</em>, 6:680–695, 2016. doi: <a href="https://doi.org/10.1016/j.dib.2016.01.010">10.1016/j.dib.2016.01.010</a>.</li>
+<li id="ref-10"><span class="bibnum">[10]</span> P. D. Soden, M. J. Hinton, and A. S. Kaddour. Lamina properties, lay-up configurations and loading conditions for a range of fibre-reinforced composite laminates. <em>Composites Science and Technology</em>, 58:1011–1022, 1998.</li>
+<li id="ref-11"><span class="bibnum">[11]</span> T. Kanit, S. Forest, I. Galliet, V. Mounoury, and D. Jeulin. Determination of the size of the representative volume element for random composites: statistical and numerical approach. <em>International Journal of Solids and Structures</em>, 40:3647–3679, 2003. doi: <a href="https://doi.org/10.1016/S0020-7683(03)00143-4">10.1016/S0020-7683(03)00143-4</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch06.html">← Computing time</a></div>
+<div><a href="ch18.html">Time-dependent materials →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

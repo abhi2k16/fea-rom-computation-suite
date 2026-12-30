@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Computing time: assembly, equations and several cores — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a aria-current="page" class="current" href="ch06.html">Computing time</a>
+<a class="toc-h2" href="#sec-bk-problem">7.1 The problem</a>
+<a class="toc-h2" href="#sec-bk-hand">7.2 Two costs and a limit, by hand</a>
+<a class="toc-h3" href="#calls-and-arithmetic">7.2.1 Calls and arithmetic</a>
+<a class="toc-h3" href="#the-limit-of-a-single-improvement">7.2.2 The limit of a single improvement</a>
+<a class="toc-h2" href="#sec-bk-idea">7.3 Assembly</a>
+<a class="toc-h3" href="#batches-of-elements">7.3.1 Batches of elements</a>
+<a class="toc-h3" href="#sec-bk-product">7.3.2 The same product in another order</a>
+<a class="toc-h2" href="#sec-bk-solve">7.4 Solving the equations</a>
+<a class="toc-h3" href="#elimination-of-a-star-by-hand">7.4.1 Elimination of a star, by hand</a>
+<a class="toc-h3" href="#sec-bk-nd">7.4.2 Nested dissection</a>
+<a class="toc-h3" href="#sec-bk-choice">7.4.3 Choice of the order</a>
+<a class="toc-h3" href="#sec-bk-reuse">7.4.4 Repeated use of a factor</a>
+<a class="toc-h2" href="#sec-bk-iterate">7.5 Iterative solution</a>
+<a class="toc-h3" href="#sec-bk-cgtheory">7.5.1 Conjugate gradients</a>
+<a class="toc-h3" href="#sec-bk-mg">7.5.2 Two kinds of error, by hand</a>
+<a class="toc-h2" href="#sec-bk-cores">7.6 Several cores</a>
+<a class="toc-h2" href="#sec-ar-backend">7.7 Graphics processors and automatic choice</a>
+<a class="toc-h2" href="#sec-bk-use">7.8 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-bk-choose">7.9 Choosing</a>
+<a class="toc-h2" href="#sec-bk-limits">7.10 Limits</a>
+<a class="toc-h2" href="#sec-bk-summary">7.11 Summary</a>
+<a class="toc-h2" href="#sec-bk-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Computing time: assembly, equations and several cores</div><section data-type="chapter" id="ch-batch">
+<header><h1>Chapter 7. Computing time: assembly, equations and several cores</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-batch">Chapter 7. Computing time: assembly, equations and several cores</a></p>
+<ol><li><a href="#sec-bk-problem">7.1 The problem</a></li><li><a href="#sec-bk-hand">7.2 Two costs and a limit, by hand</a><ol><li><a href="#calls-and-arithmetic">7.2.1 Calls and arithmetic</a></li><li><a href="#the-limit-of-a-single-improvement">7.2.2 The limit of a single improvement</a></li></ol></li><li><a href="#sec-bk-idea">7.3 Assembly</a><ol><li><a href="#batches-of-elements">7.3.1 Batches of elements</a></li><li><a href="#sec-bk-product">7.3.2 The same product in another order</a></li></ol></li><li><a href="#sec-bk-solve">7.4 Solving the equations</a><ol><li><a href="#elimination-of-a-star-by-hand">7.4.1 Elimination of a star, by hand</a></li><li><a href="#sec-bk-nd">7.4.2 Nested dissection</a></li><li><a href="#sec-bk-choice">7.4.3 Choice of the order</a></li><li><a href="#sec-bk-reuse">7.4.4 Repeated use of a factor</a></li></ol></li><li><a href="#sec-bk-iterate">7.5 Iterative solution</a><ol><li><a href="#sec-bk-cgtheory">7.5.1 Conjugate gradients</a></li><li><a href="#sec-bk-mg">7.5.2 Two kinds of error, by hand</a></li></ol></li><li><a href="#sec-bk-cores">7.6 Several cores</a></li><li><a href="#sec-ar-backend">7.7 Graphics processors and automatic choice</a></li><li><a href="#sec-bk-use">7.8 Implementation in the packages</a></li><li><a href="#sec-bk-choose">7.9 Choosing</a></li><li><a href="#sec-bk-limits">7.10 Limits</a></li><li><a href="#sec-bk-summary">7.11 Summary</a></li><li><a href="#sec-bk-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> A designer wants to know the deflection of a landing gear for two hundred combinations of thickness and load. One analysis takes 105 s, so the study takes 5.8 hours. Where does the time go, and how much of it is necessary?</p><p><strong>Result.</strong> Very little of it is necessary. The same analysis with the same result takes 4.8 s if the elements are computed in one batch and the equations are kept sparse. Batching alone gains only a factor of 1.4. For larger models the equations take over, and then their order, or a different method, saves the next factor. Three measurements stand out: a product that runs a hundred times faster when it is computed in another order, an order of equations that is good for a block and bad for a leaf, and an iteration whose number of steps does not depend on the size of the model.</p><p><strong>Needs.</strong> Newton's method from <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> and the assembly of element matrices from <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>.</p></div></aside>
+<section data-type="sect1" id="sec-bk-problem"><h2>7.1 The problem</h2>
+<p>The previous chapters asked whether a result is right. Here the right result is taken for granted, and the question is what it costs. The question may seem less serious, but it decides which questions can be asked at all. A nonlinear analysis solves a linear system in every iteration of every load step. A design study repeats the analysis for many cases, and the reduced models of <a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a> and later need hundreds of solutions before they can be built.</p>
+<figure id="fig-bk-opening"><img alt="Top: light aircraft on two steel leaf springs, and one of them enlarged." src="_images/ch06_opening_dark.png?v=75c5cb8d"/><figcaption><strong>Figure 7.1.</strong> Top: light aircraft on two steel leaf springs, and one of them enlarged. The leaf is computed, clamped at the fuselage and loaded at its end by \(6\) kN, and has its true shape; grey: without load. The aircraft is only drawn. Bottom: time of one analysis with three versions of the program. All give the same result.</figcaption></figure>
+<p>The example of the chapter is a leaf spring as it is used for the landing gear of light aircraft (<a class="xref" data-type="xref" href="#fig-bk-opening">Figure 7.1</a>). Under a load of \(6\) kN its end moves by 192 mm. The model is small, with 240 elements and 4 680 unknowns. The first version of the program follows a textbook: a loop computes one element after the other, and the stiffness matrix is stored as a full table. One analysis takes 105 s.</p>
+<p>A common first step is to speed up the loop, which takes 45 % of the time. The second version computes all elements at once, in a way that <a class="xref" data-type="xref" href="#sec-bk-hand">Section 7.2</a> explains. The result is disappointing. The assembly is 4 times faster, but the whole analysis only 1.4 times. The solution of the equations, which took half of the time from the start, now takes 80 % of it. The third version also stores only the entries of the matrix that are not zero. Sparse storage shortens <em>both</em> parts, since writing into a full table was slow as well. The time falls to 4.8 s, a factor of 22.</p>
+<p>The pattern returns in the whole chapter. Each improvement moves the bottleneck to another place, and measuring after each step matters more than the order of the improvements. For this small model the work could stop here. With four times as many elements the equations take as long as the assembly, and for solid bodies they soon take nearly everything. Then other methods are needed.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> In the examples of <a class="xref" data-type="xref" href="#tab-bk-where">Table 7.1</a> one computation is acceptable, and the task consists of many. The time of the whole ranges from hours to days, so even a factor of two changes what can be done in a project.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bk-where"><caption><strong>Table 7.1.</strong> Tasks in which the computing time decides what is possible.</caption><thead><tr><th scope="col">Task</th><th scope="col">What is repeated</th><th scope="col">What is known</th></tr></thead><tbody><tr><td>crash of a vehicle</td><td>time steps of a microsecond</td><td>A public model of a pick-up truck has 963 474 elements. 0.2 s of an impact take about five hours on 16 cores <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>.</td></tr><tr><td>design of a landing gear</td><td>designs</td><td>Li et al. <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> optimised a leaf spring with 241 simulated landings. The optimisation took 64 hours.</td></tr><tr><td>strength of a ply</td><td>load steps and arrangements of fibres</td><td>Each random cell of Chapters <a class="xref" data-type="xref" href="ch17.html#ch-homog">8</a> and <a class="xref" data-type="xref" href="ch18.html#ch-viscous">9</a> needs hundreds of solutions of similar equations.</td></tr><tr><td>reduced models</td><td>training cases</td><td>Their cost is almost entirely that of the full solutions (<a class="xref" data-type="xref" href="ch08.html#ch-pod">Chapter 12</a>).</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="why-it-matters">Why it matters.</strong> The study with 200 cases takes 5.8 hours with the first program and 16 minutes with the third. The first is a job for the night. The second leaves time to inspect the result, change the question and repeat the study.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> Let \(n_c\) be the number of cases and \(n_i\) the number of Newton iterations of each. The time is</p>
+<div class="math-block" data-type="equation" id="eq-bk-time">\[T=n_c\,n_i\,\bigl(T_{\text{assembly}}+T_{\text{factor}}+T_{\text{solve}}\bigr)+T_{\text{rest}} ,\tag{7.1}\]</div>
+<p>where the matrix is first factored and then solved for the right-hand side. The time \(T\) is to be reduced under three conditions:</p>
+<div class="math-block" data-type="equation" id="eq-bk-cond">\[\begin{array}{ll}
+\text{(1) same result:} &amp; \text{differences of the size of rounding, or below a chosen tolerance},\\[2pt]
+\text{(2) memory:} &amp; \text{proportional to the number of unknowns, as far as possible},\\[2pt]
+\text{(3) honest times:} &amp; \text{same rule of measurement for all methods that are compared}.
+\end{array}\tag{7.2}\]</div>
+<p>The first condition excludes coarser meshes and reduced models, which are the subject of later chapters. The third sounds trivial and is often violated, for example when the new method is timed five times and the old one once.</p>
+ <p><strong class="run-in" id="why-it-is-hard">Why it is hard.</strong> The bottleneck depends on the size of the model, so that a measurement on a small model misleads. The cost of the arithmetic and the cost of organising it are of different kinds, and in an interpreted language the second can be a hundred times larger. Finally, no method is best for all bodies. A block and a leaf with the same number of unknowns need different treatment.</p>
+ <p><strong class="run-in" id="what-others-contributed">What others contributed.</strong> Amdahl <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span> observed that the part of a program that is not accelerated limits the gain. Cuvelier et al. <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> assemble finite element matrices without a loop over elements. George <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> found an order of the equations that is close to the best possible for regular meshes. Hestenes and Stiefel <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> invented the method of conjugate gradients, and Briggs et al. <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> explain multigrid in simple terms.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Full, sparse, factor</p><p>A <em>full</em> matrix of \(n\) equations has \(n^2\) entries. In a stiffness matrix nearly all of them are zero, because an unknown is coupled only to those of the neighbouring elements. A <em>sparse</em> matrix stores the others with their positions. To solve \(\bm K\bm u=\bm f\), the matrix is split into triangular <em>factors</em>, \(\bm K=\bm L\bm L^T\). This is the expensive step. With the factors, a solution for one load is cheap.</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problems">The model problems.</strong> The leaf (<a class="xref" data-type="xref" href="#fig-bk-meshes">Figure 7.2</a>) is \(900\) mm long along its curve, \(100\) mm wide and \(16\) mm thick, made of steel, and computed with 20-node elements and large deflections. Five load steps need 30 iterations. A mesh with four times as many elements changes the deflection from 191.6 to 192.0 mm. The load is a little more than the weight that a wheel of the aircraft of Li et al. <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span> carries on the ground.</p>
+<p>The leaf is long and thin. Its counterpart is a block of steel, \(100\) mm in each direction, that is pressed on a quarter of its top, with 8-node elements and small deflections. A sheet of \(2\times1\) units with four-node elements serves for experiments in two dimensions.</p>
+<p>All times were measured on one core of a laptop processor of 2019, inside a virtual machine. Each is the shortest of several runs, with the same number of runs for methods that are compared, except for runs of more than a few seconds. Repeated measurements differ by some tens of percent. Only clear differences are discussed.</p>
+<figure id="fig-bk-meshes"><img alt="The two bodies." src="_images/ch06_meshes.png?v=28250f50"/><figcaption><strong>Figure 7.2.</strong> The two bodies. Leaf spring with its clamp; block on a rigid base, green: pressed area.</figcaption></figure>
+</section><section data-type="sect1" id="sec-bk-hand"><h2>7.2 Two costs and a limit, by hand</h2>
+<p>Two short calculations explain the times of the leaf: what a loop spends its time on, and how much a single improvement can gain.</p>
+<section data-type="sect2" id="calls-and-arithmetic"><h3>7.2.1 Calls and arithmetic</h3>
+<p>Computing the internal force of one plane element takes a few hundred multiplications, less than a microsecond. The loop needs 405 µ s for it. The difference is organisation: finding the nodes, creating small matrices, calling functions that multiply \(2\times2\) tables. In Python each call costs about as much as a thousand multiplications.</p>
+<p>The remedy is to do the organisation <em>once</em>. The displacements of all elements are put into one table with the element number as first index, and each operation is applied to the whole table in a single call. The time for \(N\) elements becomes</p>
+<div class="math-block" data-type="equation" id="eq-bk-cost">\[t_{\text{loop}}=c_1N,\qquad t_{\text{batch}}=c_0+c_2N ,\tag{7.3}\]</div>
+<p>with \(c_1=405\) µ s from the loop, \(c_0=234\) µ s for the calls and \(c_2=2.9\) µ s for the arithmetic of one element. The gain is their quotient. For few elements it is \(c_1N/c_0\) and grows with \(N\). For many it approaches \(c_1/c_2=138\). At \(N=c_0/c_2\approx80\) elements it has reached half of this value.</p>
+<figure id="fig-bk-cost"><img alt="Internal force of a sheet of four-node elements with large deflections." src="_images/ch06_cost.png?v=0b4c0c60"/><figcaption><strong>Figure 7.3.</strong> Internal force of a sheet of four-node elements with large deflections. Symbols: measured. Lines: <a class="xref" data-type="xref" href="#eq-bk-cost">Equation (7.3)</a>.</figcaption></figure>
+<p>Two numbers describe the behaviour over four orders of magnitude, with deviations of up to 28 % (<a class="xref" data-type="xref" href="#fig-bk-cost">Figure 7.3</a>). For the loop the time is proportional to the number of elements from the start. The batched time is flat up to about thirty elements, where the calls dominate, and becomes proportional only beyond. The question “how much faster is it?” therefore has no single answer: 4 times for two elements, 125 times for 18 432.</p>
+</section><section data-type="sect2" id="the-limit-of-a-single-improvement"><h3>7.2.2 The limit of a single improvement</h3>
+<p>Suppose a fraction \(a\) of the time is accelerated by a factor \(s\) and the rest is not. The gain is</p>
+<div class="math-block" data-type="equation" id="eq-bk-amdahl">\[G=\frac{1}{(1-a)+a/s}\;&lt;\;\frac1{1-a} .\tag{7.4}\]</div>
+<p>The bound is the law of Amdahl <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>. In the first version of the leaf the assembly takes \(a=45\,\%\). Even an infinitely fast assembly could not make the analysis more than 1.8 times faster. The disappointment with the second version could thus have been predicted from the profile. Both parts had to be improved. The factor of 22 in <a class="xref" data-type="xref" href="#tab-bk-leaf">Table 7.2</a> is not the product of two gains but the effect of removing two limits. The last row of the table shows the reverse case: the better order of the equations, which <a class="xref" data-type="xref" href="#sec-bk-choice">Section 7.4.3</a> introduces, gains nothing here, because the equations of this small leaf no longer matter.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bk-leaf"><caption><strong>Table 7.2.</strong> One analysis of the leaf with 4 680 unknowns and 30 iterations. The deflections agree to \(6\times10^{-15}\).</caption><thead><tr><th scope="col">time in seconds</th><th scope="col">tangents</th><th scope="col">forces</th><th scope="col">equations</th><th scope="col">rest</th><th scope="col">total</th></tr></thead><tbody><tr><td>loop, full matrix</td><td>26</td><td>21</td><td>53</td><td>3.8</td><td>105</td></tr><tr><td>batched, full matrix</td><td>10</td><td>1.2</td><td>61</td><td>3.7</td><td>76</td></tr><tr><td>batched, sparse matrix</td><td>2.0</td><td>0.96</td><td>1.6</td><td>0.24</td><td>4.8</td></tr><tr><td>the same, chosen order</td><td>2.0</td><td>1.0</td><td>1.7</td><td>0.27</td><td>5.0</td></tr></tbody></table></div>
+
+</section></section><section data-type="sect1" id="sec-bk-idea"><h2>7.3 Assembly</h2>
+<section data-type="sect2" id="batches-of-elements"><h3>7.3.1 Batches of elements</h3>
+<p>For large deflections the element force and the tangent of <a class="xref" data-type="xref" href="ch05.html#ch-nonlin">Chapter 5</a> need, at each integration point, the deformation gradient</p>
+<div class="math-block" data-type="equation" id="eq-bk-batchF">\[F_{eg\,ij}=\delta_{ij}+\sum_a u_{e\,ai}\,\Bigl(\frac{\partial N_a}{\partial X_j}\Bigr)_{eg}\tag{7.5}\]</div>
+<p>for element \(e\), integration point \(g\) and node \(a\). The loop evaluates this for one pair \((e,g)\) at a time. The batched version evaluates the same formula for all pairs in one call, and likewise strain, stress and tangent. The derivatives of the shape functions refer to the undeformed mesh. They are computed once and kept.</p>
+<p>Adding the element matrices to the global matrix is a sum over entries that fall on the same place. Which entry goes where depends on the mesh only. The places are therefore found once, by sorting, and later assemblies are a single summation.</p>
+<p>For the leaf the batched and sparse assembly is about 16 times faster than the loop, much less than the 125 times of the plane element. An element with 20 nodes needs far more arithmetic for each call, so there is less organisation to save.</p>
+<p>Two points need attention. All elements together need memory: for each 20-node element about a quarter of a megabyte during the computation of the tangent. The program therefore works in chunks of a few hundred or thousand elements, which costs no time. Elements with a history, such as plastic ones, need their own batched version. Where it is missing the program falls back to the loop and reports this on request.</p>
+</section><section data-type="sect2" id="sec-bk-product"><h3>7.3.2 The same product in another order</h3>
+<p>Batching alone does not guarantee speed. The stiffness matrix of an element is the sum over its integration points of</p>
+<div class="math-block" data-type="equation" id="eq-bk-product">\[\bm K_e=\sum_g w_g\,\bm B_g^T\,\bm D\,\bm B_g .\tag{7.6}\]</div>
+<p>For a brick with 8 nodes and 8 integration points, \(\bm B_g\) has 6 rows and 24 columns. The sum can be written with all its indices and handed to the library as one operation on four tables,</p>
+<div class="math-block" data-type="equation" id="eq-bk-naive">\[K_{mn}=\sum_g\sum_s\sum_t w_g\,B_{gsm}\,D_{st}\,B_{gtn} .\tag{7.7}\]</div>
+<p>There are \(24\times24\) results, each a sum of \(8\cdot6\cdot6\) terms of three multiplications: 497 664 multiplications for one element. In the other order \(\bm D\bm B_g\) is computed first and stored, and then multiplied by \(w_g\bm B_g^T\). This order takes 35 712 multiplications, a factor of 14 less. The intermediate result is used 24 times instead of being computed 24 times.</p>
+<p>There is a second advantage. The remaining sum over \(g\) and \(s\) is an ordinary matrix product if the two indices are written as one of length \(48\). For matrix products there are libraries that use the processor almost perfectly. For 4096 elements the time falls from 4.3 s to 0.042 s, about 100 times, and the results agree to \(8\times10^{-16}\). The slow form is easy to overlook: it looks elegant, may rightly be called “vectorized”, gives the correct result and is hardly faster than the loop. <em>Only a measurement reveals such a loss.</em></p>
+</section></section><section data-type="sect1" id="sec-bk-solve"><h2>7.4 Solving the equations</h2>
+<section data-type="sect2" id="elimination-of-a-star-by-hand"><h3>7.4.1 Elimination of a star, by hand</h3>
+<p>Four masses are connected by springs to a fifth one in the centre, as in <a class="xref" data-type="xref" href="#fig-bk-star">Figure 7.4</a>. The matrix has entries on the diagonal and in the row and column of the centre. The unknowns are eliminated one after the other, and the centre can come first or last.</p>
+<figure id="fig-bk-star"><img alt="Five masses and the matrix of their equations in two orders." src="_images/ch06_star.png?v=f5e28f6b"/><figcaption><strong>Figure 7.4.</strong> Five masses and the matrix of their equations in two orders. Yellow: entries of the centre. Orange: entries that arise during the elimination.</figcaption></figure>
+<p>If the centre comes first, its equation is solved for \(u_c\) and inserted into the four others. Each of them then contains all of the outer unknowns. The remaining \(4\times4\) matrix is full: six new entries below the diagonal. Mechanically, removing the centre leaves its neighbours connected to each other. If the centre comes last, eliminating an outer mass changes only the equation of the centre, and nothing new arises. The factor has 9 entries instead of 15. For a star with a thousand arms it would be two thousand instead of half a million.</p>
+<p>New entries are called <em>fill</em>. They cost memory, and the work grows with the square of their number per column. The order of the equations changes nothing in the solution and may change the cost by orders of magnitude.</p>
+</section><section data-type="sect2" id="sec-bk-nd"><h3>7.4.2 Nested dissection</h3>
+<p>The star suggests a recipe for a mesh. A set of nodes that separates the mesh into two halves is numbered last. The halves are not coupled, so eliminating one creates no entries in the other. Each half is treated in the same way, and so on. The procedure is called <em>nested dissection</em> <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>. For the small sheet in <a class="xref" data-type="xref" href="#fig-bk-order">Figure 7.5</a> the factor has a quarter fewer entries than in the order of the mesh. The entries lie in blocks that belong to the separating lines, and large parts of the matrix stay empty.</p>
+<figure id="fig-bk-order"><img alt="Sheet of 18×18 elements with one unknown per node." src="_images/ch06_order.png?v=7853bcbf"/><figcaption><strong>Figure 7.5.</strong> Sheet of \(18\times18\) elements with one unknown per node. Points: nodes, coloured from the first (dark) to the last one eliminated (yellow). Squares: the factor, blue entries of the matrix, orange fill.</figcaption></figure>
+<p>The saving grows with the mesh. In two dimensions a mesh with \(N\) nodes is separated by about \(\sqrt N\) of them. The equations of this last set form a full matrix, whose factorization takes work proportional to \((\sqrt N)^3=N^{3/2}\), and the smaller sets add only a constant factor. In three dimensions a separating surface has \(N^{2/3}\) nodes, so that</p>
+<div class="math-block" data-type="equation" id="eq-bk-growth">\[\text{work}\propto N^{3/2}\ (\text{sheet}),\qquad \text{work}\propto N^{2}\ (\text{block}).\tag{7.8}\]</div>
+<p><a class="xref" data-type="xref" href="#fig-bk-growth">Figure 7.6</a> confirms the exponents with 1.5 and 2.0. The entries of the factor grow like \(N^{1.13}\) and \(N^{1.4}\). In the figure, which gives the values for each unknown, the curve of the sheet is almost flat in memory, while that of the block rises. The distance between the two orders widens in both cases. Halving the element size of a block gives 8 times as many nodes and 64 times as much work. For this reason direct solution becomes impossible for large solid bodies, whatever the order.</p>
+<figure id="fig-bk-growth"><img alt="Entries of the factor and multiplications for each unknown, for growing meshes." src="_images/ch06_growth.png?v=fcd40a2d"/><figcaption><strong>Figure 7.6.</strong> Entries of the factor and multiplications for each unknown, for growing meshes.</figcaption></figure>
+</section><section data-type="sect2" id="sec-bk-choice"><h3>7.4.3 Choice of the order</h3>
+<p>A leaf is not a block. It is so slender that eliminating from one end to the other keeps only a narrow front of nodes. Cutting it in halves creates separators that are not needed. Another good strategy, <em>minimum degree</em>, always eliminates the node with the fewest neighbours at that moment. <a class="xref" data-type="xref" href="#tab-bk-orders">Table 7.3</a> compares the strategies on six meshes.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bk-orders"><caption><strong>Table 7.3.</strong> Time in seconds to factor the stiffness matrix in different orders. SuperLU: the library with its default settings. Bold: the order that the program chose. Last column: time for this choice, needed once for each mesh.</caption><thead><tr><th scope="col">part</th><th scope="col">unknowns</th><th scope="col">SuperLU</th><th scope="col">by columns</th><th scope="col">minimum degree</th><th scope="col">nested dissection</th><th scope="col">time to choose</th></tr></thead><tbody><tr><td>sheet</td><td>37 248</td><td>0.67</td><td>0.43</td><td><strong>0.21</strong></td><td>0.24</td><td>0.60</td></tr><tr><td>sheet</td><td>148 224</td><td>4.5</td><td>3.4</td><td>2.0</td><td><strong>1.6</strong></td><td>3.1</td></tr><tr><td>block</td><td>9 450</td><td>1.4</td><td>0.98</td><td>0.86</td><td><strong>0.50</strong></td><td>0.32</td></tr><tr><td>block</td><td>26 460</td><td>11</td><td>13</td><td>6.8</td><td><strong>3.5</strong></td><td>2.4</td></tr><tr><td>leaf</td><td>17 280</td><td>0.40</td><td><strong>0.43</strong></td><td>0.43</td><td>0.65</td><td>0.57</td></tr><tr><td>leaf</td><td>43 470</td><td>2.3</td><td><strong>2.3</strong></td><td>3.1</td><td>3.9</td><td>1.9</td></tr></tbody></table></div>
+
+<p>For the block with 26 460 unknowns nested dissection needs 3.5 s, 3 times less than the default of the library. For the larger leaf it is the worst of the three, 1.7 times slower than the best. A program that always used it would be right for the block and wrong for the leaf.</p>
+<p>The cost of an order can be found cheaply. The fill depends only on which nodes are neighbours. A small matrix with one row for each <em>node</em> instead of three can therefore be factored in each order, and its entries counted. The count predicts entries and work of the true factorization, and each trial needs one twenty-seventh of the work of the real factorization in three dimensions. The program takes the order with the least work. In all six cases this was also the fastest or within measuring error of it. The trials are not free. Three orders are tried, and small matrices use the processor less well, so that the choice took between \(0.6\) and \(3\) times as long as one factorization in the chosen order, the most for the sheets. The choice depends on the mesh and the supports only. In a Newton solution it is made once and used for all iterations, and there it pays.</p>
+</section><section data-type="sect2" id="sec-bk-reuse"><h3>7.4.4 Repeated use of a factor</h3>
+<p>Once the factor is known, a solution for one load takes 34 ms for the block, 100 times less than the factorization. A factor can be used repeatedly in three situations. All load cases of a linear structure are solved together. In linear dynamics with a constant time step (<a class="xref" data-type="xref" href="ch04.html#ch-dyn">Chapter 4</a>) the matrix is factored once and kept. In a Newton solution the tangent can be kept for several iterations: there will be more of them, but each is cheaper. The last option carries a risk, since convergence may be lost.</p>
+</section></section><section data-type="sect1" id="sec-bk-iterate"><h2>7.5 Iterative solution</h2>
+<section data-type="sect2" id="sec-bk-cgtheory"><h3>7.5.1 Conjugate gradients</h3>
+<p>An iterative method never factors the matrix. An approximate solution is improved step by step with products \(\bm K\bm p\), whose cost is proportional to \(N\). The standard method for stiffness matrices is that of <em>conjugate gradients</em> <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>. In each step it chooses the best combination of all directions used so far. The memory is a few vectors.</p>
+<p>The number of steps depends on the ratio \(\kappa\) of the largest to the smallest eigenvalue of the matrix. The error falls at least like</p>
+<div class="math-block" data-type="equation" id="eq-bk-cg">\[\Bigl(\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\Bigr)^k\approx e^{-2k/\sqrt\kappa}\tag{7.9}\]</div>
+<p>in \(k\) steps <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>, so the number of steps grows like \(\sqrt\kappa\). The largest eigenvalue belongs to the stiffest deformation, neighbouring nodes moving against each other. The smallest belongs to the softest, the whole body bending. Their ratio grows like \(1/h^2\) when the elements of size \(h\) are refined. Halving the elements therefore doubles the number of steps, as the values for the sheet in <a class="xref" data-type="xref" href="#tab-bk-cg">Table 7.4</a> show: 290, 581, 1 163, 2 326.</p>
+<p>The remedy is to iterate not with \(\bm K\) but with \(\bm M^{-1}\bm K\), where the matrix \(\bm M\), called a <em>preconditioner</em>, is similar to \(\bm K\) and easy to invert. The simplest preconditioner is the diagonal of \(\bm K\), named after Jacobi. It helps if the entries of the diagonal differ strongly, and does little for a uniform mesh.</p>
+</section><section data-type="sect2" id="sec-bk-mg"><h3>7.5.2 Two kinds of error, by hand</h3>
+<p>The reason for the many steps can be seen on a bar of equal elements with the simplest iteration, which corrects each unknown by a fraction \(\omega\) of what its own equation demands. Suppose the error is a wave, \(e_j=\sin j\theta\) at node \(j\). Then the equation of node \(j\) gives \((\bm K\bm e)_j=\tfrac1h(-e_{j-1}+2e_j-e_{j+1})=\tfrac2h(1-\cos\theta)\,e_j\), and with the diagonal \(2/h\) the error after one step is</p>
+<div class="math-block" data-type="equation" id="eq-bk-smooth">\[e_j^{\text{new}}=\bigl[1-\omega\,(1-\cos\theta)\bigr]\,e_j .\tag{7.10}\]</div>
+<p>Let \(\omega=\tfrac23\). For short waves, with \(\theta\) between \(\pi/2\) and \(\pi\), the bracket lies between \(\tfrac13\) and \(-\tfrac13\). Three steps reduce them to less than \(4\,\%\). For a long wave \(\theta\) is small and the bracket is almost one: nothing happens. The iteration is a good <em>smoother</em> and a poor solver.</p>
+<figure id="fig-bk-mg"><img alt="Left: error of a bar with 32 elements that consists of a long and a short wave." src="_images/ch06_multigrid.png?v=68871d58"/><figcaption><strong>Figure 7.7.</strong> Left: error of a bar with 32 elements that consists of a long and a short wave. Three smoothing steps remove the short one, a correction on 16 elements the long one. Right: number of steps of conjugate gradients for the sheet and the block.</figcaption></figure>
+<p>A smooth error, however, can be represented on a coarser mesh. The correction is computed there, with half as many elements, and interpolated back. In <a class="xref" data-type="xref" href="#fig-bk-mg">Figure 7.7</a> (left) three smoothing steps and one coarse correction reduce the error from 1.60 to 0.028. On the coarse mesh the same difficulty arises, and it is treated in the same way, down to a mesh with a few elements that is solved directly. The method is called <em>multigrid</em> <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span>. All meshes together cost less than twice as much as the finest one in two dimensions, since each has a quarter of the unknowns of the one before.</p>
+<p>With the interpolation \(\bm P\) from the coarse to the fine mesh, the coarse matrix is simply \(\bm P^T\bm K\bm P\). One pass through all meshes serves as preconditioner of conjugate gradients in <a class="xref" data-type="xref" href="#tab-bk-cg">Table 7.4</a>.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bk-cg"><caption><strong>Table 7.4.</strong> Conjugate gradients until the residual is \(10^{-8}\) of the load, with two preconditioners, and direct solution (factorization only). Times in seconds. Solutions of multigrid and direct method agree to \(4\times10^{-10}\).</caption><thead><tr><th scope="col"></th><th scope="col"></th><th class="section" colspan="2" scope="colgroup">Jacobi</th><th scope="col"></th><th class="section" colspan="3" scope="colgroup">multigrid</th><th scope="col"></th><th scope="col">direct,</th></tr><tr><th scope="col">part</th><th scope="col">unknowns</th><th scope="col">steps</th><th scope="col">time</th><th scope="col">steps</th><th scope="col">time</th><th scope="col">set-up</th><th scope="col">chosen order</th></tr></thead><tbody><tr><td>sheet</td><td>4 224</td><td>290</td><td>0.030</td><td>11</td><td>0.008</td><td>0.024</td><td>0.014</td></tr><tr><td>sheet</td><td>16 640</td><td>581</td><td>0.25</td><td>11</td><td>0.027</td><td>0.061</td><td>0.079</td></tr><tr><td>sheet</td><td>66 048</td><td>1 163</td><td>2.1</td><td>12</td><td>0.13</td><td>0.25</td><td>0.45</td></tr><tr><td>sheet</td><td>263 168</td><td>2 326</td><td>17</td><td>12</td><td>0.64</td><td>0.94</td><td>3.1</td></tr><tr><td>block</td><td>1 944</td><td>94</td><td>0.018</td><td>11</td><td>0.011</td><td>0.023</td><td>0.031</td></tr><tr><td>block</td><td>13 872</td><td>190</td><td>0.28</td><td>12</td><td>0.13</td><td>0.17</td><td>1.2</td></tr><tr><td>block</td><td>45 000</td><td>279</td><td>1.2</td><td>12</td><td>0.28</td><td>0.35</td><td>11</td></tr><tr><td>block</td><td>104 544</td><td>365</td><td>3.7</td><td>12</td><td>0.72</td><td>0.85</td><td>–</td></tr></tbody></table></div>
+
+<p>With multigrid the number of steps is 11 or 12 for every mesh, in two and three dimensions; the curves in <a class="xref" data-type="xref" href="#fig-bk-mg">Figure 7.7</a> (right) are flat, while those with the Jacobi preconditioner rise. For the sheet with 263 168 unknowns the time falls from 17 to 1.6 s, set-up included.</p>
+<p>The comparison with the direct method depends on the body. For the sheet the direct solution is faster than conjugate gradients with Jacobi at every size, and multigrid overtakes it only from about \(66\,000\) unknowns on. For the block the iteration wins early: 45 000 unknowns take 0.64 instead of 11 s with multigrid. With 104 544 unknowns the direct method was not tried, since its factors alone would need about 2.3 GB. Even the simple Jacobi preconditioner beats the direct method for the block, because in three dimensions the number of steps grows slowly and the fill quickly.</p>
+<p>Multigrid has a price. The version used here needs a family of meshes, each contained in the next, which are easy to make for regular bodies only. Libraries exist that construct the coarse levels from the matrix alone. The number of steps grows if elements are very thin or materials very different. Each new load also needs a new iteration, while a factor can be used again.</p>
+</section></section><section data-type="sect1" id="sec-bk-cores"><h2>7.6 Several cores</h2>
+<p>A study consists of independent cases. They can be given to several processes, each with its own copy of the program, without any change of the method. The gain has to be measured.</p>
+<figure id="fig-bk-pool"><img alt="Left: speed-up with several processes on a computer with two cores, each able to run two threads." src="_images/ch06_pool.png?v=526c0483"/><figcaption><strong>Figure 7.8.</strong> Left: speed-up with several processes on a computer with two cores, each able to run two threads. Right: deflection of the leaf for 24 designs, computed on the coarse mesh with 60 elements.</figcaption></figure>
+<p>The answer in <a class="xref" data-type="xref" href="#fig-bk-pool">Figure 7.8</a> (left) depends on the kind of work. Work whose data fit into the fast memory next to each core gains 1.8 with two processes and 3.0 with four. Work that streams through the main memory gains 1.3 with two and nothing more with four, because the cores share the path to this memory and one core almost fills it. The leaf lies between the two: 1.6 and 2.2. On a computer with 12 logical processors sheets with large matrices reached about 2.5 and no more. <em>The number of cores is an upper limit. How closely a computation approaches it depends on its use of the memory.</em></p>
+<p>The 24 designs of the figure took 11 s with four processes. The result on the right is what the effort is for. The deflection falls steeply with the thickness. Over the range of the study it lies between 57 and 628 mm.</p>
+<p>Starting the processes takes time, too. If the start takes \(S\), a pool of \(p\) processes is worthwhile for \(n\) jobs of duration \(d\) if \(nd&gt;S+nd/p\), hence</p>
+<div class="math-block" data-type="equation" id="eq-bk-pool">\[d&gt;\frac{S}{n}\,\frac{p}{p-1} .\tag{7.11}\]</div>
+<p>Under Linux the start is a matter of a tenth of a second. Under Windows each process loads the program again; the measured start was about 4 s for two and 9 s for eight processes. Two more conditions apply. Each process should use one thread for its matrix operations, otherwise the processes compete, and the memory has to hold all copies.</p>
+</section><section data-type="sect1" id="sec-ar-backend"><h2>7.7 Graphics processors and automatic choice</h2>
+<p>A graphics processor performs the same operation on many data at once. Batched assembly has just this form, and so has the computation of stresses. The package can run both, and the iteration of <a class="xref" data-type="xref" href="#sec-bk-cgtheory">Section 7.5.1</a>, with the library PyTorch <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span>, on the main or the graphics processor. Another reason for using this library is that it differentiates a computation automatically, which is the subject of <a class="xref" data-type="xref" href="appB.html#ch-diff">Appendix B</a>.</p>
+<p>For the solution of equations the gain is small. A graphics processor of a laptop (GTX 1050) needed 0.9 s for the sheet with 66 048 unknowns, using conjugate gradients with the Jacobi preconditioner. This time was shorter than that of the direct method in its default order on the same machine, 1.7 s, but only for the largest of four meshes. In <a class="xref" data-type="xref" href="#tab-bk-cg">Table 7.4</a> the same sheet takes 0.45 s with a better order and 0.38 s with multigrid, on a single core. The computers were not the same, so the numbers should not be compared closely. The lesson does not depend on this: <em>a better method on a simple processor can match a simple method on a better one.</em> The two can be combined, and multigrid also runs on graphics processors, though not in the package. For stresses and element matrices of many thousand elements, where no better method is available, the graphics processor was up to about three times faster than the batched version.</p>
+<p>With the setting <code>auto</code> the package chooses between SciPy and PyTorch. It tests whether the matrix is positive definite, which conjugate gradients require, and uses PyTorch if there are more than 5000 unknowns and the library is installed. This limit is a rule of thumb. For a study a single measurement is the better basis, after which the choice is fixed.</p>
+</section><section data-type="sect1" id="sec-bk-use"><h2>7.8 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-bk-try">Listing 7.1</a> solves the sheet in four ways:</p>
+<div data-type="example" id="lst-bk-try"><p class="listing-caption"><strong>Listing 7.1.</strong> A sheet solved directly in two orders and iteratively with two preconditioners.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">D_plane_stress</span><span class="p">,</span> <span class="n">FESystem</span><span class="p">,</span> <span class="n">Material</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">iterative_solvers</span> <span class="k">as</span> <span class="n">it</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">rectangle_mesh</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">mesh</span><span class="p">(</span><span class="n">k</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">rectangle_mesh</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">free</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>                                     <span class="c1"># unknowns away from the clamped edge</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1e-9</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+
+<span class="n">m</span> <span class="o">=</span> <span class="n">mesh</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span>
+<span class="n">system</span> <span class="o">=</span> <span class="n">FESystem</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">Quad4PlaneStress</span><span class="p">(),</span> <span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">system</span><span class="o">.</span><span class="n">assemble_stiffness</span><span class="p">(</span><span class="n">D_plane_stress</span><span class="p">(</span><span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)),</span> <span class="n">vectorized</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">system</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">),</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="n">system</span><span class="o">.</span><span class="n">add_nodal_force</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">-</span> <span class="mf">1e-9</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span>
+
+<span class="n">order</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">equation_ordering</span><span class="p">()</span>               <span class="c1"># once for a mesh and its supports</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"order:"</span><span class="p">,</span> <span class="n">order</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+<span class="n">f</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">free_dofs</span>
+<span class="n">K</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">K</span><span class="o">.</span><span class="n">tocsr</span><span class="p">()[</span><span class="n">f</span><span class="p">][:,</span> <span class="n">f</span><span class="p">],</span> <span class="n">system</span><span class="o">.</span><span class="n">F</span><span class="p">[</span><span class="n">f</span><span class="p">]</span>
+<span class="n">P</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">64</span>                                    <span class="c1"># interpolation between the meshes</span>
+<span class="k">while</span> <span class="n">k</span> <span class="o">&gt;</span> <span class="mi">4</span><span class="p">:</span>
+    <span class="n">fine</span><span class="p">,</span> <span class="n">coarse</span> <span class="o">=</span> <span class="n">mesh</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="n">mesh</span><span class="p">(</span><span class="n">k</span> <span class="o">//</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">it</span><span class="o">.</span><span class="n">dof_prolongation_matrix</span><span class="p">(</span><span class="n">it</span><span class="o">.</span><span class="n">grid_prolongation</span><span class="p">(</span><span class="n">fine</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="n">coarse</span><span class="o">.</span><span class="n">nodes</span><span class="p">),</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">P</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">it</span><span class="o">.</span><span class="n">restrict_prolongation_to_free_dofs</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">free</span><span class="p">(</span><span class="n">fine</span><span class="p">),</span> <span class="n">free</span><span class="p">(</span><span class="n">coarse</span><span class="p">)))</span>
+    <span class="n">k</span> <span class="o">//=</span> <span class="mi">2</span>
+
+<span class="n">u</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">solve_static</span><span class="p">()</span>                        <span class="c1"># default order</span>
+<span class="n">v</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">solve_static</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"ordered"</span><span class="p">,</span> <span class="n">ordering</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
+<span class="n">x</span><span class="p">,</span> <span class="n">n1</span> <span class="o">=</span> <span class="n">it</span><span class="o">.</span><span class="n">preconditioned_cg</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">M</span><span class="o">=</span><span class="n">it</span><span class="o">.</span><span class="n">jacobi_preconditioner</span><span class="p">(</span><span class="n">K</span><span class="p">),</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+<span class="n">y</span><span class="p">,</span> <span class="n">n2</span> <span class="o">=</span> <span class="n">it</span><span class="o">.</span><span class="n">preconditioned_cg</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">M</span><span class="o">=</span><span class="n">it</span><span class="o">.</span><span class="n">MultigridPreconditioner</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">P</span><span class="p">),</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+<span class="n">results</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"chosen order"</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="n">f</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n1</span><span class="si">}</span><span class="s2"> steps, Jacobi"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n2</span><span class="si">}</span><span class="s2"> steps, multigrid"</span><span class="p">:</span> <span class="n">y</span><span class="p">}</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">22s</span><span class="si">}</span><span class="s2"> difference </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">u</span><span class="p">[</span><span class="n">f</span><span class="p">])</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">u</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">order: minimum degree
+chosen order           difference 7e-13
+634 steps, Jacobi      difference 1e-12
+14 steps, multigrid    difference 2e-12</pre></div></div>
+
+
+<p>All four solutions agree. The chosen order is minimum degree and not nested dissection: for this small sheet the counts of the two are close. For nonlinear problems three settings correspond to the third version of <a class="xref" data-type="xref" href="#fig-bk-opening">Figure 7.1</a>: <code>system.batched = True</code>, and in the call of the solver <code>sparse_tangent=True</code> and <code>lu_ordering=system.equation_ordering()</code>. None of them is the default. After a run, <code>system.last_assembly_modes</code> lists which blocks of elements were computed in a batch and which in the loop. The functions are collected in <a class="xref" data-type="xref" href="#tab-bk-map">Table 7.5</a>.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bk-map"><caption><strong>Table 7.5.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls the code; “stored”: results of an earlier measurement.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>batched force and tangent</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/solver.py#L61-L2888" title="Open the source on GitHub: fea_engine/src/fea_engine/solver.py, line 61">[Code: fea_engine.solver.FESystem]</a> (<code>batched</code>, <code>batch_support_report</code>)</td><td>part</td></tr><tr><td>batched linear stiffness</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/vectorized_assembly.py#L144-L196" title="Open the source on GitHub: fea_engine/src/fea_engine/vectorized_assembly.py, line 144">[Code: fea_engine.vectorized_assembly.tensorized_element_stiffness]</a></td><td>yes</td></tr><tr><td>order of the equations</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/equation_ordering.py#L113-L143" title="Open the source on GitHub: fea_engine/src/fea_engine/equation_ordering.py, line 113">[Code: fea_engine.equation_ordering.choose_ordering]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/equation_ordering.py#L45-L81" title="Open the source on GitHub: fea_engine/src/fea_engine/equation_ordering.py, line 45">[Code: fea_engine.equation_ordering.nested_dissection]</a></td><td>yes</td></tr><tr><td>conjugate gradients, multigrid</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/iterative_solvers.py#L334-L440" title="Open the source on GitHub: fea_engine/src/fea_engine/iterative_solvers.py, line 334">[Code: fea_engine.iterative_solvers.preconditioned_cg]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/iterative_solvers.py#L718-L765" title="Open the source on GitHub: fea_engine/src/fea_engine/iterative_solvers.py, line 718">[Code: fea_engine.iterative_solvers.MultigridPreconditioner]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/iterative_solvers.py#L684-L715" title="Open the source on GitHub: fea_engine/src/fea_engine/iterative_solvers.py, line 684">[Code: fea_engine.iterative_solvers.grid_prolongation]</a></td><td>yes</td></tr><tr><td>many cases on several processes</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/batch.py#L60-L128" title="Open the source on GitHub: fea_engine/src/fea_engine/batch.py, line 60">[Code: fea_engine.batch.map]</a></td><td>no</td></tr><tr><td>PyTorch: equations, stresses, elements</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/torch_sparse_solver.py#L171-L228" title="Open the source on GitHub: fea_engine/src/fea_engine/torch_sparse_solver.py, line 171">[Code: fea_engine.torch_sparse_solver.torch_sparse_cg_solve]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/batched_kernels_torch.py#L68-L71" title="Open the source on GitHub: fea_engine/src/fea_engine/batched_kernels_torch.py, line 68">[Code: fea_engine.batched_kernels_torch.tl_internal_force]</a></td><td>stored</td></tr><tr><td>automatic choice</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/backend_dispatch.py#L84-L119" title="Open the source on GitHub: fea_engine/src/fea_engine/backend_dispatch.py, line 84">[Code: fea_engine.backend_dispatch.select_backend]</a></td><td>no</td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-bk-choose"><h2>7.9 Choosing</h2>
+<p><a class="xref" data-type="xref" href="#tab-bk-choose">Table 7.6</a> condenses the measurements into recommendations. The first row is the most important one: without a measurement the remaining rows cannot be applied. The sizes hold for the bodies and the computer of this chapter and mark an order of magnitude.</p>
+<div class="table-wrap"><table class="docutils" id="tab-bk-choose"><caption><strong>Table 7.6.</strong> Remedies for a computation that takes too long.</caption><thead><tr><th scope="col">Situation</th><th scope="col">Recommendation</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>before anything else</td><td>measure the parts of the time</td><td><a class="xref" data-type="xref" href="#tab-bk-leaf">Table 7.2</a></td></tr><tr><td>more than some ten elements</td><td>batched assembly</td><td><a class="xref" data-type="xref" href="#fig-bk-cost">Figure 7.3</a></td></tr><tr><td>more than some hundred unknowns</td><td>sparse matrix</td><td><a class="xref" data-type="xref" href="#fig-bk-opening">Figure 7.1</a></td></tr><tr><td>sheets, shells, slender bodies</td><td>direct solution, order chosen by the program</td><td><a class="xref" data-type="xref" href="#tab-bk-orders">Table 7.3</a></td></tr><tr><td>solid bodies above some 10 000 unknowns</td><td>conjugate gradients; multigrid if meshes can be nested</td><td><a class="xref" data-type="xref" href="#tab-bk-cg">Table 7.4</a></td></tr><tr><td>many loads, one matrix</td><td>direct solution, factor once</td><td><a class="xref" data-type="xref" href="#sec-bk-reuse">Section 7.4.4</a></td></tr><tr><td>matrix not positive definite, for example with contact forces as unknowns</td><td>direct solution with exchange of rows</td><td><a class="xref" data-type="xref" href="ch07.html#ch-contact">Chapter 6</a></td></tr><tr><td>many cases</td><td>one process for each core, one thread each</td><td><a class="xref" data-type="xref" href="#fig-bk-pool">Figure 7.8</a></td></tr><tr><td>still too slow</td><td>a reduced model</td><td>Chapters <a class="xref" data-type="xref" href="ch08.html#ch-pod">12</a> to <a class="xref" data-type="xref" href="ch13.html#ch-hyper">17</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-bk-limits"><h2>7.10 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">One improvement alone may bring little.</span> A batched assembly made the analysis of the leaf only 1.4 times faster.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Nested dissection is slower for slender bodies,</span> here up to 1.7 times.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">More processes than the memory can feed</span> gain nothing.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">Times are not reproducible.</span> The same factorization varied by some tens of percent, in single cases by much more. The measurements come from one virtual machine.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Multigrid here needs nested regular meshes,</span> and conjugate gradients a symmetric positive definite matrix.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The residual is not the error.</span> The relative error of the solution can be larger by a factor of up to \(\kappa\) <span class="cites">[<a class="cite" href="#ref-10">10</a>]</span>.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Thin elements and large contrasts of stiffness</span> make iterations slow. They were not tried.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Multigrid within a Newton solution</span> was not measured. The preconditioner can take a new tangent on the same meshes.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Models with millions of unknowns</span> need several computers and other programs.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-bk-summary"><h2>7.11 Summary</h2>
+<p>The time of an analysis is that of assembling and of solving equations, many times over. In an interpreted language a loop over elements spends its time on organisation. Doing the organisation once for all elements makes the computation of simple elements up to a hundred times faster, <a class="xref" data-type="xref" href="#eq-bk-cost">Equation (7.3)</a>, and that of the leaf 16 times, provided that the products inside are computed in a sensible order. The law of Amdahl then states what is left to gain, and in the example this was the full matrix.</p>
+<p>The cost of the equations grows faster than the number of elements. Eliminating unknowns creates new entries, and the order decides how many. Nested dissection is the best strategy for compact bodies and a poor one for slender ones, and a small trial on the graph of the nodes finds the right one. For large solid bodies no order is sufficient. There, conjugate gradients with multigrid needed about a dozen steps for all sizes tried.</p>
+<p>Several processes help with many cases, up to the limit set by the memory. If all these measures are not enough, the model itself must become smaller. Smaller models are the subject of Part IV.</p>
+</section><section data-type="sect1" id="sec-bk-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><em>(Derivation)</em> A program spends \(70\,\%\) of its time on assembly and \(25\,\%\) on equations. Which gain is possible if only the assembly is improved, if both are improved tenfold, and if both take no time at all?</p>
+</li>
+<li><p><em>(Derivation)</em> Count the multiplications of <a class="xref" data-type="xref" href="#eq-bk-naive">Equation (7.7)</a> and of the two-step form for an element with 20 nodes and 27 integration points. How does the ratio change?</p>
+</li>
+<li><p><em>(Derivation)</em> Eliminate a chain of seven masses from one end to the other, and by nested dissection. Count the entries of both factors. Which order allows two processors to work at the same time?</p>
+</li>
+<li><p><em>(Derivation)</em> Show that the bracket in <a class="xref" data-type="xref" href="#eq-bk-smooth">Equation (7.10)</a> has the same size at \(\theta=\pi/2\) and \(\theta=\pi\) only for \(\omega=\tfrac23\). Why is this a good choice?</p>
+</li>
+<li><p><em>(Implementation)</em> Extend <a class="xref" data-type="xref" href="#lst-bk-try">Listing 7.1</a> to three meshes and plot the number of steps for both preconditioners.</p>
+</li>
+<li><p><em>(Implementation)</em> Replace the sheet in <a class="xref" data-type="xref" href="#lst-bk-try">Listing 7.1</a> by a strip of \(200\times2\) elements. Which order is chosen now?</p>
+</li>
+<li><p><em>(Implementation)</em> Run the study of <a class="xref" data-type="xref" href="#fig-bk-pool">Figure 7.8</a> with <code>fea_engine.batch.map</code> and 1, 2, 4 and 8 processes. Where does the curve bend?</p>
+</li>
+<li><p><em>(Interpretation)</em> An advertisement promises a solver that is “up to 100 times faster”. Which four questions have to be answered before the number means anything?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> Center for Collision Safety and Analysis, George Mason University. 2007 Chevrolet Silverado detailed finite element model. <a href="https://www.ccsa.gmu.edu/models/2007-chevrolet-silverado/"><code>https://www.ccsa.gmu.edu/models/2007-chevrolet-silverado/</code></a>.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> N. Li, H. Wang, Z. Li, and Z. Wang. Dynamic drop simulation of the main landing gear of a general aviation aircraft. In <em>34th Congress of the International Council of the Aeronautical Sciences</em>, 2024. Paper ICAS2024_0588.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> Gene M. Amdahl. Validity of the single processor approach to achieving large scale computing capabilities. In <em>Proceedings of the April 18–20, 1967, Spring Joint Computer Conference (AFIPS '67)</em>, pages 483–485, Atlantic City, NJ, 1967. doi: <a href="https://doi.org/10.1145/1465482.1465560">10.1145/1465482.1465560</a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> François Cuvelier, Caroline Japhet, and Gilles Scarella. An efficient way to assemble finite element matrices in vector languages. <em>BIT Numerical Mathematics</em>, 56(3):833–864, 2016. doi: <a href="https://doi.org/10.1007/s10543-015-0587-4">10.1007/s10543-015-0587-4</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> A. George. Nested dissection of a regular finite element mesh. <em>SIAM Journal on Numerical Analysis</em>, 10(2):345–363, 1973. doi: <a href="https://doi.org/10.1137/0710032">10.1137/0710032</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> Magnus R. Hestenes and Eduard Stiefel. Methods of conjugate gradients for solving linear systems. <em>Journal of Research of the National Bureau of Standards</em>, 49(6):409–436, 1952. doi: <a href="https://doi.org/10.6028/jres.049.044">10.6028/jres.049.044</a>.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> W. L. Briggs, V. E. Henson, and S. F. McCormick. <em>A Multigrid Tutorial</em>. Society for Industrial and Applied Mathematics, second edition, 2000. doi: <a href="https://doi.org/10.1137/1.9780898719505">10.1137/1.9780898719505</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> Lloyd N. Trefethen and David Bau, III. <em>Numerical Linear Algebra</em>. Society for Industrial and Applied Mathematics, Philadelphia, PA, 1997. doi: <a href="https://doi.org/10.1137/1.9780898719574">10.1137/1.9780898719574</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> Adam Paszke, Sam Gross, Francisco Massa, et al. PyTorch: An imperative style, high-performance deep learning library. In <em>Advances in Neural Information Processing Systems 32 (NeurIPS 2019)</em>, 2019.</li>
+<li id="ref-10"><span class="bibnum">[10]</span> Yousef Saad. <em>Iterative Methods for Sparse Linear Systems</em>. Society for Industrial and Applied Mathematics, Philadelphia, PA, 2 edition, 2003. doi: <a href="https://doi.org/10.1137/1.9780898718003">10.1137/1.9780898718003</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch07.html">← Exact unilateral contact</a></div>
+<div><a href="ch17.html">Homogenization →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

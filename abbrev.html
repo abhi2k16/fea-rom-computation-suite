@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Abbreviations — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a aria-current="page" class="current" href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a href="ch02.html">Meshes</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Abbreviations</div><section data-type="preface" id="abbrev">
+<header><h1>Abbreviations</h1></header>
+<p>The table lists the abbreviations that occur in the text and in the glossary. The section Notation lists the symbols, and <a class="xref" data-type="xref" href="appE.html#ch-gloss">Appendix E</a> explains the terms.</p>
+<div class="table-wrap"><table class="docutils"><tbody><tr><td>AT1, AT2</td><td>the two forms of the crack energy in phase-field models, after Ambrosio and Tortorelli</td></tr><tr><td>BDF1</td><td>first-order backward-difference formula</td></tr><tr><td>BDF2</td><td>second-order backward-difference formula</td></tr><tr><td>BFGS</td><td>Broyden–Fletcher–Goldfarb–Shanno (method of optimisation)</td></tr><tr><td>CAD</td><td>computer-aided design</td></tr><tr><td>CC BY</td><td>Creative Commons licence with attribution</td></tr><tr><td>CMS</td><td>component mode synthesis</td></tr><tr><td>CPU</td><td>central processing unit</td></tr><tr><td>DEIM</td><td>discrete empirical interpolation method</td></tr><tr><td>DFT</td><td>discrete Fourier transform</td></tr><tr><td>dof</td><td>degree of freedom</td></tr><tr><td>ECSW</td><td>energy-conserving sampling and weighting</td></tr><tr><td>FD-PINN</td><td>frequency-domain PINN</td></tr><tr><td>FE, FEM</td><td>finite element, finite element method</td></tr><tr><td>FF-PINN</td><td>PINN with Fourier features</td></tr><tr><td>FFT</td><td>fast Fourier transform</td></tr><tr><td>FNO</td><td>Fourier neural operator</td></tr><tr><td>FOM</td><td>full-order model</td></tr><tr><td>FRF</td><td>frequency response function</td></tr><tr><td>GPU</td><td>graphics processing unit</td></tr><tr><td>HALS</td><td>hierarchical alternating least squares</td></tr><tr><td>HHT</td><td>Hilber–Hughes–Taylor (time integration)</td></tr><tr><td>HR</td><td>hyper-reduced (model), in <a class="xref" data-type="xref" href="ch16.html#sec-vf-hyb">Section 22.8</a></td></tr><tr><td>HROM</td><td>hyper-reduced-order model</td></tr><tr><td>HRZ</td><td>Hinton–Rock–Zienkiewicz (lumped mass matrix)</td></tr><tr><td>ICE</td><td>implicit condensation and expansion</td></tr><tr><td>KKT</td><td>Karush–Kuhn–Tucker (conditions)</td></tr><tr><td>LCP</td><td>linear complementarity problem</td></tr><tr><td>LU</td><td>lower–upper (factorisation of a matrix)</td></tr><tr><td>MAC</td><td>modal assurance criterion</td></tr><tr><td>MFS-NLROM</td><td>multi-fidelity-surrogate nonlinear ROM</td></tr><tr><td>MINRES</td><td>minimal residual method (iterative solver)</td></tr><tr><td>MITC</td><td>mixed interpolation of tensorial components (plate and shell elements)</td></tr><tr><td>MLP</td><td>multilayer perceptron</td></tr><tr><td>MQ</td><td>multiquadric (radial basis function)</td></tr><tr><td>MSE</td><td>mean squared error</td></tr><tr><td>NMF</td><td>non-negative matrix factorisation</td></tr><tr><td>NNLS</td><td>non-negative least squares</td></tr><tr><td>NNM</td><td>nonlinear normal mode</td></tr><tr><td>OLHS</td><td>optimal Latin hypercube sampling</td></tr><tr><td>PB</td><td>projection-based (model), in <a class="xref" data-type="xref" href="ch16.html#sec-vf-hyb">Section 22.8</a></td></tr><tr><td>PDAS</td><td>primal–dual active set</td></tr><tr><td>PEEK</td><td>polyether ether ketone, a thermoplastic resin</td></tr><tr><td>PGS</td><td>projected Gauss–Seidel</td></tr><tr><td>PINN</td><td>physics-informed neural network</td></tr><tr><td>POD</td><td>proper orthogonal decomposition</td></tr><tr><td>PSD</td><td>power spectral density</td></tr><tr><td>QDEIM</td><td>QR-based DEIM</td></tr><tr><td>RID</td><td>reduced integration domain</td></tr><tr><td>RMS</td><td>root mean square</td></tr><tr><td>ROM</td><td>reduced-order model</td></tr><tr><td>SCM</td><td>successive constraint method</td></tr><tr><td>SNR</td><td>signal-to-noise ratio</td></tr><tr><td>SOAR</td><td>second-order Arnoldi</td></tr><tr><td>SPD</td><td>symmetric positive definite</td></tr><tr><td>SVD</td><td>singular value decomposition</td></tr><tr><td>TPS</td><td>thin-plate spline (radial basis function)</td></tr><tr><td>UDEIM</td><td>unsymmetric DEIM</td></tr><tr><td>VTK</td><td>Visualization Toolkit</td></tr></tbody></table></div>
+</section><div class="prev-next">
+<div><a href="reading-guide.html">← How to read the numbers</a></div>
+<div><a href="notation.html">Notation →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Meshes: what they must satisfy and where to refine — Implementing ROM in Computational Mechanics</title>
+<link href="_static/theme.css?v=2b549c5d" rel="stylesheet"/>
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #49483e }
+.highlight { background: #272822; color: #F8F8F2 }
+.highlight .c { color: #959077 } /* Comment */
+.highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+.highlight .esc { color: #F8F8F2 } /* Escape */
+.highlight .g { color: #F8F8F2 } /* Generic */
+.highlight .k { color: #66D9EF } /* Keyword */
+.highlight .l { color: #AE81FF } /* Literal */
+.highlight .n { color: #F8F8F2 } /* Name */
+.highlight .o { color: #FF4689 } /* Operator */
+.highlight .x { color: #F8F8F2 } /* Other */
+.highlight .p { color: #F8F8F2 } /* Punctuation */
+.highlight .ch { color: #959077 } /* Comment.Hashbang */
+.highlight .cm { color: #959077 } /* Comment.Multiline */
+.highlight .cp { color: #959077 } /* Comment.Preproc */
+.highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+.highlight .c1 { color: #959077 } /* Comment.Single */
+.highlight .cs { color: #959077 } /* Comment.Special */
+.highlight .gd { color: #FF4689 } /* Generic.Deleted */
+.highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+.highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #FF4689 } /* Generic.Error */
+.highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+.highlight .gi { color: #A6E22E } /* Generic.Inserted */
+.highlight .go { color: #66D9EF } /* Generic.Output */
+.highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #959077 } /* Generic.Subheading */
+.highlight .gt { color: #66D9EF } /* Generic.Traceback */
+.highlight .kc { color: #66D9EF } /* Keyword.Constant */
+.highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+.highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+.highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+.highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+.highlight .kt { color: #66D9EF } /* Keyword.Type */
+.highlight .ld { color: #E6DB74 } /* Literal.Date */
+.highlight .m { color: #AE81FF } /* Literal.Number */
+.highlight .s { color: #E6DB74 } /* Literal.String */
+.highlight .na { color: #A6E22E } /* Name.Attribute */
+.highlight .nb { color: #A6E22E } /* Name.Builtin */
+.highlight .nc { color: #A6E22E } /* Name.Class */
+.highlight .no { color: #66D9EF } /* Name.Constant */
+.highlight .nd { color: #A6E22E } /* Name.Decorator */
+.highlight .ni { color: #F8F8F2 } /* Name.Entity */
+.highlight .ne { color: #A6E22E } /* Name.Exception */
+.highlight .nf { color: #A6E22E } /* Name.Function */
+.highlight .nl { color: #F8F8F2 } /* Name.Label */
+.highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+.highlight .nx { color: #A6E22E } /* Name.Other */
+.highlight .py { color: #F8F8F2 } /* Name.Property */
+.highlight .nt { color: #FF4689 } /* Name.Tag */
+.highlight .nv { color: #F8F8F2 } /* Name.Variable */
+.highlight .ow { color: #FF4689 } /* Operator.Word */
+.highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+.highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+.highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+.highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+.highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+.highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+.highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+.highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+.highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+.highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+.highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+.highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+.highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+.highlight .se { color: #AE81FF } /* Literal.String.Escape */
+.highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+.highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+.highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+.highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+.highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+.highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+.highlight .bp { color: #A6E22E } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+.highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+.highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+.highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+.highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+.highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */</style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(','\\)']],
+    displayMath: [['\\[','\\]']],
+    processEscapes: true,
+    tags: 'none',
+    macros: {
+      bm: ['\\boldsymbol{#1}', 1],
+      argmin: '\\operatorname{arg\\,min}',
+      KKT: '\\mathrm{KKT}'
+    }
+  },
+  svg: {fontCache: 'global'},
+  startup: {
+    pageReady: function () {
+      return MathJax.startup.defaultPageReady().then(function () {
+        document.querySelectorAll('mjx-container:not([display])').forEach(function (e) {
+          if (e.getBoundingClientRect().right > document.documentElement.clientWidth) e.classList.add('wide');
+        });
+      });
+    }
+  }
+};
+</script>
+<script defer="" src="_static/mathjax/tex-svg-full.js?v=b5ddbe0e"></script>
+</head>
+<body data-type="book">
+<a class="skip-link" href="#content">Skip to content</a>
+<button aria-label="Open contents" class="menu-toggle" onclick="document.querySelector('.wy-nav-side').classList.toggle('open')" type="button">☰</button>
+<nav aria-label="Book contents" class="wy-nav-side">
+<div class="wy-side-nav-search">
+<a class="brand" href="index.html">Implementing Reduced-Order<br/>Modeling In Computational Mechanics</a>
+<div class="subtitle">Companion to fea_engine 1.2.0 and rom_engine 0.4.0</div>
+<label class="visually-hidden" for="q">Search the book</label>
+<input autocomplete="off" id="q" placeholder="Search docs" type="search"/>
+<div aria-live="polite" id="search-results" role="listbox"></div>
+</div>
+<div class="wy-menu"><a href="index.html">Overview</a>
+<a href="index.html#table-of-contents">Table of contents</a>
+<a href="gallery/index.html">Examples gallery</a>
+<a href="corrections.html">Corrections</a>
+<p class="caption">Front matter</p>
+<a href="copyright.html">Copyright</a>
+<a href="about-author.html">About the Author</a>
+<a href="preface.html">Preface</a>
+<a href="getting-started.html">Getting started</a>
+<a href="reading-guide.html">How to read the numbers</a>
+<a href="abbrev.html">Abbreviations</a>
+<a href="notation.html">Notation</a>
+<p class="caption">I. Architectural foundations</p>
+<a href="ch01.html">Architectural design of the packages</a>
+<a aria-current="page" class="current" href="ch02.html">Meshes</a>
+<a class="toc-h2" href="#sec-me-problem">2.1 The problem</a>
+<a class="toc-h2" href="#sec-me-what">2.2 The data of a mesh</a>
+<a class="toc-h3" href="#sec-me-topo">2.2.1 The order of the nodes</a>
+<a class="toc-h3" href="#sec-me-sets">2.2.2 Sets of nodes and several kinds of elements</a>
+<a class="toc-h2" href="#sec-me-quality">2.3 The validity of a mesh</a>
+<a class="toc-h3" href="#the-jacobian">2.3.1 The Jacobian</a>
+<a class="toc-h3" href="#sec-me-defects">2.3.2 The effect of two common defects</a>
+<a class="toc-h3" href="#sec-me-shape">2.3.3 Shape</a>
+<a class="toc-h2" href="#sec-me-grading">2.4 The distribution of the elements</a>
+<a class="toc-h3" href="#sec-me-hand">2.4.1 A bar with two elements, by hand</a>
+<a class="toc-h3" href="#equal-shares-of-the-error">2.4.2 Equal shares of the error</a>
+<a class="toc-h3" href="#grading-around-the-window">2.4.3 Grading around the window</a>
+<a class="toc-h2" href="#sec-me-optim">2.5 Refinement guided by the solution</a>
+<a class="toc-h3" href="#sec-me-zz">2.5.1 An error estimate by hand</a>
+<a class="toc-h3" href="#sec-me-bisect">2.5.2 Division of triangles</a>
+<a class="toc-h3" href="#sec-me-window">2.5.3 Refinement around the window</a>
+<a class="toc-h3" href="#sec-me-swap">2.5.4 Improvement of the shape by swapping edges</a>
+<a class="toc-h2" href="#sec-me-impl">2.6 Implementation in the packages</a>
+<a class="toc-h2" href="#sec-me-choose">2.7 Choosing</a>
+<a class="toc-h2" href="#sec-me-limits">2.8 Limits</a>
+<a class="toc-h2" href="#sec-me-summary">2.9 Summary</a>
+<a class="toc-h2" href="#sec-me-exercises">Exercises</a>
+<a class="toc-h2" href="#references">References</a>
+<p class="caption">II. Full-order physics</p>
+<a href="ch03.html">Linear continua and structural elements</a>
+<a href="ch04.html">Dynamics</a>
+<a href="ch05.html">Nonlinear statics and dynamics</a>
+<a href="ch07.html">Exact unilateral contact</a>
+<a href="ch06.html">Computing time</a>
+<p class="caption">III. Materials and fracture</p>
+<a href="ch17.html">Homogenization</a>
+<a href="ch18.html">Time-dependent materials</a>
+<a href="ch19.html">Cohesive interfaces and delamination</a>
+<a href="ch20.html">Phase-field fracture</a>
+<p class="caption">IV. Reduced-order modelling</p>
+<a href="ch08.html">Projection-based reduction</a>
+<a href="ch09.html">Systems-and-control reduction</a>
+<a href="ch10.html">Frequency-domain reduction</a>
+<a href="ch11.html">Substructuring</a>
+<a href="ch12.html">Reduced models without the matrices</a>
+<a href="ch13.html">Hyper-reduction by energy-conserving sampling</a>
+<a href="ch13b.html">Reduced contact models</a>
+<a href="ch21.html">Reduced-order models for cracking and damage</a>
+<p class="caption">V. Verification and validation</p>
+<a href="ch14.html">Verification of computed results</a>
+<a href="ch22.html">Comparison with experiments</a>
+<p class="caption">VI. Reproduction studies</p>
+<a href="ch16.html">Reproduction studies</a>
+<p class="caption">Appendix</p>
+<a href="appA.html">Mesh tools</a>
+<a href="appB.html">Derivatives of a computation and PyTorch</a>
+<a href="appC.html">Conventions and tolerances</a>
+<a href="appD.html">Chapters and package tests</a>
+<a href="appE.html">Glossary</a></div>
+</nav>
+<div class="wy-nav-content-wrap" id="content">
+<div class="wy-nav-content">
+<div class="rst-content">
+<div class="breadcrumbs"><a href="index.html">Docs</a> › Meshes: what they must satisfy and where to refine</div><section data-type="chapter" id="ch-mesh">
+<header><h1>Chapter 2. Meshes: what they must satisfy and where to refine</h1></header>
+<nav aria-label="Table of contents" class="page-toc" data-type="toc">
+<p class="toc-heading">Table of Contents</p>
+<p class="toc-page"><a href="#ch-mesh">Chapter 2. Meshes: what they must satisfy and where to refine</a></p>
+<ol><li><a href="#sec-me-problem">2.1 The problem</a></li><li><a href="#sec-me-what">2.2 The data of a mesh</a><ol><li><a href="#sec-me-topo">2.2.1 The order of the nodes</a></li><li><a href="#sec-me-sets">2.2.2 Sets of nodes and several kinds of elements</a></li></ol></li><li><a href="#sec-me-quality">2.3 The validity of a mesh</a><ol><li><a href="#the-jacobian">2.3.1 The Jacobian</a></li><li><a href="#sec-me-defects">2.3.2 The effect of two common defects</a></li><li><a href="#sec-me-shape">2.3.3 Shape</a></li></ol></li><li><a href="#sec-me-grading">2.4 The distribution of the elements</a><ol><li><a href="#sec-me-hand">2.4.1 A bar with two elements, by hand</a></li><li><a href="#equal-shares-of-the-error">2.4.2 Equal shares of the error</a></li><li><a href="#grading-around-the-window">2.4.3 Grading around the window</a></li></ol></li><li><a href="#sec-me-optim">2.5 Refinement guided by the solution</a><ol><li><a href="#sec-me-zz">2.5.1 An error estimate by hand</a></li><li><a href="#sec-me-bisect">2.5.2 Division of triangles</a></li><li><a href="#sec-me-window">2.5.3 Refinement around the window</a></li><li><a href="#sec-me-swap">2.5.4 Improvement of the shape by swapping edges</a></li></ol></li><li><a href="#sec-me-impl">2.6 Implementation in the packages</a></li><li><a href="#sec-me-choose">2.7 Choosing</a></li><li><a href="#sec-me-limits">2.8 Limits</a></li><li><a href="#sec-me-summary">2.9 Summary</a></li><li><a href="#sec-me-exercises">Exercises</a></li><li><a href="#references">References</a></li></ol>
+</nav>
+<aside class="admonition chopen" data-type="sidebar"><p class="admonition-title">In this chapter</p><div class="admonition-body"><p><strong>Question.</strong> The skin of an aircraft is cut out for a window. A program refines the mesh by itself wherever it finds an error, and its own estimate says that less than one percent is left. Yet the stress at the corner of the window grows with every new mesh. What went wrong, and how could it have been noticed?</p><p><strong>Result.</strong> The refined mesh kept the shape of the first, coarse one: the rounded corner had become a polygon, and the program computed the sharp corners of this polygon ever more precisely. With new nodes on the true arc, the same procedure gives the right stress with a few thousand unknowns. The chapter states what a mesh must satisfy, measures what happens if a condition is violated, and derives where elements are needed. Four checks find the usual defects. A refined mesh reaches the accuracy of a uniform one with about a third of the unknowns.</p><p><strong>Needs.</strong> Only the idea of an element (<a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a>). The elements themselves follow in <a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>. The tools for making, joining, reading and drawing meshes are in <a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a>.</p></div></aside>
+<section data-type="sect1" id="sec-me-problem"><h2>2.1 The problem</h2>
+<p><a class="xref" data-type="xref" href="ch01.html#ch-arch">Chapter 1</a> described how the parts of a finite element program work together. The first of these parts is the mesh. A mesh divides a body into small pieces, the elements, on which the solution is approximated by simple functions. All later results of this book are computed on a mesh, and no later step can repair what is lost here.</p>
+<p>A mesh is easy to draw and hard to judge. If a formula in a program is wrong, a test with a known answer will show the error. A bad mesh gives a plausible answer to a slightly different question, and no error message appears.</p>
+<figure id="fig-me-opening"><img alt="Aircraft skin around a window, pulled twice as strongly upwards as sideways." src="_images/ch02_opening.png?v=df44daaa"/><figcaption><strong>Figure 2.1.</strong> Aircraft skin around a window, pulled twice as strongly upwards as sideways. Top left: stress, highest at the rounded corners. Top right: the framed part on two meshes with about 5000 unknowns that a program refined by itself. Bottom: the largest stress during refinement. Dashed: value from a fine mesh of better elements.</figcaption></figure>
+<p>How far the answer can be off is the subject of <a class="xref" data-type="xref" href="#fig-me-opening">Figure 2.1</a>. A flat piece of skin with a window is pulled. The stress is largest at the rounded corners, 4.08 times the applied stress. The computation starts with 18 quadrilaterals, each cut into two triangles, and a program does the rest: it solves, estimates the error of every triangle, divides the worst quarter of them, and repeats. In the first version a new node is placed in the middle of the edge that is divided. Placing it there is the usual rule and looks harmless. After 15 rounds the program reports an error of 0.9 % and a stress that is 137 % too high.</p>
+<p>The enlarged part of the figure shows the reason. The first mesh had only two elements along the arc, so the arc was replaced by two straight lines. Dividing a straight line gives a straight line. However often the mesh is refined, the outline remains a polygon with a sharp corner, and at a sharp inner corner the theoretical stress is infinite. The program approaches the exact solution of the <em>wrong shape</em>. In the second version the new nodes are moved to the true arc. Nothing else is changed, and the stress settles at the right value.</p>
+<p>A mesh therefore has two tasks: to <em>represent the body</em> and to <em>resolve the solution</em>. The first is a matter of right or wrong and can be checked before anything is computed. The second is a matter of degree, and it depends on a solution that is not yet known.</p>
+ <p><strong class="run-in" id="where-it-occurs">Where it occurs.</strong> Meshes decide about results in many fields (<a class="xref" data-type="xref" href="#tab-me-where">Table 2.1</a>). The first two rows are known because structures were lost, the last two are everyday work. In the first three rows the critical region is small compared with the structure, which is why a mesh that suits the whole can fail there.</p>
+<div class="table-wrap"><table class="docutils" id="tab-me-where"><caption><strong>Table 2.1.</strong> Where the mesh decides about the result.</caption><thead><tr><th scope="col">Structure</th><th scope="col">What the mesh has to show</th><th scope="col">What is known from the literature</th></tr></thead><tbody><tr><td>window of a pressurised fuselage</td><td>stress at a corner of 76 mm radius</td><td>Two Comet aircraft broke up in 1954. An average stress near the corners had been calculated, and tests later showed the local stress to be much higher <span class="cites">[<a class="cite" href="#ref-1">1</a>]</span>. Fatigue cracks began at rivet holes at the corners of windows and hatches <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>.</td></tr><tr><td>concrete base of an offshore platform</td><td>shear force in a short, thick wall</td><td>The mesh of Sleipner A was too coarse and too distorted there (<a class="xref" data-type="xref" href="ch03.html#ch-elem">Chapter 3</a>).</td></tr><tr><td>cracks and glued layers</td><td>a narrow zone of damage</td><td>Several elements must lie within a zone of millimetres or less, in a part that is a thousand times larger (Chapters <a class="xref" data-type="xref" href="ch19.html#ch-cohesive">10</a> and <a class="xref" data-type="xref" href="ch20.html#ch-phasefield">11</a>).</td></tr><tr><td>any part from a drawing</td><td>everything</td><td>The makers of a widely used meshing program state that meshing can take more than three quarters of the time of a simulation <span class="cites">[<a class="cite" href="#ref-3">3</a>]</span>.</td></tr></tbody></table></div>
+
+ <p><strong class="run-in" id="why-it-matters">Why it matters.</strong> Stresses at holes and corners decide about the life of a structure, and they are the numbers that suffer most from a poor mesh. Displacements are more forgiving. A check of the displacements, which usually comes first, can therefore pass although the stresses are wrong.</p>
+ <p><strong class="run-in" id="the-conditions">The conditions.</strong> Let the body occupy the region \(\Omega\) with boundary \(\Gamma\), and let the elements be \(\Omega_e\). A mesh should satisfy</p>
+<div class="math-block" data-type="equation" id="eq-me-cond">\[\begin{array}{ll}
+\text{(1) valid elements:} &amp; \det\bm J&gt;0\text{ in every element},\\[2pt]
+\text{(2) shared edges:} &amp; \text{two elements meet in a common edge, a common node, or not at all},\\[2pt]
+\text{(3) true shape:} &amp; \text{nodes of the outline lie on }\Gamma,\text{ also after refinement},\\[2pt]
+\text{(4) right size:} &amp; h\text{ is small where the solution changes quickly}.
+\end{array}\tag{2.1}\]</div>
+<p>The first condition says that each element is a proper piece of the body and not folded or turned over; \(\bm J\) is the matrix of the map from an ideal element, explained in <a class="xref" data-type="xref" href="#sec-me-quality">Section 2.3</a>. The second says that neighbours are really connected. The third connects the mesh with the drawing. The first three can be tested without a solution. The fourth, in which \(h\) is the size of an element, needs some knowledge of the solution, from experience, from theory, or from a first computation.</p>
+ <p><strong class="run-in" id="why-it-is-hard">Why it is hard.</strong> A violation of condition (1) or (2) is invisible in a picture, and its effect on the result ranges from less than one percent to several hundred (<a class="xref" data-type="xref" href="#sec-me-defects">Section 2.3.2</a>). A violation of condition (3) can even deceive an error estimate, as the window has shown. Condition (4) is a compromise: with a fixed number of elements, making them small in one place makes them large in another.</p>
+ <p><strong class="run-in" id="what-others-contributed">What others contributed.</strong> Rivara <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span> found a way to divide triangles that keeps them well shaped and connected. Zienkiewicz and Zhu <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span> proposed the simple error estimate that is used here. Shewchuk <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span> explains which shapes of triangles are good, and for what. Arnold et al. <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span> showed what distortion does to elements with four, eight and nine nodes.</p>
+<aside class="admonition sidenote" data-type="sidebar"><p class="admonition-title">Energy norm</p><p>A stress is wrong by different amounts at different points. To express the error by a single number, one computes the elastic energy that belongs to the <em>difference</em> between the exact and the computed stress, takes its square root, and divides by the same quantity for the exact solution. The result is the relative error in the <em>energy norm</em>, a mean error of the stress over the whole body. If this error is \(5\,\%\), stresses at single points can be off by more.</p>
+</aside>
+ <p><strong class="run-in" id="the-model-problem">The model problem.</strong> The skin and three of its meshes are drawn in <a class="xref" data-type="xref" href="#fig-me-meshes">Figure 2.2</a>. The window is that of the Comet I, \(422\times356\) mm with corners of \(76\) mm radius <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>. The surrounding square, \(1200\) mm wide, is a choice made for this chapter. Pressure stretches the wall of a long cylinder twice as strongly around it as along it, so the applied stress is \(1\) upwards and \(\tfrac12\) sideways. Because of the symmetry a quarter is computed.</p>
+<p>The model is meant for questions about the <em>mesh</em>. The real skin was curved, a frame was glued and riveted around each window, and other frames ran between the windows. Still, a comparison is instructive. Strain gauges at the corner of a window gave stresses of \(43\,500\) and \(47\,700\) psi at the edge in two fuselages <span class="cites">[<a class="cite" href="#ref-2">2</a>]</span>. For the pressure of \(8.25\) psi the simple formula for a cylinder of this diameter and skin thickness gives about 14 100 psi. The ratio of measured to nominal stress is 3.1 to 3.4, compared with 4.08 for the plain sheet. The measured ratio is lower, as expected with a frame around the window. The agreement in order of magnitude is not a test of the model.</p>
+<figure id="fig-me-meshes"><img alt="Top: fuselage, which is only drawn, and the square of its skin that is computed, with window and loads." src="_images/ch02_meshes_dark.png?v=a9ae52d7"/><figcaption><strong>Figure 2.2.</strong> Top: fuselage, which is only drawn, and the square of its skin that is computed, with window and loads. Bottom: three meshes of a quarter, with their numbers of unknowns, coloured by the size of the triangles, small ones violet and large ones yellow.</figcaption></figure>
+<p>The three meshes differ in where they spend their triangles. The uniform mesh has equal steps from the window outwards. The graded mesh collects its triangles along the whole edge of the window, the refined one mainly at the corner.</p>
+<p>The reference value 4.08 comes from elements with eight nodes and curved edges, with 28 226 unknowns. The last doubling of this mesh changed the value by less than \(0.01\,\%\).</p>
+</section><section data-type="sect1" id="sec-me-what"><h2>2.2 The data of a mesh</h2>
+<p>In the computer a mesh consists of two tables (<a class="xref" data-type="xref" href="#fig-me-terms">Figure 2.3</a>). The table of <em>coordinates</em> has one row for each node. The <em>connectivity</em> has one row for each element, with the numbers of its nodes. There is nothing else. That two elements are neighbours is recorded only by the fact that the same node numbers occur in both rows. In the figure, node 9 belongs to 4 elements and holds them together.</p>
+<figure id="fig-me-terms"><img alt="A small mesh and part of its two tables." src="_images/ch02_terms.png?v=c28c3d3f"/><figcaption><strong>Figure 2.3.</strong> A small mesh and part of its two tables. Large numbers: elements. Circles: nodes. The four yellow elements share node 9.</figcaption></figure>
+<p>The mesh does not determine what is computed. The same quadrilaterals can carry displacements of a sheet, bending of a plate or a temperature. The element formulation decides between these uses, and with them the number of unknowns at each node. If there are \(d\) unknowns per node, those of node \(i\) have the numbers \(di,\dots,di+d-1\).</p>
+<section data-type="sect2" id="sec-me-topo"><h3>2.2.1 The order of the nodes</h3>
+<p>The order within a row has a meaning. For a quadrilateral the nodes are listed counter-clockwise, starting anywhere. Nodes in the middle of edges follow after the corners, as <a class="xref" data-type="xref" href="#fig-me-elements">Figure 2.4</a> shows for the elements of the package. Meshing programs number some elements with midside nodes differently, so the rows of a mesh that is read from a file may have to be rearranged; the reader does this for the formats it supports (<a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a>).</p>
+<figure id="fig-me-elements"><img alt="Ideal elements and the order of their nodes." src="_images/ch02_elements.png?v=c2871d1a"/><figcaption><strong>Figure 2.4.</strong> Ideal elements and the order of their nodes. White: corners. Yellow: midside nodes. Numbers: position in the row of the connectivity.</figcaption></figure>
+</section><section data-type="sect2" id="sec-me-sets"><h3>2.2.2 Sets of nodes and several kinds of elements</h3>
+<p>Supports and loads act on groups of nodes. Groups on a straight line are selected by their coordinates. For curved outlines the connectivity helps: <em>an edge that belongs to only one element lies on the boundary</em>. Counting the edges therefore yields all boundary nodes, whatever the shape. <a class="xref" data-type="xref" href="#sec-me-defects">Section 2.3.2</a> uses the same count to find defects.</p>
+<p>Quadrilaterals and triangles may occur in one mesh, as separate connectivity tables with common coordinates. They are joined where they use the same node numbers. The only requirement is that all of them have the same unknowns at a node. A sheet with two displacements and a plate with a deflection and two rotations cannot simply share nodes.</p>
+</section></section><section data-type="sect1" id="sec-me-quality"><h2>2.3 The validity of a mesh</h2>
+<section data-type="sect2" id="the-jacobian"><h3>2.3.1 The Jacobian</h3>
+<p>An element is computed by mapping an ideal square with coordinates \(\xi,\eta\in[-1,1]\) to its place in the mesh, \(\bm x(\xi,\eta)=\sum_iN_i(\xi,\eta)\,\bm x_i\), with the shape functions \(N_i\) and the nodes \(\bm x_i\). The matrix \(\bm J=\partial\bm x/\partial(\xi,\eta)\) describes how the map stretches and turns a small piece, and its determinant is the ratio of the areas. If \(\det\bm J\) is negative, the piece has been turned over.</p>
+<p>For a quadrilateral with four nodes the determinant can be understood at the corners. There \(\bm J\) contains half of each of the two edges that meet in the corner, so \(\det\bm J\) is a quarter of their cross product. The product is positive if the corner is convex and the nodes run counter-clockwise. Since \(\det\bm J\) is a linear function of \(\xi\) and \(\eta\) (Exercise <a class="xref" data-type="xref" href="#ex-me-jac">1</a>), it is positive everywhere if it is positive at all four corners. An element with an inward corner fails. So does one whose nodes are listed clockwise, although it looks perfect in a picture.</p>
+</section><section data-type="sect2" id="sec-me-defects"><h3>2.3.2 The effect of two common defects</h3>
+ <p><strong class="run-in" id="one-element-listed-clockwise">One element listed clockwise.</strong> A square block is pulled with a stress of one, so that its extension should be exactly one. In a regular mesh the nodes of the central element are listed clockwise. The sum of the areas is unchanged and the picture is the same. The program computes a negative stiffness for this element and continues without a message. The consequences for three meshes are collected in <a class="xref" data-type="xref" href="#tab-me-flip">Table 2.2</a>.</p>
+<div class="table-wrap"><table class="docutils" id="tab-me-flip"><caption><strong>Table 2.2.</strong> A block in tension in which the central element is listed clockwise.</caption><thead><tr><th scope="col">elements</th><th scope="col">extension (exact: 1)</th><th scope="col">error</th><th scope="col">largest stress (exact: 1)</th></tr></thead><tbody><tr><td>9</td><td>6.470</td><td>\(+547\,\%\)</td><td>22.23</td></tr><tr><td>81</td><td>0.970</td><td>\(-3.0\,\%\)</td><td>3.97</td></tr><tr><td>729</td><td>0.994</td><td>\(-0.6\,\%\)</td><td>5.46</td></tr></tbody></table></div>
+
+<p>In a mesh of nine elements the error is obvious. With more elements the error of the extension becomes small and even changes its sign, so its direction gives no hint either. Among 729 elements it is \(-0.6\,\%\), which would hardly be noticed, while the largest stress is still wrong by a factor of more than five. The defect is hidden in the displacement and remains in the stress next to it.</p>
+ <p><strong class="run-in" id="a-seam-that-is-not-closed">A seam that is not closed.</strong> Two blocks are placed side by side and joined at the nodes that coincide. If the numbers of elements along the seam differ, some nodes of one side lie in the middle of an edge of the other. They are called <em>hanging nodes</em>. Such nodes touch the edge and are not connected to it, because no common number appears in the tables. In <a class="xref" data-type="xref" href="#fig-me-seam">Figure 2.5</a> two such blocks are pulled apart, and <a class="xref" data-type="xref" href="#tab-me-seam">Table 2.3</a> gives the extra stretch for five pairs of meshes.</p>
+<figure id="fig-me-seam"><img alt="Two blocks joined only at common nodes, pulled to the right." src="_images/ch02_seam.png?v=878eaf28"/><figcaption><strong>Figure 2.5.</strong> Two blocks joined only at common nodes, pulled to the right. Left: the mesh as drawn. Centre: 4 and 6 elements along the seam, loaded. Right: 16 and 17 elements. Displacements are scaled for each picture; the correct stress is \(1\) everywhere.</figcaption></figure>
+<div class="table-wrap"><table class="docutils" id="tab-me-seam"><caption><strong>Table 2.3.</strong> Two blocks in tension, joined at common nodes. Last column: nodes on the seam that the count of edges reports as boundary nodes.</caption><thead><tr><th scope="col">elements left / right</th><th scope="col">common nodes</th><th scope="col">extra stretch</th><th scope="col">largest stress</th><th scope="col">nodes reported</th></tr></thead><tbody><tr><td>4 / 4</td><td>5</td><td>0</td><td>1.00</td><td>0</td></tr><tr><td>4 / 8</td><td>5</td><td>7 %</td><td>1.03</td><td>7</td></tr><tr><td>4 / 6</td><td>3</td><td>39 %</td><td>1.63</td><td>7</td></tr><tr><td>16 / 24</td><td>9</td><td>9 %</td><td>1.57</td><td>31</td></tr><tr><td>16 / 17</td><td>2</td><td>286 %</td><td>9.28</td><td>31</td></tr></tbody></table></div>
+
+<p>The seam opens wherever nodes do not coincide. The number of common nodes decides how far, and not the size of the elements. With 4 and 8 elements the stretch is 7 % too large, since every node of the coarser side finds a partner. With 16 and 17 elements, almost the same mesh on both sides, only the two end nodes coincide and the total stretch is 3.9 times the correct one. This fine and nearly matching pair is the worst of the five. A picture of the undeformed mesh shows nothing.</p>
+<p>The count of edges finds the defect at once. In a closed mesh every edge inside the body belongs to two elements. An edge along an open seam belongs to one, so its nodes are reported as boundary nodes where no boundary should be. The last column of the table gives their number.</p>
+</section><section data-type="sect2" id="sec-me-shape"><h3>2.3.3 Shape</h3>
+<p>An element with \(\det\bm J&gt;0\) is usable, but it need not be good. A common measure for triangles is</p>
+<div class="math-block" data-type="equation" id="eq-me-quality">\[q=\frac{4\sqrt3\,A}{a^2+b^2+c^2},\tag{2.2}\]</div>
+<p>with the area \(A\) and the sides \(a\), \(b\), \(c\). The quality \(q\) is one for the equilateral triangle and tends to zero for a needle or a flat triangle. Both are undesirable for different reasons <span class="cites">[<a class="cite" href="#ref-6">6</a>]</span>: an angle close to \(180^\circ\) spoils the accuracy of the stress, a very small one makes the equations harder to solve.</p>
+<figure id="fig-me-distort"><img alt="Left and centre: meshes with nodes moved at random; green elements are nearly rectangular, red ones have a corner close to 0 or 180°." src="_images/ch02_distort.png?v=7ba5f445"/><figcaption><strong>Figure 2.6.</strong> Left and centre: meshes with nodes moved at random; green elements are nearly rectangular, red ones have a corner close to \(0\) or \(180^\circ\). Right: error of a displacement field chosen beforehand (<a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a>).</figcaption></figure>
+<p>How much distortion costs is measured in <a class="xref" data-type="xref" href="#fig-me-distort">Figure 2.6</a> with a problem whose solution is known. Elements with four nodes are almost insensitive: with nodes moved by up to \(45\,\%\) of an element the error grows by a factor of 1.5. Elements with eight nodes behave differently. A shift of \(15\,\%\) makes their error 24 times larger, one of \(45\,\%\) about 250 times, and most of the loss occurs at the first small shift. Even then the error is 10 times smaller than that of the four-node elements.</p>
+<p>The reason lies in the map. An eight-node element is accurate because it can represent quadratic functions of \(\xi\) and \(\eta\). If the element is a parallelogram, \(x\) and \(y\) are linear in \(\xi\) and \(\eta\), and \(x^2\) is a quadratic function that the element contains. In a general quadrilateral \(x\) also contains the product \(\xi\eta\). Then \(x^2\) contains \(\xi^2\eta^2\), and this term is missing among the eight shape functions. The element can no longer represent \(x^2\) exactly and loses its advantage. An element with nine nodes has the missing term <span class="cites">[<a class="cite" href="#ref-7">7</a>]</span>. A practical rule follows: <em>the better the element, the more it gains from a regular mesh</em>.</p>
+</section></section><section data-type="sect1" id="sec-me-grading"><h2>2.4 The distribution of the elements</h2>
+<section data-type="sect2" id="sec-me-hand"><h3>2.4.1 A bar with two elements, by hand</h3>
+<p>A bar of length \(1\) and stiffness \(1\) carries a load that grows linearly from the left end, \(b=x\), so that \(u''=-x\). Two linear elements are available, and the position of the node between them is to be chosen.</p>
+<p>Within a linear element the computed stress is constant. This constant equals the mean of the exact stress \(\sigma\) over the element, because the nodal displacements are exact for this problem. The error is the deviation of \(\sigma\) from its mean. If \(\sigma\) has the slope \(\sigma'=u''\) and the element the length \(h\), the deviation runs from \(-\tfrac12h|u''|\) to \(+\tfrac12h|u''|\), and its square integrated over the element is</p>
+<div class="math-block" data-type="equation" id="eq-me-elerr">\[e^2=\int_{-h/2}^{h/2}(u''t)^2\,\mathrm dt=\frac{h^3\,(u'')^2}{12} ,\tag{2.3}\]</div>
+<p>as long as \(u''\) hardly changes within the element. The error grows with the length of the element and with the <em>curvature</em> of the displacement, which is the slope of the stress. A high stress alone needs no small elements. A changing one does.</p>
+<figure id="fig-me-hand"><img alt="Left: squared error of a bar with two elements against the position of the middle node; load growing to the right." src="_images/ch02_hand.png?v=2f977d00"/><figcaption><strong>Figure 2.7.</strong> Left: squared error of a bar with two elements against the position of the middle node; load growing to the right. Right: a bar with uniform load and four elements. The stress in the elements, and the same after smoothing.</figcaption></figure>
+<p>The exact error for all positions of the node is plotted in <a class="xref" data-type="xref" href="#fig-me-hand">Figure 2.7</a> (left). With the node in the middle, the right element has 8.5 times the squared error of the left one, since the curvature is larger there. Moving the node to the right shortens the right element, and the sum falls until the growing error of the left element outweighs the gain. The best position is \(x=0.64\), which reduces the error by 13 %. There, both elements have nearly the same error.</p>
+</section><section data-type="sect2" id="equal-shares-of-the-error"><h3>2.4.2 Equal shares of the error</h3>
+<p>The equality of the two errors is an instance of a general rule. Suppose a region of length \(L\) with curvature \(u''\) is divided into \(n\) elements. By <a class="xref" data-type="xref" href="#eq-me-elerr">Equation (2.3)</a> its squared error is</p>
+<div class="math-block" data-type="equation" id="eq-me-share">\[E=n\,\frac{(L/n)^3(u'')^2}{12}=\frac{L^3(u'')^2}{12\,n^2},\qquad -\frac{\partial E}{\partial n}=\frac{L^3(u'')^2}{6\,n^3}=2\,\frac{h^3(u'')^2}{12}=2\,e^2 .\tag{2.4}\]</div>
+<p>The gain from one more element in a region is twice the squared error of an element there. If one region has elements with larger errors than another, moving an element to it reduces the total. The best mesh is reached when nothing can be gained by moving, that is, when <em>every element has the same error</em>. For linear elements this means \(h^3(u'')^2=\text{constant}\), or</p>
+<div class="math-block" data-type="equation" id="eq-me-size">\[h\propto|u''|^{-2/3} .\tag{2.5}\]</div>
+<p>For the bar the rule gives \(x=0.66\), and the error is only \(0.4\,\%\) above the smallest possible one.</p>
+</section><section data-type="sect2" id="grading-around-the-window"><h3>2.4.3 Grading around the window</h3>
+<p>The stress around an opening falls off with the distance from it. The rule asks for small elements at the edge and for larger ones outwards. Two simple laws are common for the radial positions \(x_i\) of \(n\) elements:</p>
+<div class="math-block" data-type="equation" id="eq-me-laws">\[\text{power law: }x_i=L\Bigl(\frac in\Bigr)^p,\qquad\text{constant ratio: }h_{i+1}=\rho\,h_i .\tag{2.6}\]</div>
+<p>The two laws differ in how the size changes. With the power law the second element is \(2^p-1\) times as long as the first, for any \(n\), and further out the ratio of neighbours soon approaches one. The other law has the same ratio \(\rho\) everywhere. A frequently quoted rule limits the ratio of neighbours to about \(1.2\). <a class="xref" data-type="xref" href="#tab-me-grading">Table 2.4</a> tests this rule on the window.</p>
+<div class="table-wrap"><table class="docutils" id="tab-me-grading"><caption><strong>Table 2.4.</strong> Window computed with 72, 288 and 1152 four-node elements, regular around the window and graded outwards. Largest ratio of neighbours for the finest mesh. Bold: smallest error in the energy norm for each number of elements.</caption><thead><tr><th scope="col"></th><th scope="col">largest ratio</th><th class="section" colspan="3" scope="colgroup">error in the energy norm</th><th scope="col"></th><th class="section" colspan="3" scope="colgroup">error of the peak stress</th></tr><tr><th scope="col">sizes from the window outwards</th><th scope="col">of neighbours</th><th scope="col">72</th><th scope="col">288</th><th scope="col">1152</th><th scope="col">72</th><th scope="col">288</th><th scope="col">1152</th></tr></thead><tbody><tr><td>uniform</td><td>1.0</td><td>12.1 %</td><td>7.1 %</td><td>3.9 %</td><td>\(-20.1\,\%\)</td><td>\(-10.3\,\%\)</td><td>\(-4.8\,\%\)</td></tr><tr><td>power, first ratio 1.2</td><td>1.2</td><td>11.2 %</td><td>6.2 %</td><td>3.2 %</td><td>\(-17.2\,\%\)</td><td>\(-7.4\,\%\)</td><td>\(-3.1\,\%\)</td></tr><tr><td>power, \(p=2\)</td><td>3.0</td><td><strong>9.8 %</strong></td><td>5.1 %</td><td>2.6 %</td><td>\(-10.3\,\%\)</td><td>\(-2.4\,\%\)</td><td>\(-0.6\,\%\)</td></tr><tr><td>power, \(p=3\)</td><td>7.0</td><td>10.5 %</td><td>5.6 %</td><td>2.9 %</td><td>\(-10.3\,\%\)</td><td>\(-1.9\,\%\)</td><td>\(-0.5\,\%\)</td></tr><tr><td>constant ratio 1.1</td><td>1.1</td><td>11.2 %</td><td>5.6 %</td><td><strong>2.6 %</strong></td><td>\(-17.1\,\%\)</td><td>\(-5.7\,\%\)</td><td>\(-1.3\,\%\)</td></tr><tr><td>constant ratio 1.2</td><td>1.2</td><td>10.5 %</td><td><strong>5.1 %</strong></td><td>3.1 %</td><td>\(-14.6\,\%\)</td><td>\(-3.3\,\%\)</td><td>\(-0.6\,\%\)</td></tr><tr><td>constant ratio 1.3</td><td>1.3</td><td>10.0 %</td><td>5.3 %</td><td>3.8 %</td><td>\(-12.6\,\%\)</td><td>\(-2.3\,\%\)</td><td>\(-0.7\,\%\)</td></tr></tbody></table></div>
+
+<p>Every grading in the table is better than none. The power law with \(p=2\) is best or nearly best on all meshes, although its first two elements differ by a factor of three. Restricting this ratio to \(1.2\) gives away about half of the gain in the energy norm, and more in the peak stress. For the constant ratio the best value depends on the number of elements: \(1.3\) is good for few, \(1.1\) for many. With 1152 elements a ratio of \(1.3\) is hardly better than a uniform mesh in the energy norm, because it makes the first elements needlessly small and leaves the outer ones too large. The peak stress profits from these small elements and is accurate nevertheless. The rule of \(1.2\) is therefore not a law of accuracy. The total distribution matters more than a single step. Moderate ratios remain sensible for other reasons, such as the shape of the elements and the solution of large systems of equations.</p>
+</section></section><section data-type="sect1" id="sec-me-optim"><h2>2.5 Refinement guided by the solution</h2>
+<section data-type="sect2" id="sec-me-zz"><h3>2.5.1 An error estimate by hand</h3>
+<p><a class="xref" data-type="xref" href="#eq-me-size">Equation (2.5)</a> needs the curvature of a solution that is not known. A first computation can supply it. The example is again a bar, now with the uniform load \(b=1\) and equal elements (<a class="xref" data-type="xref" href="#fig-me-hand">Figure 2.7</a>, right). The exact stress is a straight line. The computed stress is a staircase, whose steps lie on the exact line at the centres of the elements.</p>
+<p>The staircase is then smoothed: each node receives the mean of the two elements that meet there, and straight lines connect the nodes. Inside the bar the smoothed line reproduces the <em>exact</em> stress. The deviation of the staircase from the smoothed line is therefore the true error, and it was obtained without the exact solution. In the first and last element the smoothed line starts from the staircase and is not exact, but its deviation has the same square integral, \(h^3/12\). The estimate is exact for the whole bar.</p>
+<p>Smoothing as a substitute for the exact stress is the idea of Zienkiewicz and Zhu <span class="cites">[<a class="cite" href="#ref-5">5</a>]</span>. In two dimensions the stress at a node is the mean of the surrounding elements, weighted by their areas. With \(\bm\sigma_h\) for the computed and \(\bm\sigma^*\) for the smoothed stress, the estimated error of element \(e\) and the relative error are</p>
+<div class="math-block" data-type="equation" id="eq-me-zz">\[\eta_e^2=\int_{\Omega_e}(\bm\sigma^*-\bm\sigma_h)^T\bm D^{-1}(\bm\sigma^*-\bm\sigma_h)\,\mathrm dA,\qquad
+\eta=\sqrt{\frac{\sum_e\eta_e^2}{\|\bm\sigma_h\|^2+\sum_e\eta_e^2}},\tag{2.7}\]</div>
+<p>where \(\bm D\) is the elasticity matrix and \(\|\bm\sigma_h\|^2\) the same integral of the computed stress. For triangles the program uses the mean of \(\bm\sigma^*\) over the element, which makes the estimate slightly smaller. <a class="xref" data-type="xref" href="#tab-me-cook">Table 2.5</a> tests the estimate on a panel in bending and shear.</p>
+<div class="table-wrap"><table class="docutils" id="tab-me-cook"><caption><strong>Table 2.5.</strong> Cook's membrane, a tapered panel that is a standard test <span class="cites">[<a class="cite" href="#ref-8">8</a>]</span>: deflection in the middle of the loaded edge, true error in the energy norm, the estimate of <a class="xref" data-type="xref" href="#eq-me-zz">Equation (2.7)</a>, and the relative change \(\varepsilon\) of the energy by smoothing.</caption><thead><tr><th scope="col">triangles</th><th scope="col">deflection</th><th scope="col">true error</th><th scope="col">estimate \(\eta\)</th><th scope="col">energy change \(\varepsilon\)</th><th scope="col">\(\sqrt\varepsilon\)</th></tr></thead><tbody><tr><td>72</td><td>14.83</td><td>62 %</td><td>46 %</td><td>33.3 %</td><td>58 %</td></tr><tr><td>288</td><td>20.19</td><td>40 %</td><td>34 %</td><td>16.6 %</td><td>41 %</td></tr><tr><td>1 152</td><td>22.80</td><td>23 %</td><td>21 %</td><td>5.7 %</td><td>24 %</td></tr><tr><td>4 608</td><td>23.64</td><td>12 %</td><td>11 %</td><td>1.7 %</td><td>13 %</td></tr></tbody></table></div>
+
+<p>The estimate is always too low. Smoothing recovers three quarters of the true error on the coarsest mesh and more than \(90\,\%\) on the finest. The reference is a mesh of 8-node elements with a deflection of 23.96; Bergan and Felippa <span class="cites">[<a class="cite" href="#ref-9">9</a>]</span> gave \(23.9\). The last two columns contain a warning about units. Some programs report how much smoothing changes the <em>energy</em>. This number is close to the <em>square</em> of the error. On the finest mesh it is 1.7 %, which sounds excellent, while the stress is off by 12 % in the mean. A percentage is meaningful only together with the quantity to which it refers.</p>
+</section><section data-type="sect2" id="sec-me-bisect"><h3>2.5.2 Division of triangles</h3>
+<p>With an error for each element, the worst ones are divided. A triangle is cut from the middle of its longest edge to the opposite corner. The neighbour across this edge must be cut as well, or a hanging node would appear. If the common edge is not the longest one of the neighbour, the neighbour is first cut at its own longest edge, and so on <span class="cites">[<a class="cite" href="#ref-4">4</a>]</span>. The chain ends, because each step leads to a longer edge or to the boundary. Repeated cutting does not make the angles smaller and smaller, and the mesh remains closed at all times. The complete procedure is:</p>
+<div class="admonition algbox" data-type="example" id="alg-ch02-1"><p class="admonition-title">Algorithm 2.1: Refinement guided by the solution</p><div class="algo">
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Require:</span>  first mesh, supports and loads as functions of position, <em>true outline</em></span></div>
+<div class="algo-line"><span class="ln">1</span><span class="algo-text"><span class="kw loop">repeat</span></span></div>
+<div class="algo-line"><span class="ln">2</span><span class="algo-text" style="padding-left:1.40em">solve; compute \(\eta_e\) for every element and \(\eta\), <a class="xref" data-type="xref" href="#eq-me-zz">Equation (2.7)</a></span></div>
+<div class="algo-line"><span class="ln">3</span><span class="algo-text" style="padding-left:1.40em">mark the quarter of the elements with the largest \(\eta_e\)</span></div>
+<div class="algo-line"><span class="ln">4</span><span class="algo-text" style="padding-left:1.40em">bisect them and the neighbours that condition (2) requires</span></div>
+<div class="algo-line"><span class="ln">5</span><span class="algo-text" style="padding-left:1.40em">move every new node of the outline to the true outline</span></div>
+<div class="algo-line"><span class="ln">6</span><span class="algo-text"><span class="kw loop">until</span> \(\eta\) is small enough, or the wanted quantity no longer changes</span></div>
+<div class="algo-line"><span class="ln"></span><span class="algo-text"><span class="kw io">Ensure:</span>  mesh and solution</span></div>
+</div>
+</div>
+<p>Supports and loads are given by position, since node numbers change in every round. The step that moves nodes to the outline is the one that was missing in the first version of <a class="xref" data-type="xref" href="#fig-me-opening">Figure 2.1</a>.</p>
+</section><section data-type="sect2" id="sec-me-window"><h3>2.5.3 Refinement around the window</h3>
+<p>Four ways to spend unknowns are compared on the window, with selected meshes in <a class="xref" data-type="xref" href="#tab-me-window">Table 2.6</a> and all of them in <a class="xref" data-type="xref" href="#fig-me-errors">Figure 2.8</a>.</p>
+<div class="table-wrap"><table class="docutils" id="tab-me-window"><caption><strong>Table 2.6.</strong> Window with linear triangles: largest stress against the reference 4.08, true error in the energy norm, and estimate.</caption><thead><tr><th scope="col">mesh of triangles</th><th scope="col">unknowns</th><th scope="col">peak stress</th><th scope="col">true error</th><th scope="col">estimate</th></tr></thead><tbody><tr><td>uniform</td><td>2 450</td><td>\(-8.5\,\%\)</td><td>5.4 %</td><td>4.5 %</td></tr><tr><td>uniform</td><td>9 506</td><td>\(-3.4\,\%\)</td><td>2.9 %</td><td>2.5 %</td></tr><tr><td>graded</td><td>650</td><td>\(-4.5\,\%\)</td><td>6.4 %</td><td>4.9 %</td></tr><tr><td>graded</td><td>2 450</td><td>\(-1.1\,\%\)</td><td>3.3 %</td><td>2.5 %</td></tr><tr><td>refined, nodes on the arc</td><td>2 356</td><td>\(-0.2\,\%\)</td><td>3.0 %</td><td>2.2 %</td></tr><tr><td>refined, nodes on the arc</td><td>16 646</td><td>\(+0.9\,\%\)</td><td>1.1 %</td><td>0.8 %</td></tr><tr><td>refined, nodes on the chords</td><td>742</td><td>\(+0.7\,\%\)</td><td>9.9 %</td><td>4.0 %</td></tr><tr><td>refined, nodes on the chords</td><td>16 552</td><td>\(+137.5\,\%\)</td><td>8.4 %</td><td>0.9 %</td></tr></tbody></table></div>
+
+<figure id="fig-me-errors"><img alt="Window with linear triangles." src="_images/ch02_errors.png?v=f3adff36"/><figcaption><strong>Figure 2.8.</strong> Window with linear triangles. Left: true error of four families of meshes. Right: true error and estimate for the two ways of refinement. The two estimates are almost the same.</figcaption></figure>
+<p>For the accuracy that a uniform mesh reaches with 2 450 unknowns, a graded one needs about 900 and a refined one about 700. On fine meshes the three curves run nearly parallel: a better distribution of the elements lowers the error by a factor and does not change how fast it falls with more unknowns. The refined mesh keeps a small lead over the graded one. For a body with one opening, a well-chosen grading is almost as good as refinement by the solution. Refinement finds the places by itself, which matters when there are many or when they are not known in advance.</p>
+<p>For these three families the estimate in <a class="xref" data-type="xref" href="#tab-me-window">Table 2.6</a> lies below the true error, by about a seventh to a quarter. An estimate of this kind shows where elements are needed and how the error falls; it is not an upper bound.</p>
+<p>The variant with new nodes on the chords departs from this pattern. Its estimate falls in the same way as that of the correct variant, but its true error stops at 8.4 %. The remaining error is that of the polygon, and no refinement can reduce it. The estimate compares the computed stress with a smoothed version <em>on the same mesh</em>, so the difference between mesh and drawing does not enter. With 742 unknowns the largest stress was right within 0.7 %, by chance on its way up. A study that stopped at this mesh would have reported a correct value for the wrong reason.</p>
+<p>Two remarks apply to the correct variant. The first mesh must have nodes where the arc meets the straight edges; otherwise an edge would run across this point and its middle would belong to neither. The largest stress still varies by up to 2.0 % from round to round, because it is taken from a single triangle.</p>
+ <p><strong class="run-in" id="curved-edges">Curved edges.</strong> Elements with midside nodes can follow an arc with their edges. Moving the midside nodes of the reference mesh from the arc to the straight chords gives an error of the peak stress of 0.3 % with 16 elements on the arc, where the curved edges are right within \(0.01\,\%\). With accurate elements the outline becomes the largest source of error.</p>
+</section><section data-type="sect2" id="sec-me-swap"><h3>2.5.4 Improvement of the shape by swapping edges</h3>
+<p>Refinement is the wrong tool for a mesh whose triangles are badly shaped, as <a class="xref" data-type="xref" href="#fig-me-strip">Figure 2.9</a> shows for a strip.</p>
+<figure id="fig-me-strip"><img alt="A sheared strip." src="_images/ch02_strip.png?v=5d9806c9"/><figcaption><strong>Figure 2.9.</strong> A sheared strip. Middle part of the strip. Left: rectangles cut along their longer diagonal. Centre: after four rounds of refinement that aimed at better shapes. Right: the first mesh after swapping edges. Colours: quality \(q\) of <a class="xref" data-type="xref" href="#eq-me-quality">Equation (2.2)</a>.</figcaption></figure>
+<p>The strip was divided into sheared rectangles, each cut along the longer diagonal, so that all 216 triangles have \(q=0.52\). Four rounds of bisection, always applied to the worst triangles, give 1 272 triangles with a mean of 0.78. The worst value is still 0.52.</p>
+<p>Two triangles with a common edge form a quadrilateral, which has a second diagonal. <em>Swapping</em> replaces one diagonal by the other wherever the worse of the two triangles becomes better. No node moves and no triangle is added. In the example 108 swaps suffice, and all triangles have \(q=0.96\). The order of the steps follows: first the shape is repaired by swapping, then the mesh is refined for accuracy. Edges between two materials must not be swapped, because swapping would move the interface.</p>
+</section></section><section data-type="sect1" id="sec-me-impl"><h2>2.6 Implementation in the packages</h2>
+<p><a class="xref" data-type="xref" href="#lst-me-check">Listing 2.1</a> applies the checks of <a class="xref" data-type="xref" href="#sec-me-quality">Section 2.3</a> to two bad meshes with the right area:</p>
+<div data-type="example" id="lst-me-check"><p class="listing-caption"><strong>Listing 2.1.</strong> Two defects that an area check does not see.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">Quad4PlaneStress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span><span class="p">,</span> <span class="n">rectangle_mesh</span><span class="p">,</span> <span class="n">weld_meshes</span>
+
+<span class="n">good</span> <span class="o">=</span> <span class="n">rectangle_mesh</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="n">turned</span> <span class="o">=</span> <span class="n">good</span><span class="o">.</span><span class="n">elements</span><span class="o">.</span><span class="n">copy</span><span class="p">();</span> <span class="n">turned</span><span class="p">[</span><span class="mi">13</span><span class="p">]</span> <span class="o">=</span> <span class="n">turned</span><span class="p">[</span><span class="mi">13</span><span class="p">][::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="n">meshes</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"good"</span><span class="p">:</span> <span class="n">good</span><span class="p">,</span>
+          <span class="s2">"one element clockwise"</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">(</span><span class="n">good</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="n">turned</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+          <span class="s2">"seam 4 / 5"</span><span class="p">:</span> <span class="n">weld_meshes</span><span class="p">(</span><span class="n">rectangle_mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+                                    <span class="n">rectangle_mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="n">x0</span><span class="o">=</span><span class="mf">1.0</span><span class="p">))}</span>
+<span class="n">el</span> <span class="o">=</span> <span class="n">Quad4PlaneStress</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">meshes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">elements</span><span class="p">]</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">area</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">((</span><span class="n">x</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">y</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">corners</span> <span class="o">=</span> <span class="p">[(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="n">det</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">el</span><span class="o">.</span><span class="n">B_matrix</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">e</span><span class="p">])[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">m</span><span class="o">.</span><span class="n">elements</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">corners</span><span class="p">)</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">nodes</span>                                  <span class="c1"># a boundary node must lie on the outline</span>
+    <span class="n">outline</span> <span class="o">=</span> <span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">stray</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">compute_boundary_mask</span><span class="p">()</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">outline</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">22s</span><span class="si">}</span><span class="s2"> area </span><span class="si">{</span><span class="n">area</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, smallest det J </span><span class="si">{</span><span class="n">det</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">, open nodes </span><span class="si">{</span><span class="n">stray</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">good                   area 2.000, smallest det J +0.0156, open nodes 0
+one element clockwise  area 2.000, smallest det J -0.0156, open nodes 0
+seam 4 / 5             area 2.000, smallest det J +0.0100, open nodes 7</pre></div></div>
+
+
+<p>Each check finds one defect and misses the other, so both are needed. <a class="xref" data-type="xref" href="#lst-me-refine">Listing 2.2</a> refines a quarter plate with a round hole, with and without the true outline:</p>
+<div data-type="example" id="lst-me-refine"><p class="listing-caption"><strong>Listing 2.2.</strong> Refinement guided by the solution, with new nodes on the chords and on the arc.</p><div class="highlight"><pre data-code-language="python" data-type="programlisting"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">D_plane_stress</span><span class="p">,</span> <span class="n">Material</span><span class="p">,</span> <span class="n">Tri3PlaneStress</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.adaptivity</span><span class="w"> </span><span class="kn">import</span> <span class="n">adaptive_refine_solve</span><span class="p">,</span> <span class="n">arc_boundary</span><span class="p">,</span> <span class="n">element_stresses</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">rectangle_with_hole_mesh_quarter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_quads_to_tri3</span>
+
+<span class="n">el</span><span class="p">,</span> <span class="n">D</span> <span class="o">=</span> <span class="n">Tri3PlaneStress</span><span class="p">(),</span> <span class="n">D_plane_stress</span><span class="p">(</span><span class="n">Material</span><span class="p">(</span><span class="n">E</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">1.0</span><span class="p">))</span>
+<span class="n">first</span> <span class="o">=</span> <span class="n">split_quads_to_tri3</span><span class="p">(</span><span class="n">rectangle_with_hole_mesh_quarter</span><span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="s2">"short"</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">mesh</span><span class="p">):</span>                         <span class="c1"># by position, not by node number</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">system</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">x</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">),</span> <span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">system</span><span class="o">.</span><span class="n">fix_dofs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">y</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">),</span> <span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">right</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">x</span> <span class="o">&gt;</span> <span class="mi">4</span> <span class="o">-</span> <span class="mf">1e-9</span><span class="p">);</span> <span class="n">right</span> <span class="o">=</span> <span class="n">right</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">y</span><span class="p">[</span><span class="n">right</span><span class="p">])]</span>
+    <span class="n">system</span><span class="o">.</span><span class="n">add_consistent_edge_load</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">right</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">right</span><span class="p">[</span><span class="mi">1</span><span class="p">:])),</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">boundary</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"chords"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="p">(</span><span class="s2">"arc"</span><span class="p">,</span> <span class="n">arc_boundary</span><span class="p">([((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)]))):</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="n">adaptive_refine_solve</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">el</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">setup</span><span class="p">,</span> <span class="n">max_refinements</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
+                                 <span class="n">marking_param</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">boundary</span><span class="o">=</span><span class="n">boundary</span><span class="p">)</span>
+    <span class="n">peak</span> <span class="o">=</span> <span class="p">[</span><span class="n">element_stresses</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"mesh"</span><span class="p">],</span> <span class="n">el</span><span class="p">,</span> <span class="n">D</span><span class="p">,</span> <span class="n">r</span><span class="p">[</span><span class="s2">"U"</span><span class="p">])[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">6s</span><span class="si">}</span><span class="s2"> unknowns"</span><span class="p">,</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"n_dofs"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">[::</span><span class="mi">4</span><span class="p">]],</span>
+          <span class="s2">" largest stress"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">peak</span><span class="p">[::</span><span class="mi">4</span><span class="p">],</span> <span class="mi">2</span><span class="p">))</span>
+</pre></div><div class="highlight listing-output"><pre data-type="programlisting">chords unknowns [40, 154, 614, 2340]  largest stress [2.76 3.35 4.38 5.79]
+arc    unknowns [40, 156, 606, 2262]  largest stress [2.76 3.36 3.52 3.56]</pre></div></div>
+
+
+<div class="table-wrap"><table class="docutils" id="tab-me-map"><caption><strong>Table 2.7.</strong> Where the concepts of this chapter live in the repository (tag <code>release-fea1.2.0-rom0.4.0</code>). “Tested here” says whether a computation of this chapter calls the code.</caption><thead><tr><th scope="col">Concept</th><th scope="col">Code</th><th scope="col">Tested here</th></tr></thead><tbody><tr><td>tables of a mesh; several kinds of elements</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L318-L569" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 318">[Code: fea_engine.mesh.Mesh]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L573-L758" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 573">[Code: fea_engine.mesh.MultiBlockMesh]</a></td><td>part</td></tr><tr><td>Jacobian at the integration points</td><td><code>Mesh.check_quality</code>, <code>Mesh.check_angles</code></td><td>no</td></tr><tr><td>boundary nodes, open seams</td><td><code>Mesh.compute_boundary_mask</code>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh.py#L870-L889" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh.py, line 870">[Code: fea_engine.mesh.weld_meshes]</a></td><td>yes</td></tr><tr><td>sizes along a line</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/grading.py#L50-L64" title="Open the source on GitHub: fea_engine/src/fea_engine/grading.py, line 50">[Code: fea_engine.grading.graded_partition]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/grading.py#L67-L81" title="Open the source on GitHub: fea_engine/src/fea_engine/grading.py, line 67">[Code: fea_engine.grading.geometric_partition]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/grading.py#L84-L96" title="Open the source on GitHub: fea_engine/src/fea_engine/grading.py, line 84">[Code: fea_engine.grading.partition_from_density]</a></td><td>yes</td></tr><tr><td>error estimate and bisection</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/adaptivity.py#L65-L94" title="Open the source on GitHub: fea_engine/src/fea_engine/adaptivity.py, line 65">[Code: fea_engine.adaptivity.zz_recovery_estimator]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/adaptivity.py#L229-L373" title="Open the source on GitHub: fea_engine/src/fea_engine/adaptivity.py, line 229">[Code: fea_engine.adaptivity.refine_triangle_mesh_longest_edge]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/adaptivity.py#L379-L453" title="Open the source on GitHub: fea_engine/src/fea_engine/adaptivity.py, line 379">[Code: fea_engine.adaptivity.adaptive_refine_solve]</a></td><td>yes</td></tr><tr><td>new nodes on arcs</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/adaptivity.py#L212-L226" title="Open the source on GitHub: fea_engine/src/fea_engine/adaptivity.py, line 212">[Code: fea_engine.adaptivity.arc_boundary]</a></td><td>yes</td></tr><tr><td>quality, swapping, refinement for quality</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh_optimization.py#L86-L126" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh_optimization.py, line 86">[Code: fea_engine.mesh_optimization.element_quality]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh_optimization.py#L129-L166" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh_optimization.py, line 129">[Code: fea_engine.mesh_optimization.swap_edges]</a>, <a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh_optimization.py#L319-L374" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh_optimization.py, line 319">[Code: fea_engine.mesh_optimization.optimize_mesh]</a></td><td>yes</td></tr><tr><td>the change of energy \(\varepsilon\)</td><td><a class="anchor" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/9a35512cadc63b16be52c145ac67f324d027e9b1/fea_engine/src/fea_engine/mesh_optimization.py#L195-L229" title="Open the source on GitHub: fea_engine/src/fea_engine/mesh_optimization.py, line 195">[Code: fea_engine.mesh_optimization.zz1_error]</a></td><td>no</td></tr></tbody></table></div>
+
+<p>On the chords the stress keeps growing, on the arc it settles, as for the window.</p>
+<p>The functions behind the concepts of this chapter are listed in <a class="xref" data-type="xref" href="#tab-me-map">Table 2.7</a>. The method <code>Mesh.check_quality()</code> evaluates \(\det\bm J\) at the integration points of the element that will be used, and reports elements where it is not positive. The solver does not call this method. It belongs directly after the line that reads or builds a mesh.</p>
+</section><section data-type="sect1" id="sec-me-choose"><h2>2.7 Choosing</h2>
+<p>The choice of a mesh depends on what is known in advance: the shape of the body, the places of high stress, and the origin of the mesh. <a class="xref" data-type="xref" href="#tab-me-choose">Table 2.8</a> orders the recommendations by situation.</p>
+<div class="table-wrap"><table class="docutils" id="tab-me-choose"><caption><strong>Table 2.8.</strong> Which mesh for which purpose?</caption><thead><tr><th scope="col">Situation</th><th scope="col">Advice</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>mesh from a file or joined from parts</td><td>check \(\det\bm J\) and count the edges before computing</td><td>Tables <a class="xref" data-type="xref" href="#tab-me-flip">2.2</a> and <a class="xref" data-type="xref" href="#tab-me-seam">2.3</a></td></tr><tr><td>one opening or corner, place known</td><td>graded mesh; power law with \(p=2\) is a good start</td><td><a class="xref" data-type="xref" href="#tab-me-grading">Table 2.4</a></td></tr><tr><td>several places, or places unknown</td><td>refinement by the error estimate</td><td><a class="xref" data-type="xref" href="#tab-me-window">Table 2.6</a></td></tr><tr><td>curved outline</td><td>new nodes on the true curve; curved edges for elements with midside nodes</td><td><a class="xref" data-type="xref" href="#fig-me-opening">Figure 2.1</a></td></tr><tr><td>badly shaped triangles</td><td>swap edges first, then refine</td><td><a class="xref" data-type="xref" href="#fig-me-strip">Figure 2.9</a></td></tr><tr><td>regular shape of the body</td><td>elements with eight nodes, as little distortion as possible</td><td><a class="xref" data-type="xref" href="#fig-me-distort">Figure 2.6</a></td></tr><tr><td>stress at a sharp corner</td><td>no mesh helps; model the radius or use another quantity</td><td><a class="xref" data-type="xref" href="ch14.html#ch-verif">Chapter 20</a></td></tr></tbody></table></div>
+
+</section><section data-type="sect1" id="sec-me-limits"><h2>2.8 Limits</h2>
+<div class="admonition limits" data-type="warning"><p class="admonition-title">Limits, as measured</p><p><small><span class="tag-checked">Checked here:</span> shown by a measurement in this chapter. <span class="tag-known">Known:</span> follows from the method or the documented design. <span class="tag-you">Check yourself:</span> not examined here; verify it on your model.</small></p><ul>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">An error estimate does not contain the drawing.</span> With the wrong outline it fell to 0.9 % while the true error stayed at 8.4 %. Wrong loads, supports or materials are not detected either.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">A single defective element</span> in a large mesh changes the displacement by less than one percent.</p>
+</li>
+<li><p><span class="tag-checked">[Checked here]</span> <span class="tag-checked">The best grading depends on the number of elements.</span> <a class="xref" data-type="xref" href="#tab-me-grading">Table 2.4</a> holds for one opening and one kind of element.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Refinement and swapping work on triangles only.</span> Quadrilaterals are cut into triangles first. In three dimensions the package refines nothing by itself.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">Only circular arcs are built in.</span> Other curves need a function that returns the point on the outline between two nodes.</p>
+</li>
+<li><p><span class="tag-known">[Known]</span> <span class="tag-known">The package makes regular meshes of simple bodies,</span> and triangle meshes of fibre cells. For anything else a meshing program is needed, whose file is read (<a class="xref" data-type="xref" href="appA.html#ch-meshtools">Appendix A</a>).</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">The equal share of errors</span> minimises the mean error of the stress. If only one number matters, such as a deflection at one point, other meshes can be better.</p>
+</li>
+<li><p><span class="tag-you">[Check yourself]</span> <span class="tag-you">Curved shells, moving loads and growing cracks</span> need meshes that change with time or load. Such meshes are not treated here.</p>
+</li>
+</ul>
+</div>
+</section><section data-type="sect1" id="sec-me-summary"><h2>2.9 Summary</h2>
+<p>A mesh consists of two tables, and these must describe the body correctly: elements that are not turned over, edges that are shared, an outline that follows the drawing. Violations give no message and are invisible in a picture. A positive determinant and a count of edges find the first two. The third needs attention during refinement, because a program that divides straight edges computes a polygon, and its error estimate does not reveal the difference.</p>
+<p>The size of the elements follows from the error of a single one, <a class="xref" data-type="xref" href="#eq-me-elerr">Equation (2.3)</a>: the error depends on the change of the stress and not on its height. The best mesh gives every element the same error. If the solution is unknown, a smoothed stress shows where the error is, and bisection adds elements there. Around the window the refined mesh needed about a third of the unknowns of a uniform one, and a well-graded mesh did nearly as well.</p>
+<p>The next chapter turns from the mesh to the elements themselves: what an element must be able to represent, and why some elements fail although their mesh is perfect.</p>
+</section><section data-type="sect1" id="sec-me-exercises"><h2>Exercises</h2>
+<ol>
+<li><p><span id="ex-me-jac"></span> <em>(Derivation)</em> Show that \(\det\bm J\) of a quadrilateral with four nodes is a linear function of \(\xi\) and \(\eta\). Conclude that it is positive in the whole element if it is positive at the corners.</p>
+</li>
+<li><p><em>(Derivation)</em> Evaluate <a class="xref" data-type="xref" href="#eq-me-quality">Equation (2.2)</a> for the equilateral triangle, for half a square, and for a triangle with the angles \(120^\circ\), \(30^\circ\), \(30^\circ\).</p>
+</li>
+<li><p><em>(Derivation)</em> Show that the ratio of the first two elements of the power law is \(2^p-1\). Which exponent belongs to a ratio of \(1.2\)?</p>
+</li>
+<li><p><em>(Derivation)</em> The stress around a hole falls like \(1/r^2\) towards its far value. Use <a class="xref" data-type="xref" href="#eq-me-size">Equation (2.5)</a> to find how \(h\) grows with \(r\). Which of the two laws in <a class="xref" data-type="xref" href="#eq-me-laws">Equation (2.6)</a> comes closer?</p>
+</li>
+<li><p><em>(Implementation)</em> Turn an element at the edge of the block in <a class="xref" data-type="xref" href="#sec-me-defects">Section 2.3.2</a> instead of the central one. Does the extension change more or less?</p>
+</li>
+<li><p><em>(Implementation)</em> In <a class="xref" data-type="xref" href="#lst-me-refine">Listing 2.2</a>, start with 8 instead of 4 elements around the hole. How does the result with new nodes on the chords change after 12 rounds, and why does it not help in the long run?</p>
+</li>
+<li><p><em>(Interpretation)</em> A report contains a mesh, a stress plot and an error estimate of \(0.9\,\%\). Which three questions have to be answered before the stress at the corner can be believed?</p>
+</li>
+</ol>
+</section><section data-type="bibliography" id="references"><h2>References</h2>
+<ol class="references">
+<li id="ref-1"><span class="bibnum">[1]</span> Federal Aviation Administration. Lessons learned from civil aviation accidents: de Havilland DH-106 Comet 1, G-ALYV. <a href="https://www.faa.gov/lessons_learned/transport_airplane/accidents/G-ALYV"><code>https://www.faa.gov/lessons_learned/transport_airplane/accidents/G-ALYV</code></a>.</li>
+<li id="ref-2"><span class="bibnum">[2]</span> R. J. Atkinson, W. J. Winkworth, and G. M. Norris. Behaviour of skin fatigue cracks at the corners of windows in a Comet I fuselage. Technical Report Reports and Memoranda No. 3248, Aeronautical Research Council, Her Majesty's Stationery Office, London, 1962.</li>
+<li id="ref-3"><span class="bibnum">[3]</span> Sandia National Laboratories. Immersive topology environment for meshing (ITEM). Cubit 15.8 user documentation, <a href="https://www.sandia.gov/files/cubit/15.8/help_manual/WebHelp/item/item.htm"><code>https://www.sandia.gov/files/cubit/15.8/help_manual/WebHelp/item/item.htm</code></a>.</li>
+<li id="ref-4"><span class="bibnum">[4]</span> María-Cecilia Rivara. Algorithms for refining triangular grids suitable for adaptive and multigrid techniques. <em>International Journal for Numerical Methods in Engineering</em>, 20(4):745–756, 1984. doi: <a href="https://doi.org/10.1002/nme.1620200412">10.1002/nme.1620200412</a>.</li>
+<li id="ref-5"><span class="bibnum">[5]</span> O. C. Zienkiewicz and J. Z. Zhu. A simple error estimator and adaptive procedure for practical engineering analysis. <em>International Journal for Numerical Methods in Engineering</em>, 24(2):337–357, 1987. doi: <a href="https://doi.org/10.1002/nme.1620240206">10.1002/nme.1620240206</a>.</li>
+<li id="ref-6"><span class="bibnum">[6]</span> Jonathan Richard Shewchuk. What is a good linear finite element? Interpolation, conditioning, anisotropy, and quality measures. Preprint, University of California, Berkeley, 2002.</li>
+<li id="ref-7"><span class="bibnum">[7]</span> D. N. Arnold, D. Boffi, and R. S. Falk. Approximation by quadrilateral finite elements. <em>Mathematics of Computation</em>, 71(239):909–922, 2002. doi: <a href="https://doi.org/10.1090/S0025-5718-02-01439-4">10.1090/S0025-5718-02-01439-4</a>.</li>
+<li id="ref-8"><span class="bibnum">[8]</span> Robert D. Cook. Improved two-dimensional finite element. <em>Journal of the Structural Division</em>, 100(9):1851–1863, 1974. doi: <a href="https://doi.org/10.1061/JSDEAG.0003877">10.1061/JSDEAG.0003877</a>.</li>
+<li id="ref-9"><span class="bibnum">[9]</span> P. G. Bergan and C. A. Felippa. A triangular membrane element with rotational degrees of freedom. <em>Computer Methods in Applied Mechanics and Engineering</em>, 50(1):25–69, 1985. doi: <a href="https://doi.org/10.1016/0045-7825(85)90113-6">10.1016/0045-7825(85)90113-6</a>.</li>
+</ol>
+</section></section><div class="prev-next">
+<div><a href="ch01.html">← Architectural design of the packages</a></div>
+<div><a href="ch03.html">Linear continua and structural elements →</a></div>
+</div>
+</div>
+</div>
+</div>
+<script src="search.js?v=ccff3097"></script>
+<script>
+document.getElementById('q').addEventListener('input', function() {
+  if (window.bookSearch) window.bookSearch(this.value);
+});
+</script>
+</body>
+</html>
