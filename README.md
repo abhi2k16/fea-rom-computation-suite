@@ -660,16 +660,17 @@ Details, measured examples and a "when does a GPU help" table are in the
 
 | File | Contents |
 |---|---|
+| [docs/index.md](docs/index.md) | Map of the published documents, and which file to open for each kind of reader. |
+| [README.md](README.md) | Overview, install, quick start, examples, tests, and license. |
 | [USER_GUIDE.md](USER_GUIDE.md) | Getting started, concepts, a tour of every capability with worked examples, multi-core and GPU usage, performance numbers. |
-| [CHANGELOG.md](CHANGELOG.md) | What changed, with measured results and corrections. |
 | [API_REFERENCE.md](API_REFERENCE.md) | Every public class, function and method with signature and purpose, a task-to-API map, and eight executed examples. |
-| `fea_engine/README.md`, `rom_engine/README.md` | Full module references and validation records. |
-| `fea_engine/docs/` | Roadmaps and implementation notes (nonlinear FEM, shells, mesh grading, meshing alternatives, TensorMesh analysis). |
-| `rom_engine/docs/` | Roadmaps and design notes (classical MOR, frequency-domain ROM, error bounds and greedy training, Loewner identification, nonlinear surrogate ROMs, differentiable correction, testing methodology). |
-| `fea_engine_Technical_Notes.*`, `rom_engine_Technical_Notes.*` | Technical notes (Word and PDF). |
-| `fea_engine_rom_engine_coupling.html` | How the two packages couple and the torch-optional pattern. |
-| `hpc_translation_roadmap.html` | Plan for porting the numerical core to HPC. |
-| `module_review_*.md` | Review notes. |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, with measured results and corrections. |
+| [fea_engine/README.md](fea_engine/README.md), [rom_engine/README.md](rom_engine/README.md) | Full module references and validation records. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to install for development, run the tests, and report a change. |
+| [SECURITY.md](SECURITY.md) | How to report a problem in the code. |
+| [CITATION.cff](CITATION.cff) | How to cite this software. |
+| [LICENSE](LICENSE) | MIT License for the code. |
+| Example folders | Each example folder has its own README. |
 
 <a id="s-8"></a>
 
@@ -679,10 +680,16 @@ Details, measured examples and a "when does a GPU help" table are in the
 computation-suite/
   fea_engine/            finite element package   (src/, tests/, examples/, docs/)
   rom_engine/            reduced-order modeling   (src/, tests/, examples/, docs/)
+  docs/                  documentation index and architecture figure
   run.py                 run any script with a chosen number of CPU cores
+  README.md
   USER_GUIDE.md
   API_REFERENCE.md
   CHANGELOG.md
+  CONTRIBUTING.md
+  SECURITY.md
+  CITATION.cff
+  LICENSE
   module_review_*.md
   *_Technical_Notes.*
 ```

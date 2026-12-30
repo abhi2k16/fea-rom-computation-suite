@@ -6,6 +6,9 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ## Unreleased
 
+### Added
+- Documentation index (`docs/index.md`), `CONTRIBUTING.md`, and `SECURITY.md`.
+
 ### Changed
 - `fea_engine`: the nonlinear drivers (static, arc length, displacement control, Koiter-Newton, implicit transient, contact with multipliers) give a `RuntimeWarning` when a state was accepted only by the absolute residual test and its unbalanced force is more than 1e-4 of the largest force of the analysis. Before, a load below `tol` returned the undeformed state without notice. Results are unchanged. 6 tests in `tests/test_absolute_acceptance.py`.
 
