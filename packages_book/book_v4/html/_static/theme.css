@@ -213,10 +213,11 @@ code, .code {
   color: #7fdbda;
 }
 .anchor {
-  font-family: Lato, sans-serif;
-  font-size: 0.86em;
+  font-family: "Courier New", Courier, monospace;
+  font-size: calc(0.86em + 1px);
+  font-style: italic;
   color: var(--hdeep);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 pre, .highlight {
@@ -475,11 +476,12 @@ mjx-container { color: inherit; }
   --c-head: #8cc4ff;         /* other headings: blue italic */
   --c-mark: #6fd08c;         /* key terms: green */
   --c-mark-soft: #9adbb0;    /* inline code */
-  --c-anchor: #d9534f;       /* code references [Code: ...]: dark red, as dark as stays readable here */
+  --c-anchor: #ff9a3c;       /* code references [Code: ...]: orange */
   --c-box-panel: #17212e;
   --c-box-bar: #1f4468;
   --c-box-line: #4a7fb5;
-  --c-caption: #4f8fe6;      /* caption: dark blue italic, as dark as stays readable here */
+  --c-caption: #f0cf4a;      /* figure and table caption: yellow italic */
+  --c-listing: #4f8fe6;      /* listing caption: dark blue italic */
   --c-cite: #ff5f5f;         /* citation: red */
   --c-xref: #5aa9ff;         /* cross-reference: blue */
   --c-algo-io: #4fd0c7;      /* algorithms: Require, Ensure */
@@ -498,7 +500,7 @@ mjx-container { color: inherit; }
 a.xref { color: var(--c-xref); }
 a.script { color: var(--c-xref); text-decoration: underline dotted; text-underline-offset: 0.2em; }
 a.anchor { text-decoration: underline dotted; text-underline-offset: 0.2em; }
-a.anchor:hover { color: #ff8d89; text-decoration: underline; }
+a.anchor:hover { color: #ffb86b; text-decoration: underline; }
 a.script:hover { color: #a5d0ff; text-decoration: underline; }
 .cites, a.cite, ol.references .bibnum { color: var(--c-cite); }
 .cites, a.cite, ol.references .bibnum { font-weight: 400; }
@@ -507,7 +509,7 @@ a.cite:hover { color: #ff9c9c; }
 .rst-content strong, .rst-content p > em, .rst-content li > em { color: var(--c-mark); }
 .rst-content ol.references em { color: inherit; }
 .rst-content code { color: var(--c-mark-soft); }
-.anchor, .rst-content .anchor code { color: var(--c-anchor); font-weight: 400; }
+.anchor, .rst-content .anchor code { color: var(--c-anchor); font-weight: 700; font-style: italic; }
 .rst-content pre code { color: inherit; }
 .tag-known, .tag-checked, .tag-you { font-weight: 400; }
 .tag-known { color: var(--c-known); }
@@ -534,7 +536,7 @@ table.docutils tr:nth-child(even) td.section { background: var(--c-box-panel); c
 .algo .act { color: var(--c-algo-act); }
 .algo .algo-cmt { color: var(--c-algo-comment); font-style: italic; }
 .algo .ln { color: var(--c-algo-number); }
-.listing-caption, .sphx-glr-thumbcontainer .caption { color: var(--c-caption); font-style: italic; }
+.listing-caption, .sphx-glr-thumbcontainer .caption { color: var(--c-listing); font-style: italic; }
 .rst-content figcaption strong, .rst-content caption strong,
 .rst-content .listing-caption strong { color: inherit; }
 
@@ -544,6 +546,9 @@ figure img { max-width: 100%; height: auto; border: 1px solid #3a3a3a; backgroun
 figcaption, table.docutils caption {
   font-size: 0.92em; color: var(--c-caption); font-style: italic; margin: 0.4em 0 1em; text-align: left;
 }
+figcaption a.xref, table.docutils caption a.xref { color: var(--c-xref); }
+figcaption a.cite, table.docutils caption a.cite { color: var(--c-cite); }
+figcaption code, table.docutils caption code { color: var(--c-mark-soft); }
 table.docutils caption { caption-side: top; margin: 0; padding: 0 0 0.5em; }
 [data-type="example"] { margin: 1.2em 0; }
 [data-type="example"] .listing-caption { margin: 0 0 0.4em; }
