@@ -836,11 +836,15 @@ def _prepare_api_page(page):
     if marker not in page or 'id="api-tools"' in page:
         return page
     page = page.replace(marker, API_TOOLS + "\n" + marker, 1)
-    page = re.sub(
-        r"<p>Import: (.*?)</p>",
-        r'<p class="imp">Import: \1 <button type="button" class="copy">Copy</button></p>',
-        page,
-    )
+    def _import_copy(match):
+        body = match.group(1).replace(
+            "</code>",
+            '</code> <button type="button" class="copy">Copy</button>',
+            1,
+        )
+        return '<p class="imp">Import: ' + body + "</p>"
+
+    page = re.sub(r"<p>Import: (.*?)</p>", _import_copy, page, flags=re.S)
     start2 = page.find('<p><a id="part2"></a></p>')
     start3 = page.find('<p><a id="part3"></a></p>')
     if start2 != -1 and start3 != -1 and start2 < start3:
