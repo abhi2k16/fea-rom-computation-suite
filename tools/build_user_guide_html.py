@@ -10,6 +10,7 @@ build_user_guide_html.py -- render USER_GUIDE.md (or README.md / API_REFERENCE.m
 The markdown is the source of truth; edit it and rebuild. Every ``<a id="s-..."></a>`` (or ``mod-...`` / ``part...``) anchor that sits right
 above a heading becomes an entry in the sidebar (level-1 headings flush left, deeper ones indented).
 GitHub-style alert quotes (``> [!NOTE]``, TIP, WARNING, IMPORTANT) become coloured callout boxes.
+A ``mermaid`` fence becomes a diagram on the page.
 On the API reference page, each script name outside a code listing opens that file on GitHub, as the book HTML does.
 Other API names written as code open the definition in the source, including the nonlinear solvers.
 The sidebar keeps its links to the sections of the page.
@@ -42,12 +43,21 @@ blockquote{border-left:4px solid var(--pu);margin:12px 0;padding:4px 14px;backgr
 .callout.note{background:#10243a;border-color:var(--bl)}.callout.note .ct{color:var(--bl)}.callout.tip{background:#0f2a22;border-color:var(--gr)}.callout.tip .ct{color:var(--gr)}
 .callout.warning{background:#2e2410;border-color:var(--am)}.callout.warning .ct{color:var(--am)}.callout.important{background:#2a1530;border-color:var(--pk)}.callout.important .ct{color:var(--pk)}
 div.sg{margin:14px 6px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--pk)}
+pre.mermaid{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:10px;padding:12px 14px;overflow:auto;text-align:center}
+pre.mermaid svg{max-width:100%;height:auto}
 div[align=center]{text-align:center;padding:10px 0}div[align=center] h1{margin-top:6px;font-size:38px}img{max-width:100%}hr{border:0;border-top:1px solid var(--line);margin:26px 0}
 @media(max-width:900px){#side{display:none}#main{margin-left:0;padding:16px}}
 '''
 
 CENTER_OPEN, CENTER_CLOSE = "@@CENTER_OPEN@@", "@@CENTER_CLOSE@@"
 ALERT = re.compile(r"^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*$", re.I)
+MERMAID = re.compile(r"^```mermaid[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
+MERMAID_JS = (
+    '<script type="module">'
+    'import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";'
+    'mermaid.initialize({startOnLoad:true,theme:"dark",securityLevel:"strict"});'
+    "</script>"
+)
 REPO = "https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/"
 SCRIPT = re.compile(r"(?<![\w./*-])[\w./-]*\w\.py\b")
 SCRIPT_ROOTS = ("fea_engine/", "rom_engine/", "packages_book/book_v4/")
@@ -643,6 +653,18 @@ def _nav(lines):
     return "".join(f'<a class="{"" if lvl == 1 else "sm"}" href="#{a}">{t}</a>' for a, lvl, t in items)
 
 
+def _mermaid_blocks(text):
+    """Pull mermaid fences out before Markdown turns them into ordinary code listings."""
+    boxes = {}
+
+    def repl(match):
+        key = f"@@MERMAID{len(boxes)}@@"
+        boxes[key] = '<pre class="mermaid">' + html.escape(match.group(1).rstrip("\n"), quote=False) + "</pre>"
+        return f"\n{key}\n"
+
+    return MERMAID.sub(repl, text), boxes
+
+
 def _callouts(lines, md):
     """Replace ``> [!KIND]`` quote blocks by placeholders; return the new lines and {placeholder: html}."""
     out, boxes, i = [], {}, 0
@@ -671,6 +693,7 @@ def build(md_text, root=None):
     from pygments.formatters import HtmlFormatter
     md = markdown.Markdown(extensions=["tables", "fenced_code", "codehilite", "md_in_html"],
                            extension_configs={"codehilite": {"css_class": "hl", "guess_lang": False}})
+    md_text, diagrams = _mermaid_blocks(md_text)
     lines = md_text.splitlines()
     nav = _nav(lines)
     title = _plain(next((ln[2:] for ln in lines if ln.startswith("# ")), "User guide"))
@@ -686,10 +709,13 @@ def build(md_text, root=None):
     body = body.replace(f"<p>{CENTER_CLOSE}</p>", "</div>").replace(CENTER_CLOSE, "</div>")
     for key, box in boxes.items():
         body = body.replace(f"<p>{key}</p>", box).replace(key, box)
+    for key, diagram in diagrams.items():
+        body = body.replace(f"<p>{key}</p>", diagram).replace(key, diagram)
     css = HEAD_CSS + HtmlFormatter(style="monokai").get_style_defs(".hl") + "\n" + TAIL_CSS
+    script = MERMAID_JS if diagrams else ""
     page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<style>\n{css}</style></head>'
-            f'<body><nav id="side">{nav}</nav><div id="main">{body}</div></body></html>')
+            f'<body><nav id="side">{nav}</nav><div id="main">{body}</div>{script}</body></html>')
     if "API Reference" in title:
         root = root or Path(__file__).resolve().parent.parent
         page, n = _link_api_scripts(page, root)
