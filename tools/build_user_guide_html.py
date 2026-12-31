@@ -11,7 +11,7 @@ The markdown is the source of truth; edit it and rebuild. Every ``<a id="s-...">
 above a heading becomes an entry in the sidebar (level-1 headings flush left, deeper ones indented).
 GitHub-style alert quotes (``> [!NOTE]``, TIP, WARNING, IMPORTANT) become coloured callout boxes.
 On the API reference page, each script name outside a code listing opens that file on GitHub, as the book HTML does.
-The nonlinear solvers ``solve_nonlinear_static``, ``solve_nonlinear_arc_length``, ``solve_nonlinear_displacement_control`` and ``solve_nonlinear_transient`` open their definition in the source.
+Other API names written as code open the definition in the source, including the nonlinear solvers.
 The sidebar keeps its links to the sections of the page.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -230,6 +230,387 @@ def _link_api_scripts(page, root):
     return "".join(linker.out), linker.done
 
 
+class _ApiSource:
+    """Definitions of the two packages on origin/main, with the commit kept in each link."""
+
+    def __init__(self, root, files):
+        import ast
+        self.ast = ast
+        self.commit = subprocess.run(["git", "rev-parse", "origin/main"], cwd=root,
+                                     capture_output=True, text=True, check=True).stdout.strip()
+        self.root = root
+        self.modules = {}
+        for path in files:
+            m = re.match(r"(?:fea|rom)_engine/src/(.+)\.py$", path)
+            if m:
+                self.modules[re.sub(r"/__init__$", "", m.group(1)).replace("/", ".")] = path
+        self.trees = {}
+        self.defined = {}
+        self.classes = {}
+        self.methods = {}
+        self.bases = {}
+        for module in self.modules:
+            self._index(module)
+
+    def _git_show(self, path):
+        return subprocess.run(["git", "show", f"{self.commit}:{path}"], cwd=self.root,
+                              capture_output=True, text=True, check=True).stdout
+
+    def tree(self, module):
+        if module not in self.trees:
+            self.trees[module] = self.ast.parse(self._git_show(self.modules[module]))
+        return self.trees[module]
+
+    @staticmethod
+    def _statements(body):
+        for node in body:
+            yield node
+            if isinstance(node, (__import__("ast").If, __import__("ast").Try)):
+                ast = __import__("ast")
+                for part in ("body", "orelse", "finalbody"):
+                    yield from _ApiSource._statements(getattr(node, part, []))
+                for handler in getattr(node, "handlers", []):
+                    yield from _ApiSource._statements(handler.body)
+
+    def _index(self, module):
+        ast = self.ast
+        for node in self._statements(self.tree(module).body):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                self.defined.setdefault(node.name, []).append((module, node.lineno, node.end_lineno))
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        self.defined.setdefault(target.id, []).append((module, node.lineno, node.end_lineno))
+            if isinstance(node, ast.ClassDef):
+                self.classes.setdefault(node.name, []).append(module)
+                self.bases[(module, node.name)] = [b.id for b in node.bases if isinstance(b, ast.Name)]
+                for child in self._statements(node.body):
+                    if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        self.methods.setdefault((node.name, child.name), []).append(
+                            (module, child.lineno, child.end_lineno))
+                    elif isinstance(child, (ast.Assign, ast.AnnAssign)):
+                        targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                        for target in targets:
+                            if isinstance(target, ast.Name):
+                                self.methods.setdefault((node.name, target.id), []).append(
+                                    (module, child.lineno, child.end_lineno))
+
+    def _url(self, module, lineno=None, end=None):
+        path = self.modules[module]
+        href = f"https://github.com/abhi2k16/fea-rom-computation-suite/blob/{self.commit}/{path}"
+        if lineno:
+            href += f"#L{lineno}-L{end}"
+            return href, f"{path}, line {lineno}"
+        return href, path
+
+    def _one(self, hits, module=None):
+        if not hits:
+            return None
+        if module:
+            local = [h for h in hits if h[0] == module]
+            if len(local) == 1:
+                return local[0]
+        uniq = list(dict.fromkeys(hits))
+        return uniq[0] if len(uniq) == 1 else None
+
+    def _method(self, cls, meth, module=None, seen=None):
+        seen = seen or set()
+        if (cls, module) in seen:
+            return None
+        seen.add((cls, module))
+        hit = self._one(self.methods.get((cls, meth), []), module)
+        if hit:
+            return hit
+        owners = [module] if module and module in self.classes.get(cls, []) else self.classes.get(cls, [])
+        if module and not owners:
+            owners = self.classes.get(cls, [])
+        found = []
+        for owner in owners or [None]:
+            for base in self.bases.get((owner, cls), []):
+                base_hit = self._method(base, meth, owner, seen)
+                if base_hit:
+                    found.append(base_hit)
+        return found[0] if len(found) == 1 else None
+
+    def _reexport(self, module, name, seen=None):
+        """Definition of name in module, following a re-export."""
+        ast = self.ast
+        seen = seen or set()
+        if module not in self.modules or (module, name) in seen:
+            return None
+        seen.add((module, name))
+        local = [h for h in self.defined.get(name, []) if h[0] == module]
+        if len(local) == 1:
+            return local[0]
+        package = module if self.modules[module].endswith("__init__.py") else module.rpartition(".")[0]
+        for node in self._statements(self.tree(module).body):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            base = package.split(".") if package else []
+            base = base[:len(base) - node.level + 1] if node.level else []
+            target = ".".join(base + ([node.module] if node.module else []))
+            for alias in node.names:
+                if alias.name == "*" or (alias.asname or alias.name) == name:
+                    real = name if alias.name == "*" else alias.name
+                    hit = self._reexport(target, real, seen)
+                    if hit:
+                        return hit
+        return None
+
+    def locate(self, name, module=None, cls=None, row_classes=(), row_modules=()):
+        """(href, where) for an API name, or None if the definition is missing or not unique."""
+        if name in self.modules:
+            return self._url(name)
+        if name.startswith(".") and name[1:] in self.modules_by_tail():
+            tails = self.modules_by_tail()[name[1:]]
+            packages = [m.split(".")[0] for m in row_modules if m]
+            hits = [t for t in tails if not packages or t.split(".")[0] in packages]
+            if len(hits) == 1:
+                return self._url(hits[0])
+        if name.startswith("."):
+            meth = name[1:]
+            owners = [cls] if cls else []
+            owners += [c for c in row_classes if c not in owners]
+            hits = []
+            for owner in owners:
+                hit = self._method(owner, meth, module)
+                if hit:
+                    hits.append(hit)
+            hit = hits[0] if len({(h[0], h[1]) for h in hits}) == 1 else None
+            if hit is None:
+                tails = self.modules_by_tail().get(meth, [])
+                packages = [m.split(".")[0] for m in list(row_modules) + ([module] if module else []) if m]
+                mods = [t for t in tails if not packages or t.split(".")[0] in packages]
+                if len(mods) == 1:
+                    return self._url(mods[0])
+            if hit is None and not owners:
+                hit = self._one(self.methods_named(meth))
+            return self._url(*hit) if hit else None
+        if "." in name:
+            owner, meth = name.split(".", 1)
+            if "." not in meth and owner in self.classes:
+                hit = self._method(owner, meth, module)
+                return self._url(*hit) if hit else None
+            if owner in self.modules and meth in self.classes or owner in self.modules:
+                hit = self._reexport(owner, meth.split(".")[0])
+                if hit and "." not in meth:
+                    return self._url(*hit)
+            return None
+        if module:
+            hit = self._reexport(module, name)
+            if hit:
+                return self._url(*hit)
+            if cls:
+                hit = self._method(cls, name, module)
+                if hit:
+                    return self._url(*hit)
+        row_hits = []
+        for owner in row_classes:
+            hit = self._method(owner, name, None)
+            if hit:
+                row_hits.append(hit)
+        if len(row_hits) == 1:
+            return self._url(*row_hits[0])
+        hit = self._one(self.defined.get(name, []), module)
+        if hit:
+            return self._url(*hit)
+        if name in self.classes and len(self.classes[name]) == 1:
+            hit = self._one([h for h in self.defined.get(name, []) if h[0] == self.classes[name][0]])
+            if hit:
+                return self._url(*hit)
+        method_hits = self.methods_named(name)
+        hit = self._one(method_hits, module)
+        return self._url(*hit) if hit else None
+
+    def modules_by_tail(self):
+        if not hasattr(self, "_tails"):
+            self._tails = {}
+            for module in self.modules:
+                self._tails.setdefault(module.rsplit(".", 1)[-1], []).append(module)
+        return self._tails
+
+    def methods_named(self, meth):
+        if not hasattr(self, "_by_meth"):
+            self._by_meth = {}
+            for (_cls, name), hits in self.methods.items():
+                self._by_meth.setdefault(name, []).extend(hits)
+        return self._by_meth.get(meth, [])
+
+
+REF = re.compile(r"^(class\s+)?(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
+CODE_SPAN = re.compile(r"<code>(.*?)</code>", re.S)
+
+
+def _api_anchor(label, hit):
+    href, where = hit
+    return (f'<a class="script" href="{href}" title="Open the source on GitHub: {where}">'
+            f"{html.escape(label, quote=False)}</a>")
+
+
+def _link_code_text(text, source, module, cls, row_classes, row_modules):
+    if "<a " in text:
+        return None
+    plain = html.unescape(text)
+    m = REF.match(plain)
+    if not m:
+        return None
+    label = m.group(2)
+    if label in ("fea_engine", "rom_engine") or label.endswith(".py"):
+        return None
+    hit = source.locate(label, module, cls, row_classes, row_modules)
+    if hit is None:
+        return None
+    start = m.start(2)
+    return html.escape(plain[:start], quote=False) + _api_anchor(label, hit) + html.escape(plain[m.end(2):], quote=False)
+
+
+class _LinkApiNames(HTMLParser):
+    """Link API names written as code to their definition on GitHub."""
+
+    def __init__(self, source):
+        super().__init__(convert_charrefs=False)
+        self.source = source
+        self.out = []
+        self.skip = 0
+        self.in_side = 0
+        self.module = None
+        self.cls = None
+        self.expect_import = False
+        self.row = None
+        self.done = 0
+
+    def _emit(self, text):
+        if self.row is not None:
+            self.row.append(text)
+        else:
+            self.out.append(text)
+
+    def handle_starttag(self, tag, attrs):
+        raw = self.get_starttag_text()
+        if tag == "nav" and dict(attrs).get("id") == "side":
+            self.in_side += 1
+        if tag == "pre":
+            self.skip += 1
+        if tag == "tr" and self.row is None and not self.skip and not self.in_side:
+            self.row = [raw]
+            return
+        self._emit(raw)
+
+    def handle_endtag(self, tag):
+        if tag == "tr" and self.row is not None:
+            self.row.append("</tr>")
+            self.out.append(self._link_row("".join(self.row)))
+            self.row = None
+        else:
+            self._emit(f"</{tag}>")
+        if tag == "pre" and self.skip:
+            self.skip -= 1
+        if tag == "nav" and self.in_side:
+            self.in_side -= 1
+
+    def handle_startendtag(self, tag, attrs):
+        self._emit(self.get_starttag_text())
+
+    def handle_data(self, data):
+        if self.skip or self.in_side or self.row is not None:
+            self._emit(data)
+            return
+        if data.strip() == "Import:":
+            self.expect_import = True
+        self._emit(data)
+
+    def handle_entityref(self, name):
+        self._emit(f"&{name};")
+
+    def handle_charref(self, name):
+        self._emit(f"&#{name};")
+
+    def handle_comment(self, data):
+        self._emit(f"<!--{data}-->")
+
+    def handle_decl(self, decl):
+        self._emit(f"<!{decl}>")
+
+    def _link_row(self, row):
+        texts = [html.unescape(re.sub(r"<[^>]+>", "", inner)) for inner in CODE_SPAN.findall(row)]
+        row_modules, row_classes = [], []
+        for text in texts:
+            plain = text.strip()
+            if plain in self.source.modules or plain.startswith(("fea_engine.", "rom_engine.")):
+                row_modules.append(plain)
+            m = REF.match(plain)
+            if m and m.group(2) in self.source.classes:
+                row_classes.append(m.group(2))
+            if plain.startswith(".") and row_modules:
+                tail = plain[1:]
+                guess = row_modules[0].split(".")[0] + "." + tail
+                if guess in self.source.modules:
+                    row_modules.append(guess)
+
+        def repl(match):
+            linked = _link_code_text(match.group(1), self.source, None, None, row_classes, row_modules)
+            if linked is None:
+                return match.group(0)
+            self.done += 1
+            return "<code>" + linked + "</code>"
+
+        return CODE_SPAN.sub(repl, row)
+
+    def close(self):
+        super().close()
+        # Code spans outside tables are linked in a second walk, so module and class context can be tracked in order.
+        self.out = [self._link_flow("".join(self.out))]
+
+    def _link_flow(self, page):
+        chunks = re.split(r"(<pre[\s\S]*?</pre>|<table[\s\S]*?</table>)", page)
+        return "".join(chunk if chunk.startswith(("<pre", "<table")) else self._link_flow_chunk(chunk)
+                       for chunk in chunks)
+
+    def _link_flow_chunk(self, page):
+        parts = []
+        pos = 0
+        module, cls = self.module, self.cls
+        expect_import = False
+        for m in CODE_SPAN.finditer(page):
+            before = page[pos:m.start()]
+            parts.append(before)
+            if re.search(r"Import:\s*$", re.sub(r"<[^>]+>", "", before)[-20:]):
+                expect_import = True
+            if "<a id=\"mod-" in before:
+                cls = None
+            inner = m.group(1)
+            plain = html.unescape(re.sub(r"<[^>]+>", "", inner)).strip()
+            if expect_import and plain in self.source.modules:
+                module, cls, expect_import = plain, None, False
+                parts.append(m.group(0) if "<a " in inner else self._wrap(inner, module, cls))
+            else:
+                expect_import = False
+                if plain.startswith("class "):
+                    cm = re.match(r"class ([A-Za-z_]\w*)", plain)
+                    if cm:
+                        cls = cm.group(1)
+                parts.append(m.group(0) if "<a " in inner else self._wrap(inner, module, cls))
+            pos = m.end()
+        parts.append(page[pos:])
+        self.module, self.cls = module, cls
+        return "".join(parts)
+
+    def _wrap(self, inner, module, cls):
+        linked = _link_code_text(inner, self.source, module, cls, (), ())
+        if linked is None:
+            return "<code>" + inner + "</code>"
+        self.done += 1
+        return "<code>" + linked + "</code>"
+
+
+def _link_api_names(page, root, files):
+    linker = _LinkApiNames(_ApiSource(root, files))
+    linker.feed(page)
+    linker.close()
+    return "".join(linker.out), linker.done
+
+
 def _plain(text):
     """Heading text without markdown markup, for the sidebar."""
     text = re.sub(r"`([^`]*)`", r"\1", text)
@@ -300,8 +681,11 @@ def build(md_text, root=None):
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<style>\n{css}</style></head>'
             f'<body><nav id="side">{nav}</nav><div id="main">{body}</div></body></html>')
     if "API Reference" in title:
-        page, n = _link_api_scripts(page, root or Path(__file__).resolve().parent.parent)
+        root = root or Path(__file__).resolve().parent.parent
+        page, n = _link_api_scripts(page, root)
         print(f"linked {n} script names to GitHub")
+        page, n = _link_api_names(page, root, _repo_scripts(root))
+        print(f"linked {n} API names to GitHub")
     return page
 
 
