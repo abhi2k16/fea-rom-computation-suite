@@ -20,7 +20,7 @@ structural engineering analysis. It is the companion package to
 full-order finite element models, rom_engine compresses and
 accelerates them.
 
-Documentation: [index](../docs/index.md), [user guide](../USER_GUIDE.md), [API reference](../API_REFERENCE.md), [API reference page](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), [contributing](../CONTRIBUTING.md), and [citation](../CITATION.cff).
+Documentation: [index](../docs/index.md), [user guide](../USER_GUIDE.md), [user guide page](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html), [API reference](../API_REFERENCE.md), [API reference page](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), [contributing](../CONTRIBUTING.md), and [citation](../CITATION.cff).
 
 ## 🧭 Contents
 

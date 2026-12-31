@@ -14,7 +14,7 @@
 
 [![Read the book online](https://img.shields.io/badge/%F0%9F%93%96_Read_the_book_online-1f3a5f?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/)
 
-[**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#clone) &nbsp;|&nbsp; [🚀 Quick start](#s-3) &nbsp;|&nbsp; [📖 User guide](USER_GUIDE.md) &nbsp;|&nbsp; [📘 API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
+[**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#clone) &nbsp;|&nbsp; [🚀 Quick start](#s-3) &nbsp;|&nbsp; [📖 User guide](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html) &nbsp;|&nbsp; [📘 API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
 
 </div>
 
@@ -661,6 +661,7 @@ Details, measured examples and a "when does a GPU help" table are in the
 | [docs/index.md](docs/index.md) | Map of the published documents, and which file to open for each kind of reader. |
 | [README.md](README.md) | Overview, install, quick start, examples, tests, and license. |
 | [USER_GUIDE.md](USER_GUIDE.md) | Getting started, concepts, a tour of every capability with worked examples, multi-core and GPU usage, performance numbers. |
+| [USER_GUIDE.html](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html) | The same user guide as a page. |
 | [API_REFERENCE.md](API_REFERENCE.md) | Every public class, function and method with signature and purpose, a task-to-API map, and eight executed examples. |
 | [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) | The same reference as a page. Script names and API names open the matching source on GitHub. |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, with measured results and corrections. |

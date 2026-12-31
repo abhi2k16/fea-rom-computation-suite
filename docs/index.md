@@ -6,7 +6,7 @@ This page is the map of the published documents for `fea_engine` and `rom_engine
 
 | Reader | Open |
 |---|---|
-| New user | [README.md](../README.md), then [USER_GUIDE.md](../USER_GUIDE.md) |
+| New user | [README.md](../README.md), then [USER_GUIDE.html](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html) |
 | Looking up a function | [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), with the Markdown source in [API_REFERENCE.md](../API_REFERENCE.md) |
 | Changing the code | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Reporting a security problem | [SECURITY.md](../SECURITY.md) |
@@ -19,6 +19,7 @@ This page is the map of the published documents for `fea_engine` and `rom_engine
 |---|---|
 | [README.md](../README.md) | Overview, install, quick start, examples, tests, and license. |
 | [USER_GUIDE.md](../USER_GUIDE.md) | Installation, concepts, and worked examples for both packages. |
+| [USER_GUIDE.html](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html) | The same user guide as a page. |
 | [API_REFERENCE.md](../API_REFERENCE.md) | Public classes and functions, with a task map and executed examples. |
 | [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) | The same API reference as a page, with script and API names linked to the source on GitHub. |
 | [CHANGELOG.md](../CHANGELOG.md) | Changes, in Keep a Changelog form, with semantic versions. |
