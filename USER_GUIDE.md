@@ -18,11 +18,11 @@
 
 | | |
 |---|---|
-| 🚀 [Get Started](#s-2) | 📘 [API Reference](#s-32) |
-| 💡 [Concepts](#s-6) | ⚡ [Multi-core, CPU and GPU (PyTorch) usage](#s-35) |
-| 📖 [User Guide](#s-11) | 📈 [Performance](#s-42) |
-| 🖼️ [Example Gallery](#s-26) | 🧭 [Where to go deeper](#s-43) |
-| 🔬 [Advanced capabilities (research-grade)](#s-29) | 🧭 [Reader path](#s-0) |
+| 🧭 [Reader path](#s-0) | 🚀 [Get Started](#s-2) |
+| 💡 [Concepts](#s-6) | 📘 [API Reference](#s-32) |
+| 📖 [User Guide](#s-11) | ⚡ [Multi-core, CPU and GPU (PyTorch) usage](#s-35) |
+| 🖼️ [Example Gallery](#s-26) | 📈 [Performance](#s-42) |
+| 🔬 [Advanced capabilities (research-grade)](#s-29) | 🧭 [Where to go deeper](#s-43) |
 
 A first finite-element model and a first reduced model are in Get Started. Meshes, elements, solvers, contact and the ROM workflows are in the User Guide. Phase-field fracture, cohesive interfaces, hyper-reduction and the research-grade modules are later chapters. The capability table in Solvers is the place to check which solves can use PyTorch.
 
@@ -144,7 +144,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu126
 
 PyTorch installation, a successful import, CPU execution, and GPU execution are separate checks. A bare `pip install torch` may install a CUDA build. That build can still import on a machine with no NVIDIA GPU; `torch.cuda.is_available()` is then `False`, and `device="cuda"` will not run. Use the CPU index above when you want the CPU wheel. A CUDA build fails to import only when its CUDA runtime libraries cannot be loaded. GPU execution also needs a driver that matches the CUDA build, and a GPU whose compute capability that build still supports.
 
-PyTorch 2.8.0+ CUDA builds dropped Maxwell/Pascal GPUs (compute capability 5.0/6.0, for example the GTX 9-series and 10-series). A Pascal card needs PyTorch 2.7.x with a matching `cuXXX` build; 2.7.0/`cu126` is the last line confirmed here to still support Pascal. On this machine, PyTorch 2.7.0+cu126 imported, `torch.cuda.is_available()` was true, and a static solve on an NVIDIA GeForce GTX 1050 agreed with the SciPy solve.
+PyTorch 2.8.0+ CUDA builds dropped Maxwell/Pascal GPUs (compute capability 5.0/6.0, for example the GTX 9-series and 10-series). A Pascal card needs PyTorch 2.7.x with a matching `cuXXX` build; 2.7.0/`cu126` is the last line confirmed here to still support Pascal. With PyTorch 2.7.0+cu126, the import succeeded, `torch.cuda.is_available()` was true, and a static solve on an NVIDIA GeForce GTX 1050 agreed with the SciPy solve.
 
 On Windows with an Anaconda/MKL install, NumPy and a pip-installed PyTorch can each load an OpenMP runtime and the process may abort with `OMP: Error #15`. `KMP_DUPLICATE_LIB_OK=TRUE` lets the process continue with two OpenMP runtimes loaded. It is a workaround for that duplicate-runtime abort, not a fix for wrong numerical results, and it can hide the underlying conflict. A fresh environment with one OpenMP runtime is the cleaner setup.
 
@@ -415,6 +415,7 @@ file: `python ... model.inp`), writes an Abaqus file by hand, reads it,
 checks it, solves a cantilever and writes a `.vtu`:
 
 ```python
+# Units: SI (m, N, Pa)
 from fea_engine import mesh_io
 from fea_engine.material import Material, D_solid3d
 from fea_engine.elements import Hex8Solid3D
@@ -650,7 +651,7 @@ sys = FESystem(mesh, elem, thickness=0.02, backend="torch", device="cuda")
 U = sys.solve_static()
 ```
 
-For `solve_static()`, the CPU/GPU choice is `device="cpu"` or `device="cuda"` on that `backend="torch"` construction call. The mesh, element, material, loads and boundary conditions stay the same. `device="cuda"` needs a CUDA-enabled PyTorch install, a matching driver, and a supported NVIDIA GPU. On this machine the Quickstart plate solved on the GTX 1050 and agreed with SciPy to about 2e-17. Other analyses do not all follow this same switch; the table below is the coverage list.
+For `solve_static()`, the CPU/GPU choice is `device="cpu"` or `device="cuda"` on that `backend="torch"` construction call. The mesh, element, material, loads and boundary conditions stay the same. `device="cuda"` needs a CUDA-enabled PyTorch install, a matching driver, and a supported NVIDIA GPU. A Quickstart plate solved on a GTX 1050 agreed with SciPy to about 2e-17. Other analyses do not all follow this same switch; the table below is the coverage list.
 
 `sparse=` combines with `backend=` to pick which torch routine actually
 runs:
@@ -1002,6 +1003,7 @@ stability: `dt` must stay below the mesh's critical timestep or the
 solution blows up.
 
 ```python
+# Units: SI (m, N, Pa)
 from fea_engine import Material, D_plane_stress, Quad4PlaneStress, FESystem
 from fea_engine.mesh import rectangle_mesh
 from fea_engine.nonlinear_solver import solve_transient_explicit_nonlinear
@@ -1483,6 +1485,7 @@ print(r["force"].max().round(5), np.degrees(np.arctan(np.polyfit(*crack.T, 1)[0]
 3-D stiffness, because the material does not change along the fibres.
 
 ```python
+# Units: GPa
 from fea_engine import Material, UnitCell, engineering_constants, fibre_cell_mesh, orthotropic_solid, orthotropic_stiffness
 
 epoxy = Material(E=3.35, nu=0.35)                                        # GPa
@@ -1909,6 +1912,7 @@ Limits: small strain, static, no cohesive model (PF-CZM), no friction in closed 
 `CrackedLaminateFE3D` joins the two models above: plies crack by phase field, the interface opens by cohesive elements. A ply crack that arrives at the interface runs through it or turns along it.
 
 ```python
+# Units: kN and mm
 import numpy as np
 from fea_engine import CohesiveLaw3D, CrackedLaminateFE3D, split_interface
 from fea_engine.mesh import box_mesh
@@ -2008,7 +2012,7 @@ Blocks with path-dependent state (plasticity), contact elements added one by one
 
 ### Measured
 
-From `paper/results/batched_kernels.json` (12 CPUs; the reference route timed once, the batched route the minimum of five runs; agreement is the maximum relative difference to the loop):
+Measured on 12 CPUs. The reference route was timed once, the batched route is the minimum of five runs, and agreement is the maximum relative difference to the loop:
 
 | Case | Elements / DOFs | Force | Tangent | Sparse LU against dense solve | Agreement |
 |---|---|---|---|---|---|
@@ -2017,7 +2021,7 @@ From `paper/results/batched_kernels.json` (12 CPUs; the reference route timed on
 | `Hex20SolidTL` | 432 / 6,951 | 23x | 17x | dense not run | 7.1e-15 |
 | `Tet10SolidTL` | 768 / 4,131 | 41x | 53x | 1.8x | 4.2e-15 |
 
-Contact search 89x (2-D) and 151x (3-D), contact force 51x and 106x; hyper-reduction on 400 elements: training matrix 92x, reduced force 11x, indicator 76x, same 13 elements selected. In the torch test with 1,536 Hex8 elements, CPU torch was 3.3x (force) and 2.5x (tangent) faster than NumPy; CUDA 2.9x and 1.1x. The GTX 1050 was no faster than torch on the CPU for the one case timed.
+Contact search 89x (2-D) and 151x (3-D), contact force 51x and 106x; hyper-reduction on 400 elements: training matrix 92x, reduced force 11x, indicator 76x, same 13 elements selected. In the torch test with 1,536 Hex8 elements, CPU torch was 3.3x (force) and 2.5x (tangent) faster than NumPy; CUDA 2.9x and 1.1x. On the one case timed, the GPU was no faster than torch on the CPU.
 
 ### Limits and when not to bother
 
@@ -2172,7 +2176,7 @@ solve_nonlinear_transient(sys, mat, load, T_total, dt, backend="torch", device="
 solve_transient_displacement_control(sys, mat, control_dof, u_target, backend="torch", device="cuda")
 ```
 
-The agreement figures below are from the project's torch test record: `method="autograd"` agreed with the finite-difference and complex-step tangents to within `1.25e-16` relative on the shell case, and `backend="torch"` agreed with `backend="scipy"` to about `1e-9` relative on a linear-limit transient and about `1e-6` relative on a nonlinear one. A static solve of the Quickstart plate on this machine, with `backend="torch"` on CPU and on the GTX 1050, agreed with SciPy to about `1e-17`. Every unrecognised `method` or `backend` value raises `ValueError` immediately, and `backend="torch"` with torch unavailable fails at the call. Reproduce the tangent and transient record with `pytest tests/test_torch_autograd_tangent_stiffness.py tests/test_torch_transient_backend.py tests/test_torch_shell_autograd_tangent.py -v`.
+The agreement figures below are from the project's torch test record: `method="autograd"` agreed with the finite-difference and complex-step tangents to within `1.25e-16` relative on the shell case, and `backend="torch"` agreed with `backend="scipy"` to about `1e-9` relative on a linear-limit transient and about `1e-6` relative on a nonlinear one. A static solve of the Quickstart plate with `backend="torch"` on CPU and on a GTX 1050 agreed with SciPy to about `1e-17`. Every unrecognised `method` or `backend` value raises `ValueError` immediately, and `backend="torch"` with torch unavailable fails at the call. Reproduce the tangent and transient record with `pytest tests/test_torch_autograd_tangent_stiffness.py tests/test_torch_transient_backend.py tests/test_torch_shell_autograd_tangent.py -v`.
 
 **`rom_engine`'s differentiable-correction layer** (torch-gated,
 research-grade — see "Advanced Capabilities" below) builds on this same
@@ -2325,7 +2329,7 @@ max relative tip-deflection error over 8 held-out (EI1, EI2) points: 1.51e-03
 500-point sweep: full-order = 7908.41 ms, reduced-order = 27.56 ms → 287.0x speedup
 ```
 
-On this machine the held-out tip error stayed at 1.51e-3 and the online 500-point sweep was about 287 times faster than reassembling and solving the full model. The milliseconds will differ on another machine. The held-out error is the accuracy check. Training energy captured on the snapshots used to build the basis is a separate quantity.
+The held-out tip error stayed at 1.51e-3 and the online 500-point sweep was about 287 times faster than reassembling and solving the full model. The milliseconds will differ on another machine. The held-out error is the accuracy check. Training energy captured on the snapshots used to build the basis is a separate quantity.
 
 <a id="s-21"></a>
 
@@ -2698,6 +2702,7 @@ For a clamped-clamped beam split in two, keeping all fixed-interface modes repro
 **Reduced-order homogenization with a matrix phase field (`roh_phase_field.py`).** A few partitions of a periodic unit cell carry a piecewise-constant eigenstrain. The influence of each unit eigenstrain is computed once from the cell's periodic operators. Online, only those partition averages are unknown. The matrix partitions follow AT1 or AT2; the fibres stay elastic. This is Fish's eigendeformation ROH with Liu & Yuan's matrix phase field. Damage is **uniform inside a partition**. Extra matrix partitions (`split_matrix_partitions`) are the reduced spatial resolution. `ell` sets the homogeneous strength of the matrix law, not a resolved process-zone width. The library does not import `fea_engine`; pass a solved `UnitCell` (or anything with the same operators).
 
 ```python
+# Units: GPa and mm
 import numpy as np
 from fea_engine import Material, UnitCell, fibre_cell_mesh, orthotropic_solid
 from rom_engine import ROHPhaseFieldCell, split_matrix_partitions
@@ -3442,7 +3447,7 @@ streamlit run streamlit_app.py
 
 # 📈 Performance
 
-Every number below came from a run against a model in this repository. The linked section gives the model. Timings are measurements on the machine named there, or on the machine used for this guide, and they are not performance guarantees. A kernel speed-up is not an end-to-end simulation speed-up. For the reduced-order sweep, the quoted time is the online query loop; building the basis is an offline cost paid before those queries. Capturing the training-snapshot energy does not by itself show the error on an unseen load.
+These takeaways summarize the benchmark measurements in the linked chapters. Timings are measurements, and they are not performance guarantees. A kernel speed-up is not an end-to-end simulation speed-up. For the reduced-order sweep, the quoted time is the online query loop; building the basis is an offline cost paid before those queries. Capturing the training-snapshot energy does not by itself show the error on an unseen load.
 
 | Takeaway | Where the numbers are |
 |---|---|
