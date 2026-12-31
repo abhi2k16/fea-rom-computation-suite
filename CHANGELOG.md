@@ -11,7 +11,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 
 ### Fixed
 - API reference: the `rom_engine` heading now follows the last `fea_engine` module. Math asterisks no longer turn into italics, cut-off purposes are completed, `ecsw_weights` is listed once, and the newer modules use the same Show API inventory, with stars on names imported from the package. The package diagram on the HTML page is drawn as a static flow.
-- User guide: the API sections point at the rendered API reference page, and the gallery ranges run through `fea_18` and `rom_08`.
+- User guide: the API sections point at the rendered API reference page, and the gallery ranges run through `fea_18` and `rom_08`. The mesh section names the two remaining front ends, the shifted-node line is a code block, the closing contact note uses `ok`, and the module tables point at the full API inventory.
 
 ### Changed
 - `fea_engine`: the nonlinear drivers (static, arc length, displacement control, Koiter-Newton, implicit transient, contact with multipliers) give a `RuntimeWarning` when a state was accepted only by the absolute residual test and its unbalanced force is more than 1e-4 of the largest force of the analysis. Before, a load below `tol` returned the undeformed state without notice. Results are unchanged. 6 tests in `tests/test_absolute_acceptance.py`.

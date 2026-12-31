@@ -359,7 +359,7 @@ correction layer in both packages.
 
 <a id="s-12"></a>
 
-## 🕸️ Meshes: three front ends, one contract
+## 🕸️ Meshes: two front ends, one contract
 
 Every generator returns a `Mesh(nodes, elements, dim)` (or
 `MultiBlockMesh` if more than one element topology is present) — plain
@@ -385,8 +385,8 @@ m4 = rectangle_with_hole_mesh_quarter(a=2.0, b=1.0, R=0.3, nr=8, ntheta=12)  # m
 > entirely -- it required `pip install gmsh` plus a system libGLU library
 > that could not be reliably provided, and no verified example or result
 > in this package depended on it. See `fea_engine/README.md`'s "Removed:
-> Gmsh support" section for the fuller note. The structured `mesh.py`
-> front end above is now the only supported meshing path.
+> Gmsh support" section for the fuller note. The two front ends that remain
+> are the structured generators in `mesh.py` and the file readers in `mesh_io.py`.
 
 **`mesh_io.py` — meshes made in other programs:**
 
@@ -1259,7 +1259,7 @@ On a 324-DOF membrane obstacle problem (120 steps, up to 54 active constraints) 
 ```python
 from rom_engine import greedy_contact_sampling, ContactConditionIndicator
 ind = ContactConditionIndicator(K, B, f, weights=(1, 0, 0))     # cheap, cached form of the indicator
-indicator = lambda p, u: ind(u, obstacle(p))
+indicator = ind.for_parameter(obstacle)
 rom, hist = greedy_contact_sampling(candidates, fom_solve, make_rom, indicator, max_snapshots=8)
 print(hist.selected, hist.stop_reason)
 ```
@@ -1914,9 +1914,9 @@ Cost on one core. A load step takes 4 to 13 iterations before the crack runs, 10
 
 - **Cracks that turn: shift the nodes.** Flat planes of a regular brick mesh hold a crack that wants to turn by a small angle: with 2 elements per `ell` it turned by 1 degree, with shifted nodes by 7. One line removes the planes:
 
-    ```python
-    nodes = shifted_nodes(mesh.nodes, mesh.elements, keep=notch_nodes)       # from fea_engine; the surface and notch_nodes stay
-    ```
+```python
+nodes = shifted_nodes(mesh.nodes, mesh.elements, keep=notch_nodes)       # from fea_engine; the surface and notch_nodes stay
+```
 
 - **Angles also need a small `ell`:** compared with the size of the part, 1/8 gave 11 of the expected 20 degrees, 1/12 gave 15, 1/17 gave 17. Compare two values of `ell`.
 - **Small cracks:** the critical stress is too low by roughly `0.9 ell / a` for a crack of radius `a`.
@@ -3286,6 +3286,8 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `dataset_diagnostics.py`, `ensemble_uq.py` | Dataset completeness diagnostics; ensemble epistemic UQ |
 | `neural_operator.py`, `reduced_basis_operator.py`, `parameterized_latent_ode.py` | The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see `fea_engine_rom_engine_coupling.html` for the full explanation |
 
+The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 164 modules.
+
 ---
 
 <a id="s-35"></a>
@@ -3595,7 +3597,7 @@ every number above.
 
 `fea_engine.solve_contact_static(K, f, B, c)` solves `K u = f + B^T lam`, `B u >= c`, `lam >= 0`, `lam . (B u - c) = 0` for any
 number of constraints (`solve_contact_dynamics` and `solve_contact_newton` cover implicit dynamics and a nonlinear internal
-force; `solve_contact_dynamics` defaults to the first-order two-step scheme, and `scheme="bdf2"` selects a second-order BDF2 step, about 28 times more accurate than the default on the free membrane at dt = 0.005 and 60 times at 0.0025; with `method="pdas"` it uses the sparse solver with a warm start; it is not contact-stabilised, so check the energy history on impact problems). For large sparse `K`, `solve_contact_static_sparse(K, f, B, c)` solves the same problem without forming `B K^-1 B^T`: route `"reduced"` when `B` selects nodes (e.g. `B = I`), `"saddle"` for a general sparse `B`, `"condensed"` for the dense routes; a route that fails (cycling, a singular saddle system) returns `converged=False` with a `reason` and a `suggestion` for the next route, and `fallback=True` follows it. Pass the previous `active_mask` as `active0` to warm-start. It carries no convergence guarantee for stiffness matrices that are not M-matrices, so check `converged`. `MortarTie2D` couples non-matching 2-D meshes along a straight interface and gives the weighted normal-gap map
+force; `solve_contact_dynamics` defaults to the first-order two-step scheme, and `scheme="bdf2"` selects a second-order BDF2 step, about 28 times more accurate than the default on the free membrane at dt = 0.005 and 60 times at 0.0025; with `method="pdas"` it uses the sparse solver with a warm start; it is not contact-stabilised, so check the energy history on impact problems). For large sparse `K`, `solve_contact_static_sparse(K, f, B, c)` solves the same problem without forming `B K^-1 B^T`: route `"reduced"` when `B` selects nodes (e.g. `B = I`), `"saddle"` for a general sparse `B`, `"condensed"` for the dense routes; a route that fails (cycling, a singular saddle system) returns `ok=False` with a `reason` and a `suggestion` for the next route, and `fallback=True` follows it. Pass the previous `active_mask` as `active0` to warm-start. It carries no convergence guarantee for stiffness matrices that are not M-matrices, so check `ok`. `MortarTie2D` couples non-matching 2-D meshes along a straight interface and gives the weighted normal-gap map
 `(B, c)` for the same solver. `NodeToSurfaceContact3D` is a penalty node-to-triangle element.
 
 On the reduced side, `nonneg_dual_basis` builds a non-negative basis for the contact forces, so reconstructed multipliers cannot
