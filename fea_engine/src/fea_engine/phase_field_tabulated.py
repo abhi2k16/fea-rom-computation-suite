@@ -12,10 +12,14 @@ matrix (``rom_engine.DegradedStiffnessTable``).  It is passed as a callable ``ta
 linear displacement solve, then one bound-constrained Newton step for the damage, ``d`` not below the last
 converged step.
 
+With a tensor ``A`` (for example ``fibre_tensor(angle, ratio)``) the gradient term is ``l^2 grad d . A . grad d`` and
+the surface energy of a crack with unit normal ``n`` is ``Gc sqrt(n.A.n)``.
+
 References (methods in this module are adopted from)
 ----------------------------------------------------
 - Bourdin, Francfort & Marigo (2000) J. Mech. Phys. Solids 48:797 (alternate minimisation).
 - Liu & Yuan (2023) Int. J. Solids Struct. 285:112530 (damage driven by the homogenized stiffness).
+- Teichtmeister, Kienle, Aldakheel & Keip (2017) Int. J. Non-Linear Mech. 97:1 (structural tensor ``A``).
 """
 from __future__ import annotations
 
@@ -31,17 +35,21 @@ __all__ = ["TabulatedPhaseFieldFE"]
 
 
 class TabulatedPhaseFieldFE:
-    """``nodes`` (N, 2), ``elements`` (E, 4) counter-clockwise, ``table(d, derivative)``, ``Gc``, ``ell``.
+    """``nodes`` (N, 2), ``elements`` (E, 4) counter-clockwise, ``table(d, derivative)``, ``Gc``, ``ell``,
+    optional symmetric positive definite ``A`` (2, 2), default identity.
 
     State: ``U`` (2N,), ``d`` (N,), both of the last :meth:`step`."""
 
-    def __init__(self, nodes, elements, table, Gc, ell, thickness=1.0):
+    def __init__(self, nodes, elements, table, Gc, ell, thickness=1.0, A=None):
         self.nodes, self.elements = np.asarray(nodes, float), np.asarray(elements, int)
         if self.nodes.ndim != 2 or self.nodes.shape[1] != 2 or self.elements.ndim != 2 or self.elements.shape[1] != 4:
             raise ValueError("nodes must be (N, 2) and elements (E, 4)")
         if Gc <= 0 or ell <= 0 or thickness <= 0:
             raise ValueError("Gc, ell and thickness must be positive")
         self.table, self.Gc, self.ell = table, float(Gc), float(ell)
+        self.A = np.eye(2) if A is None else np.asarray(A, float)
+        if self.A.shape != (2, 2) or not np.allclose(self.A, self.A.T) or np.linalg.eigvalsh(self.A)[0] <= 0:
+            raise ValueError("A must be a symmetric positive definite (2, 2) tensor")
         self.nn, self.ne = len(self.nodes), len(self.elements)
         self.d = np.zeros(self.nn)
         self.U = np.zeros(2 * self.nn)
@@ -71,7 +79,7 @@ class TabulatedPhaseFieldFE:
         self.dofs = (2 * self.elements[:, :, None] + np.arange(2)).reshape(self.ne, 8)
         self._ku = (np.repeat(self.dofs, 8, axis=1).ravel(), np.tile(self.dofs, (1, 8)).ravel())
         self._kd = (np.repeat(self.elements, 4, axis=1).ravel(), np.tile(self.elements, (1, 4)).ravel())
-        self.grad = np.einsum("eqka,eqkb,eq->eab", G, G, self.w, optimize=True)
+        self.grad = np.einsum("eqka,kl,eqlb,eq->eab", G, self.A, G, self.w, optimize=True)
 
     def stiffness(self, d=None):
         """Sparse displacement stiffness at the nodal damage ``d``."""

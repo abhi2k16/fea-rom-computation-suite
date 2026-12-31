@@ -6,6 +6,7 @@ import pytest
 
 from fea_engine.mesh import rectangle_mesh
 from fea_engine.phase_field import analytic_homogeneous_response
+from fea_engine.phase_field_anisotropic import fibre_tensor
 from fea_engine.phase_field_tabulated import TabulatedPhaseFieldFE
 
 E, GC, ELL = 1000.0, 0.1, 0.1
@@ -52,3 +53,15 @@ def test_damage_does_not_heal():
 def test_bad_input():
     with pytest.raises(ValueError):
         TabulatedPhaseFieldFE(np.zeros((4, 3)), np.arange(4)[None], table, GC, ELL)
+
+
+def test_direction_dependent_gradient_term():
+    fe, _, _ = _bar()
+    A = fibre_tensor(30.0, 3.0)
+    mesh_fe = TabulatedPhaseFieldFE(fe.nodes, fe.elements, table, GC, ELL, A=A)
+    a = np.array([0.7, -0.4])                       # uniform damage gradient
+    d = fe.nodes @ a
+    total = np.einsum("ea,eab,eb->", d[fe.elements], mesh_fe.grad, d[fe.elements])
+    np.testing.assert_allclose(total, a @ A @ a * mesh_fe.w.sum(), rtol=1e-12)
+    with pytest.raises(ValueError):
+        TabulatedPhaseFieldFE(fe.nodes, fe.elements, table, GC, ELL, A=np.diag([1.0, -1.0]))
