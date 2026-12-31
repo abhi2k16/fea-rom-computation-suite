@@ -3571,8 +3571,8 @@ every number above.
   quadratic meshing.
 - `fea_engine/docs/consolidated_future_roadmap.md` — the full
   development history with full validation detail.
-- `API_REFERENCE.md` — every public name with its exact signature and verified examples.
-- `API_REFERENCE.html` — the same reference as a page, with script and API names linked to the source on GitHub.
+- [API_REFERENCE.md](API_REFERENCE.md) — every public name with its exact signature and verified examples.
+- [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) — the same reference as a page, with script and API names linked to the source on GitHub.
 - `CHANGELOG.md` — what changed in each release of both packages.
 - `rom_engine/README.md` — the full module reference and every
   validation result.

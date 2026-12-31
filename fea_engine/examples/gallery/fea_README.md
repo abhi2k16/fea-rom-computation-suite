@@ -18,7 +18,7 @@ package a script belongs to -- including this README itself
 (`fea_README.md`). `rom_engine` has its own, separately prefixed
 (`rom_`) gallery at `rom_engine/examples/gallery/`, covering that
 package's reduced-order-modeling tools instead (see that folder's own
-`rom_README.md`).
+`rom_README.md`). Signatures and purposes of the functions these scripts call are on the [API reference page](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html).
 
 | # | Script | What it shows | Cross-check used |
 |---|---|---|---|

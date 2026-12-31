@@ -20,7 +20,7 @@ package a script belongs to -- including this README itself
 (`rom_README.md`). `fea_engine` has its own, separately prefixed
 (`fea_`) gallery at `fea_engine/examples/gallery/`, covering that
 package's finite-element capabilities instead (see that folder's own
-`fea_README.md`).
+`fea_README.md`). Signatures and purposes of the functions these scripts call are on the [API reference page](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html).
 
 All full-order comparisons use this repository's own real
 `fea_engine` models -- nothing here is standalone numerics

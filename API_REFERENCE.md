@@ -15,6 +15,8 @@ Every public class, function and method, with signatures, purposes and executed 
 
 [🧭 Which API do I need?](#part1) &nbsp;|&nbsp; [▶️ Examples](#part2) &nbsp;|&nbsp; [📚 Full inventory](#part3) &nbsp;|&nbsp; [⚠️ Gotchas](#part4)
 
+[README](README.md) &nbsp;·&nbsp; [User guide](USER_GUIDE.md) &nbsp;·&nbsp; [Documentation index](docs/index.md) &nbsp;·&nbsp; [fea_engine](fea_engine/README.md) &nbsp;·&nbsp; [rom_engine](rom_engine/README.md) &nbsp;·&nbsp; [Changelog](CHANGELOG.md)
+
 </div>
 
 ---
@@ -45,7 +47,7 @@ flowchart LR
 | **`rom_engine`** | 98 | 222 | 253 | 73 |
 
 > [!NOTE]
-> The inventory (Part 3) is grouped by job. Signatures are taken from the source. A purpose is the opening sentences of the docstring, completed where an earlier edition cut the sentence short. Module descriptions and the task table are written for this reference. ★ marks names importable straight from the package. The examples in Part 2 were all executed and show real output. For explanations and more worked examples see [`USER_GUIDE.md`](USER_GUIDE.md). The same reference is the page [`API_REFERENCE.html`](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), linked from [`README.md`](README.md) and [`docs/index.md`](docs/index.md). On that page, script names and API names open the source on GitHub.
+> The inventory (Part 3) is grouped by job. Signatures are taken from the source. A purpose is the opening sentences of the docstring, completed where an earlier edition cut the sentence short. Module descriptions and the task table are written for this reference. ★ marks names importable straight from the package. The examples in Part 2 were all executed and show real output. For explanations and more worked examples see [`USER_GUIDE.md`](USER_GUIDE.md). The same reference is the page [`API_REFERENCE.html`](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), linked from [`README.md`](README.md), [`docs/index.md`](docs/index.md), [`fea_engine/README.md`](fea_engine/README.md) and [`rom_engine/README.md`](rom_engine/README.md). On that page, script names and API names open the source on GitHub.
 
 ## 📑 Contents
 
