@@ -2880,13 +2880,16 @@ def make_site(pages: list[Path]) -> Path:
         if old.is_dir():
             if not any(old.iterdir()):
                 old.rmdir()
-        elif rel not in files:
+        elif rel not in files and rel.name not in ("API_REFERENCE.html", "USER_GUIDE.html"):  # these two are published with the book
             old.unlink()
     for rel in files:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(HTML / rel, out / rel)
     (out / ".nojekyll").write_text("", encoding="utf-8")  # else GitHub Pages leaves out _images and _static
     shutil.copyfile(BOOK.parent / "LICENSE-BOOK.txt", out / "LICENSE-BOOK.txt")
+    for name in ("API_REFERENCE.html", "USER_GUIDE.html"):  # made by tools/build_user_guide_html.py
+        if (BOOK.parents[1] / name).is_file():
+            shutil.copyfile(BOOK.parents[1] / name, out / name)
     return out
 
 

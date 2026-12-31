@@ -2226,28 +2226,29 @@ snaps = np.zeros((sys.n_dof, 8))
 for i in range(8):
     sys.F[:] = 0.0
     sys.add_nodal_force(tip, dof_index=1, total_force=-20000.0 * rng.uniform(0.5, 1.5))
+    sys.add_nodal_force(tip, dof_index=0, total_force=20000.0 * rng.uniform(-1.0, 1.0))
     snaps[:, i] = sys.solve_static()
 
 # ---- 3. POD basis + Galerkin-reduced model ----
-basis = PodBasis().fit(snaps, n_modes=6, M=sys.M)     # mass-weighted (physically correct for mixed DOF)
+basis = PodBasis().fit(snaps, n_modes=2, M=sys.M)     # mass-weighted (physically correct for mixed DOF)
 rom = GalerkinROM(basis).reduce_system(sys.K, M=sys.M, F=sys.F)
 
 x_full, q_reduced = rom.solve_static()                 # x_full has the SAME shape as sys.solve_static()
 freq_hz, modes_full, modes_reduced = rom.solve_modal()
 ```
 
-Running this on the same cantilever from the Quickstart, confirmed
-live: an 8-snapshot, 6-mode basis already captures 100.0% of the
-training energy (`basis.energy_captured()`), and `x_full` from the
-reduced solve matches `sys.solve_static()` on the same load to `~7e-6`
-absolute (this problem has one dominant load pattern, so a handful of
-modes goes a long way — a wider variety of training loads would need
-more modes for the same accuracy). Note `n_modes=6` here is less than
-the 8 snapshots, so this is a genuine truncation, not an exact
-full-rank reproduction; passing `n_modes=8` (or omitting it, which
-defaults to full rank) would reproduce every training load to machine
-precision, the defining property of a Galerkin-projected basis at full
-rank.
+The transverse and the axial load vary independently, so the eight snapshots
+contain two independent shapes and two modes reproduce them:
+`basis.energy_captured()` is 1, and `x_full` agrees with
+`sys.solve_static()` for the same load to rounding.
+
+The number of modes must not exceed the number of independent snapshot
+shapes. If only the size of one load changed, all snapshots of this linear
+model would be multiples of each other. Every mode after the first would then
+be rounding noise, and a reduced model with such modes gives wrong
+displacements and frequencies. `basis.singular_values` shows the limit: modes
+whose singular value is near machine precision, relative to the first, should
+be dropped.
 
 ### Partitioned POD: separate bases per domain and per regime
 

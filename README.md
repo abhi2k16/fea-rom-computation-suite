@@ -338,7 +338,7 @@ Every `fea_engine` problem has the same shape: **material, mesh, element,
 `FESystem`, then assemble, apply loads and constraints, solve.** Swap the
 element or the `solve_*` call and the rest stays the same.
 
-Then reduce it. This continues the plate above. The mass matrix uses the plane-stress density matrix `rho I`. Each snapshot column is a full-order solve at a different tip load:
+Then reduce it. This continues the plate above. The mass matrix uses the plane-stress density matrix `rho I`. Each snapshot column is a full-order solve with a random transverse and axial tip load. The snapshots therefore contain two independent shapes, and two modes are kept:
 
 ```python
 from rom_engine import PodBasis, GalerkinROM
@@ -349,12 +349,14 @@ snaps = np.zeros((sys.n_dof, 8))
 for i in range(8):
     sys.F[:] = 0.0
     sys.add_nodal_force(tip, dof_index=1, total_force=-20000.0 * rng.uniform(0.5, 1.5))
+    sys.add_nodal_force(tip, dof_index=0, total_force=20000.0 * rng.uniform(-1.0, 1.0))
     snaps[:, i] = sys.solve_static()
-basis = PodBasis().fit(snaps, n_modes=6, M=sys.M)
+basis = PodBasis().fit(snaps, n_modes=2, M=sys.M)
 rom = GalerkinROM(basis).reduce_system(sys.K, M=sys.M, F=sys.F)
-x_full, q = rom.solve_static()  # 650 unknowns reduced to 6
-print(len(q), sys.n_dof, np.abs(x_full - sys.solve_static()).max())
-# 6 650 6.83e-06   (same load as the last snapshot)
+x_full, q = rom.solve_static()  # 650 unknowns reduced to 2
+U = sys.solve_static()
+print(len(q), sys.n_dof, np.abs(x_full - U).max() < 1e-10 * np.abs(U).max())
+# 2 650 True   (same load as the last snapshot)
 ```
 
 The [user guide](USER_GUIDE.md) and the [API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) have further runnable examples: natural frequencies, a nonlinear beam, affine sweeps, frequency

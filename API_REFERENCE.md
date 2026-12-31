@@ -309,8 +309,8 @@ print("linear tip deflection %.4f m, nonlinear %.4f m (load factors %d)" % (lin,
 linear tip deflection 0.8000 m, nonlinear 0.5472 m (load factors 21)
 ```
 
-### ▶️ E5 — ROM: POD + Galerkin on the E1 model (8 snapshots, 6 modes)
-Continues from E1 (reuses `sys_`, `mat`, `tip`).
+### ▶️ E5 — ROM: POD + Galerkin on the E1 model (8 snapshots, 2 modes)
+Continues from E1 (reuses `sys_`, `mat`, `tip`). The load has two components, so the snapshots contain two independent shapes and two modes are kept.
 
 ```python
 from rom_engine import PodBasis, GalerkinROM
@@ -319,21 +319,23 @@ rng = np.random.default_rng(0); snaps = np.zeros((sys_.n_dof, 8))
 for i in range(8):
     sys_.F[:] = 0.0
     sys_.add_nodal_force(tip, dof_index=1, total_force=-20000.0 * rng.uniform(0.5, 1.5))
+    sys_.add_nodal_force(tip, dof_index=0, total_force=20000.0 * rng.uniform(-1.0, 1.0))
     snaps[:, i] = sys_.solve_static()
-basis = PodBasis().fit(snaps, n_modes=6, M=sys_.M)
+basis = PodBasis().fit(snaps, n_modes=2, M=sys_.M)
 rom = GalerkinROM(basis).reduce_system(sys_.K, M=sys_.M, F=sys_.F)
 x_full, q = rom.solve_static()
 print("modes", basis.V.shape[1], "energy captured %.6f" % basis.energy_captured(), "reduced size", len(q), "full size", sys_.n_dof)
-print("ROM vs full-order solve (same load): max abs diff = %.2e" % np.abs(x_full - sys_.solve_static()).max())
-fz, _, _ = rom.solve_modal(); print("first ROM frequencies (Hz):", np.round(np.sort(np.real(fz))[:3], 1))
+U_ref = sys_.solve_static()
+print("ROM vs full-order solve (same load): relative error below 1e-10:", np.abs(x_full - U_ref).max() < 1e-10 * np.abs(U_ref).max())
+fz = rom.solve_modal()[0]; print("frequencies (Hz): ROM", np.round(fz, 1), "full", np.round(sys_.solve_modal(n_modes=2)[0], 1))
 ```
 
 **Output:**
 
 ```text
-modes 6 energy captured 1.000000 reduced size 6 full size 650
-ROM vs full-order solve (same load): max abs diff = 6.91e-06
-first ROM frequencies (Hz): [  129.1  6524.1 11039.1]
+modes 2 energy captured 1.000000 reduced size 2 full size 650
+ROM vs full-order solve (same load): relative error below 1e-10: True
+frequencies (Hz): ROM [130.2 508.6] full [126.9 459.4]
 ```
 
 ### ▶️ E6 — ROM: affine decomposition, K(mu) = mu1\*K1 + mu2\*K2 (two-region beam)
@@ -411,7 +413,7 @@ stable: True | H-infinity error bound: 1.491e-08
 > **Notes on the examples**
 
 - E4 uses a load of 0.8 x 3EI/L^2; the linear solution would give `0.8000 m`, the nonlinear one `0.5472 m` because the beam rotates and stiffens under large deflection.
-- E5's ROM frequencies are for the plane-stress block with the mass assembled in E5; they are not the beam frequencies from E3.
+- E5 keeps as many modes as the snapshots have independent shapes. With one load direction all snapshots would be multiples of each other; further modes would then be rounding noise. The basis comes from static solutions, so its frequencies are approximate; they belong to the plane-stress block, not to the beam of E3.
 - Measured errors are for these specific models; they are not guarantees for yours.
 
 ---
@@ -465,7 +467,7 @@ Import: `fea_engine.material`.
 - 🔧 **`D_shell(mat, h, k_shear=5.0 / 6.0)`** ★ — Returns `(Dm, Db, Ds, h)`: membrane, bending and shear matrices for `Shell4MITC`, and the thickness. `h` is returned because `Dm`, unlike `Db` and `Ds`, does not contain it.
 - 🔧 **`shell_rho_matrix(mat, h)`** ★ — 6x6 diagonal density matrix for `Shell4MITC` in the local DOF order (u, v, w, theta_x, theta_y, theta_z): rho\*h for the translations, rho\*h^3/12 for the bending rotations and for the artificial drilling rotation.
 - 🔧 **`EI_beam(mat, sec)`** ★ — Bending rigidity for the 1-D Euler-Bernoulli beam element.
-- 🔧 **`beam3d_rigidities(mat, sec)`** ★ — (EA, GJ, EIy, EIz): the four rigidities elements.beams3d.Beam3DEulerBernoulli.stiffness() needs, bundled once so the element itself only handles the FE algebra, not material/section bookkeeping: mirrors EI_beam()'s role for the 2-D beam, generalized to three independent stiffnesses (axial, torsional, two bending) instead of one.
+- 🔧 **`beam3d_rigidities(mat, sec)`** ★ — Returns `(EA, GJ, EIy, EIz)`, the four stiffnesses that `Beam3DEulerBernoulli` needs.
 - 🔧 **`beam3d_mass_props(mat, sec)`** ★ — (rho\*A, rho\*Ip) – the two mass properties Beam3DEulerBernoulli.mass() needs.
 
 </details>
@@ -514,7 +516,7 @@ Import: `fea_engine.mesh`.
 <details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 17 functions</summary>
 
 - 🧱 **`class Mesh(nodes: np.ndarray, elements: np.ndarray, dim: int, point_data: dict=field(default_factory=dict), cell_data: dict=field(default_factory=dict), field_data: dict=field(default_factory=dict))`** ★
-  - `.register_point_data(name, array)` — Attach a per-node field (any array whose first axis has length == len(self.nodes)) under `name` in self.point_data, mirroring TensorMesh's Mesh.register_point_data(). Returns self (chainable), matching that same convention, so a caller can build up a mesh-with-results via `mesh.register_point_data("u", u).register_point_data("v", v)` before saving/plotting it.
+  - `.register_point_data(name, array)` — Attach a per-node field (first axis of length `len(self.nodes)`) under `name` in `self.point_data`. Returns the mesh, so that calls can be chained: `mesh.register_point_data("u", u).register_point_data("v", v)`.
   - `.register_element_data(name, array)` — Attach a per-element field (first axis of length `len(self.elements)`) under `name` in `self.cell_data`. Returns the mesh, so that calls can be chained.
   - `.nodes_on_line(axis, value, tol=1e-09)` — 1-D/2-D selector: axis in {0:x, 1:y}.
   - `.nodes_on_plane(axis, value, tol=1e-09)` — 3-D selector: axis in {0:x, 1:y, 2:z}.
@@ -530,7 +532,7 @@ Import: `fea_engine.mesh`.
   - `.nodes_on_plane(axis, value, tol=1e-09)`
   - `.compute_boundary_mask(store_as='is_boundary')` — As `Mesh.compute_boundary_mask()`, over all blocks together: an edge or face is on the boundary if exactly one element of any block has it.
   - `.total_elements()`
-  - `.elements_of_type(block_name)` — Convenience accessor for code (e.g. plotting) that wants one block's raw connectivity array without reaching into .blocks directly: mirrors the flat .elements array every single-type Mesh already exposes, one block at a time.
+  - `.elements_of_type(block_name)` — Connectivity array of one block.
   - `.check_quality(elem_formulations, verbose=True)` — As `Mesh.check_quality()`, for all blocks: `elem_formulations` is a dict with the keys of `self.blocks` and an element instance for each. Reports one pass/fail for the whole mesh and the number of elements per block.
 - 🔧 **`line_mesh(L, n, x0=0.0)`** ★ — n 2-node line elements spanning [x0, x0+L] – for 1-D beam elements.
 - 🔧 **`rectangle_mesh(Lx, Ly, nx, ny, x0=0.0, y0=0.0)`** ★
@@ -885,11 +887,11 @@ Import: `fea_engine.elements.solids`.
   - `.B_matrix(natural_coords, elem_coords)`
 - 🧱 **`class Tri3PlaneStress()`** ★ (extends `Element`)
   - `.shape_and_derivs(natural_coords)`
-  - `.B_matrix(natural_coords, elem_coords)` — Constant over the element (linear shape functions), so natural_coords doesn't actually matter: kept as an argument only so this method has the same signature as every other element's B_matrix().
+  - `.B_matrix(natural_coords, elem_coords)` — Constant over the element; `natural_coords` has no effect.
   - `.stiffness(elem_coords, D, thickness=1.0, **kwargs)` — ke = Bᵀ D B \* area \* thickness; B is constant, so one evaluation is exact.
   - `.full_stiffness(elem_coords, D, thickness=1.0)` — N/A for this element – constant strain, nothing for a quadrature order to refine.
   - `.reduced_stiffness(elem_coords, D, thickness=1.0)`
-  - `.mass(elem_coords, rho_matrix, thickness=1.0)` — Classic closed-form CST consistent mass: integral_A N_i N_j dA = (Area/12)\*(1 + delta_ij) for linear simplex shape functions: a standard textbook result, not derived from the (inapplicable) generic Gauss loop. rho_matrix may be a scalar (isotropic rho) or a (2,2) block, matching the convention used elsewhere in this module.
+  - `.mass(elem_coords, rho_matrix, thickness=1.0)` — Closed-form consistent mass of the linear triangle, (area/12) (1 + delta_ij). `rho_matrix` is a scalar or a (2, 2) block.
   - `.lumped_mass(elem_coords, rho_matrix, thickness=1.0)` — HRZ scaling as in the base class, with the total mass from the closed-form area.
 - 🧱 **`class Tet4Solid3D()`** ★ (extends `Element`)
   - `.shape_and_derivs(natural_coords)`
@@ -897,7 +899,7 @@ Import: `fea_engine.elements.solids`.
   - `.stiffness(elem_coords, D, thickness=1.0, **kwargs)` — ke = Bᵀ D B \* volume; B is constant, so one evaluation is exact.
   - `.full_stiffness(elem_coords, D, thickness=1.0)`
   - `.reduced_stiffness(elem_coords, D, thickness=1.0)`
-  - `.mass(elem_coords, rho_matrix, thickness=1.0)` — Classic closed-form Tet4 consistent mass: integral_V N_i N_j dV = (Volume/20)\*(1 + delta_ij) for linear simplex shape functions: the 3-D analogue of Tri3PlaneStress's Area/12 result.
+  - `.mass(elem_coords, rho_matrix, thickness=1.0)` — Closed-form consistent mass of the linear tetrahedron, (volume/20) (1 + delta_ij).
   - `.lumped_mass(elem_coords, rho_matrix, thickness=1.0)` — HRZ scaling as in the base class, with the total mass from the closed-form volume.
 - 🧱 **`class Tet10Solid3D()`** ★ (extends `Element`)
   - `.shape_and_derivs(natural_coords)`
@@ -1046,7 +1048,7 @@ Import: `fea_engine.elements.shells_director`.
 - 🧱 **`class Shell4Director(drilling_factor=0.001, curvature='green_lagrange')`** ★ (extends `Element`) — the linear (`u=0`) stiffness of a director-based shell element, independently assembled from director kinematics and validated against `Shell4MITC.stiffness()`.
   - `.shape_and_derivs(natural_coords)`
   - `.reference_directors(elem_coords)` — Returns (t_nodes (4,3), e1_0, e2_0, e3_0, local_coords).
-  - `.stiffness(elem_coords, D, thickness=1.0, **kwargs)` — D = (Dm, Db, Ds, h), as returned by `material.D_shell()` – same convention as `Shell4MITC.stiffness()`.
+  - `.stiffness(elem_coords, D, thickness=1.0, **kwargs)` — `D = (Dm, Db, Ds, h)` as returned by `material.D_shell()`.
   - `.mass(elem_coords, rho_matrix, thickness=1.0)` — Same as `Shell4MITC.mass()`; the mass has no geometrically nonlinear part.
   - `.strain_energy(elem_coords, u_elem, D, thickness=1.0)` — Nonlinear strain energy (scalar), integrated over the Gauss points from three resultant strain measures.
   - `.internal_force(elem_coords, u_elem, D, thickness=1.0, **kwargs)` — Analytic gradient of `strain_energy()`.
@@ -1158,19 +1160,19 @@ Import: `fea_engine.elements.contact`.
   - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, state=None)`
   - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, state=None)` — Central-difference derivative of `internal_force()`.
   - `.commit_state(elem_coords, u_elem, mat, state, thickness=1.0)` — Called once per converged load step. On separation the stick point is deleted, so that a new contact starts without history.
-  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Initial (zero-displacement) tangent – interface completeness, matching every other nonlinear element's stiffness().
+  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Tangent at zero displacement.
 - 🔧 **`closest_point_on_segment_2d(p, a, b)`** ★ — Closest-point projection of point p onto the line segment a->b (all length-2 array-likes).
 - 🔧 **`find_contact_pairs_2d(slave_node_ids, master_segments, node_coords, search_radius)`** ★ — Broad-phase candidate-pair search.
 - 🧱 **`class NodeToSegmentContact2D()`** ★ (extends `Element`) — Frictionless penalty contact between a slave node and a master segment of two mesh nodes, for contact between two deformable bodies. Candidate pairs come from `find_contact_pairs_2d()` or are given; each is registered with `FESystem.add_contact_element()`.
   - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, **kwargs)`
   - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, **kwargs)` — Central-difference derivative of `internal_force()`.
-  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Initial (zero-displacement) tangent – interface completeness, matching every other nonlinear/contact element's stiffness().
+  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Tangent at zero displacement.
 - 🧱 **`class NodeToSegmentContact2DFriction()`** ★ (extends `NodeToSegmentContact2D`) — `NodeToSegmentContact2D` with Coulomb friction (stick and slip) along the master segment.
   - `NodeToSegmentContact2DFriction.init_state()`
   - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, state=None, **kwargs)`
   - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, state=None, **kwargs)` — Central-difference derivative of `internal_force()`.
   - `.commit_state(elem_coords, u_elem, mat, state, thickness=1.0, **kwargs)` — Called once per converged load step. On separation the stick point is deleted, so that a new contact starts without history.
-  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Initial (zero-displacement) tangent – interface completeness, matching every other nonlinear/contact element's stiffness().
+  - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Tangent at zero displacement.
 - 🔧 **`closest_point_on_triangle_3d(p, a, b, c)`** ★ — Closest point of the triangle (a, b, c) to the point p (all length-3 array-likes), by the region test of Ericson, "Real-Time Collision Detection" (2005).
 - 🔧 **`find_contact_pairs_3d(slave_node_ids, master_triangles, node_coords, search_radius)`** ★ — Exhaustive distance filter, the 3-D counterpart of find_contact_pairs_2d (same scope note: O(n_slave * n_triangles), adequate for small contact zones; a spatial hash would be a drop-in replacement).
 - 🧱 **`class NodeToSurfaceContact3D()`** ★ (extends `Element`) — Frictionless penalty contact between a slave node and a master triangle of three mesh nodes (Nikiema et al. 2026, Algorithm 1): closest-point projection, gap g_n = (x_s - x_proj) · n and force `alpha_p * max(-g_n, 0)`. The 3-D counterpart of `NodeToSegmentContact2D`.
@@ -1421,7 +1423,7 @@ Import: `fea_engine.iterative_solvers`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 20 functions</summary>
 
-- 🔧 **`reverse_cuthill_mckee(A)`** ★ — Hand-written Cuthill-McKee ordering (each BFS level visited in ascending-degree order, standard George & Liu 1981 heuristic), reversed at the end: the "reverse" in RCM, which empirically reduces fill-in further than plain Cuthill-McKee for essentially free (see Cuthill & McKee 1969; George 1971 established the "reverse" improvement).
+- 🔧 **`reverse_cuthill_mckee(A)`** ★ — Reverse Cuthill-McKee ordering (Cuthill & McKee 1969; George 1971): the nodes of each level are visited in the order of their degree and the result is reversed, which reduces the fill-in.
 - 🔧 **`fill_in_count(A, natural=True)`** ★ — Number of nonzeros in the factors L+U of a sparse LU (diagonal counted once); measures the fill-in of an ordering.
 - 🔧 **`permuted_solve(A, b, perm=None)`** ★ — Solve A x = b via an explicit symmetric permutation A' = P A P^T, b' = P b, x = P^T x' – perm=None computes RCM internally.
 - 🔧 **`jacobi_preconditioner(A)`** ★ — M = diag(A).
@@ -1500,7 +1502,7 @@ Import: `fea_engine.nonlinear_solver`.
 - 🔧 **`solve_nonlinear_koiter_newton_generic(fesystem, mat, delta_L, n_steps=50, tol=1e-08, max_iter=30, predictor_tol=0.1, fd_rel=0.01, growth_factor=2.0, max_growth_iters=6, ...)`** — Path-following solve. The correctors of this function do not use the `du_tol` or `energy_tol` tests, and they do not use a line search.
 - 🔧 **`solve_nonlinear_static_koiter_newton(fesystem, mat, tol=1e-08, max_iter=30, max_expansions=20, predictor_tol=0.1, fd_rel=0.01, shrink_factor=0.5, max_shrink_iters=10, verbose=False, ...)`** — Koiter-Newton solve for one prescribed load, 1.0 times `fesystem.F`. For a whole path use `solve_nonlinear_koiter_newton()`.
 - 🔧 **`solve_nonlinear_transient(fesystem, mat, load, T_total, dt, beta=0.25, gamma=0.5, u0=None, v0=None, tol=1e-08, max_iter=30, verbose=False, line_search=True, ..., sparse_tangent=False, lu_ordering=None, ...)`** — Newmark-beta implicit time integration for a geometrically or materially nonlinear structure.
-- 🔧 **`solve_transient_explicit_nonlinear(fesystem, mat, load, T_total, dt, u0=None, v0=None, **kwargs)`** — Central-difference integration with lumped mass for a nonlinear structure: the internal force is evaluated at the current displacement in each step. Optional: `callback=fn(step, t, u, v, fesystem)`; with `ledger=True` (and `dissipation=fn`) the energy balance is returned as well, `(t, U, ledger)`.
+- 🔧 **`solve_transient_explicit_nonlinear(fesystem, mat, load, T_total, dt, u0=None, v0=None, callback=None, ledger=False, dissipation=None, **kwargs)`** — Central-difference integration with lumped mass for a nonlinear structure: the internal force is evaluated at the current displacement in each step. Optional: `callback=fn(step, t, u, v, fesystem)`; with `ledger=True` (and `dissipation=fn`) the energy balance is returned as well, `(t, U, ledger)`.
 - 🔧 **`solve_transient_displacement_control(fesystem, mat, control_dof, u_target_fn, T_total, dt, beta=0.25, gamma=0.5, u0=None, v0=None, v0_control=None, a0_control=None, tol=1e-08, ...)`** — Newmark-implicit time integration with the motion of one DOF prescribed (dynamic snap-through); returns the reaction as well. The dynamic counterpart of `solve_nonlinear_displacement_control()`.
 
 </details>
@@ -2604,7 +2606,7 @@ Import: `fea_engine.differentiable`.
 - 🔧 **`corrected_residual(fesystem, u, mat, correction, F_ext=None, **kwargs)`** — Residual on the free DOFs, R(u) = F_ext - F_int(u) - f_theta(u).
 - 🔧 **`corrected_tangent(fesystem, u, mat, correction, **kwargs)`** — Tangent that belongs to `corrected_residual()`: K_eff = K_T(u) + d f_theta / d u_free.
 - 🔧 **`solve_nonlinear_static_corrected(fesystem, mat, correction=None, n_steps=10, tol=1e-08, max_iter=30, verbose=False, load_factors=None, **kwargs)`** — Load-controlled Newton solution of F_ext - F_int(u) - f_theta(u) = 0, with the load steps of `solve_nonlinear_static()`.
-- 🔧 **`calibrate_correction_explicit(fesystem, mat, correction, w_reference, F_ext=None, n_epochs=500, lr=0.01, optimizer_cls=None, verbose=False, **kwargs)`** — The cheap, lower-risk alternative to the implicit adjoint layer: when a full reference state w_m is already available (a finer-mesh solution, a full-field DIC/experimental measurement, or a high-fidelity ROM snapshot: w_reference here), calibrate correction.parameters() by minimizing ||F_ext - F_int(w_m) - f_theta(w_m)||^2 directly.
+- 🔧 **`calibrate_correction_explicit(fesystem, mat, correction, w_reference, F_ext=None, n_epochs=500, lr=0.01, optimizer_cls=None, verbose=False, **kwargs)`** — Calibrates a correction on a known full state `w_reference` (a finer mesh, a full-field measurement, a reduced model) by minimizing ||F_ext - F_int(w) - f_theta(w)||^2. No adjoint is needed.
 - 🧱 **`class ScalarFieldCorrection(n_free, init=0.0, dtype=None)`** (extends `AdditiveCorrection`) — The simplest trainable correction: one constant per free DOF, f_theta(u) = theta.
   - `.value(u_free)`
   - `.jacobian(u_free)`
@@ -2642,12 +2644,12 @@ Import: `fea_engine.topopt`.
 - 🔧 **`unit_stiffness_stack(fesystem, D, gauss_order=None)`** — Element stiffness matrices `(n_elements, n_edof, n_edof)` for rho = 1. They are computed once and scaled per element afterwards.
 - 🔧 **`assemble_K_from_scale(ke_unit, scale, connectivity, dofs_per_node, n_dof)`** — Global K(rho) via vectorized scatter, given the already-rescaled per-element stiffness stack `ke_unit * scale[:, None, None]` – one call, no Python loop over elements.
 - 🔧 **`solve_simp_equilibrium(ke_unit, connectivity, dofs_per_node, n_dof, free_dofs, F_ext, rho, p, rho_min)`** — Solves K(rho) u = F_ext on the free DOFs with the solver sequence of `FESystem.solve_static()` (Cholesky, then eigenvalues), which also handles the nearly singular matrices of void regions.
-- 🔧 **`compliance(F_ext, u_full)`** — C = F_ext . u – the SIMP objective, a plain dot product (F_ext is zero at every free dof the load isn't applied to and u is zero at every fixed dof by construction, so this is exactly F^T u over the whole vector, no free/fixed split needed).
+- 🔧 **`compliance(F_ext, u_full)`** — C = F_ext . u, the objective of the SIMP optimization.
 - 🔧 **`compliance_sensitivity_closed_form(ke_unit, connectivity, dofs_per_node, u_full, rho, p, rho_min)`** — Sensitivity of the compliance, dC/drho_e = -s'(rho_e) u_e^T k_e u_e with the derivative s' of the SIMP scale (Bendsoe & Sigmund 2003). The problem is self-adjoint, so no additional solve is needed.
 - 🔧 **`compliance_sensitivity_via_adjoint(ke_unit, connectivity, dofs_per_node, n_dof, free_dofs, u_full, Kff, Ff, rho, p, rho_min)`** — The sensitivity of `compliance_sensitivity_closed_form()`, computed with the general function `differentiable.adjoint_gradient()` as a check.
 - 🔧 **`build_filter_weights(centroids, radius)`** — Sparse (dense-array-returned, meshes here are small) weight matrix `H[e,j] = max(0, radius - dist(e,j))` for every pair within `radius` – Sigmund's original linear-decay filter kernel.
 - 🔧 **`apply_sensitivity_filter(H, rho, dc, eps=1e-09)`** — Sigmund's original (1999/2001) heuristic sensitivity filter: `dc_tilde_e = (1 / (rho_e * sum_j H_ej)) * sum_j H_ej * rho_j * dc_j` – damps checkerboarding without a separate density-filtering pass.
-- 🔧 **`oc_update(rho, dc, volume_fraction, move=0.2, rho_min_bound=0.001, rho_max_bound=1.0, bisection_tol=0.0001, max_bisection_iter=100)`** — Classic Optimality-Criteria density update (Bendsoe 1995; Sigmund's "99 line" code): for a fixed trial Lagrange multiplier `lmid` on the volume constraint, rho_new_e = clip(rho_e * sqrt(-dc_e / lmid), rho_e-move, rho_e+move) clipped again to `[rho_min_bound, rho_max_bound]`, then `lmid` is bisected until `mean(rho_new) == volume_fraction` to within `bisection_tol`.
+- 🔧 **`oc_update(rho, dc, volume_fraction, move=0.2, rho_min_bound=0.001, rho_max_bound=1.0, bisection_tol=0.0001, max_bisection_iter=100)`** — Density update by optimality criteria (Bendsoe 1995): rho_new = rho sqrt(-dC / lambda), limited to a change of `move` and to `[rho_min_bound, rho_max_bound]`; the multiplier lambda is found by bisection so that the mean density equals `volume_fraction`.
 - 🔧 **`topology_optimize_compliance(fesystem, D, F_ext, volume_fraction, p=3.0, rho_min=0.001, move=0.2, n_iter=50, filter_radius=None, sensitivity='closed_form', rho_init=None, ...)`** — Full SIMP compliance-minimization loop: solve -> sensitivity -> (optional filter) -> Optimality-Criteria update -> repeat.
 
 </details>
@@ -2760,7 +2762,7 @@ Import: `rom_engine.frequency`.
 - 🧱 **`class FrequencyROM(components, theta_func, basis)`** ★ — An intrusive reduced-order model of A(omega) = -omega^2\*M + i\*omega\*C + K, built by composing affine.AffineDecomposition (for the {M, C, K} affine-in-omega structure) with galerkin.GalerkinROM (for projecting loads and expanding solutions).
   - `FrequencyROM.from_MCK(M, K, basis, C=None, rayleigh=None)` — Build a FrequencyROM directly from mass/stiffness (and, optionally, damping) matrices – the usual entry point.
   - `.solve(omega, F_r)` — Solve the reduced system A_r(omega) q = F_r for q, at one frequency.
-  - `.frequency_response(omega_array, F, output_dofs=None)` — Sweep omega_array, returning the FULL-order (expanded) response at each frequency – the main "many-query" entry point this whole module exists for.
+  - `.frequency_response(omega_array, F, output_dofs=None)` — Full-order (expanded) response at every frequency of `omega_array`.
   - `.residual_norm(omega, F)` — Norm of the full-order residual F - A(omega) V q, computed in O(Q n_dof n_modes) operations.
   - `.error_estimate(omega, F)` — Alias of `residual_norm()`. The value is an estimate, not a certified bound.
   - `.hierarchical_error_indicator(omega, F, comparison_rom)` — Norm of the difference between this model and `comparison_rom` (same matrices, another basis) at `omega`. It needs no coercivity constant and is an indicator, not a certified bound.
@@ -2842,7 +2844,7 @@ Import: `rom_engine.scm_lp`.
   - `.lower_bound(omega)` — sqrt(max(0, LP optimum)). The linear program minimizes sum_t c_t(omega) y_t subject to box bounds and, for every reference omega_j, sum_pq c_pq(omega_j) y_pq >= alpha_j.
   - `.upper_bound(omega)` — Upper bound in closed form from the box bounds alone.
   - `.greedy_train(candidate_omegas, tol=0.05, max_references=15, seed_omega=None)` — Adds reference points where the certified gap is largest, as `scm.SingularValueLowerBound.greedy_train()`, with the same stopping rule and history.
-- 🔧 **`certified_error_bound(rom, scm_bound, omega, F)`** ★ — ||x_true(omega) - x_ROM(omega)|| <= residual_norm(omega) / sigma_min(A(omega)), evaluated with an LPSingularValueLowerBound's rigorous lower bound on sigma_min(A(omega)): the LP-based analogue of scm.certified_error_bound(), identical in structure (only the bound source differs), so the two can be compared directly on the same (rom, omega, F).
+- 🔧 **`certified_error_bound(rom, scm_bound, omega, F)`** ★ — Upper bound on the error of a reduced frequency response, as `scm.certified_error_bound()`, with the bound of `LPSingularValueLowerBound`.
 
 </details>
 
@@ -2982,21 +2984,21 @@ Import: `rom_engine.balanced_truncation`.
 - 🔧 **`frequency_weighted_gramians(A, B, Cout, Wi=None, Wo=None, backend='numpy', device='cpu')`** ★ — Frequency-weighted controllability and observability Gramians after Enns (1984), restricted to the states of the plant.
 - 🔧 **`frequency_weighted_hankel_singular_values(A, B, Cout, Wi=None, Wo=None, return_transform=False, backend='numpy', device='cpu')`** ★ — The Enns frequency-weighted analogue of hankel_singular_values() – same `_balance_from_gramians()` step, fed `frequency_weighted_gramians()`'s Pw/Qw instead of the plain Gramians.
 - 🧱 **`class BalancedTruncationROM(ss, hsv, T, Tinv, r)`** ★ — A reduced-order model built by balancing then truncating a stable first-order state-space realization.
-  - `BalancedTruncationROM.from_MCK(M, K, B, Cout, C=None, r=10, backend='numpy', device='cpu')` — Build a BalancedTruncationROM directly from second-order mass/stiffness (and, optionally, damping) matrices plus an input map B and output map Cout: mirrors krylov.KrylovROM.from_MCK / frequency.FrequencyROM.from_MCK's convention.
+  - `BalancedTruncationROM.from_MCK(M, K, B, Cout, C=None, r=10, backend='numpy', device='cpu')` — Build the model from mass, stiffness and optional damping matrices, an input map `B` and an output map `Cout`.
   - `.transfer_function(s)` — H_r(s) = Cout_r (s\*I - A_r)^-1 B_r.
-  - `.frequency_response(omega_array)` — H_r(i\*omega) swept over omega_array: same convention and return-shape rule as krylov.KrylovROM.frequency_response() (squeezed to a 1-D complex array for a SISO port), directly comparable to it and to a full-order fea_engine solve_harmonic() trace at the same port.
+  - `.frequency_response(omega_array)` — Transfer function H_r(i omega) at the frequencies `omega_array`; a 1-D complex array for one input and one output.
   - `.h_infinity_error_bound()` — Twice the sum of the discarded Hankel singular values: the classical a-priori bound on the H-infinity error. It holds for all frequencies and is known before any response is computed.
   - `.is_stable()` — True iff every pole of the reduced model has negative real part.
 - 🧱 **`class SingularPerturbationROM(ss, hsv, T, Tinv, r)`** ★ — Singular perturbation approximation of a balanced system (Liu & Anderson 1989), also called residualization. The discarded states are taken as quasi-static instead of zero, so the model is exact at frequency zero.
   - `SingularPerturbationROM.from_MCK(M, K, B, Cout, C=None, r=10, backend='numpy', device='cpu')` — Build a SingularPerturbationROM directly from second-order mass/stiffness (and, optionally, damping) matrices plus an input map B and output map Cout: identical signature to BalancedTruncationROM.from_MCK (including backend=/device=), for direct side-by-side use.
   - `.transfer_function(s)` — H_r(s) = Cout_r (s\*I - A_r)^-1 B_r + D_r.
-  - `.frequency_response(omega_array)` — H_r(i\*omega) swept over omega_array: same convention and return-shape rule as BalancedTruncationROM.frequency_response()/ krylov.KrylovROM.frequency_response().
+  - `.frequency_response(omega_array)` — Transfer function H_r(i omega) at the frequencies `omega_array`; a 1-D complex array for one input and one output.
   - `.h_infinity_error_bound()` — Twice the sum of the discarded Hankel singular values; the bound of balanced truncation also holds here (Liu & Anderson 1989).
   - `.is_stable()` — True iff every pole of the reduced model has negative real part.
 - 🧱 **`class FrequencyWeightedBalancedTruncationROM(ss, hsv, T, Tinv, r, Wi=None, Wo=None)`** ★ — Frequency-weighted balanced truncation (Enns 1984).
   - `FrequencyWeightedBalancedTruncationROM.from_MCK(M, K, B, Cout, C=None, r=10, Wi=None, Wo=None, backend='numpy', device='cpu')` — Build the model from mass, stiffness and optional damping matrices, an input map `B` and an output map `Cout`, with the weights `Wi` and `Wo` (see `lowpass_weight()`, `bandpass_weight()`).
   - `.transfer_function(s)` — H_r(s) = Cout_r (s\*I - A_r)^-1 B_r.
-  - `.frequency_response(omega_array)` — H_r(i\*omega) swept over omega_array – same convention and return-shape rule as BalancedTruncationROM.frequency_response().
+  - `.frequency_response(omega_array)` — Transfer function H_r(i omega) at the frequencies `omega_array`; a 1-D complex array for one input and one output.
   - `.is_stable()` — True iff every pole of the reduced model has negative real part.
 
 </details>
@@ -3015,7 +3017,7 @@ Import: `rom_engine.krylov`.
 - 🔧 **`two_sided_arnoldi_bases(A, E, B, Cout, k, s0=0.0, tol=1e-12, cond_tol=1000000000000.0)`** ★ — Biorthogonal pair of Krylov bases `(V, W)`, W^H E V = I, for two-sided (Petrov-Galerkin) moment matching. It matches about twice as many moments as a one-sided projection of the same size (Grimme 1997; Bai 2002).
 - 🧱 **`class KrylovROM(ss, V, s0, W=None)`** ★ — A Krylov-subspace moment-matching ROM – one-sided (Galerkin) by default, or two-sided (Petrov-Galerkin, matching roughly twice as many moments from the same basis size) if built with from_MCK(..., two_sided=True).
   - 🏷️ `.two_sided` *(property)*
-  - `KrylovROM.from_MCK(M, K, B, Cout, C=None, s0=0.0, k=10, two_sided=False)` — Build a KrylovROM directly from second-order mass/stiffness (and, optionally, damping) matrices plus an input map B and output map Cout: the usual entry point, mirroring frequency.FrequencyROM.from_MCK's convention.
+  - `KrylovROM.from_MCK(M, K, B, Cout, C=None, s0=0.0, k=10, two_sided=False)` — Build the model from mass, stiffness and optional damping matrices, an input map `B` and an output map `Cout`; the usual entry point.
   - `.transfer_function(s)` — H_r(s) = Cout_r (s E_r - A_r)^-1 B_r at one frequency s, which may be complex.
   - `.frequency_response(omega_array)` — Transfer function H_r(i omega) of the reduced model at the frequencies `omega_array`, for a unit input.
   - `.is_stable()` — True if every pole of the reduced model has a negative real part.
@@ -3055,7 +3057,7 @@ Import: `rom_engine.hankel_norm`.
 - 🧱 **`class OptimalHankelNormROM(ss, hsv, T, Tinv, r, gap_tol=1e-08, reliability_tol=0.0001, backend='numpy', device='cpu')`** ★ — Reduced model of order r with the smallest possible Hankel-norm error, sigma_(r+1) (Adamjan-Arov-Krein, Glover). For one input and one output. The class checks its own result numerically; build it with `from_MCK()`.
   - `OptimalHankelNormROM.from_MCK(M, K, B, Cout, C=None, r=10, gap_tol=1e-08, reliability_tol=0.0001, backend='numpy', device='cpu')` — Build the model from mass, stiffness and optional damping matrices, one input map `B` and one output map `Cout`.
   - `.transfer_function(s)` — H_r(s) = Cout_r (s\*I - A_r)^-1 B_r + D_r.
-  - `.frequency_response(omega_array)` — H_r(i\*omega) swept over omega_array: same convention as BalancedTruncationROM.frequency_response(), always squeezed to a 1-D complex array (this class is SISO-only).
+  - `.frequency_response(omega_array)` — Transfer function H_r(i omega) at the frequencies `omega_array`, a 1-D complex array.
   - `.hankel_norm_error_bound()` — sigma_(r+1), the Hankel norm of the error in exact arithmetic. If `numerically_reliable` is `False`, the value should not be trusted; compare `measured_hankel_norm_error`.
   - `.is_stable()` — True iff every pole of the reduced model has negative real part.
 
@@ -3103,7 +3105,7 @@ Import: `rom_engine.passivity`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 3 functions</summary>
 
-- 🔧 **`velocity_transfer_function(H_disp, omega_array)`** ★ — H_vel(i\*omega) = i\*omega * H_disp(i\*omega): the mobility/ admittance transfer function for a collocated force-in/ displacement-out SISO port, derived from H_disp without any new state-space "velocity output" construction, since velocity is exactly the time-derivative of displacement (multiplication by i\*omega in the frequency domain).
+- 🔧 **`velocity_transfer_function(H_disp, omega_array)`** ★ — H_vel(i omega) = i omega H_disp(i omega): the mobility of a collocated force input and displacement output.
 - 🔧 **`passivity_margin(H_vel)`** ★ — Re[H_vel(i omega)] at each frequency. A system with one collocated force input and velocity output is passive if and only if this is non-negative at every frequency.
 - 🔧 **`is_passive(H_vel, tol=0.0)`** ★ — True iff passivity_margin(H_vel) >= -tol everywhere swept.
 
@@ -3123,7 +3125,7 @@ Import: `rom_engine.intrusive_nonlinear_rom`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 2 functions &nbsp;·&nbsp; 🔥 uses PyTorch</summary>
 
-- 🔧 **`impulse_to_reduced_velocity(V, M_r, P_full, tau0)`** ★ — Impulsive loading (after Georgiou 2005, Eqs. 47-48), generalized: an impulsive full-order load of magnitude/pattern `P_full` (a plain (n_dof,) force vector) applied over a short duration `tau0` imparts a full-order momentum change `M @ v0 = P_full * tau0`, i.e. `v0 = M^-1 @ (P_full * tau0)` – the scalar `v0 = P*tau0/mass` special case for a single-dof lumped-mass system.
+- 🔧 **`impulse_to_reduced_velocity(V, M_r, P_full, tau0)`** ★ — Initial reduced velocity after an impulse (Georgiou 2005, Eqs. 47-48): the load `P_full` acting for the short time `tau0` gives the momentum M v0 = P_full tau0.
 - 🧱 **`class IntrusiveNonlinearROM(V, M, C, internal_force_fn, load_fn, tangent_fn=None)`** ★ — Intrusive nonlinear Galerkin model with full reduced mass, damping and stiffness matrices, for bases that are not mass-normalized modes.
   - `.reduced_internal_force(q)` — f_int_r(q) = V^T f_int(V q): linear and nonlinear restoring force, evaluated with the full-order routine.
   - `.f_nl(q)` — f_nl(q) = f_int_r(q) - K_r @ q – the pure nonlinear part of the reduced restoring force (the FE-consistent equivalent of the Gauss-Legendre integral nonlinearity of Georgiou 2005, Eqs. 29-33), i.e. what remains after subtracting the linear (zero-state-tangent) contribution `K_r` already captures.
@@ -4043,7 +4045,7 @@ Import: `rom_engine.attractor`.
 - 🔧 **`midspan_transverse_probe(state, n_nodes, dofs_per_node=3, transverse_dof=1, V=None)`** ★ — Transverse-displacement value at (or nearest) the midpoint node of a rod/beam model, generalized to any node count and dof layout.
 - 🔧 **`master_slave_data(t, Q, master=0, slave=1)`** ★ — `Q2` vs `Q1` and `Q2` vs `(Q1, Q1_dot)` extraction from a POD amplitude time series `Q(t)`, for master-slave slow-invariant-manifold plots, where the slaved mode's amplitude is shown as approximately a function of the master mode's amplitude and velocity.
 - 🔧 **`dominant_frequency(t, Q_m, n_peaks=1, rtol=1e-06)`** ★ — Dominant angular frequencies of the amplitude history `Q_m(t)` of one mode, from its Fourier transform.
-- 🧱 **`class SweepPoint(param: float, t: np.ndarray, y: np.ndarray, ydot: 'np.ndarray | None', strobe_t: np.ndarray, strobe_y: np.ndarray, attractor_t: np.ndarray, attractor_y: np.ndarray, discard_periods: int, settled: bool, probe: 'np.ndarray | float | None', is_reduced: bool)`** ★ — One point of a frequency/amplitude sweep: identical fields regardless of whether it came from a full-order (FS) FE-model run or a reduced-order (RS) `IntrusiveNonlinearROM` run, which is the whole point of this common layout (direct FS-vs-RS overlay/comparison).
+- 🧱 **`class SweepPoint(param: float, t: np.ndarray, y: np.ndarray, ydot: 'np.ndarray | None', strobe_t: np.ndarray, strobe_y: np.ndarray, attractor_t: np.ndarray, attractor_y: np.ndarray, discard_periods: int, settled: bool, probe: 'np.ndarray | float | None', is_reduced: bool)`** ★ — One point of a frequency or amplitude sweep, with the same fields for a full-order and a reduced run (`is_reduced`), so that the two can be compared directly.
 - 🧱 **`class SweepResult(param_name: str, params: np.ndarray, points: list=field(default_factory=list))`** ★ — A frequency or amplitude sweep: `param_name` and `params` describe what was varied, `points` holds one `SweepPoint` per value in the same order.
   - `.probes()` — Stacked array of `point.probe` across the sweep, shape `(n_points,)` (scalar probes) or `(n_points, ...)`: convenience for plotting an FRF-style curve directly.
 - 🔧 **`frequency_sweep(model, Omega_values, **kwargs)`** ★ — Frequency sweep: runs one trajectory per `Omega` in `Omega_values` and stroboscopically samples each at that same `Omega` (the natural choice – the forcing period is `2*pi/Omega`).
