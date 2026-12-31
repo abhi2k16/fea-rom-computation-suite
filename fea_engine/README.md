@@ -27,6 +27,8 @@ independent reference (closed-form beam/plate theory, a previously
 validated script, or a second numerical method) — see `main.py`, which
 doubles as a regression test.
 
+Documentation: [index](../docs/index.md), [user guide](../USER_GUIDE.md), [API reference](../API_REFERENCE.md), [contributing](../CONTRIBUTING.md), and [citation](../CITATION.cff).
+
 ## 🧭 Contents
 
 | # | Section |
