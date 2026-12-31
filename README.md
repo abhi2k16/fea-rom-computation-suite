@@ -345,7 +345,7 @@ rom = GalerkinROM(basis).reduce_system(sys.K, M=sys.M, F=sys.F)
 x_full, q = rom.solve_static()  # 650 unknowns reduced to 6
 ```
 
-`API_REFERENCE.md` and the page [API_REFERENCE.html](API_REFERENCE.html) have the complete runnable versions (including how to build
+`API_REFERENCE.md` and the page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) have the complete runnable versions (including how to build
 `snaps`), natural frequencies, a nonlinear beam, affine sweeps, frequency
 response and balanced truncation, each with the output it printed.
 
@@ -664,7 +664,7 @@ Details, measured examples and a "when does a GPU help" table are in the
 | [README.md](README.md) | Overview, install, quick start, examples, tests, and license. |
 | [USER_GUIDE.md](USER_GUIDE.md) | Getting started, concepts, a tour of every capability with worked examples, multi-core and GPU usage, performance numbers. |
 | [API_REFERENCE.md](API_REFERENCE.md) | Every public class, function and method with signature and purpose, a task-to-API map, and eight executed examples. |
-| [API_REFERENCE.html](API_REFERENCE.html) | The same reference as a page. Script names and API names open the matching source on GitHub. |
+| [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) | The same reference as a page. Script names and API names open the matching source on GitHub. |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, with measured results and corrections. |
 | [fea_engine/README.md](fea_engine/README.md), [rom_engine/README.md](rom_engine/README.md) | Full module references and validation records. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to install for development, run the tests, and report a change. |

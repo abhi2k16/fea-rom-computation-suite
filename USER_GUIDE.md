@@ -534,7 +534,7 @@ convergence checks. The point-load roof closely matched the reference
 load path, with one recorded miss on the limit-deflection criterion.
 Full panel transient qualification is pending. See the
 [API reference](API_REFERENCE.md#mod-elements-shells-marguerre-py) and the
-[API reference page](API_REFERENCE.html#mod-elements-shells-marguerre-py) for
+[API reference page](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html#mod-elements-shells-marguerre-py) for
 the verification results and interface details.
 
 <a id="s-14"></a>
@@ -3229,7 +3229,7 @@ items 135/136 for the full record.
 # 📘 API Reference
 
 A compact pointer table — the full per-function reference lives in each
-package's own `README.md`, and `API_REFERENCE.md` lists every public name with its signature. The same reference is the page [API_REFERENCE.html](API_REFERENCE.html), where each script and API name opens the source on GitHub.
+package's own `README.md`, and `API_REFERENCE.md` lists every public name with its signature. The same reference is the page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), where each script and API name opens the source on GitHub.
 `CHANGELOG.md` records what changed in each release.
 
 <a id="s-33"></a>
