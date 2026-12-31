@@ -92,45 +92,82 @@ flowchart LR
 
 # 🧭 Part 1 — Which API do I need?
 
+### Materials
+
 | I want to... | Use | Package.module |
 |---|---|---|
 | Describe a material | `Material`, `D_plane_stress`, `D_plane_strain`, `EI_beam`, `Section` | `fea_engine.material` |
+| Stiffness, density or thickness that varies in space | `by_position`, `by_element`, `from_material` | `fea_engine.coefficients` |
+
+### Geometry and meshing
+
+| I want to... | Use | Package.module |
+|---|---|---|
 | Make a mesh (line, rectangle, box, with hole, ...) | `rectangle_mesh`, `generate_mesh`, `Mesh`, `MultiBlockMesh` | `fea_engine.mesh`, `fea_engine.geometry` |
 | Build mesh + element + system in one call | `build_system(dim=..., shape=..., physics=...)` | `fea_engine.geometry` |
 | Choose how an element behaves | Element classes (`Quad4PlaneStress`, `Hex8Solid3D`, `Beam2DEulerBernoulli`, ...) | `fea_engine.elements` |
+| Refine the mesh automatically | `adaptive_refine_solve` | `fea_engine.adaptivity` |
+| Improve a triangle mesh from quality or ZZ1 energy error | `optimize_mesh` | `fea_engine.mesh_optimization` |
+
+### Linear and modal FEA
+
+| I want to... | Use | Package.module |
+|---|---|---|
 | Assemble, apply loads/constraints, solve | `FESystem` (`assemble_stiffness`, `assemble_mass`, `add_nodal_force`, `fix_dofs`, `solve_static`) | `fea_engine.solver` |
 | Natural frequencies / mode shapes | `FESystem.solve_modal` | `fea_engine.solver` |
-| Buckling load | `FESystem.solve_linear_buckling` | `fea_engine.solver` |
 | Frequency response / random vibration | `solve_frequency_sweep`, `solve_random_vibration`, `HarmonicLoad`, `PSDLoad` | `fea_engine.solver`, `fea_engine.loads` |
 | Time history (implicit / explicit) | `solve_transient_implicit`, `solve_transient_explicit` | `fea_engine.solver` |
-| Large deflection, plasticity, contact, snap-through | `solve_nonlinear_static`, `solve_nonlinear_arc_length`, `solve_nonlinear_displacement_control`, `solve_nonlinear_transient` | `fea_engine.nonlinear_solver` |
 | Pressure on an edge or face | facet-load functions | `fea_engine.facet_loads` |
 | Springs, elastic supports, tied or linked nodes | `FESystem.add_spring`, `add_elastic_foundation`, `add_constraint`, `tie` | `fea_engine.boundary` |
-| Stiffness, density or thickness that varies in space | `by_position`, `by_element`, `from_material` | `fea_engine.coefficients` |
+| Many load cases on one stiffness matrix | `solve_batched`, `solve_static_batched` | `fea_engine.batched_solve` |
+| Faster assembly on big meshes | vectorised assembly | `fea_engine.vectorized_assembly` |
+| Run on GPU / torch | `FESystem(..., backend="torch", device="cuda")` | `fea_engine.solver`, `fea_engine.torch_sparse_solver` |
+| Topology optimisation | SIMP optimiser | `fea_engine.topopt` |
+
+### Nonlinear and buckling
+
+| I want to... | Use | Package.module |
+|---|---|---|
+| Buckling load | `FESystem.solve_linear_buckling` | `fea_engine.solver` |
+| Large deflection, plasticity, contact, snap-through | `solve_nonlinear_static`, `solve_nonlinear_arc_length`, `solve_nonlinear_displacement_control`, `solve_nonlinear_transient` | `fea_engine.nonlinear_solver` |
+| Assemble nonlinear force / tangent for all elements of a block at once (Quad4PlaneStressTL) | `FESystem.assemble_internal_force(..., vectorized=True)`, `FESystem.batched = True` | `fea_engine.solver`, `fea_engine.batched_kernels` |
+| Solve large nonlinear models without a dense tangent (CSR tangent + SuperLU) | `solve_nonlinear_static(..., sparse_tangent=True)`, `FESystem.assemble_tangent_stiffness(..., sparse=True)` | `fea_engine.nonlinear_solver`, `fea_engine.solver` |
+
+### Contact and mortar
+
+| I want to... | Use | Package.module |
+|---|---|---|
 | Exact frictionless contact (many nodes, static or dynamic) | `solve_contact_static_sparse`, `solve_contact_static`, `solve_contact_dynamics` | `fea_engine.contact_solvers` |
 | Join two meshes that do not match | `MortarTie2D` | `fea_engine.mortar` |
+| Check 2-D Hertz or wedge pressure against Johnson | `indent_hertz_cylinder`, `indent_wedge` | `fea_engine.contact_hertz` |
+
+### Fracture and phase field
+
+| I want to... | Use | Package.module |
+|---|---|---|
 | Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
+| Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
+| Homogenize a damaging fibre cell (matrix phase field) | `ReducedOrderHomogenization`, `ROHPhaseFieldCell` | `rom_engine.roh_phase_field` |
+| Homogenize a cell whose damaged phases share one damage value | `DegradedStiffnessTable` | `rom_engine.degraded_stiffness` |
+
+### Results and visualization
+
+| I want to... | Use | Package.module |
+|---|---|---|
 | Read results by name, histories, reactions | `FEField`, `FieldSeries`, `FESystem.stress`, `.reactions` | `fea_engine.fields`, `.series`, `.recovery` |
 | Export to ParaView without extra packages | `write_vtu`, `write_series` | `fea_engine.export` |
 | Mesh-convergence study, manufactured solutions | `run_study`, `three_mesh_estimate`, `manufactured_body_force` | `fea_engine.convergence` |
-| Check 2-D Hertz or wedge pressure against Johnson | `indent_hertz_cylinder`, `indent_wedge` | `fea_engine.contact_hertz` |
-| Homogenize a damaging fibre cell (matrix phase field) | `ReducedOrderHomogenization`, `ROHPhaseFieldCell` | `rom_engine.roh_phase_field` |
-| Homogenize a cell whose damaged phases share one damage value | `DegradedStiffnessTable` | `rom_engine.degraded_stiffness` |
-| Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
-| Refine the mesh automatically | `adaptive_refine_solve` | `fea_engine.adaptivity` |
-| Improve a triangle mesh from quality or ZZ1 energy error | `optimize_mesh` | `fea_engine.mesh_optimization` |
-| Many load cases on one stiffness matrix | `solve_batched`, `solve_static_batched` | `fea_engine.batched_solve` |
-| Faster assembly on big meshes | vectorised assembly | `fea_engine.vectorized_assembly` |
-| Assemble nonlinear force / tangent for all elements of a block at once (Quad4PlaneStressTL) | `FESystem.assemble_internal_force(..., vectorized=True)`, `FESystem.batched = True` | `fea_engine.solver`, `fea_engine.batched_kernels` |
-| Solve large nonlinear models without a dense tangent (CSR tangent + SuperLU) | `solve_nonlinear_static(..., sparse_tangent=True)`, `FESystem.assemble_tangent_stiffness(..., sparse=True)` | `fea_engine.nonlinear_solver`, `fea_engine.solver` |
-| Run on GPU / torch | `FESystem(..., backend="torch", device="cuda")` | `fea_engine.solver`, `fea_engine.torch_sparse_solver` |
-| Topology optimisation | SIMP optimiser | `fea_engine.topopt` |
 | Plot a mesh or result in 3-D (contours, deformed shape, ParaView export) | `to_pyvista`, `plot_mesh`, `plot_field`, `plot_deformed`, `save_vtk` | `fea_engine.visualization.pyvista_plot` |
 | Overlay loads, supports and reactions | `plot_model`, `plot_loads`, `plot_supports`, `plot_reactions` | `fea_engine.visualization.pyvista_glyphs` |
 | Sample a field along a line or extract iso-surfaces | `sample_over_line`, `plot_over_line`, `contour_field`, `plot_isosurface` | `fea_engine.visualization.pyvista_probes` |
 | Animate a transient, load path or mode shape (GIF/MP4) | `animate_history`, `animate_mode` | `fea_engine.visualization.pyvista_animation` |
 | Slice, clip or threshold a 3-D result | `plot_slice`, `plot_clipped`, `plot_threshold`, `slice_field` | `fea_engine.visualization.pyvista_sections` |
 | Compare a full-order and a reduced-order solution (side by side, with error) | `compare_fields`, `field_error` | `fea_engine.visualization.pyvista_comparison` |
+
+### Reduced-order modeling
+
+| I want to... | Use | Package.module |
+|---|---|---|
 | Reduce a model with POD + Galerkin | `PodBasis`, `GalerkinROM` | `rom_engine.pod`, `rom_engine.galerkin` |
 | Fast parameter sweeps | `AffineDecomposition` | `rom_engine.affine` |
 | Frequency-domain ROM and certified error bounds | `FrequencyROM`, greedy training, `EnergyErrorBound`, SCM bounds | `rom_engine.frequency`, `.greedy`, `.energy_bound`, `.scm`, `.scm_lp` |
@@ -1117,14 +1154,14 @@ Import: `fea_engine.solver`.
   - `.add_nodal_force(node_ids, dof_index, total_force)` — Split `total_force` evenly over the selected nodes, at the local DOF `dof_index`. The force is added to `F`. Raises `ValueError` for an empty selection or an out-of-range `dof_index`.
   - `.add_consistent_edge_load(node_pairs, dof_index, traction, thickness=1.0)` — Consistent nodal load for a uniform traction along a chain of 2-node edges. Each edge is weighted by its length, which matters when the node spacing is not uniform.
   - `.add_consistent_facet_load(formulation, facets, dof_index, traction, quad_order=2, thickness=1.0)` — Consistent load on edges or faces, including curved quadratic edges and 3-D faces, by Gauss quadrature on each facet.
-  - `.add_spring(node_ids, dof_index, k, u_ref=0.0)`, `.add_elastic_foundation(where, dof_index, k, thickness=1.0, u_ref=0.0, quad_order=2)`, `.add_constraint(terms, value=0.0)`, `.tie(slave_nodes, master_nodes, dof_indices, offset=None, tol=1e-8)`, `.clear_constraints()` — (unreleased, `fea_engine.boundary`) springs and Robin/Winkler terms are added to `K` (re-applied on every re-assembly; included in nonlinear drivers); `where` is node ids / node-set names (boundary facets with all nodes in the set) or explicit facet tuples; `terms` is `[(node, dof, coefficient), ...]`. Constraints are eliminated exactly and supported by `solve_static`, `solve_modal` and `form_linear_system` (other solvers raise `NotImplementedError`). `boundary.facets_on(system, nodes)` lists the facets.
+  - `.add_spring(node_ids, dof_index, k, u_ref=0.0)`, `.add_elastic_foundation(where, dof_index, k, thickness=1.0, u_ref=0.0, quad_order=2)`, `.add_constraint(terms, value=0.0)`, `.tie(slave_nodes, master_nodes, dof_indices, offset=None, tol=1e-8)`, `.clear_constraints()` — (`fea_engine.boundary`) springs and Robin/Winkler terms are added to `K` (re-applied on every re-assembly; included in nonlinear drivers); `where` is node ids / node-set names (boundary facets with all nodes in the set) or explicit facet tuples; `terms` is `[(node, dof, coefficient), ...]`. Constraints are eliminated exactly and supported by `solve_static`, `solve_modal` and `form_linear_system` (other solvers raise `NotImplementedError`). `boundary.facets_on(system, nodes)` lists the facets.
   - `.add_contact_element(elem, node_ids, mat)` — Register a contact or constraint element on nodes of the main mesh. `mat` belongs to that element, for example `(k_p, g0, n_hat)` for `GapContactPenalty`.
   - `.add_contact_set(cset)` — Register a batched `ContactSet2D` (many node-to-segment pairs in one array call); included in force, dense and CSR tangent assembly.
   - `.eliminate_constraints()` — The system in the independent coordinates of its linear constraints (`EliminatedSystem`), for the nonlinear drivers.
   - 🏷️ `.free_dofs` *(property)*
   - 🏷️ `.fixed_dofs_array` *(property)* — The fixed degrees of freedom as a sorted array, in the same order convention as `free_dofs`.
-  - `.dof_names` / `.dof_index(name)` — (v1.0.1) the element's DOF names (e.g. `("ux","uy")`) and name-to-index lookup. `fix_dofs` and the load methods accept names, integers or a mix, and node-set names (see `Mesh.add_node_set` / `select_nodes`) wherever node ids are accepted.
-  - `.units` / `.set_units(units)` — (v1.0.1) unit LABELS (`fea_engine.units.SI`, `MM_N_TONNE`, a `UnitSystem` or a preset name); results carry them in `FEField.units`. `FEField.plot(component=None, mode=0, ax=None, deform=False, scale=1.0, ...)` draws a contour (2-D) or line plot (beams) and returns the axes; `FEField.unit_of(dof)` gives the unit of one DOF.
+  - `.dof_names` / `.dof_index(name)` — the element's DOF names (e.g. `("ux","uy")`) and name-to-index lookup. `fix_dofs` and the load methods accept names, integers or a mix, and node-set names (see `Mesh.add_node_set` / `select_nodes`) wherever node ids are accepted.
+  - `.units` / `.set_units(units)` — unit LABELS (`fea_engine.units.SI`, `MM_N_TONNE`, a `UnitSystem` or a preset name); results carry them in `FEField.units`. `FEField.plot(component=None, mode=0, ax=None, deform=False, scale=1.0, ...)` draws a contour (2-D) or line plot (beams) and returns the axes; `FEField.unit_of(dof)` gives the unit of one DOF.
   - `.solve_static(verbose=False, method=None, **method_kwargs)` — Solve `K u = F` on the free degrees of freedom and return the displacement as an `FEField`. With linear constraints, the default SciPy solve is used. `method="ordered"` uses the equation ordering of the mesh, and needs `sparse=True` with the SciPy backend.
   - `.solve_modal(n_modes=4)` — Generalized eigenproblem K*phi = omega^2*M*phi on the free DOFs.
   - `.solve_linear_buckling(n_modes=4)` — Linear buckling factors and modes from `(K + lambda K_sigma) phi = 0` on the free degrees of freedom. Assemble `K_sigma` first with `assemble_geometric_stiffness`.
@@ -1136,14 +1173,14 @@ Import: `fea_engine.solver`.
   - `.solve_harmonic(Omega, F0_vector)` — Direct complex solve of (-Omega^2*M + i*Omega*C + K) U0 = F0 at a single driving frequency Omega (rad/s) -- no time marching.
   - `.solve_frequency_sweep(Omega_array, F0_vector)` — solve_harmonic() at every frequency in Omega_array (rad/s).
   - `.solve_random_vibration(freqs_hz, psd_input, F0_pattern, output_dof)` — Output power spectral density `S_out = |H|^2 S_in`. `H` is the transfer function from the load pattern `F0_pattern` to `output_dof`, from the harmonic solver.
-  - `.form_linear_system(F=None, K=None)` — (unreleased) returns `fea_engine.linear_system.ReducedSystem`: `.K`, `.F` (free-DOF system with prescribed values moved to the right-hand side), `.free`, `.fixed`, `.u_fixed`, `.restrict(v)`, `.reduce_matrix(A)`, `.expand(u_free, include_prescribed=True)`, `.recover(u_free, label)` → `FEField`, `.solve(label, backend="scipy"|"torch", device, method, tol, max_iter)`, `.to_torch(device, dtype, sparse)` → `(K, F)` tensors, `.residual(u_free)`. `FESystem.stress/strain/von_mises` also take `vectorized=True, backend="numpy"|"torch", device="cpu"`; `FESystem.stress_tensor(U)` and `.von_mises_tensor(U)` return differentiable torch tensors.
-  - `.field(data, label=None)` — (v1.0.1) wraps a full-length DOF vector or `(n_dof, k)` array as an `FEField`. `solve_static`, `solve_modal` (mode shapes) and `solve_harmonic` already return `FEField`, an `ndarray` subclass with `.component(name, nodes=None)`, `.nodal`, `.at(nodes)`, `.magnitude(nodes=None)`, `.to_dataframe()`; plain indexing still works.
-  - `.stress(U=None, D=None, at="nodes")`, `.strain(U=None, at="nodes")`, `.von_mises(U=None, D=None, plane="stress", nu=None, at="nodes")`, `.reactions(U=None)` — (unreleased, `fea_engine.recovery`) derived results as `FEField`s (components `sxx, syy, sxy` / `sxx, syy, szz, sxy, syz, sxz`; strains `exx ... gxy`; scalar `von_mises`; reactions named like the DOFs). `U` defaults to `solve_static()`; `D` defaults to the one given to the last `assemble_stiffness` (coefficients included). `at="elements"` returns an ndarray of element averages. Plane-strain von Mises needs `nu=`. Supported elements: Quad4/Quad8/Tri3/Tri6 plane stress, Hex8/Hex20/Tet4/Tet10 solids.
-  - `.series(history, steps=None, step_name="step", step_unit=None, label="displacement", axis=0)` / `.modal_series(n_modes)` — (v1.0.1) wrap a multi-step result as a `FieldSeries` (`fea_engine.series`): `len`, iteration, `[i]`, slices, `.first`/`.last`, `.at(value, tol=None)`, `.component(name, nodes)`, `.magnitude(nodes)`, `.history(name, node, reduce=None)`, `.peak(name, nodes)`, `.to_array(layout)`, `.to_dataframe(name, nodes)`, `.plot_history(name, nodes, reduce=None)`.
-  - Nonlinear drivers in `fea_engine.nonlinear_solver` (`solve_nonlinear_static`, `_arc_length`, `_displacement_control`, `_koiter_newton*`, `_transient`, contact variants) accept a keyword-only `options=NewtonOptions(...)` (v1.0.1); see `fea_engine.newton_options`. `NewtonOptions` also carries `sparse_tangent`, `lu_ordering` and `reuse_factorization` (static, displacement-control, arc-length and nonlinear-transient drivers; others ignore them). `fea_engine.batch.map(fn, items, n_jobs=1, backend="process", on_error="raise", progress=None)` runs independent FE jobs in order.
-  - `fea_engine.convergence` — (unreleased) `run_study(fn, resolutions, exact=None, h_of=None)` → `ConvergenceStudy` (`.errors`, `.orders`, `.order`), `observed_order(h, errors)`, `pairwise_orders(h, errors)`, `richardson(h1, u1, h2, u2, order)`, `three_mesh_estimate(h, values)`, `manufactured_body_force(u, D, x)`, `body_load(mesh, element, force)`.
-  - `fea_engine.coefficients` — (unreleased) `by_position(fn, at="centroid"|"gauss")`, `by_element(values)`, `from_material(material_fn, builder, at=)`; pass the result as `D`, `rho` or `thickness=` to `assemble_stiffness`, `assemble_mass`, `assemble_lumped_mass` (gauss mode: consistent mass and stiffness, supported elements only, full integration; not with `vectorized=True`).
-  - `fea_engine.export` — (unreleased) `write_vtu(path, fields=None, mesh=None, point_data=None, cell_data=None, high_order="linear", binary=False)` writes a ParaView `.vtu` (translations as a 3-vector named after the field label, other DOFs as scalars, one set per mode, `_re/_im/_abs` for complex); `write_series(basename, series, mesh=None, extra=None, ...)` writes `<basename>_NNNN.vtu` plus `<basename>.pvd` with the series steps as time.
+  - `.form_linear_system(F=None, K=None)` — returns `fea_engine.linear_system.ReducedSystem`: `.K`, `.F` (free-DOF system with prescribed values moved to the right-hand side), `.free`, `.fixed`, `.u_fixed`, `.restrict(v)`, `.reduce_matrix(A)`, `.expand(u_free, include_prescribed=True)`, `.recover(u_free, label)` → `FEField`, `.solve(label, backend="scipy"|"torch", device, method, tol, max_iter)`, `.to_torch(device, dtype, sparse)` → `(K, F)` tensors, `.residual(u_free)`. `FESystem.stress/strain/von_mises` also take `vectorized=True, backend="numpy"|"torch", device="cpu"`; `FESystem.stress_tensor(U)` and `.von_mises_tensor(U)` return differentiable torch tensors.
+  - `.field(data, label=None)` — wraps a full-length DOF vector or `(n_dof, k)` array as an `FEField`. `solve_static`, `solve_modal` (mode shapes) and `solve_harmonic` already return `FEField`, an `ndarray` subclass with `.component(name, nodes=None)`, `.nodal`, `.at(nodes)`, `.magnitude(nodes=None)`, `.to_dataframe()`; plain indexing still works.
+  - `.stress(U=None, D=None, at="nodes")`, `.strain(U=None, at="nodes")`, `.von_mises(U=None, D=None, plane="stress", nu=None, at="nodes")`, `.reactions(U=None)` — (`fea_engine.recovery`) derived results as `FEField`s (components `sxx, syy, sxy` / `sxx, syy, szz, sxy, syz, sxz`; strains `exx ... gxy`; scalar `von_mises`; reactions named like the DOFs). `U` defaults to `solve_static()`; `D` defaults to the one given to the last `assemble_stiffness` (coefficients included). `at="elements"` returns an ndarray of element averages. Plane-strain von Mises needs `nu=`. Supported elements: Quad4/Quad8/Tri3/Tri6 plane stress, Hex8/Hex20/Tet4/Tet10 solids.
+  - `.series(history, steps=None, step_name="step", step_unit=None, label="displacement", axis=0)` / `.modal_series(n_modes)` — wrap a multi-step result as a `FieldSeries` (`fea_engine.series`): `len`, iteration, `[i]`, slices, `.first`/`.last`, `.at(value, tol=None)`, `.component(name, nodes)`, `.magnitude(nodes)`, `.history(name, node, reduce=None)`, `.peak(name, nodes)`, `.to_array(layout)`, `.to_dataframe(name, nodes)`, `.plot_history(name, nodes, reduce=None)`.
+  - Nonlinear drivers in `fea_engine.nonlinear_solver` (`solve_nonlinear_static`, `_arc_length`, `_displacement_control`, `_koiter_newton*`, `_transient`, contact variants) accept a keyword-only `options=NewtonOptions(...)`; see `fea_engine.newton_options`. `NewtonOptions` also carries `sparse_tangent`, `lu_ordering` and `reuse_factorization` (static, displacement-control, arc-length and nonlinear-transient drivers; others ignore them). `fea_engine.batch.map(fn, items, n_jobs=1, backend="process", on_error="raise", progress=None)` runs independent FE jobs in order.
+  - `fea_engine.convergence` — `run_study(fn, resolutions, exact=None, h_of=None)` → `ConvergenceStudy` (`.errors`, `.orders`, `.order`), `observed_order(h, errors)`, `pairwise_orders(h, errors)`, `richardson(h1, u1, h2, u2, order)`, `three_mesh_estimate(h, values)`, `manufactured_body_force(u, D, x)`, `body_load(mesh, element, force)`.
+  - `fea_engine.coefficients` — `by_position(fn, at="centroid"|"gauss")`, `by_element(values)`, `from_material(material_fn, builder, at=)`; pass the result as `D`, `rho` or `thickness=` to `assemble_stiffness`, `assemble_mass`, `assemble_lumped_mass` (gauss mode: consistent mass and stiffness, supported elements only, full integration; not with `vectorized=True`).
+  - `fea_engine.export` — `write_vtu(path, fields=None, mesh=None, point_data=None, cell_data=None, high_order="linear", binary=False)` writes a ParaView `.vtu` (translations as a 3-vector named after the field label, other DOFs as scalars, one set per mode, `_re/_im/_abs` for complex); `write_series(basename, series, mesh=None, extra=None, ...)` writes `<basename>_NNNN.vtu` plus `<basename>.pvd` with the series steps as time.
 </details>
 
 <a id="mod-linear-system-py"></a>
@@ -3846,6 +3883,18 @@ Import: `rom_engine.torch_contact_bases`.
 ---
 
 # ⚠️ Part 4 — Conventions and gotchas
+
+### Data contracts and shapes
+
+| Array | Shape and type | Convention |
+|---|---|---|
+| `Mesh.nodes` | `(n_nodes, dim)`, floating point | One row per node. `dim` is 1, 2 or 3. |
+| `Mesh.elements` | `(n_elements, nodes_per_element)`, integer | Node indices are 0-based. Every row has the same width. The node order is the one the element class documents. |
+| `MultiBlockMesh` | one element array per block | Use this when one mesh mixes element widths, for example triangles and quadrilaterals. |
+| `U`, `F` | `(n_dof,)` | Flat and node-major: the global index of local DOF `comp` at node `node` is `dofs_per_node * node + comp`. |
+| snapshots for `PodBasis.fit` | `(n_dof, n_snapshots)` | Each column is one state. |
+| `FieldSeries` | `(n_steps, n_dof)` by default | `FESystem.series(..., axis=0)` keeps that layout. ROM snapshots use the column layout above. |
+| ROM `K`, `M`, `F` | free-DOF blocks, plain arrays | `FESystem.free_dofs` lists the rows and columns that remain after `fix_dofs`. |
 
 - **Units:** the packages are unit-agnostic. Use one consistent system (SI is used throughout the examples).
 - **Degrees of freedom:** `FESystem.n_dof` counts all nodes; `fix_dofs(nodes, [dof indices])` constrains per node; `free_dofs` lists what remains. ROM functions expect plain arrays, usually the free-DOF blocks of K, M and F.
