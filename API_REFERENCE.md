@@ -1150,7 +1150,7 @@ Import: `fea_engine.elements.contact`.
   - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)` — Initial (zero-displacement) tangent -- interface completeness, matching every other nonlinear/contact element's stiffness().
 - 🔧 **`closest_point_on_triangle_3d(p, a, b, c)`** ★ — Closest point of the triangle (a, b, c) to the point p (all length-3 array-likes), by the region test of Ericson, "Real-Time Collision Detection" (2005).
 - 🔧 **`find_contact_pairs_3d(slave_node_ids, master_triangles, node_coords, search_radius)`** ★ — Exhaustive distance filter, the 3-D counterpart of find_contact_pairs_2d (same scope note: O(n_slave * n_triangles), adequate for small contact zones; a spatial hash would be a drop-in replacement).
-- 🧱 **`class NodeToSurfaceContact3D()`** ★ (extends `Element`) — Frictionless penalty contact between one SLAVE node and a MASTER TRIANGLE of three mesh nodes, the 3-D counterpart of NodeToSegmentContact2D and the discretisation of Algorithm 1 of Nikiema et al. (2026): closest-point projection, a gap g_n = (x_s - x_proj) · n, a penalty force alpha_p * max(-g_n, 0) and a contact stiffness that uses the penalty and the projection.
+- 🧱 **`class NodeToSurfaceContact3D()`** ★ (extends `Element`) — Frictionless penalty contact between one SLAVE node and a MASTER TRIANGLE of three mesh nodes, the 3-D counterpart of NodeToSegmentContact2D and the discretisation of Algorithm 1 of Nikiema et al. (2026): closest-point projection, a gap g_n = (x_s - x_proj) · n, a penalty force `alpha_p * max(-g_n, 0)` and a contact stiffness that uses the penalty and the projection.
   - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, **kwargs)`
   - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, consistent=True, **kwargs)`
   - `.stiffness(elem_coords, mat, thickness=1.0, **kwargs)`
@@ -2384,7 +2384,7 @@ Import: `fea_engine.polymer_laws_torch`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
 
-- 🔧 **`point_test(params, times, strain=None, stress=None, component=0, decades=range(-3, 17), a_T=1.0, size=None, device='cpu')`** — Stress over time for a prescribed `strain` in `component` (0 = xx ...
+- 🔧 **`point_test(params, times, strain=None, stress=None, component=0, decades=range(-3, 17), a_T=1.0, size=None, device='cpu')`** — Stress over time for a prescribed `strain` in `component` (0 = xx, 3 = xy), or strain for a prescribed `stress`. Returns a float64 torch tensor.
 - 🔧 **`fit(tests, start, bounds=None, fixed=None, decades=range(-3, 17), gradients='difference', **options)`** — Least-squares fit. `start`: dict of the parameters to find; `fixed`: dict of the others; `bounds`: `{name: (low, high)}`.
 
 </details>
@@ -2952,11 +2952,11 @@ Import: `rom_engine.balanced_truncation`.
 
 - 🔧 **`controllability_gramian(A, B, backend='numpy', device='cpu')`** ★ — Solve A P + P A^T + B B^T = 0 for P.
 - 🔧 **`observability_gramian(A, Cout, backend='numpy', device='cpu')`** ★ — Solve A^T Q + Q A + Cout^T Cout = 0 for Q -- the dual of controllability_gramian(), same solver dispatch, same backend=/ device= convention, same A-must-be-stable requirement.
-- 🔧 **`hankel_singular_values(A, B, Cout, return_transform=False, backend='numpy', device='cpu')`** ★ — The system's Hankel singular values, via the square-root method (_balance_from_gramians(), fed the plain, unweighted controllability/ observability Gramians: see frequency_weighted_hankel_singular_ values() for the Enns frequency-weighted generalization of this same balancing step).
+- 🔧 **`hankel_singular_values(A, B, Cout, return_transform=False, backend='numpy', device='cpu')`** ★ — The system's Hankel singular values, via the square-root method (`_balance_from_gramians()`, fed the plain, unweighted controllability/ observability Gramians: see `frequency_weighted_hankel_singular_values()` for the Enns frequency-weighted generalization of this same balancing step).
 - 🔧 **`lowpass_weight(wc)`** ★ — A first-order low-pass SISO weight W(s) = wc / (s + wc), in controllable canonical form, DC gain 1: a convenience for frequency_weighted_gramians()/FrequencyWeightedBalancedTruncationROM's Wi/Wo arguments when the goal is "emphasize accuracy below this frequency", without hand-deriving a state-space realization.
 - 🔧 **`bandpass_weight(omega_n, zeta=0.1)`** ★ — A second-order bandpass SISO weight W(s) = 2\*zeta\*omega_n\*s / (s^2 + 2\*zeta\*omega_n\*s + omega_n^2), peaking at s=i\*omega_n, in controllable canonical form -- a convenience for emphasizing balanced-truncation accuracy near a specific frequency of interest (e.g. a structural resonance), the more structurally relevant case than lowpass_weight() for this package.
 - 🔧 **`frequency_weighted_gramians(A, B, Cout, Wi=None, Wo=None, backend='numpy', device='cpu')`** ★ — Enns (1984) frequency-weighted controllability/observability Gramians, restricted to the plant's own n states -- see module docstring / docs/classical_mor_roadmap.md Section 10 for the cascade-system derivation.
-- 🔧 **`frequency_weighted_hankel_singular_values(A, B, Cout, Wi=None, Wo=None, return_transform=False, backend='numpy', device='cpu')`** ★ — The Enns frequency-weighted analogue of hankel_singular_values() -- same _balance_from_gramians() step, fed frequency_weighted_ gramians()'s Pw/Qw instead of the plain Gramians.
+- 🔧 **`frequency_weighted_hankel_singular_values(A, B, Cout, Wi=None, Wo=None, return_transform=False, backend='numpy', device='cpu')`** ★ — The Enns frequency-weighted analogue of hankel_singular_values() -- same `_balance_from_gramians()` step, fed `frequency_weighted_gramians()`'s Pw/Qw instead of the plain Gramians.
 - 🧱 **`class BalancedTruncationROM(ss, hsv, T, Tinv, r)`** ★ — A reduced-order model built by balancing then truncating a stable first-order state-space realization.
   - `BalancedTruncationROM.from_MCK(M, K, B, Cout, C=None, r=10, backend='numpy', device='cpu')` — Build a BalancedTruncationROM directly from second-order mass/stiffness (and, optionally, damping) matrices plus an input map B and output map Cout: mirrors krylov.KrylovROM.from_MCK / frequency.FrequencyROM.from_MCK's convention.
   - `.transfer_function(s)` — H_r(s) = Cout_r (s\*I - A_r)^-1 B_r.
@@ -3028,7 +3028,7 @@ Import: `rom_engine.hankel_norm`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
 
-- 🧱 **`class OptimalHankelNormROM(ss, hsv, T, Tinv, r, gap_tol=1e-08, reliability_tol=0.0001, backend='numpy', device='cpu')`** ★ — An order-r reduced model achieving ||G - G_r||_Hankel = sigma_(r+1) EXACTLY (the Adamjan-Arov-Krein/Glover optimum): see module docstring for the full construction, the SISO restriction, and the numerical self-check this class always runs. Most callers should use from_MCK() rather than this constructor.
+- 🧱 **`class OptimalHankelNormROM(ss, hsv, T, Tinv, r, gap_tol=1e-08, reliability_tol=0.0001, backend='numpy', device='cpu')`** ★ — An order-r reduced model achieving `||G - G_r||_Hankel = sigma_(r+1)` exactly (the Adamjan-Arov-Krein/Glover optimum): see module docstring for the full construction, the SISO restriction, and the numerical self-check this class always runs. Most callers should use from_MCK() rather than this constructor.
   - `OptimalHankelNormROM.from_MCK(M, K, B, Cout, C=None, r=10, gap_tol=1e-08, reliability_tol=0.0001, backend='numpy', device='cpu')` — Build an OptimalHankelNormROM directly from second-order mass/stiffness (and, optionally, damping) matrices plus a SINGLE input map B and a SINGLE output map Cout (SISO only: see module docstring): same signature convention as BalancedTruncationROM.from_MCK.
   - `.transfer_function(s)` — H_r(s) = Cout_r (s\*I - A_r)^-1 B_r + D_r.
   - `.frequency_response(omega_array)` — H_r(i\*omega) swept over omega_array: same convention as BalancedTruncationROM.frequency_response(), always squeezed to a 1-D complex array (this class is SISO-only).
@@ -3766,7 +3766,7 @@ Import: `rom_engine.contact_rid`.
 - 🔧 **`snapshot_interpolator(params, values)`** ★ — Interpolate snapshot columns in the parameter space: values (n x Ns) at params (Ns x d) -> callable mu -> (n,).
 - 🔧 **`h1_norm(x, M_H1)`** ★ — sqrt(x^T M x) with M the H1 Gram (mass + stiffness) matrix of the primal space.
 - 🔧 **`dual_h1_norm(x, M_H1)`** ★ — (H1)' norm of a dual vector: sqrt(x^T M^-1 x) (paper Sec. 2, notation: <v,v'>_F = xi^T M_E^-1 xi').
-- 🔧 **`interpolation_indicator(u_hr, lam_hr, u_ref, lam_ref, M_H1_P, M_H1_rows)`** ★ — eta = eta_u + eta_lam (paper Eq. 43), the relative discrepancy between the hyper-reduced solution and the FOM solved on the RID with interpolated interface data (u_ref, lam_ref from `restricted_fom_solve`): eta_u = ||u_hr - u_ref||_H1 / ||u_ref||_H1 on P, eta_lam = ||lam_hr - lam_ref||_(H1)' / ||lam_ref||_(H1)' on the RID contacts.
+- 🔧 **`interpolation_indicator(u_hr, lam_hr, u_ref, lam_ref, M_H1_P, M_H1_rows)`** ★ — eta = eta_u + eta_lam (paper Eq. 43), the relative discrepancy between the hyper-reduced solution and the FOM solved on the RID with interpolated interface data (u_ref, lam_ref from `restricted_fom_solve`): `eta_u = ||u_hr - u_ref||_H1 / ||u_ref||_H1` on P, `eta_lam = ||lam_hr - lam_ref||_(H1)' / ||lam_ref||_(H1)'` on the RID contacts.
 
 </details>
 
@@ -4145,8 +4145,8 @@ Import: `rom_engine.torch_linalg`.
 
 - 🔧 **`torch_solve_continuous_lyapunov(A, Q, device='cpu', dtype=None)`** — Torch-native solve of A X + X A^T = Q for X -- the SAME equation scipy.linalg.solve_continuous_lyapunov(A, Q) solves, same sign convention, so callers can swap backends with no other change.
 - 🔧 **`torch_solve_sylvester(A, B, Q, device='cpu', dtype=None)`** — Torch-native solve of A X + X B = Q for X: the SAME equation scipy.linalg.solve_sylvester(A, B, Q) solves, including its generally-RECTANGULAR case (A is (m, m), B is (p, p), X and Q are (m, p)): same Kronecker-vectorization method as torch_solve_ continuous_lyapunov() above (a genuine generalization of it: the Lyapunov equation is the special case B = A^T, Q symmetric).
-- 🔧 **`torch_gramian_square_root(P, device='cpu', dtype=None, jitter_tries=(0.0, 1e-12, 1e-09, 1e-06))`** — Torch-native counterpart of balanced_truncation._gramian_square_ root(): a factor L with P = L @ L.T, via Cholesky first (with the SAME small jitter ladder for numerical-noise-induced non-positive- definiteness) then an eigh-based fallback (clip negative eigenvalues to zero: expected near-zero-eigenvalue behavior for a nearly uncontrollable/unobservable state, not a numerical failure to hide, exactly as the NumPy version's own docstring explains) if every jittered Cholesky attempt fails.
-- 🔧 **`torch_balance_from_gramians(P, Q, device='cpu', dtype=None)`** — Torch-native counterpart of balanced_truncation._balance_from_ gramians(): the shared square-root balancing step (Gramian square roots, then an SVD of Lq^T Lp), same formulas, same return convention (sigma descending, T, Tinv): but returns plain NumPy arrays (NOT torch tensors).
+- 🔧 **`torch_gramian_square_root(P, device='cpu', dtype=None, jitter_tries=(0.0, 1e-12, 1e-09, 1e-06))`** — Torch-native counterpart of `balanced_truncation._gramian_square_root()`: a factor L with P = L @ L.T, via Cholesky first (with the SAME small jitter ladder for numerical-noise-induced non-positive- definiteness) then an eigh-based fallback (clip negative eigenvalues to zero: expected near-zero-eigenvalue behavior for a nearly uncontrollable/unobservable state, not a numerical failure to hide, exactly as the NumPy version's own docstring explains) if every jittered Cholesky attempt fails.
+- 🔧 **`torch_balance_from_gramians(P, Q, device='cpu', dtype=None)`** — Torch-native counterpart of `balanced_truncation._balance_from_gramians()`: the shared square-root balancing step (Gramian square roots, then an SVD of Lq^T Lp), same formulas, same return convention (sigma descending, T, Tinv): but returns plain NumPy arrays (NOT torch tensors).
 
 </details>
 
