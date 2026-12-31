@@ -13,6 +13,8 @@
 ![license](https://img.shields.io/badge/license-MIT-16a34a?style=for-the-badge)
 
 [![Read the book online](https://img.shields.io/badge/%F0%9F%93%96_Read_the_book_online-1f3a5f?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/)
+[![user_guide](https://img.shields.io/badge/user__guide-2563eb?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html)
+[![API_Reference](https://img.shields.io/badge/API__Reference-7c3aed?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
 
 [**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#clone) &nbsp;|&nbsp; [🚀 Quick start](#s-3) &nbsp;|&nbsp; [📖 User guide](https://abhi2k16.github.io/fea-rom-computation-suite/USER_GUIDE.html) &nbsp;|&nbsp; [📘 API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
 
