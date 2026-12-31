@@ -14,7 +14,7 @@
 
 [![Read the book online](https://img.shields.io/badge/%F0%9F%93%96_Read_the_book_online-1f3a5f?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/)
 
-[**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#s-2) &nbsp;|&nbsp; [🚀 Quick start](#s-3)
+[**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#s-2) &nbsp;|&nbsp; [🚀 Quick start](#s-3) &nbsp;|&nbsp; [📖 User guide](USER_GUIDE.md) &nbsp;|&nbsp; [📘 API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
 
 </div>
 
@@ -345,9 +345,9 @@ rom = GalerkinROM(basis).reduce_system(sys.K, M=sys.M, F=sys.F)
 x_full, q = rom.solve_static()  # 650 unknowns reduced to 6
 ```
 
-`API_REFERENCE.md` and the page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) have the complete runnable versions (including how to build
+The [user guide](USER_GUIDE.md) and the [API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) have the complete runnable versions (including how to build
 `snaps`), natural frequencies, a nonlinear beam, affine sweeps, frequency
-response and balanced truncation, each with the output it printed.
+response and balanced truncation, each with the output it printed. The Markdown source of the API reference is [API_REFERENCE.md](API_REFERENCE.md).
 
 <a id="s-4"></a>
 
