@@ -533,7 +533,6 @@ The element has passed static element, curved-strip and distributed-load
 convergence checks. The point-load roof closely matched the reference
 load path, with one recorded miss on the limit-deflection criterion.
 Full panel transient qualification is pending. See the
-[API reference](API_REFERENCE.md#mod-elements-shells-marguerre-py) and the
 [API reference page](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html#mod-elements-shells-marguerre-py) for
 the verification results and interface details.
 
@@ -952,7 +951,7 @@ serially or on threads or processes, and can collect failures instead of stoppin
 ```python
 tips = fea_engine.batch.map(solve_case, [-1e4, -2e4, -4e4], n_jobs=4, backend="process")
 # [-8.86e-05, -1.77e-04, -3.54e-04]   (linear in the load, as it must be)
-out = fea_engine.batch.map(solve_case, loads, on_error="collect")     # failed items come back as batch.Failed
+out = fea_engine.batch.map(solve_case, loads, on_error="collect")     # failed items come back as batch.Failed; on_error="raise" raises BatchError
 ```
 
 With `backend="process"` the function must be defined at module level (a Windows requirement); threads accept
