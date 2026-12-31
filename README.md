@@ -14,7 +14,7 @@
 
 [![Read the book online](https://img.shields.io/badge/%F0%9F%93%96_Read_the_book_online-1f3a5f?style=for-the-badge)](https://abhi2k16.github.io/fea-rom-computation-suite/)
 
-[**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#s-2) &nbsp;|&nbsp; [🚀 Quick start](#s-3) &nbsp;|&nbsp; [📖 User guide](USER_GUIDE.md) &nbsp;|&nbsp; [📘 API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
+[**🔗 github.com/abhi2k16/fea-rom-computation-suite**](https://github.com/abhi2k16/fea-rom-computation-suite) &nbsp;|&nbsp; [⬇️ Clone](#clone) &nbsp;|&nbsp; [🚀 Quick start](#s-3) &nbsp;|&nbsp; [📖 User guide](USER_GUIDE.md) &nbsp;|&nbsp; [📘 API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html)
 
 </div>
 
@@ -22,9 +22,9 @@ A from-scratch, NumPy/SciPy-native finite element and reduced-order modeling
 toolkit for structural mechanics, with an optional PyTorch layer for GPU
 acceleration and automatic differentiation.
 
-Every result is checked against an independent reference: a closed-form
-solution, a second numerical method, or a conservation law. Nothing here is
-a wrapper around a commercial solver.
+The examples and module notes check numerical results against an independent
+reference: a closed-form solution, a second numerical method, or a conservation
+law. Nothing here is a wrapper around a commercial solver.
 
 <a id="book"></a>
 
@@ -33,8 +33,7 @@ a wrapper around a commercial solver.
 > ### [Implementing Reduced-Order Modeling In Computational Mechanics](https://abhi2k16.github.io/fea-rom-computation-suite/)
 > **Theory, Algorithms, and From-Scratch Implementation in Python**, by Abhijeet Kumar
 >
-> The companion book to both packages, free to read online: 22 chapters and 5 appendices, from the design of a finite element code
-> to reduced models of contact and cracking, with verification and comparison with experiments.
+> Companion book, free to read online: 22 chapters and 5 appendices on the theory, algorithms and Python implementations behind the packages, with verification and comparison with experiments.
 >
 > **👉 [abhi2k16.github.io/fea-rom-computation-suite](https://abhi2k16.github.io/fea-rom-computation-suite/)**
 >
@@ -183,7 +182,7 @@ flowchart LR
     class e,f,g,h on
 ```
 
-Measured on the two-region beam example in `USER_GUIDE.md` (120 elements, 500-point parameter sweep, relative error about 1.5e-3):
+End-to-end timing of `two_region_beam_rom.py`, recorded in the user guide: 120-element beam, 10 training snapshots, 10-mode basis, 500-point parameter sweep, maximum relative tip error 1.51e-3. These are whole-script times for that sweep, not element-kernel times:
 
 ```text
 Full-order   1653.23 ms  ██████████████████████████████████████████████████████████████████████
@@ -199,7 +198,7 @@ The example gallery, including the contact examples, follows the contact module 
 | Package | Purpose |
 |---|---|
 | [`fea_engine`](fea_engine/README.md) | Full-order finite element package: static, dynamic and geometrically nonlinear analysis, with extensible materials, elements, loads and solvers. |
-| [`rom_engine`](rom_engine/README.md) | Reduced-order modeling built on top of `fea_engine`. |
+| [`rom_engine`](rom_engine/README.md) | Reduced-order modeling on plain arrays. It works with `fea_engine` and also with matrices from any other source. |
 
 The two work together: build K, M and F with `fea_engine`, then hand those
 plain arrays to `rom_engine`. `rom_engine` needs nothing from `fea_engine` at
@@ -230,13 +229,17 @@ run time (the `fea` extra only installs it for the examples and tests).
 - **Non-intrusive identification:** Loewner-pencil modal identification with cross-ROM stability screening.
 - **Nonlinear structural ROMs:** RBF-surrogate and polynomial (ICE-style) models, intrusive projection of nonlinear internal forces, membrane expansion, exact membrane condensation for thin shells with a closed-form (STEP) cubic force, output-oriented mode selection, nonlinear normal mode backbone curves.
 - **Training tools:** optimal Latin hypercube sampling, dataset coverage diagnostics, comparison metrics.
-- **Research-grade (PyTorch):** neural operators, parameterised latent ODEs, reduced-basis operators, differentiable correction, ensemble uncertainty. Treat these as prototypes.
+- **Research-grade (PyTorch):** neural operators, parameterised latent ODEs, reduced-basis operators, differentiable correction, ensemble uncertainty. These are prototypes. The `rom_engine` items listed before this line are the supported reduction methods.
+
+The lists above are the package map. The user guide has the workflows, and the API reference has every public name.
 
 <a id="s-2"></a>
 
 ## ⚙️ Install
 
 **Repository:** <https://github.com/abhi2k16/fea-rom-computation-suite>
+
+<a id="clone"></a>
 
 ### Clone the repository
 
@@ -333,20 +336,26 @@ Every `fea_engine` problem has the same shape: **material, mesh, element,
 `FESystem`, then assemble, apply loads and constraints, solve.** Swap the
 element or the `solve_*` call and the rest stays the same.
 
-Then reduce it:
+Then reduce it. This continues the plate above. The mass matrix uses the plane-stress density matrix `rho I`. Each snapshot column is a full-order solve at a different tip load:
 
 ```python
 from rom_engine import PodBasis, GalerkinROM
 
 sys.assemble_mass(mat.rho * np.eye(2))
-# snaps: columns are full-order solutions at several load levels
+rng = np.random.default_rng(0)
+snaps = np.zeros((sys.n_dof, 8))
+for i in range(8):
+    sys.F[:] = 0.0
+    sys.add_nodal_force(tip, dof_index=1, total_force=-20000.0 * rng.uniform(0.5, 1.5))
+    snaps[:, i] = sys.solve_static()
 basis = PodBasis().fit(snaps, n_modes=6, M=sys.M)
 rom = GalerkinROM(basis).reduce_system(sys.K, M=sys.M, F=sys.F)
 x_full, q = rom.solve_static()  # 650 unknowns reduced to 6
+print(len(q), sys.n_dof, np.abs(x_full - sys.solve_static()).max())
+# 6 650 6.83e-06   (same load as the last snapshot)
 ```
 
-The [user guide](USER_GUIDE.md) and the [API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) have the complete runnable versions (including how to build
-`snaps`), natural frequencies, a nonlinear beam, affine sweeps, frequency
+The [user guide](USER_GUIDE.md) and the [API reference](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) have further runnable examples: natural frequencies, a nonlinear beam, affine sweeps, frequency
 response and balanced truncation, each with the output it printed. The Markdown source of the API reference is [API_REFERENCE.md](API_REFERENCE.md).
 
 <a id="s-4"></a>
@@ -369,42 +378,29 @@ Unilateral (frictionless) contact is solved exactly with Lagrange multipliers, i
 K u = f + Bᵀλ,    B u − c ≥ 0,    λ ≥ 0,    λ·(B u − c) = 0
 ```
 
-`fea_engine` solves the full-order problem; `rom_engine` reduces it (a POD basis for the displacements, a non-negative basis for the contact forces) and never imports `fea_engine`. Penalty contact elements, which came earlier, are listed for completeness. **Bold** marks what was added by the contact work of 2026-10-16 (Wave 23).
+`fea_engine` solves the full-order problem; `rom_engine` reduces it (a POD basis for the displacements, a non-negative basis for the contact forces) and never imports `fea_engine`. This exact solve is frictionless. Frictional contact is a separate penalty formulation, in the gap and node-to-segment elements.
 
 ### `fea_engine`: contact modules, elements and methods
 
-| Module | What it provides | Status |
-|---|---|---|
-| `contact_solvers.py` | `solve_contact_static` (dense: `active_set`, `lemke`, `pgs`, and now `pdas`), `solve_contact_newton`, `solve_contact_dynamics` | earlier waves; extended below |
-| `contact_solvers.py` | **`solve_contact_static_sparse(K, f, B, c, route="auto")`**: primal-dual active set with the routes `reduced`, `saddle`, `condensed`, warm start `active0`, opt-in `fallback=True`, `max_dense_bytes` guard | **new** |
-| `contact_solvers.py` | **`solve_contact_dynamics(..., scheme="bdf2", return_info=True)`** and the record **`ContactDynamicsInfo`** (scheme, ok, failed_step, reason, message, suggestion, V, iterations) | **new** (default `two_step` unchanged) |
-| `elements/scalar.py` | **`Quad4Laplace`** (registry key `quad4_laplace`): 4-node scalar-field element, one DOF `"u"` per node; stiffness, consistent and lumped mass, source vector | **new** element |
-| `elements/contact.py` | `GapContactPenalty`, `GapContactCurvedFriction`, `NodeToSegmentContact2D`, `NodeToSegmentContact2DFriction`, `find_contact_pairs_2d` | earlier waves |
-| `contact_batch.py` | `ContactSet2D`, `ContactSet3D`, `candidate_pairs_2d/3d`: penalty contact for many pairs at once | Wave 22 |
-| `nonlinear_solver.py` | `solve_contact_lagrange_static` (one node, exact) | earlier waves |
-
-**Changes to existing code (all opt-in; a call that worked before gives the same result):**
-
-| Where | Change |
+| Module | What it provides |
 |---|---|
-| `solve_contact_static(..., method="pdas")` | new method value; it calls `solve_contact_static_sparse` |
-| `ContactResult` | new fields `route`, `reason`, `message`, `suggestion`, `active_mask`, `fallbacks` and the alias `ok`; a failing route says why and which route to try next |
-| `solve_contact_dynamics` | new keywords `scheme` (`"two_step"` default, `"bdf2"`), `return_info`, `route`, `fallback`; `method="pdas"` for BDF2 only |
-| `FESystem` assembly | no change in this work. The assembly-side contact changes are from Wave 22: `add_contact_set`, the cached sparse CSR tangent, `eliminate_constraints`. `Quad4Laplace` works with the unchanged `assemble_stiffness`, `assemble_mass`, `assemble_lumped_mass`, `fix_dofs`, `solve_modal` |
-| package exports | `solve_contact_static_sparse`, `ContactDynamicsInfo`, `Quad4Laplace` exported from `fea_engine` |
+| `contact_solvers.py` | Dense `solve_contact_static` (`active_set`, `lemke`, `pgs`, `pdas`), `solve_contact_newton`, `solve_contact_dynamics`, and sparse `solve_contact_static_sparse` with routes `reduced`, `saddle` and `condensed` |
+| `contact_solvers.py` | BDF2 contact dynamics, `scheme="bdf2"`, with `ContactDynamicsInfo`. The default scheme remains `two_step` |
+| `elements/scalar.py` | `Quad4Laplace`: 4-node scalar element used by the membrane contact examples |
+| `elements/contact.py` | Penalty contact: `GapContactPenalty`, `GapContactCurvedFriction`, `NodeToSegmentContact2D`, `NodeToSegmentContact2DFriction` |
+| `contact_batch.py` | `ContactSet2D`, `ContactSet3D`: penalty contact for many pairs at once |
+| `nonlinear_solver.py` | `solve_contact_lagrange_static` for one node |
 
 ### `rom_engine`: contact modules and methods
 
-| Module | What it provides | Status |
-|---|---|---|
-| `contact_dual_basis.py` | `ContactROM`, `nonneg_dual_basis`, `active_snapshot_columns`; **`ContactROM(..., M=)`** and **`ContactROM.solve_dynamic(force, c, dt, n_steps, scheme="bdf2")`** returning **`ContactROMDynamicResult`** (reduced matrices factored once, warm-started LCP, a KKT guard that reports wrong LCP solutions) | static: earlier; **dynamic: new** |
-| `contact_greedy.py` | `greedy_contact_sampling`, `contact_condition_indicator` (the reference); **trajectory snapshots**, **`rel_tol`**, **`pass_round`**, **`trajectory_indicator`**, **`linear_basis_schedule`**, **`ContactConditionIndicator`** (cached pseudo-inverse; skips the least-squares step for `B = I`) | extended / **new** |
-| `complementarity.py` | `lcp_lemke`, `lcp_active_set`, `solve_lcp`, `solve_reduced_contact`; **`active0=`** warm start on `lcp_active_set` and `solve_lcp` | extended |
-| `contact_hyper_reduction.py`, `contact_rid.py`, `domain_partition.py` | contact-aware ECSW, hybrid hyper-reduction on a reduced integration domain, linear/nonlinear partition with static condensation | earlier waves |
-| `contact_comparison.py`, `contact_validation.py` | compare reduced contact models; error metrics | earlier waves |
-| `friction_contact_models.py`, `torch_contact_bases.py` | dry-friction elements for harmonic balance; PyTorch counterparts of the dense contact bases | earlier waves |
-
-**Changes to existing code (all opt-in):** `ContactROM` takes an optional mass matrix `M` and keeps `M_r`; `lcp_active_set` and `solve_lcp` take `active0`; `greedy_contact_sampling` accepts trajectory-valued snapshots and the keywords `rel_tol` and `pass_round`, and a call without them behaves as before. The `rel_tol` rule is the author's reading of line 15 of Algorithm 2 of Balajewicz, Amsallem and Farhat, which is printed with `>` and is probably a typo.
+| Module | What it provides |
+|---|---|
+| `contact_dual_basis.py` | `ContactROM`, including `solve_dynamic` for a reduced BDF2 loop, and `ContactROMDynamicResult` |
+| `contact_greedy.py` | `greedy_contact_sampling` and `ContactConditionIndicator` for choosing contact snapshots |
+| `complementarity.py` | `lcp_lemke`, `lcp_active_set`, `solve_lcp`, `solve_reduced_contact` |
+| `contact_hyper_reduction.py`, `contact_rid.py`, `domain_partition.py` | Contact-aware ECSW, hyper-reduction on a reduced integration domain, and static condensation |
+| `contact_comparison.py`, `contact_validation.py` | Comparison of reduced contact models and error metrics |
+| `friction_contact_models.py`, `torch_contact_bases.py` | Dry-friction elements for harmonic balance, and PyTorch counterparts of the dense contact bases |
 
 ### What was measured
 
@@ -420,7 +416,7 @@ K u = f + Bᵀλ,    B u − c ≥ 0,    λ ≥ 0,    λ·(B u − c) = 0
 | Greedy sampling beats random sampling (static) | mean error on six held-out obstacles with 2 / 4 / 6 / 8 snapshots: greedy 4.75 / 1.55 / 1.23 / 0.82%, random median 7.37 / 2.94 / 2.11 / 1.63% | `rom_07` |
 | The cached indicator is cheap | 0.04 to 0.45 ms per call up to 40,000 constraints; the reference function took 3.3 s at 2,500 | `rom_engine/tests/contact_indicator_timing.py` |
 
-Times come from one run on one machine and are not asserted by any test; the gallery figures are the sandbox run named in each figure. Not covered: friction in the new solvers, Newmark contact dynamics, parametric prediction of the dynamic ROM, a dense-route run at 39,601 unknowns. Convergence of the active-set iteration is not guaranteed when `K` is not an M-matrix. Record: `fea_engine/docs/consolidated_future_roadmap.md`, Wave 23.
+Times come from one run on one machine and are not asserted by any test. Not covered: friction in the multiplier solvers, Newmark contact dynamics, parametric prediction of the dynamic ROM, a dense-route run at 39,601 unknowns. Convergence of the active-set iteration is not guaranteed when `K` is not an M-matrix. The user guide has the contact workflow.
 
 ### Tests
 
@@ -433,13 +429,13 @@ Times come from one run on one machine and are not asserted by any test; the gal
 | `rom_engine/tests/test_contact_greedy.py` | 13 | greedy selection (three of the 13 predate this work), trajectories, `rel_tol`, `pass_round` |
 | `rom_engine/tests/test_contact_indicator.py` | 37 | `ContactConditionIndicator` routes against the reference |
 
-All of these passed on the author's machine. In the full-suite runs there, `fea_engine` had 0 failures; `rom_engine` had the known operator-inference failure and one `test_domain_partition.py` failure that was a rounding-sensitive assertion and has since been rewritten (that file passes).
+Those contact test files passed on the author's machine. The later full-suite result is in [Tests](#s-9): on 2026-12-26 neither package had a failing test.
 
 <a id="fracture"></a>
 
 ## 💥 Fracture and delamination
 
-`fea_engine` covers cracks from classical fracture mechanics to phase-field models in 2-D, as well as 3-D phase-field fracture (`phase_field_3d.py`) and 3-D interface delamination (`cohesive_3d.py`).
+The fracture framework includes linear-elastic fracture mechanics, cohesive-zone modelling, phase-field fracture, and interface delamination, in 2-D and, for phase-field fracture and cohesive delamination, in 3-D. Each formulation has its own range of use. Validation results and known limits are listed with the implementations.
 
 | Module | Use it for |
 |---|---|
@@ -485,7 +481,7 @@ print(r["P"].max())                                                           # 
 </tr>
 </table>
 
-Limits: 2-D, small displacements; the sharp-interface crack stays on the given interface; sudden crack jumps (stick-slip) are not modelled. Details: [User Guide](USER_GUIDE.md#s-17c), [validation example](fea_engine/examples/delamination_validation/README.md).
+Limits of the sharp-interface comparisons above: 2-D, small displacements; the crack stays on the given interface; sudden crack jumps are not modelled. The 3-D phase-field and 3-D cohesive modules are separate. Details: [User Guide](USER_GUIDE.md#s-17c), [validation example](fea_engine/examples/delamination_validation/README.md).
 
 <a id="gallery"></a>
 
@@ -562,7 +558,7 @@ Run an example from its package folder, for instance
 ## ⚡ Important note: batched nonlinear element kernels and vectorised assembly
 
 > [!IMPORTANT]
-> **Opt-in, off by default.** The nonlinear elements `Quad4PlaneStressTL`, `Hex8SolidTL`, `Hex20SolidTL`, `Tet10SolidTL` and the `Quad4Marguerre` shallow shell can evaluate force and tangent for all elements of a block at once, and `FESystem` can assemble them without a Python loop over elements, into a sparse tangent that a sparse Newton solve uses. The loop versions remain the default and the reference; every batched result is tested against them. Measured on the author's machine (12 CPUs): kernel force 102x (Quad4), 47x (Hex8), 23x (Hex20) and 41x (Tet10) faster than the loop, agreeing to 8.4e-15 relative or better.
+> **Opt-in, off by default.** The nonlinear elements `Quad4PlaneStressTL`, `Hex8SolidTL`, `Hex20SolidTL`, `Tet10SolidTL` and the `Quad4Marguerre` shallow shell can evaluate force and tangent for all elements of a block at once, and `FESystem` can assemble them without a Python loop over elements, into a sparse tangent that a sparse Newton solve uses. The loop versions remain the default and the reference; every batched result is tested against them. Measured on the author's machine (12 CPUs): kernel force 102x (Quad4), 47x (Hex8), 23x (Hex20) and 41x (Tet10) faster than the loop, agreeing to 8.4e-15 relative or better. Those factors are element-kernel timings. A whole nonlinear solve also pays for assembly and the linear solver, so the end-to-end gain is smaller.
 
 ### Why it is needed
 
