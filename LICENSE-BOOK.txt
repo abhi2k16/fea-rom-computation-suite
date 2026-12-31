@@ -1,0 +1,20 @@
+Implementing Reduced-Order Modeling In Computational Mechanics
+Theory, Algorithms, and From-Scratch Implementation in Python
+
+Copyright (c) 2026 Abhijeet Kumar. All rights reserved.
+
+This notice covers the book: its text, figures and tables, in the folder
+packages_book of the repository fea-rom-computation-suite, in the PDF and in
+the online version, https://abhi2k16.github.io/fea-rom-computation-suite/
+
+The online version may be read free of charge. Copying or distributing the
+book, in whole or in part, needs the author's permission. Brief quotations
+with attribution are allowed.
+
+Not covered by this notice:
+
+  * Python code and software, including the listings of the book and the
+    scripts in packages_book. They are under the MIT License (file LICENSE of
+    the repository; also printed on the copyright page of the book).
+  * Test data of other authors, which remain under the licences of their
+    sources. The copyright page of the book lists them.
