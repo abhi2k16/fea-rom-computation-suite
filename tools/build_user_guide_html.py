@@ -11,6 +11,7 @@ The markdown is the source of truth; edit it and rebuild. Every ``<a id="s-...">
 above a heading becomes an entry in the sidebar (level-1 headings flush left, deeper ones indented).
 GitHub-style alert quotes (``> [!NOTE]``, TIP, WARNING, IMPORTANT) become coloured callout boxes.
 On the API reference page, each script name outside a code listing opens that file on GitHub, as the book HTML does.
+The nonlinear solvers ``solve_nonlinear_static``, ``solve_nonlinear_arc_length``, ``solve_nonlinear_displacement_control`` and ``solve_nonlinear_transient`` open their definition in the source.
 The sidebar keeps its links to the sections of the page.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -50,6 +51,15 @@ ALERT = re.compile(r"^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*$", re.I)
 REPO = "https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/"
 SCRIPT = re.compile(r"(?<![\w./*-])[\w./-]*\w\.py\b")
 SCRIPT_ROOTS = ("fea_engine/", "rom_engine/", "packages_book/book_v4/")
+SOLVER_FILE = "fea_engine/src/fea_engine/nonlinear_solver.py"
+SOLVERS = (
+    "solve_nonlinear_displacement_control",
+    "solve_nonlinear_arc_length",
+    "solve_nonlinear_transient",
+    "solve_nonlinear_static",
+)
+SOLVER = re.compile(r"(?<![\w.])(?:" + "|".join(SOLVERS) + r")\b")
+LINKED = re.compile(SCRIPT.pattern + "|" + SOLVER.pattern)
 
 
 def _repo_scripts(root):
@@ -75,15 +85,44 @@ def _script_anchor(name, path):
             f"{html.escape(name, quote=False)}</a>")
 
 
+def _solver_sources(root):
+    """GitHub line links for the four nonlinear solvers, pinned to origin/main."""
+    import ast
+    commit = subprocess.run(["git", "rev-parse", "origin/main"], cwd=root,
+                            capture_output=True, text=True, check=True).stdout.strip()
+    source = subprocess.run(["git", "show", f"{commit}:{SOLVER_FILE}"], cwd=root,
+                            capture_output=True, text=True, check=True).stdout
+    found = {}
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef) and node.name in SOLVERS:
+            found[node.name] = (
+                f"https://github.com/abhi2k16/fea-rom-computation-suite/blob/{commit}/{SOLVER_FILE}"
+                f"#L{node.lineno}-L{node.end_lineno}",
+                f"{SOLVER_FILE}, line {node.lineno}",
+            )
+    missing = [name for name in SOLVERS if name not in found]
+    if missing:
+        raise SystemExit("solver definition not on origin/main: " + ", ".join(missing))
+    return found
+
+
+def _solver_anchor(name, sources):
+    href, where = sources[name]
+    return (f'<a class="script" href="{href}" title="Open the source on GitHub: {where}">'
+            f"{name}</a>")
+
+
 class _LinkScripts(HTMLParser):
     """Link script names in the API reference, and point the contents list at the same files."""
 
-    def __init__(self, files):
+    def __init__(self, files, solvers):
         super().__init__(convert_charrefs=False)
         self.files = files
+        self.solvers = solvers
         self.out = []
         self.skip = 0          # inside a code listing
         self.in_side = 0
+        self.in_a = 0
         self.mod_link = None   # contents link whose label is a script name
         self.done = 0
 
@@ -97,6 +136,8 @@ class _LinkScripts(HTMLParser):
         if tag == "a" and not self.in_side and href.startswith("#mod-"):
             self.mod_link = {"raw": raw, "text": "", "inner": []}
             return
+        if tag == "a":
+            self.in_a += 1
         if self.mod_link is not None:
             self.mod_link["inner"].append(raw)
             return
@@ -119,6 +160,8 @@ class _LinkScripts(HTMLParser):
         self.out.append(f"</{tag}>")
         if tag == "pre" and self.skip:
             self.skip -= 1
+        if tag == "a" and self.in_a:
+            self.in_a -= 1
         if tag == "nav" and self.in_side:
             self.in_side -= 1
 
@@ -134,16 +177,21 @@ class _LinkScripts(HTMLParser):
             self.mod_link["text"] += data
             self.mod_link["inner"].append(data)
             return
-        if self.skip or self.in_side or not SCRIPT.search(data):
+        if self.skip or self.in_side or self.in_a or not LINKED.search(data):
             self.out.append(data)
             return
         parts, pos = [], 0
-        for m in SCRIPT.finditer(data):
-            path = _find_script(m.group(0), self.files)
-            if path is None:
-                continue
+        for m in LINKED.finditer(data):
+            name = m.group(0)
+            if name in self.solvers:
+                anchor = _solver_anchor(name, self.solvers)
+            else:
+                path = _find_script(name, self.files)
+                if path is None:
+                    continue
+                anchor = _script_anchor(name, path)
             parts.append(html.escape(data[pos:m.start()], quote=False))
-            parts.append(_script_anchor(m.group(0), path))
+            parts.append(anchor)
             pos = m.end()
             self.done += 1
         if pos == 0:
@@ -176,7 +224,7 @@ class _LinkScripts(HTMLParser):
 
 
 def _link_api_scripts(page, root):
-    linker = _LinkScripts(_repo_scripts(root))
+    linker = _LinkScripts(_repo_scripts(root), _solver_sources(root))
     linker.feed(page)
     linker.close()
     return "".join(linker.out), linker.done
