@@ -22,9 +22,23 @@
 | 💡 [Concepts](#s-6) | ⚡ [Multi-core, CPU and GPU (PyTorch) usage](#s-35) |
 | 📖 [User Guide](#s-11) | 📈 [Performance](#s-42) |
 | 🖼️ [Example Gallery](#s-26) | 🧭 [Where to go deeper](#s-43) |
-| 🔬 [Advanced capabilities (research-grade)](#s-29) |  |
+| 🔬 [Advanced capabilities (research-grade)](#s-29) | 🧭 [Reader path](#s-0) |
 
 A first finite-element model and a first reduced model are in Get Started. Meshes, elements, solvers, contact and the ROM workflows are in the User Guide. Phase-field fracture, cohesive interfaces, hyper-reduction and the research-grade modules are later chapters. The capability table in Solvers is the place to check which solves can use PyTorch.
+
+<a id="s-0"></a>
+
+## Reader path
+
+| If you want to… | Start here |
+|---|---|
+| Build and solve a first linear model | [Quickstart](#s-4), then [Meshes](#s-12), [Elements](#s-13) and [Solvers](#s-15) |
+| Run nonlinear, contact or fracture analyses | [Nonlinear analysis](#s-17), [Unilateral contact](#s-17a), then the phase-field and delamination chapters |
+| Reduce a model, linear or nonlinear | [ROM: linear workflow](#s-20), then the later ROM chapters |
+| Use several cores, PyTorch or a GPU | [Differentiability and GPU backends](#s-19) and [Multi-core, CPU and GPU](#s-35) |
+| Read material models and laminate fracture | The chapters from [Viscoelasticity](#s-17f) through [Ply cracks that start a delamination](#s-17l) |
+
+Units: most finite-element examples use SI units (metres, newtons, pascals). Phase-field delamination and the 3-D crack examples use millimetres and kilonewtons, or newtons, millimetres and megapascals where the section says so. The bonded-cell examples use micrometres, megapascals and seconds. A worked example that sets physical numbers starts with a units comment. The packages do not convert units.
 
 ---
 
@@ -52,10 +66,7 @@ On the rendered page, each script name outside a code listing opens that file on
   arrays or a plain Python callable, so it works equally well against
   matrices from any other FE source.
 - **NumPy/SciPy core, PyTorch opt-in.** A bare `import fea_engine` or
-  `import rom_engine` never requires `torch` or `matplotlib`. (Gmsh-backed
-  geometry/visualization support has been removed from `fea_engine`
-  entirely -- see the note under Installation below -- so `gmsh` is no
-  longer a relevant optional dependency at all.) Every GPU/autograd-capable
+  `import rom_engine` never requires `torch` or `matplotlib`. Every GPU/autograd-capable
   code path is a `backend="torch"` (or
   `method="autograd"`) switch layered on top of an already-complete
   NumPy/SciPy implementation — choosing torch never removes or hides
@@ -107,13 +118,7 @@ pip install -e ".[dev]"          # + pytest/pytest-cov, to run the test suite
 ```
 
 > [!NOTE]
-> **Note:** Gmsh-backed geometry/visualization support (`geometry/gmsh_engine.py`,
-> `visualization/gmsh_plot.py`, formerly installed via a `.[gmsh]` extra) has
-> been removed from `fea_engine` entirely -- it required a system libGLU
-> library that could not be reliably provided, and no verified example or
-> result in this package depended on it. `mesh.py`'s structured mesh
-> generation and matplotlib `plot_*` functions remain the supported path. 3-D rendering is now provided by
-> `visualization/pyvista_plot.py` (PyVista, `.[viz]` extra; see "3-D visualization with PyVista" below).
+> Gmsh meshing is not part of `fea_engine`. Structured meshes come from `mesh.py`. Mesh files, including a Gmsh `.msh` file, are read by `mesh_io.py`. 3-D plots use `visualization/pyvista_plot.py` after `pip install -e ".[viz]"`.
 
 ```bash
 cd rom_engine
@@ -125,10 +130,7 @@ pip install -e ".[dev]"          # + pytest, to run the test suite
 `matplotlib` is **not** imported by `fea_engine/__init__.py` — a plain
 `import fea_engine` never requires it; it's pulled in explicitly only
 when you call a `plot_*` function, so the core package stays light.
-(Gmsh was previously in the same category, pulled in only via
-`from fea_engine.geometry import gmsh_engine`; that module has since
-been removed entirely, see the Installation note above.) The same
-is true of `torch` (see "Differentiability & GPU Backends" below) — it
+The same is true of `torch` (see "Differentiability & GPU Backends" below) — it
 has no generic `[torch]` extra on purpose, because the right wheel
 depends on your hardware:
 
@@ -160,6 +162,7 @@ Every `fea_engine` problem is the same four objects, wired together:
 | `FESystem` | `solver.py` | Assembles `K`/`M`/`C`/`F`, applies loads/BCs, solves |
 
 ```python
+# Units: SI (m, N, Pa)
 import numpy as np
 from fea_engine import Material, D_plane_stress, Quad4PlaneStress, FESystem
 from fea_engine.mesh import rectangle_mesh
@@ -282,10 +285,7 @@ covers:
   quadratic), Mindlin plate, MITC4 shell, 3-D solid brick/tet (linear
   and quadratic), contact/gap elements.
 - **Geometry**: a zero-dependency structured-mesh path (rectangles,
-  boxes, mapped holes). (A previously-available optional Gmsh-driven
-  path for genuinely curved/unstructured geometry and CAD import --
-  STEP/IGES/BREP -- has been removed entirely; see `fea_engine/README.md`'s
-  "Removed: Gmsh support" section.)
+  boxes, mapped holes). Mesh files from other programs are read by `mesh_io.py`.
 
 The whole package is organized around one rule: every axis of variation
 — a new material, a new element, a new geometry, a new load type, a new
@@ -381,17 +381,6 @@ m3 = box_mesh(Lx=1.0, Ly=0.1, Lz=0.1, nx=20, ny=4, nz=4)   # 3-D hex8 block
 m4 = rectangle_with_hole_mesh_quarter(a=2.0, b=1.0, R=0.3, nr=8, ntheta=12)  # mapped hole approximation
 ```
 
-> [!WARNING]
-> **Removed:** this section previously also documented a second,
-> Gmsh-driven front end (`geometry.gmsh_engine`, for genuinely
-> unstructured/curved meshes and `generate_from_step()` CAD import from
-> STEP/IGES/BREP files). That front end has been removed from the package
-> entirely -- it required `pip install gmsh` plus a system libGLU library
-> that could not be reliably provided, and no verified example or result
-> in this package depended on it. See `fea_engine/README.md`'s "Removed:
-> Gmsh support" section for the fuller note. The two front ends that remain
-> are the structured generators in `mesh.py` and the file readers in `mesh_io.py`.
-
 **`mesh_io.py` — meshes made in other programs:**
 
 `read_mesh(path, dim)` returns a `Mesh`, or a `MultiBlockMesh` if the file mixes shapes. `dim` is the dimension of the elements to keep.
@@ -485,6 +474,8 @@ importing the class directly.
 
 ### Geometrically nonlinear shallow shells with Quad4Marguerre
 
+`Quad4Marguerre` is experimental. Static element, curved-strip and distributed-load checks have passed. Full panel transient qualification is pending.
+
 Use `Quad4Marguerre` for a shallow reference surface with small membrane
 strains, moderate rotations, and linear elasticity. The mesh nodes carry
 the initial rise in their global `z` coordinates. Use counterclockwise
@@ -497,6 +488,7 @@ The following example assembles the initial stiffness and consistent
 mass of a panel with a shallow parabolic rise in the `x` direction.
 
 ```python
+# Units: SI (m, N, Pa)
 import numpy as np
 
 from fea_engine import D_mindlin_plate, D_plane_stress, FESystem, Material, Quad4Marguerre
@@ -895,32 +887,7 @@ lf, hist = solve_nonlinear_static(sys, mat, n_steps=10, options=opts)
 lf, hist = solve_nonlinear_arc_length(sys, mat, delta_L=0.05, n_steps=40, options=opts)
 ```
 
-*(The chapter "Batched nonlinear element kernels and vectorised assembly" is the main account of this; the paragraphs below keep the details.)*
-
-**Large nonlinear models: batched assembly and a sparse Newton path (opt-in).** `Quad4PlaneStressTL`, `Hex8SolidTL`,
-`Hex20SolidTL` and `Tet10SolidTL` can assemble their force and tangent for all elements at once, and the drivers can keep the tangent sparse. Nothing changes
-unless you ask; results agree with the default path to rounding (about 1e-14 relative in the tests):
-
-```python
-sys.batched = True                                    # or pass vectorized=True to a call
-lf, hist = solve_nonlinear_static(sys, mat, n_steps=10, thickness=t, sparse_tangent=True)
-# same keywords on solve_nonlinear_displacement_control, _arc_length and _transient;
-# NewtonOptions(sparse_tangent=True, lu_ordering="COLAMD") works too
-print(sys.last_assembly_modes)                        # {'q': 'batched'}  (or "loop (reason)" per block)
-K = sys.assemble_tangent_stiffness(u, mat, thickness=t, sparse=True)   # CSR matrix
-```
-
-Blocks whose element has no batched kernel, blocks with path-dependent state, contact elements added one by one with
-`add_contact_element`, and springs stay on the per-element loop. `reuse_factorization=True` (static driver) is modified Newton: fewer tangent assemblies, more
-iterations. `lu_ordering` is problem dependent; no ordering is faster by default. Measured on 2 CPU cores for a
-plane-stress plate: 3362 DOFs, dense solve 609 ms against sparse LU 18 ms; a 20,402-DOF plate (3.3 GB as a dense
-tangent) assembles and solves with a 51 MB peak. Details and limits: `fea_engine/docs/batched_nonlinear_kernels_plan.md`.
-
-**Torch backend for the batched kernels (optional).** `fea_engine.batched_kernels_torch` has torch versions of the batched total-Lagrangian
-kernels (`internal_force_batch_torch`, `tangent_stiffness_batch_torch`, and `assemble_internal_force_torch` / `assemble_tangent_stiffness_torch` for a whole
-system, `device="cpu"` or `"cuda"`) for `Quad4PlaneStressTL`, `Hex8SolidTL`, `Hex20SolidTL` and `Tet10SolidTL`; the kernel algebra is checked against
-the NumPy kernels, and the torch tests pass (29 passed, 1 skipped, 0 failed, including a CUDA check, on the author's machine); no timing of the torch path exists yet. Contact, springs, constraints and element state are refused; the Newton drivers keep
-using the NumPy assembly.
+**Large nonlinear models.** Batched assembly and the sparse Newton path are described in [Batched nonlinear element kernels](#s-17b). On 2 CPU cores, a 3362-DOF plane-stress plate took 609 ms for the dense solve and 18 ms for sparse LU. A 20,402-DOF plate, 3.3 GB as a dense tangent, assembled and solved with a 51 MB peak. The optional torch kernels are in the same chapter.
 
 **Constraints and ties in nonlinear analysis.** Linear constraints (`add_constraint`, `tie`) are eliminated exactly (`u = T q`), so
 `solve_nonlinear_static` and `solve_nonlinear_arc_length` accept them and return displacements in the full numbering; for
@@ -938,7 +905,7 @@ sys.add_contact_set(pairs)          # force, dense and CSR tangent now include i
 print(pairs.describe())             # says if smoothing or nearest-candidate selection is on (both off by default)
 ```
 
-With 1152 pairs the contact force was 92x and the contact tangent 69x faster than one element per pair (2 cores, sandbox). Penalty
+With 1152 pairs the contact force was 92x and the contact tangent 69x faster than one element per pair (2 cores). Penalty
 caveat measured on a two-block test model: the default consistent (Gauss-Newton) tangent made Newton stall for `k_p` of about 0.7 E and above
 (the per-element registration does the same); `consistent_tangent=False` or `smoothing_length > 0` converged there.
 
@@ -1144,7 +1111,7 @@ For exact multi-node contact (static, dynamic, reduced) see the next chapter, "U
 
 Both packages solve frictionless unilateral (Signorini) contact exactly, with Lagrange multipliers, on plain arrays. The convention everywhere is
 
-```
+```text
 K u = f + Bᵀλ,    B u − c ≥ 0,    λ ≥ 0,    λ·(B u − c) = 0
 ```
 
@@ -1275,9 +1242,11 @@ For contact problems with a nonlinear internal force, `rom_engine` also has cont
 |---|---|
 | Sparse routes agree with the dense solvers | 5.4e-16 to 1.3e-15 on 361 to 3,481 unknowns (`fea_09`); 7.4e-15 between the two sparse routes at 39,601 unknowns |
 | Scale | 39,601 unknowns, 9,425 active constraints, 30 iterations: `reduced` 4.5 s, `saddle` 7.6 s (12-CPU machine); the dense route needs about 25 GB and was not run |
-| Against dense where both fit | 3,481 unknowns: `reduced` 0.17 s, `saddle` 0.22 s, dense 3.97 s (sandbox, 2 CPUs) |
+| Against dense where both fit | 3,481 unknowns: `reduced` 0.17 s, `saddle` 0.22 s, dense 3.97 s (2 CPUs) |
 
 Not covered: friction in the new solvers, Newmark contact dynamics, parametric prediction of the dynamic ROM, a dense-route run at 39,601 unknowns. Times come from single runs and are not asserted by any test.
+
+**Frictional joints, interface reduction and component models.** `JenkinsContact` gives stick/slip/lift-off joint forces for harmonic balance; `ForcedHBM` with `forced_response_continuation` traces the forced damped response through folds, and `equivalent_properties_vs_force` extracts the resonance frequency and half-power damping per force level. `fit_harmonic_ecsw` selects joint elements from the harmonic force components and `residual_error_indicator` scores a reduced orbit without a full-order solve. `dual_craig_bampton`, `jim_craig_bampton`, `gram_schmidt_interface_modes`, `multistage_fourier_basis` and `trial_vector_derivative_basis` build reduced component bases, compared with `natural_frequency_errors` and `mac_diagonal`; `rubin_dual_basis` adds dual modes of the open-contact model. `ComponentBasis` and `ReducedAssembly` reduce non-matching components coupled by a mortar operator, `infer_contact_operators` learns SPD Craig-Bampton operators from data, and `compare_contact_models` tabulates errors and effective speed-up (`examples/contact_rom_comparison.py`).
 
 Runnable examples: `fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py`, `fea_10_bdf2_contact_dynamics.py`, `rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py`. Tests: `fea_engine/tests/test_contact_solvers_sparse.py` (28), `test_quad4_laplace.py` (17), `test_contact_dynamics_bdf2.py` (14); `rom_engine/tests/test_contact_dynamic_rom.py` (13), `test_contact_greedy.py` (13), `test_contact_indicator.py` (37). The full section with figures is in the repository `README.md`.
 
@@ -1294,6 +1263,7 @@ linear elastic fracture mechanics (LEFM). The reference uses the elastic stiffne
 Checked output, about 90 s on one CPU core:
 
 ```python
+# Units: mm and kN
 import numpy as np
 from fea_engine.phase_field_delamination import run_delamination, apparent_toughness
 
@@ -1326,7 +1296,7 @@ g = apparent_toughness(curves, "enf", a_span=7.5, a_step=0.5, **case)["G_ratio"]
 # peak load / LEFM 0.793 at 0.84; toughness / G_Ic 0.692 at 0.84 and 0.719 at 0.88; about 8 minutes
 ```
 
-- Keep `a0` above about 0.69 `L`. Below that, crack growth is unstable under displacement control.
+- Keep `a0` above about 0.69 `L`. The ENF example uses `a0=37.0` on a half-span `L=50`, which is 0.74 `L`. Below about 0.69 `L`, crack growth is unstable under displacement control.
 - Stop at about 1.0 times the LEFM amplitude. The crack grows fast, and results beyond the fine window or near the load point are not meaningful.
 - `apparent_toughness` returns NaN once the effective crack length leaves the range set by `a_span`.
 
@@ -1373,6 +1343,7 @@ Values are the toughness inferred from the load curve, divided by `G_Ic`. ENF va
 the fracture energy without softening the arms, so no band correction is needed (after Qin & Feng 2026, arXiv:2604.10623).
 
 ```python
+# Units: mm and kN
 import numpy as np
 from fea_engine.phase_field_sharp_interface import run_sharp_delamination
 
@@ -1419,6 +1390,7 @@ Compute the energy your material needs with `mixed_toughness(mix, G_Ic, G_IIc, e
 `DelaminationSpecimen` models a real test: orthotropic arms, full specimen width, and an MMB loaded through its lever. Units here are N, mm and MPa.
 
 ```python
+# Units: N, mm and MPa
 import numpy as np
 from fea_engine import DelaminationSpecimen, RCurve
 
@@ -1467,6 +1439,7 @@ A unidirectional ply is stiffer along its fibres and tougher across them, so a c
 - `A`: direction of the toughness, from `fibre_tensor(angle, ratio)`. A crack along the fibres costs `Gc`, one across them `ratio * Gc`.
 
 ```python
+# Units: kN and mm
 import numpy as np
 from fea_engine import PhaseFieldFE, phase_field_run_displacement_control, fibre_tensor, orthotropic_stiffness
 from fea_engine.fracture import slit_rectangle_mesh
@@ -1563,6 +1536,7 @@ Polymers such as epoxy keep deforming under constant load (creep) and lose stres
 the stiffness falls from its sudden-load value to a long-term value, with one or more time constants. Elastic and viscoelastic materials can be mixed.
 
 ```python
+# Units: GPa, mm, kN and hours
 import numpy as np
 from fea_engine import MaxwellMaterial, ViscoelasticCell, ViscoelasticStructure, fibre_cell_mesh, orthotropic_solid
 from fea_engine.mesh import rectangle_mesh
@@ -1604,7 +1578,7 @@ print((S[-1].diagonal() / S[0].diagonal()).round(2))          # growth of the st
 | Work = stored + dissipated energy | yes, to the accuracy of the time step |
 | Layered material and fibre ply against the correspondence principle (elastic solves, no time stepping) | within 0.005% |
 
-The epoxy data in the example are made up for illustration. [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md) compares the model with tests on a real epoxy: 2 to 8% error, adequate up to about 1% strain, too stiff above. **For LY556 epoxy the time-dependent predictions failed**: creep at 43 MPa and 50 °C is 12 to 45% too small and the damping of the ply in cyclic shear 5 to 14 times too small ([details](fea_engine/examples/epoxy_validation/README.md#ly556-epoxy-and-ply)).
+The epoxy data in the example are made up for illustration. [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md) compares the model with tests on a real epoxy: 2 to 8% error, adequate up to about 1% strain, too stiff above. **For LY556 epoxy the time-dependent predictions failed**: creep at 43 MPa and 50 °C is 12 to 45% too small and the damping of the ply in cyclic shear 5 to 14 times too small ([LY556 epoxy and ply](fea_engine/examples/epoxy_validation/README.md#ly556-epoxy-and-ply)).
 
 Limits: small strain, linear (creep strain proportional to stress, so no yielding or damage), no inertia, no ageing. It is a separate solver and does not work through `FESystem` or the phase-field models.
 
@@ -1617,6 +1591,7 @@ Meant for metals. For epoxy use the [glassy polymer model](#s-17h).
 (Lemaitre-Chaboche model). It works for structures and for unit cells of composites.
 
 ```python
+# Units: GPa and seconds
 import numpy as np
 from fea_engine import ViscoplasticCell, ViscoplasticMaterial, fibre_cell_mesh, orthotropic_solid
 from fea_engine.mesh import rectangle_mesh
@@ -1660,7 +1635,7 @@ print(stress[-1, 0].round(4), ply.p.max().round(3))           # stress at 2% str
 | Thick cylinder, plastic limit pressure `2 sigma_y / sqrt(3) ln(b/a)` | solved at 99.5% of it, refused at 100% |
 | Stable amplitude in cyclic loading, known formula | within 0.3% |
 
-All data in the example are made up for illustration. **Against tests on a real epoxy** ([`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md)): fitted to three tests, the model predicted seven others (two slower pulls, three relaxation tests, 24-hour creep, stepped creep) with 1 to 5% rms error. The measured curves were rebuilt from published fits, not taken from raw data, and unloading was not tested. **For LY556 epoxy the time-dependent predictions failed**: creep at 43 MPa and 50 °C is 12 to 45% too small and the damping of the ply in cyclic shear 5 to 14 times too small ([details](fea_engine/examples/epoxy_validation/README.md#ly556-epoxy-and-ply)).
+All data in the example are made up for illustration. **Against tests on a real epoxy** ([`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md)): fitted to three tests, the model predicted seven others (two slower pulls, three relaxation tests, 24-hour creep, stepped creep) with 1 to 5% rms error. The measured curves were rebuilt from published fits, not taken from raw data, and unloading was not tested. **For LY556 epoxy the time-dependent predictions failed**: creep at 43 MPa and 50 °C is 12 to 45% too small and the damping of the ply in cyclic shear 5 to 14 times too small ([LY556 epoxy and ply](fea_engine/examples/epoxy_validation/README.md#ly556-epoxy-and-ply)).
 
 Limits: small strain, isotropic elastic part, yield independent of pressure (tests on two epoxies show a tension-to-shear strength ratio of 1.42 instead of the 1.73 of this model, see [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md#e-862-and-pr-520-epoxies-nasa)), no damage or failure: the ply curve keeps rising where a real ply would crack. It
 is a separate solver and does not work through `FESystem` or the phase-field models.
@@ -1672,6 +1647,7 @@ is a separate solver and does not work through `FESystem` or the phase-field mod
 relaxation up, compression slows it down. It works with `ViscoplasticStructure` and `ViscoplasticCell`, so also inside a ply.
 
 ```python
+# Units: MPa and seconds
 import numpy as np
 from fea_engine import GlassyPolymerMaterial, ViscoplasticCell
 from fea_engine.mesh import rectangle_mesh
@@ -1724,7 +1700,7 @@ print(params)
 - **Cracking:** add `strength` and `toughness` to the parameters and `size` (element size) to the test.
 - **It is for fitting, not for speed.** Cells and structures always use the NumPy materials. Complete example: `examples/epoxy_validation/fit_with_gradients.py`.
 
-Limits: small strain, isotropic, no softening after yield, no damage or failure, not tested in compression or unloading. The steps are first-order accurate, so check with smaller ones. Details: [validation](fea_engine/examples/epoxy_validation/README.md#one-model-for-all-stress-activated-relaxation).
+Limits: small strain, isotropic, no softening after yield, no damage or failure, not tested in compression or unloading. The steps are first-order accurate, so check with smaller ones. Details: [stress-activated relaxation](fea_engine/examples/epoxy_validation/README.md#one-model-for-all-stress-activated-relaxation).
 
 <a id="s-17i"></a>
 ## 🔗 Fibres that come loose: strength of a ply
@@ -1732,6 +1708,7 @@ Limits: small strain, isotropic, no softening after yield, no damage or failure,
 `BondedCell` is a unit cell whose fibres are attached by a bond that can open, slide and rub.
 
 ```python
+# Units: um, MPa and seconds
 import numpy as np
 from fea_engine import Bond, BondedCell, GlassyPolymerMaterial, fibre_cell_mesh, orthotropic_solid
 
@@ -1758,7 +1735,7 @@ print(ply.stress[1].round(1), ply.damage.max().round(2))                  # 36.9
 | Strength across the fibres (MPa) | 61 to 77 | **37 to 43** (fitted) | 33 to 34 | 36 +- 5 |
 | Strength in shear (MPa) | 48 (see below) | 49 (see below) | 29 | 52 +- 5 |
 
-The bond sets the strength across the fibres. **The shear values of this table hold for regular packing only;** with random fibres use an epoxy that cracks, see below. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [validation](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
+The bond sets the strength across the fibres. **The shear values of this table hold for regular packing only;** with random fibres use an epoxy that cracks, see below. The bond does **not** explain the wide loop in cyclic shear: it is undamaged at that load. Details: [strength of the ply](fea_engine/examples/epoxy_validation/README.md#strength-of-the-ply-epoxy-or-bond).
 
 **Random fibres and cooling.** Replace the mesh by a periodic cell with randomly placed fibres, and add thermal strains (one per phase; they are kept in later steps):
 
@@ -1795,11 +1772,11 @@ print(ply.stress[4].round(1))                                             # 51.3
 - **`p`** at the Gauss points holds the strain used for tearing.
 
 **Pressed across the fibres, the same model is too low:** 126 to 164 MPa in random cells of 6 fibres and 132 to 141 MPa with 12, against 164 +- 8 measured. Here the bond decides: its sliding strength and the friction on broken faces (`Bond(..., friction=...)`), both unknown for this ply. Use at least 12 fibres for compression;
-in shear and tension 6 are enough. Details: [validation](fea_engine/examples/epoxy_validation/README.md#pressed-across-the-fibres).
+in shear and tension 6 are enough. Details: [pressed across the fibres](fea_engine/examples/epoxy_validation/README.md#pressed-across-the-fibres).
 
-**With bond data from published tests on single fibres** (`Bond(33, 92, 2, 1e5, friction=0.35)`, other carbon/epoxy composites) the same ply reaches 153 MPa in compression, 51 in shear and 40 across the fibres: within 12% of all three tests. A second published strength, 63 MPa, gives only 132 MPa in compression, so measure the bond of your own material if compression matters. Details: [validation](fea_engine/examples/epoxy_validation/README.md#bond-strength-and-friction-from-tests-on-single-fibres).
+**With bond data from published tests on single fibres** (`Bond(33, 92, 2, 1e5, friction=0.35)`, other carbon/epoxy composites) the same ply reaches 153 MPa in compression, 51 in shear and 40 across the fibres: within 12% of all three tests. A second published strength, 63 MPa, gives only 132 MPa in compression, so measure the bond of your own material if compression matters. Details: [bond strength and friction](fea_engine/examples/epoxy_validation/README.md#bond-strength-and-friction-from-tests-on-single-fibres).
 
-Limits: 2-D cross-section, small strain, one damage variable for all directions. Details: [validation](fea_engine/examples/epoxy_validation/README.md#epoxy-that-softens-and-cracks).
+Limits: 2-D cross-section, small strain, one damage variable for all directions. Details: [epoxy that softens and cracks](fea_engine/examples/epoxy_validation/README.md#epoxy-that-softens-and-cracks).
 
 <a id="s-17j"></a>
 ## 🧱 Delamination in 3-D: curved crack fronts
@@ -1807,6 +1784,7 @@ Limits: 2-D cross-section, small strain, one damage variable for all directions.
 `DelaminationFE3D` joins two solid parts of bricks or tetrahedra with an interface that can open and slide. The front of the delamination takes its own shape.
 
 ```python
+# Units: N, mm and MPa
 import numpy as np
 from fea_engine import CohesiveLaw3D, DelaminationFE3D, split_interface
 from fea_engine.mesh import box_mesh
@@ -1853,6 +1831,7 @@ Limits: small strain and small rotations, linear elastic plies, no friction on t
 `PhaseFieldFE3D` is the 3-D version of `PhaseFieldFE` for 8-node bricks and 4-node tetrahedra: cracks start, grow and turn without a given path.
 
 ```python
+# Units: kN and mm
 import numpy as np
 from fea_engine import PhaseFieldFE3D
 from fea_engine.mesh import box_mesh
@@ -1904,7 +1883,7 @@ Cost on one core. A load step takes 4 to 13 iterations before the crack runs, 10
 
 ![Straight cracks in 3-D](fea_engine/examples/phase_field_3d/straight_cracks.png)
 
-| Validation (`examples/phase_field_3d/straight_cracks.py`) | Result |
+| Validation script `examples/phase_field_3d/straight_cracks.py` | Result |
 |---|---|
 | Plate with edge crack in plane strain, pulled and sheared, until broken | load equal to the 2-D code to 1e-6; the sheared crack turns the same way |
 | Double cantilever beam, `Gc` corrected beforehand | load 0.97 to 1.01 of beam theory, front ahead in the middle of the width |
@@ -1965,7 +1944,7 @@ for v in np.arange(3e-3, 6.1e-3, 5e-4):
 
 ![Ply crack and delamination](fea_engine/examples/phase_field_3d/ply_crack_delamination.png)
 
-| Validation (`examples/phase_field_3d/ply_crack_delamination.py`) | Result |
+| Validation script `examples/phase_field_3d/ply_crack_delamination.py` | Result |
 |---|---|
 | Crack arrives at an interface of 100 MPa | turns along it up to a toughness ratio of 0.2, runs through from 0.25; He & Hutchinson: about 1/4 |
 | Same, stronger interface | 200 MPa: turns only at 0.15; 300 MPa: always runs through |
@@ -2090,10 +2069,7 @@ torch-native preconditioners (IC(0) stays SciPy-only; passing it on the
 torch path raises `TypeError` rather than silently misbehaving), and
 this composes directly with `FESystem.solve_static(method="cg"/"pcg",
 backend="torch")` — the same `backend=` this whole section starts from,
-no longer restricted to the direct-solve path. Validated for real on a
-PyTorch-equipped machine: 9/9 (`preconditioned_cg` itself) then 17/17
-(the `solve_static()` wiring) tests passed on the first real run each,
-agreeing with the SciPy path to `~1e-6` relative.
+no longer restricted to the direct-solve path. With PyTorch installed, 9/9 `preconditioned_cg` tests and 17/17 `solve_static()` tests passed, agreeing with the SciPy path to about `1e-6` relative.
 
 **Adaptive mesh refinement** (`adaptivity.py`) — the capstone loop:
 solve, estimate the per-element error, mark elements, refine locally
@@ -2178,8 +2154,7 @@ pass `boundary=arc_boundary([(center, radius)])` to `optimize_mesh`, `adaptive_r
 stress there grows without limit. To improve only the shape of triangles, call `swap_edges(mesh)` first. Nested gallery:
 `fea_engine/examples/gallery/mesh_optimization/` (`mesh_optim0` quality,
 `mesh_optim1` L-bracket, `mesh_optim2` cantilever, `mesh_optim3` plate
-with a hole). Build the local HTML index with `python build_html.py` in
-that folder (package docs, not the book site).
+with a hole). To rebuild the local HTML index, run `python build_html.py` in that folder.
 
 <a id="s-19"></a>
 
@@ -2344,7 +2319,7 @@ for EI1, EI2 in many_parameter_draws:
 Actually running `two_region_beam_rom.py` end to end (120-element beam,
 10 training snapshots, 10-mode basis) gives, verified live:
 
-```
+```text
 POD basis: 10 modes, energy captured = 1.000000
 max relative tip-deflection error over 8 held-out (EI1, EI2) points: 1.51e-03
 500-point sweep: full-order = 7908.41 ms, reduced-order = 27.56 ms → 287.0x speedup
@@ -2483,12 +2458,7 @@ dominated by (no native torch Lyapunov solver exists, so
 instead of SciPy's Bartels-Stewart; cross-validated to machine precision
 before any torch code was written). Same `backend=`/`device=` on
 `SingularPerturbationROM`/`FrequencyWeightedBalancedTruncationROM`/
-`hankel_norm.OptimalHankelNormROM`'s own `from_MCK`. Validated for real
-on a PyTorch-equipped machine, 21/21 then 13/13 tests passed (two real
-bugs found and fixed along the way — `torch.kron()` requiring
-contiguous operands, and an SVD sign-ambiguity in a test's own
-assertion, not in the underlying math) — see
-`rom_engine/tests/test_balanced_truncation.py` for the comparison.
+`hankel_norm.OptimalHankelNormROM`'s own `from_MCK`. With PyTorch installed, 21/21 then 13/13 tests passed. See `rom_engine/tests/test_balanced_truncation.py` for the comparison.
 `krylov.py`/`loewner.py` are NOT ported — both already operate on
 systems too small for a GPU to help (see `torch_linalg.py`'s own module
 docstring).
@@ -2570,15 +2540,7 @@ F_nl_pred = surrogate.predict(q_l_new)
 J = surrogate.jacobian(q_l_new)          # torch.autograd.grad, row by row
 ```
 
-This needs the optional `torch` dependency (Installation's notes apply here too). The `NeuralSurrogate` figures below come from the torch-gated tests. What is confirmed without those tests: the
-plain-NumPy normalization helpers underneath it
-(`_fit_normalization`/`_normalize`/`_denormalize`) pass 3 unconditional
-tests with no torch at all, and a downstream consumer —
-`neural_surrogate_ensemble()`, an ensemble of several `NeuralSurrogate`
-instances trained from different random seeds — is confirmed PASSING on
-the developer's own PyTorch-equipped machine (genuine nonzero predictive
-spread across independently-initialized members, the actual epistemic-UQ
-payoff that utility exists for). `pytest tests/test_nonlinear_rom.py tests/test_nonlinear_rom_fea.py` passed on this machine with PyTorch installed (71 tests).
+This needs the optional `torch` dependency (Installation's notes apply here too). The `NeuralSurrogate` figures below come from the torch-gated tests. The plain-NumPy normalization helpers (`_fit_normalization`/`_normalize`/`_denormalize`) pass 3 tests with no torch. `neural_surrogate_ensemble()` trains several `NeuralSurrogate` instances from different random seeds and returns a nonzero predictive spread across those members. `pytest tests/test_nonlinear_rom.py tests/test_nonlinear_rom_fea.py` passed with PyTorch installed (71 tests).
 
 Once you have a surrogate, two more pieces close the loop:
 
@@ -3149,17 +3111,13 @@ run and pass unconditionally, no torch needed (the adjoint-formula and
 Newton-convergence math is checkable against a hand-coded pure-NumPy
 correction). The torch-gated pieces — concrete NN corrections, the
 training loops, the topology-optimization adjoint-sensitivity path below
-— are confirmed passing on the developer's own machine: 23/23 in
-`fea_engine`, 11/11 in `rom_engine`, zero failures. Not reproduced in
-this guide's own sandbox session for the same reason as elsewhere in
-this guide.
+— passed with PyTorch installed: 23/23 in `fea_engine` and 11/11 in `rom_engine`.
 
 <a id="s-31"></a>
 
 ## 🏛️ Architecture upgrades (batched assembly, GPU dispatch, topology optimization)
 
-Six additive `fea_engine` modules inspired by TensorMesh's own
-GPU-native architecture, each independently opt-in.
+Six additive `fea_engine` modules, each independently opt-in. Nonlinear total-Lagrangian assembly is described in [Batched nonlinear element kernels](#s-17b). The modules below cover linear assembly, solver dispatch, multi-right-hand-side solves, topology optimization and mixed elements.
 
 | Module | What it adds |
 |---|---|
@@ -3173,11 +3131,7 @@ GPU-native architecture, each independently opt-in.
 None of these six modules are imported into `fea_engine/__init__.py`
 (the same "flat, directly-imported-by-the-caller" convention as
 `differentiable.py`/`autograd_tangent.py`) — import them explicitly from
-their own module path, as shown above. All 47 unconditional tests across
-the six new test files pass in this sandbox; the one torch-gated test
-(`topopt.py`'s adjoint-sensitivity cross-check) skips here and awaits a
-run on a PyTorch-equipped machine, same pattern as everywhere else
-torch-gated in this project.
+their own module path, as shown above. All 47 unconditional tests across the six test files pass. The torch-gated test (`topopt.py`'s adjoint-sensitivity cross-check) needs PyTorch.
 
 `mesh_transform.py`/`vectorized_assembly.py` additionally take
 `backend="numpy"` (default) / `backend="torch"` + `device=` — `MeshTransformation(..., backend="torch")`
@@ -3186,11 +3140,7 @@ converting back to NumPy, so `assemble_stiffness_vectorized(...,
 backend="torch")` consumes them directly with no GPU→NumPy→GPU round
 trip; the one unavoidable host copy happens at the final sparse-scatter
 step, since `FESystem.K`'s own contract is always plain NumPy/SciPy
-regardless of assembly backend. Validated for real on a PyTorch-equipped
-machine: 11/11 tests for each item, agreeing with the NumPy path to
-`atol=1e-3` (ordinary float64 summation-order noise at the ~1e11
-stiffness scale, the same tolerance the existing NumPy-vs-per-element-
-loop regression already needs).
+regardless of assembly backend. With PyTorch installed, 11/11 tests for each item agreed with the NumPy path to `atol=1e-3` (float64 summation-order noise at the ~1e11 stiffness scale, the same tolerance the NumPy loop regression uses).
 
 ---
 
@@ -3209,7 +3159,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 |---|---|
 | `material.py` | `Material`, `Section`, `D_xxx(mat)` constitutive matrices |
 | `mesh.py` | `Mesh`, `MultiBlockMesh`, structured mesh generators, quality checks, plotting |
-| `geometry.py` | Dimension-driven `build_system()` shortcut (`geometry/gmsh_engine.py`, Gmsh-driven meshing/CAD import, was removed -- see `fea_engine/README.md`'s "Removed: Gmsh support") |
+| `geometry.py` | Dimension-driven `build_system()` shortcut |
 | `elements/` | Every registered `Element` subclass; see "Elements and quadrature" above |
 | `solver.py` | `FESystem` — assembly, boundary conditions, `solve_static`/`solve_modal`/`solve_frequency_sweep`/`solve_random_vibration`, plus `stress`/`strain`/`von_mises`/`reactions`, `form_linear_system`, `add_spring`/`add_elastic_foundation`/`add_constraint`/`tie` |
 | `fields.py`, `series.py` | `FEField` (named, unit-aware solution arrays with `.plot`) and `FieldSeries` (load paths, time histories, modes) |
@@ -3494,22 +3444,13 @@ streamlit run streamlit_app.py
 
 Every number below came from a run against a model in this repository. The linked section gives the model. Timings are measurements on the machine named there, or on the machine used for this guide, and they are not performance guarantees. A kernel speed-up is not an end-to-end simulation speed-up. For the reduced-order sweep, the quoted time is the online query loop; building the basis is an offline cost paid before those queries. Capturing the training-snapshot energy does not by itself show the error on an unseen load.
 
-| Capability | Result |
+| Takeaway | Where the numbers are |
 |---|---|
-| Static solve accuracy, iterative vs. direct | Unpreconditioned CG: 116 iterations; SSOR-preconditioned CG: 58 iterations; both agree with the direct solve to `2.2e-15` absolute ("Batched workflows") |
-| Adaptive mesh refinement | 5 refinement steps, 96 → 486 elements, estimated error `8.818e-03` → `3.970e-03`, monotonically ("Batched workflows") |
-| Explicit nonlinear transient | 201 steps, `dt ≈ 4.15e-06 s`, peak tip displacement `≈ 6.742e-06 m` ("Time integration") |
-| ROM: linear affine sweep | 500-point parameter sweep on this machine: full-order `7908.41 ms` vs. reduced-order `27.56 ms` → **287.0x** online speedup, max relative error `1.51e-03`. The offline basis is outside that timing ("ROM: linear workflow") |
-| ROM: POD/Galerkin accuracy | 8 snapshots, 6-mode basis, 100.0% training energy captured, `~7e-6` absolute error vs. full-order static solve ("ROM: linear workflow") |
-| ROM: Krylov moment matching | One-sided: `1.53e-01` mean relative error far from the expansion point; two-sided: `1.15e-02` ("ROM: classical MOR") |
-| ROM: balanced truncation | `<2.35e-03` max relative error across a 1–1500 rad/s sweep; computed H-infinity bound `2.34e-09`; provably stable ("ROM: classical MOR") |
-| ROM: mode acceleration / augmented basis | Plain mode displacement: `6.18e-03` relative error (3 modes); mode acceleration and augmented-basis correction: machine precision ("ROM: classical MOR") |
-| Sparse unilateral contact, 39,601 unknowns, 9,425 active constraints (author's machine, 12 CPUs) | route `reduced` 4.5 s, `saddle` 7.6 s, routes agree to 7.4e-15; the dense route (about 25 GB) was not run ("Unilateral contact") |
-| BDF2 against the default contact scheme (free `Quad4Laplace` membrane) | error 1.15e-2 / 2.96e-3 / 7.2e-4 against 0.162 / 0.0859 / 0.0454 at dt = 0.01 / 0.005 / 0.0025; BDF2 energy gain 0.6% in the impact example ("Unilateral contact") |
-| Dynamic contact ROM, 324 DOFs, 120 steps | relative error 0.81% / 0.20% / 0.023% for p = p_λ = 10 / 30 / 40; reduced KKT residual at most 2.7e-18 ("Unilateral contact") |
-| Batched nonlinear kernels, force over the loop (author's machine) | 102x `Quad4PlaneStressTL`, 47x `Hex8SolidTL`, 23x `Hex20SolidTL`, 41x `Tet10SolidTL`; agreement 8.4e-15 or better ("Batched nonlinear element kernels") |
-| GPU/autograd tangents (developer-machine record) | `method="autograd"` vs. finite-difference/complex-step: `1.25e-16` relative (shell case); `backend="torch"` vs. `backend="scipy"` transient: `~1e-9` relative (linear limit), `~1e-6` relative (nonlinear) ("Differentiability and GPU backends") |
-| GPU torch side-by-side (developer-machine record) | `MeshTransformation`/`assemble_stiffness_vectorized` `backend="torch"`: 11/11 tests each, agreeing to `atol=1e-3` (summation-order noise at 1e11 scale); `preconditioned_cg`/`solve_static(method="cg"/"pcg")` `backend="torch"`: 9/9 then 17/17, `~1e-6` relative; `rom_engine` `balanced_truncation`/`hankel_norm` `backend="torch"`: 21/21 then 13/13, `~1e-6` relative ("Batched workflows", "Architecture upgrades", "ROM: classical MOR") |
+| A small or moderate model is fine on the SciPy default. Time a large sparse system before changing backend. | [Solvers](#s-15), [Multi-core, CPU and GPU](#s-35) |
+| Batched nonlinear assembly helps large total-Lagrangian models. The gain depends on the element, and a kernel speed-up is not an end-to-end simulation speed-up. | [Batched nonlinear element kernels](#s-17b) |
+| A reduced sweep is fast only after the offline basis exists. Check the error on a load that was not used to build the basis. Training-snapshot energy is a separate quantity. | [ROM: linear workflow](#s-20) |
+| Large frictionless contact belongs on the sparse routes. Check the energy history when the contact scheme is BDF2. | [Unilateral contact](#s-17a) |
+| PyTorch changes only the solves listed in the capability table. Other analyses stay on SciPy. | [Solvers](#s-15), [Differentiability and GPU backends](#s-19) |
 
 For raw benchmark scripts and scaling behavior beyond what's captured
 here, see `fea_engine/examples/` (sparse-vs-dense timing, higher-order
@@ -3553,20 +3494,3 @@ every number above.
   torch-optional switch pattern, and every ROM formulation route in the
   package, including the newer neural-operator-informed routes not
   covered in day-to-day detail here.
-
-### Unilateral contact: solvers, mortar coupling and contact-aware reduction
-
-*(The chapter "Unilateral contact: exact solvers, dynamics and contact ROMs" in the User Guide is the how-to; this subsection is the compact reference.)*
-
-`fea_engine.solve_contact_static(K, f, B, c)` solves `K u = f + B^T lam`, `B u >= c`, `lam >= 0`, `lam . (B u - c) = 0` for any
-number of constraints (`solve_contact_dynamics` and `solve_contact_newton` cover implicit dynamics and a nonlinear internal
-force; `solve_contact_dynamics` defaults to the first-order two-step scheme, and `scheme="bdf2"` selects a second-order BDF2 step, about 28 times more accurate than the default on the free membrane at dt = 0.005 and 60 times at 0.0025; with `method="pdas"` it uses the sparse solver with a warm start; it is not contact-stabilised, so check the energy history on impact problems). For large sparse `K`, `solve_contact_static_sparse(K, f, B, c)` solves the same problem without forming `B K^-1 B^T`: route `"reduced"` when `B` selects nodes (e.g. `B = I`), `"saddle"` for a general sparse `B`, `"condensed"` for the dense routes; a route that fails (cycling, a singular saddle system) returns `ok=False` with a `reason` and a `suggestion` for the next route, and `fallback=True` follows it. Pass the previous `active_mask` as `active0` to warm-start. It carries no convergence guarantee for stiffness matrices that are not M-matrices, so check `ok`. `MortarTie2D` couples non-matching 2-D meshes along a straight interface and gives the weighted normal-gap map
-`(B, c)` for the same solver. `NodeToSurfaceContact3D` is a penalty node-to-triangle element.
-
-On the reduced side, `nonneg_dual_basis` builds a non-negative basis for the contact forces, so reconstructed multipliers cannot
-go negative; `ContactROM(K, B, U, U_lam).solve(f, c)` solves the reduced LCP and `.inf_sup_report()` checks the rank condition. With the mass matrix (`ContactROM(K, B, U, U_lam, M=M).solve_dynamic(force, c, dt, n_steps)`) it runs a reduced BDF2 time loop, factoring the two reduced matrices once and warm-starting each LCP with the previous step's active set; it checks the reduced contact conditions at every step and reports a failure (with a pointer to the rank condition) instead of returning a wrong trajectory.
-`greedy_contact_sampling` picks snapshots by the violation of the contact conditions (`ContactConditionIndicator(K, B, f, weights)` is the cheap form of its indicator: the force estimate is prepared once, not at all for `B = I` or a node selection, and trajectories are summed over the time steps; for dynamic problems the full-order solve may return whole trajectories, `trajectory_indicator` sums a single-state indicator over the time steps, `pass_round=True` hands the round number to `make_rom` so the basis sizes can follow `linear_basis_schedule`, and `rel_tol` stops when the largest indicator is at most that fraction of the one after the first round), `fit_contact_aware_ecsw` keeps the contact
-elements at weight one, and `PartitionedModel` condenses a linear zone onto the interface. Errors are compared with
-`contact_errors`. Scope: frictionless contact, constant gap map, small displacements, straight mortar interfaces.
-
-**Frictional joints, interface reduction and component models.** `JenkinsContact` gives stick/slip/lift-off joint forces for harmonic balance; `ForcedHBM` with `forced_response_continuation` traces the forced damped response through folds, and `equivalent_properties_vs_force` extracts the resonance frequency and half-power damping per force level. `fit_harmonic_ecsw` selects joint elements from the harmonic force components and `residual_error_indicator` scores a reduced orbit without a full-order solve. `dual_craig_bampton`, `jim_craig_bampton`, `gram_schmidt_interface_modes`, `multistage_fourier_basis` and `trial_vector_derivative_basis` build reduced component bases, compared with `natural_frequency_errors` and `mac_diagonal`; `rubin_dual_basis` adds dual modes of the open-contact model. `ComponentBasis` and `ReducedAssembly` reduce non-matching components coupled by a mortar operator, `infer_contact_operators` learns SPD Craig-Bampton operators from data, and `compare_contact_models` tabulates errors and effective speed-up (`examples/contact_rom_comparison.py`).
