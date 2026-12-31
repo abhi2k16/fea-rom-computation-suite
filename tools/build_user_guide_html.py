@@ -57,6 +57,7 @@ div[align=center]{text-align:center;padding:10px 0}div[align=center] h1{margin-t
 .copywrap{position:relative}.copywrap .copy{position:absolute;top:8px;right:8px;border-radius:8px}
 p.imp .copy{margin-left:8px;border-radius:8px}
 .is-hidden{display:none !important}
+h1,h2,h3,h4,[id]{scroll-margin-top:168px}
 @media(max-width:900px){#side{display:none}#main{margin-left:0;padding:16px}}
 '''
 
