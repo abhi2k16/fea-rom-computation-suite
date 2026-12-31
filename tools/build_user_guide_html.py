@@ -46,6 +46,14 @@ blockquote{border-left:4px solid var(--pu);margin:12px 0;padding:4px 14px;backgr
 div.sg{margin:14px 6px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--pk)}
 pre.mermaid{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:10px;padding:12px 14px;overflow:auto;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
+.flow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:12px 0 6px;padding:14px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:10px}
+.flow-step{background:#1b2740;border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:center;font-size:13px;line-height:1.35;min-width:108px}
+.flow-step.fea{background:#2563eb;border-color:#1e40af;color:#fff}
+.flow-step.rom{background:#7c3aed;border-color:#5b21b6;color:#fff}
+.flow-step.fast{background:#16a34a;border-color:#166534;color:#fff}
+.flow-step.torch{background:#ee4c2c;border-color:#b91c1c;color:#fff}
+.flow-arrow{color:var(--dim);font-size:18px}
+.flow-note{flex-basis:100%;text-align:center;color:var(--dim);font-size:13px;margin:2px 0 0}
 div[align=center]{text-align:center;padding:10px 0}div[align=center] h1{margin-top:6px;font-size:38px}img{max-width:100%}hr{border:0;border-top:1px solid var(--line);margin:26px 0}
 #api-tools{position:sticky;top:0;z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:18px 0 8px}
 #api-tools label{display:block;color:var(--dim);font-size:13px;margin-bottom:6px}
@@ -69,6 +77,24 @@ MERMAID_JS = (
     'import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";'
     'mermaid.initialize({startOnLoad:true,theme:"dark",securityLevel:"strict"});'
     "</script>"
+)
+API_FLOW = (
+    '<div class="flow" role="img" aria-label="Material, Mesh and Element enter FESystem in fea_engine. '
+    'Stiffness, mass and force go to full-order snapshots, then to PodBasis and the reduced models in rom_engine, '
+    'then to fast online solves. PyTorch is optional.">'
+    '<div class="flow-step">Material<br>Mesh<br>Element</div>'
+    '<div class="flow-arrow">→</div>'
+    '<div class="flow-step fea">FESystem<br>fea_engine</div>'
+    '<div class="flow-arrow">K, M, F<br>→</div>'
+    '<div class="flow-step">Snapshots<br>full-order solves</div>'
+    '<div class="flow-arrow">→</div>'
+    '<div class="flow-step rom">PodBasis<br>rom_engine</div>'
+    '<div class="flow-arrow">→</div>'
+    '<div class="flow-step rom">GalerkinROM<br>AffineDecomposition<br>FrequencyROM</div>'
+    '<div class="flow-arrow">→</div>'
+    '<div class="flow-step fast">Fast online solves<br>sweeps, optimisation, UQ</div>'
+    '<p class="flow-note">PyTorch (CPU / GPU / autograd) is optional for FESystem and for the reduced models.</p>'
+    "</div>"
 )
 REPO = "https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/"
 SCRIPT = re.compile(r"(?<![\w./*-])[\w./-]*\w\.py\b")
@@ -908,9 +934,11 @@ def build(md_text, root=None):
     for key, box in boxes.items():
         body = body.replace(f"<p>{key}</p>", box).replace(key, box)
     for key, diagram in diagrams.items():
+        if "API Reference" in title:
+            diagram = API_FLOW
         body = body.replace(f"<p>{key}</p>", diagram).replace(key, diagram)
     css = HEAD_CSS + HtmlFormatter(style="monokai").get_style_defs(".hl") + "\n" + TAIL_CSS
-    script = MERMAID_JS if diagrams else ""
+    script = MERMAID_JS if diagrams and "API Reference" not in title else ""
     page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<style>\n{css}</style></head>'
             f'<body><nav id="side">{nav}</nav><div id="main">{body}</div>{script}</body></html>')
