@@ -47,7 +47,7 @@ div.sg{margin:14px 6px 4px;font-size:11px;letter-spacing:.08em;text-transform:up
 pre.mermaid{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:10px;padding:12px 14px;overflow:auto;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
 div[align=center]{text-align:center;padding:10px 0}div[align=center] h1{margin-top:6px;font-size:38px}img{max-width:100%}hr{border:0;border-top:1px solid var(--line);margin:26px 0}
-#api-tools{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.96);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:18px 0 8px}
+#api-tools{position:sticky;top:0;z-index:5;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:18px 0 8px}
 #api-tools label{display:block;color:var(--dim);font-size:13px;margin-bottom:6px}
 #api-q{width:100%;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
 #api-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
