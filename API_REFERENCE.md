@@ -3892,9 +3892,9 @@ Import: `rom_engine.torch_contact_bases`.
 | `Mesh.elements` | `(n_elements, nodes_per_element)`, integer | Node indices are 0-based. Every row has the same width. The node order is the one the element class documents. |
 | `MultiBlockMesh` | one element array per block | Use this when one mesh mixes element widths, for example triangles and quadrilaterals. |
 | `U`, `F` | `(n_dof,)` | Flat and node-major: the global index of local DOF `comp` at node `node` is `dofs_per_node * node + comp`. |
-| snapshots for `PodBasis.fit` | `(n_dof, n_snapshots)` | Each column is one state. |
+| snapshots for `PodBasis.fit` | `(n_dof, n_snapshots)` | Each column is one state. The length is the length of that state: the full `FESystem.n_dof` in E5, or the free-DOF count in E6 and E7. |
 | `FieldSeries` | `(n_steps, n_dof)` by default | `FESystem.series(..., axis=0)` keeps that layout. ROM snapshots use the column layout above. |
-| ROM `K`, `M`, `F` | free-DOF blocks, plain arrays | `FESystem.free_dofs` lists the rows and columns that remain after `fix_dofs`. |
+| ROM `K`, `M`, `F` | plain arrays | Same length as the snapshots used for the basis. E5 passes the full `sys_.K`, `sys_.M` and `sys_.F`. E6 and E7 keep the free-DOF block listed by `FESystem.free_dofs`. |
 
 - **Units:** the packages are unit-agnostic. Use one consistent system (SI is used throughout the examples).
 - **Degrees of freedom:** `FESystem.n_dof` counts all nodes; `fix_dofs(nodes, [dof indices])` constrains per node; `free_dofs` lists what remains. ROM functions expect plain arrays, usually the free-DOF blocks of K, M and F.

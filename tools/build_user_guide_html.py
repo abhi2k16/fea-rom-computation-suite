@@ -13,6 +13,7 @@ GitHub-style alert quotes (``> [!NOTE]``, TIP, WARNING, IMPORTANT) become colour
 A ``mermaid`` fence becomes a diagram on the page.
 On the API reference page, each script name outside a code listing opens that file on GitHub, as the book HTML does.
 Other API names written as code open the definition in the source, including the nonlinear solvers.
+The same page has a search box, module filters, and copy buttons on the examples and import paths.
 The sidebar keeps its links to the sections of the page.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
@@ -46,6 +47,16 @@ div.sg{margin:14px 6px 4px;font-size:11px;letter-spacing:.08em;text-transform:up
 pre.mermaid{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:10px;padding:12px 14px;overflow:auto;text-align:center}
 pre.mermaid svg{max-width:100%;height:auto}
 div[align=center]{text-align:center;padding:10px 0}div[align=center] h1{margin-top:6px;font-size:38px}img{max-width:100%}hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+#api-tools{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.96);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:18px 0 8px}
+#api-tools label{display:block;color:var(--dim);font-size:13px;margin-bottom:6px}
+#api-q{width:100%;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+#api-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#api-pills button,.copy{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+#api-pills button[aria-pressed="true"]{border-color:var(--cy);color:var(--cy)}
+#api-count{margin:8px 0 0;color:var(--dim);font-size:13px}
+.copywrap{position:relative}.copywrap .copy{position:absolute;top:8px;right:8px;border-radius:8px}
+p.imp .copy{margin-left:8px;border-radius:8px}
+.is-hidden{display:none !important}
 @media(max-width:900px){#side{display:none}#main{margin-left:0;padding:16px}}
 '''
 
@@ -688,6 +699,188 @@ def _callouts(lines, md):
     return out, boxes
 
 
+API_TOOLS = '''<div id="api-tools">
+<label for="api-q">Search modules, names and the task table</label>
+<input id="api-q" type="search" placeholder="FESystem, PodBasis, contact, ..." autocomplete="off">
+<div id="api-pills" role="group" aria-label="Filter modules">
+<button type="button" data-filter="all" aria-pressed="true">All</button>
+<button type="button" data-filter="top" aria-pressed="false">Top-level</button>
+<button type="button" data-filter="torch" aria-pressed="false">PyTorch</button>
+<button type="button" data-filter="nonlinear" aria-pressed="false">Nonlinear</button>
+<button type="button" data-filter="contact" aria-pressed="false">Contact</button>
+<button type="button" data-filter="phase" aria-pressed="false">Phase field</button>
+</div>
+<p id="api-count" aria-live="polite"></p>
+</div>'''
+
+API_JS = r'''<script>
+(function () {
+  const q = document.getElementById("api-q");
+  const pills = document.getElementById("api-pills");
+  const count = document.getElementById("api-count");
+  if (!q || !pills) return;
+  let filter = "all";
+  const mods = Array.from(document.querySelectorAll(".mod"));
+  const part1 = document.getElementById("part1");
+  const part2 = document.getElementById("part2");
+  function textOf(el) { return (el.textContent || "").toLowerCase(); }
+  function inPart1(el) {
+    if (!part1 || !part2) return false;
+    return (part1.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+           (el.compareDocumentPosition(part2) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+  function apply() {
+    const query = q.value.trim().toLowerCase();
+    let shown = 0;
+    mods.forEach(function (mod) {
+      const flags = (mod.getAttribute("data-flags") || "").split(" ");
+      const okFilter = filter === "all" || flags.indexOf(filter) !== -1;
+      const okQuery = !query || textOf(mod).indexOf(query) !== -1;
+      const show = okFilter && okQuery;
+      mod.classList.toggle("is-hidden", !show);
+      if (show) shown += 1;
+      const details = mod.querySelector("details");
+      if (details && query && show) details.open = true;
+    });
+    document.querySelectorAll("h3").forEach(function (h) {
+      let n = h.nextElementSibling, any = false, saw = false;
+      while (n && n.tagName !== "H3" && n.tagName !== "H2" && n.tagName !== "H1") {
+        if (n.classList && n.classList.contains("mod")) {
+          saw = true;
+          if (!n.classList.contains("is-hidden")) any = true;
+        }
+        n = n.nextElementSibling;
+      }
+      if (saw) h.classList.toggle("is-hidden", !any);
+    });
+    document.querySelectorAll("#side a").forEach(function (a) {
+      const href = a.getAttribute("href") || "";
+      if (href.indexOf("#mod-") === 0) {
+        const mod = document.getElementById(href.slice(1));
+        const box = mod && mod.closest(".mod");
+        a.classList.toggle("is-hidden", !!(box && box.classList.contains("is-hidden")));
+      } else if (href.indexOf("#grp-") === 0) {
+        const group = href.slice(1);
+        const any = mods.some(function (mod) {
+          return mod.getAttribute("data-group") === group && !mod.classList.contains("is-hidden");
+        });
+        a.classList.toggle("is-hidden", !any);
+      }
+    });
+    document.querySelectorAll("table").forEach(function (table) {
+      if (!inPart1(table)) return;
+      let visible = 0;
+      table.querySelectorAll("tbody tr").forEach(function (row) {
+        const show = !query || textOf(row).indexOf(query) !== -1;
+        row.classList.toggle("is-hidden", !show);
+        if (show) visible += 1;
+      });
+      table.classList.toggle("is-hidden", visible === 0);
+      const prev = table.previousElementSibling;
+      if (prev && prev.tagName === "H3") prev.classList.toggle("is-hidden", visible === 0);
+    });
+    count.textContent = shown + " of " + mods.length + " modules";
+  }
+  pills.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    filter = btn.getAttribute("data-filter") || "all";
+    pills.querySelectorAll("button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+    apply();
+  });
+  q.addEventListener("input", apply);
+  q.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") { q.value = ""; apply(); }
+  });
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("button.copy");
+    if (!btn) return;
+    const wrap = btn.closest(".copywrap");
+    const code = wrap ? wrap.querySelector("code") : btn.parentElement.querySelector("code");
+    const text = code ? code.textContent : "";
+    const done = function () {
+      btn.textContent = "Copied";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, done);
+    } else {
+      done();
+    }
+  });
+  apply();
+})();
+</script>'''
+
+
+def _api_flags(mod_id, group, block):
+    flags = []
+    if "★" in block:
+        flags.append("top")
+    if "uses PyTorch" in block or "torch" in mod_id:
+        flags.append("torch")
+    if group in ("grp-fea-nonlinear", "grp-rom-nonlinear") or "nonlinear" in mod_id:
+        flags.append("nonlinear")
+    if group in ("grp-fea-contact", "grp-rom-contact") or "contact" in mod_id:
+        flags.append("contact")
+    if "phase-field" in mod_id or mod_id == "mod-roh-phase-field-py":
+        flags.append("phase")
+    return " ".join(flags)
+
+
+def _prepare_api_page(page):
+    """Add the search bar, wrap inventory modules, and put copy buttons on examples and imports."""
+    marker = '<p><a id="part1"></a></p>'
+    if marker not in page or 'id="api-tools"' in page:
+        return page
+    page = page.replace(marker, API_TOOLS + "\n" + marker, 1)
+    page = re.sub(
+        r"<p>Import: (.*?)</p>",
+        r'<p class="imp">Import: \1 <button type="button" class="copy">Copy</button></p>',
+        page,
+    )
+    start2 = page.find('<p><a id="part2"></a></p>')
+    start3 = page.find('<p><a id="part3"></a></p>')
+    if start2 != -1 and start3 != -1 and start2 < start3:
+        head, mid, tail = page[:start2], page[start2:start3], page[start3:]
+        mid = mid.replace('<div class="hl">', '<div class="hl copywrap"><button type="button" class="copy">Copy</button>')
+        page = head + mid + tail
+    return _wrap_api_modules(page)
+
+
+def _wrap_api_modules(page):
+    starts = [m for m in re.finditer(r'<p><a id="((?:mod-|grp-|part)[^"]+)"></a></p>|<hr />', page)]
+    out = []
+    pos = 0
+    group = ""
+    i = 0
+    while i < len(starts):
+        match = starts[i]
+        token = match.group(0)
+        if token.startswith("<p><a id=\"grp-"):
+            group = match.group(1)
+            i += 1
+            continue
+        if not token.startswith("<p><a id=\"mod-"):
+            i += 1
+            continue
+        out.append(page[pos:match.start()])
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(page)
+        # A module ends at the next anchor or rule. Trailing whitespace stays inside the box.
+        block = page[match.start():end]
+        mod_id = match.group(1)
+        flags = _api_flags(mod_id, group, block)
+        out.append(
+            f'<div class="mod" data-group="{group}" data-flags="{flags}">' + block + "</div>"
+        )
+        pos = end
+        i += 1
+    out.append(page[pos:])
+    return "".join(out)
+
+
 def build(md_text, root=None):
     import markdown
     from pygments.formatters import HtmlFormatter
@@ -722,6 +915,8 @@ def build(md_text, root=None):
         print(f"linked {n} script names to GitHub")
         page, n = _link_api_names(page, root, _repo_scripts(root))
         print(f"linked {n} API names to GitHub")
+        page = _prepare_api_page(page)
+        page = page.replace("</body>", API_JS + "</body>", 1)
     return page
 
 
