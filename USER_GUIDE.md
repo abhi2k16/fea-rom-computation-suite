@@ -3061,9 +3061,9 @@ Runnable, end-to-end scripts, grouped by workflow.
 
 For a guided, numbered tour instead of this topic-by-topic list, see the
 dedicated galleries: `fea_engine/examples/gallery/` (`fea_01_...` through
-`fea_17_...`, plus the related `fea_scipy_vs_torch_gpu_benchmark.py`
+`fea_18_...`, plus the related `fea_scipy_vs_torch_gpu_benchmark.py`
 solver-backend benchmark one level up) and `rom_engine/examples/gallery/`
-(`rom_01_...` through `rom_07_...`) — each script is self-contained,
+(`rom_01_...` through `rom_08_...`) — each script is self-contained,
 prints its own validation numbers, and saves a plot; see each folder's
 own `fea_README.md`/`rom_README.md` for the full script-by-script
 breakdown.
@@ -3228,8 +3228,7 @@ items 135/136 for the full record.
 
 # 📘 API Reference
 
-A compact pointer table — the full per-function reference lives in each
-package's own `README.md`, and `API_REFERENCE.md` lists every public name with its signature. The same reference is the page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), where each script and API name opens the source on GitHub.
+The full per-function reference is the page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), which lists every public name with its signature. Each script and API name on that page opens the source on GitHub. Each package's own `README.md` covers the same modules.
 `CHANGELOG.md` records what changed in each release.
 
 <a id="s-33"></a>
@@ -3563,7 +3562,7 @@ every number above.
 - `fea_engine/examples/` — runnable scripts for buckling, arc-length
   snap-through, plasticity, hyperelasticity, shells, 3-D frames,
   sparse-vs-dense timing, higher-order elements.
-- `fea_engine/examples/gallery/` — the numbered `fea_01_...`–`fea_08_...`
+- `fea_engine/examples/gallery/` — the numbered `fea_01_...`–`fea_18_...`
   gallery (see its own `fea_README.md`) and the sibling
   `fea_scipy_vs_torch_gpu_benchmark.py` solver-backend benchmark.
 - `fea_engine/docs/geometry_meshing_alternatives_research.md` — how to
@@ -3571,14 +3570,13 @@ every number above.
   quadratic meshing.
 - `fea_engine/docs/consolidated_future_roadmap.md` — the full
   development history with full validation detail.
-- [API_REFERENCE.md](API_REFERENCE.md) — every public name with its exact signature and verified examples.
-- [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) — the same reference as a page, with script and API names linked to the source on GitHub.
+- [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) — every public name with its exact signature and verified examples. Script and API names open the source on GitHub.
 - `CHANGELOG.md` — what changed in each release of both packages.
 - `rom_engine/README.md` — the full module reference and every
   validation result.
 - `rom_engine/examples/` — the six complete, runnable scripts listed in
   the Example Gallery above.
-- `rom_engine/examples/gallery/` — the numbered `rom_01_...`–`rom_06_...`
+- `rom_engine/examples/gallery/` — the numbered `rom_01_...`–`rom_08_...`
   gallery mirroring `fea_engine`'s (see its own `rom_README.md`).
 - `rom_engine/docs/` — the phased design/roadmap documents for
   frequency-domain ROM, greedy training + error bounds, non-intrusive
