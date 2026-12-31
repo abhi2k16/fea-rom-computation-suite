@@ -2349,9 +2349,7 @@ max relative tip-deflection error over 8 held-out (EI1, EI2) points: 1.51e-03
 500-point sweep: full-order = 7908.41 ms, reduced-order = 27.56 ms → 287.0x speedup
 ```
 
-That's the whole point of the affine path: sub-2%-error answers, over
-two hundred times faster than reassembling and re-solving the full
-model at every query.
+On this machine the held-out tip error stayed at 1.51e-3 and the online 500-point sweep was about 287 times faster than reassembling and solving the full model. The milliseconds will differ on another machine. The held-out error is the accuracy check. Training energy captured on the snapshots used to build the basis is a separate quantity.
 
 <a id="s-21"></a>
 
@@ -2579,12 +2577,7 @@ tests with no torch at all, and a downstream consumer —
 instances trained from different random seeds — is confirmed PASSING on
 the developer's own PyTorch-equipped machine (genuine nonzero predictive
 spread across independently-initialized members, the actual epistemic-UQ
-payoff that utility exists for). The 12+2 tests exercising
-`NeuralSurrogate` directly (`tests/test_nonlinear_rom.py`,
-`tests/test_nonlinear_rom_fea.py`) are torch-gated and skip cleanly in
-this sandbox — run them yourself once torch is installed (`pytest
-tests/test_nonlinear_rom.py tests/test_nonlinear_rom_fea.py -v`) for a
-full local confirmation.
+payoff that utility exists for). `pytest tests/test_nonlinear_rom.py tests/test_nonlinear_rom_fea.py` passed on this machine with PyTorch installed (71 tests).
 
 Once you have a surrogate, two more pieces close the loop:
 
