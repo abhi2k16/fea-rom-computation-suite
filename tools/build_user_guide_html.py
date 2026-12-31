@@ -412,16 +412,18 @@ class _ApiSource:
                 row_hits.append(hit)
         if len(row_hits) == 1:
             return self._url(*row_hits[0])
-        hit = self._one(self.defined.get(name, []), module)
-        if hit:
-            return self._url(*hit)
-        if name in self.classes and len(self.classes[name]) == 1:
-            hit = self._one([h for h in self.defined.get(name, []) if h[0] == self.classes[name][0]])
+        if row_modules:
+            module_hits = []
+            for meth, locs in ((meth, locs) for (cls, meth), locs in self.methods.items() if meth == name):
+                module_hits.extend(loc for loc in locs if loc[0] in row_modules)
+            hit = self._one(module_hits)
             if hit:
                 return self._url(*hit)
-        method_hits = self.methods_named(name)
-        hit = self._one(method_hits, module)
-        return self._url(*hit) if hit else None
+        hit = self._one(self.defined.get(name, []), module)
+        # A short bare word is often a parameter or a matrix, not the API being named.
+        if hit and (name in self.classes or "_" in name or (len(name) > 1 and name[:1].isupper())):
+            return self._url(*hit)
+        return None
 
     def modules_by_tail(self):
         if not hasattr(self, "_tails"):
@@ -540,8 +542,10 @@ class _LinkApiNames(HTMLParser):
             if plain in self.source.modules or plain.startswith(("fea_engine.", "rom_engine.")):
                 row_modules.append(plain)
             m = REF.match(plain)
-            if m and m.group(2) in self.source.classes:
-                row_classes.append(m.group(2))
+            if m:
+                owner = m.group(2).lstrip(".").split(".")[0]
+                if owner in self.source.classes:
+                    row_classes.append(owner)
             if plain.startswith(".") and row_modules:
                 tail = plain[1:]
                 guess = row_modules[0].split(".")[0] + "." + tail
@@ -586,10 +590,16 @@ class _LinkApiNames(HTMLParser):
                 parts.append(m.group(0) if "<a " in inner else self._wrap(inner, module, cls))
             else:
                 expect_import = False
+                ref = REF.match(plain)
                 if plain.startswith("class "):
                     cm = re.match(r"class ([A-Za-z_]\w*)", plain)
                     if cm:
                         cls = cm.group(1)
+                elif ref:
+                    lead = ref.group(2)
+                    owner = lead.split(".")[0]
+                    if owner in self.source.classes and (plain.startswith(owner + "(") or plain.startswith(owner + ".")):
+                        cls = owner
                 parts.append(m.group(0) if "<a " in inner else self._wrap(inner, module, cls))
             pos = m.end()
         parts.append(page[pos:])
