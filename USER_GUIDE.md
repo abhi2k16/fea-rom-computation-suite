@@ -675,14 +675,14 @@ assembly work is done. `FESystem(..., backend="torch")` selects the linear algeb
 
 | Operation | SciPy / NumPy | Torch CPU | Torch CUDA |
 |---|---|---|---|
-| Linear static solve, dense or sparse CG | Yes, default | Yes | Yes, when CUDA PyTorch and a supported GPU are available |
-| `solve_modal`, `solve_linear_buckling`, linear transient, harmonic, explicit transient | Yes | Unchanged SciPy path. Constructing `FESystem` with `backend="torch"` does not switch these | Same |
-| Static nonlinear Newton drivers | Yes; residual and tangent assembled in NumPy | `method="autograd"` selects an exact element tangent where that element implements it. The driver itself has no `backend=` argument | Same |
-| `solve_nonlinear_transient`, `solve_transient_displacement_control` | Yes | `backend="torch"` replaces only the Newton linear solve. Assembly stays in NumPy. `sparse_tangent=True` is rejected with torch | `device="cuda"` applies to that linear solve |
-| Batched total-Lagrangian kernels | Yes | Separate torch kernels in `batched_kernels_torch`. The Newton drivers keep the NumPy assembly | CUDA kernels exist. A kernel speed-up is not an end-to-end simulation speed-up |
-| Balanced truncation and Hankel singular values | Yes | `backend="torch"` | `device="cuda"` |
+| Linear static solve | Yes, default | Yes | Yes, if CUDA is available |
+| Modal, buckling, linear transient, harmonic, explicit transient | Yes | SciPy path unchanged | Same |
+| Static nonlinear Newton drivers | NumPy assembly | `method="autograd"` where the element implements it | Same |
+| Nonlinear transient drivers | Yes | Newton linear solve only; assembly stays NumPy | That solve can use CUDA |
+| Batched total-Lagrangian kernels | Yes | Separate torch kernels; Newton drivers stay NumPy | CUDA kernels exist |
+| Balanced truncation and Hankel values | Yes | Yes | Yes |
 
-`ReducedSystem.solve(backend="torch", device=...)` is a separate call on the condensed system from `form_linear_system()`. Stress recovery has its own `backend="torch"` argument. See `torch_sparse_solver.py` and the tests named in "Differentiability and GPU backends".
+`solve_nonlinear_transient(..., backend="torch")` rejects `sparse_tangent=True`. `ReducedSystem.solve(backend="torch", device=...)` is a separate call on the condensed system from `form_linear_system()`. Stress recovery has its own `backend="torch"` argument. A kernel timing is not an end-to-end simulation timing. See `torch_sparse_solver.py` and the tests named in "Differentiability and GPU backends".
 
 **Free vibration (natural frequencies / mode shapes):**
 ```python
