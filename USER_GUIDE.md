@@ -38,6 +38,7 @@ speedups, error percentages) came out of a real Python session, not an
 illustrative estimate. Structured the way a documentation site would lay
 it out: Get Started, Concepts, User Guide, Example Gallery, API
 Reference, Multi-core/CPU/GPU usage, Performance, and pointers for going deeper.
+On the rendered page, each script name outside a code listing opens that file on GitHub.
 
 <a id="s-1"></a>
 

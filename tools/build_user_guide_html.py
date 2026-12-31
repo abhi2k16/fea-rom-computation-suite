@@ -11,7 +11,7 @@ The markdown is the source of truth; edit it and rebuild. Every ``<a id="s-...">
 above a heading becomes an entry in the sidebar (level-1 headings flush left, deeper ones indented).
 GitHub-style alert quotes (``> [!NOTE]``, TIP, WARNING, IMPORTANT) become coloured callout boxes.
 A ``mermaid`` fence becomes a diagram on the page.
-On the API reference page, each script name outside a code listing opens that file on GitHub, as the book HTML does.
+On the API reference page and the user guide, each script name outside a code listing opens that file on GitHub, as the book HTML does.
 Other API names written as code open the definition in the source, including the nonlinear solvers.
 The same page has a search box, module filters, and copy buttons on the examples and import paths.
 The sidebar keeps its links to the sections of the page.
@@ -99,6 +99,8 @@ API_FLOW = (
 REPO = "https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/"
 SCRIPT = re.compile(r"(?<![\w./*-])[\w./-]*\w\.py\b")
 SCRIPT_ROOTS = ("fea_engine/", "rom_engine/", "packages_book/book_v4/")
+# The flat geometry.py module was split; the dimension-driven front end now lives here.
+SCRIPT_ALIASES = {"geometry.py": "fea_engine/src/fea_engine/geometry/shapes.py"}
 SOLVER_FILE = "fea_engine/src/fea_engine/nonlinear_solver.py"
 SOLVERS = (
     "solve_nonlinear_displacement_control",
@@ -125,6 +127,9 @@ def _find_script(name, files):
         hits = [f for f in files if f.startswith(prefix) and f.endswith("/" + name)]
         if hits:
             return hits[0] if len(hits) == 1 else None
+    alias = SCRIPT_ALIASES.get(name)
+    if alias in files:
+        return alias
     return None
 
 
@@ -225,11 +230,12 @@ class _LinkScripts(HTMLParser):
             self.mod_link["text"] += data
             self.mod_link["inner"].append(data)
             return
-        if self.skip or self.in_side or self.in_a or not LINKED.search(data):
+        pattern = LINKED if self.solvers else SCRIPT
+        if self.skip or self.in_side or self.in_a or not pattern.search(data):
             self.out.append(data)
             return
         parts, pos = [], 0
-        for m in LINKED.finditer(data):
+        for m in pattern.finditer(data):
             name = m.group(0)
             if name in self.solvers:
                 anchor = _solver_anchor(name, self.solvers)
@@ -271,11 +277,16 @@ class _LinkScripts(HTMLParser):
         self.out.append(f"<!{decl}>")
 
 
-def _link_api_scripts(page, root):
-    linker = _LinkScripts(_repo_scripts(root), _solver_sources(root))
+def _link_scripts(page, root, solvers=None):
+    """Link script names to GitHub. Solver definitions are linked only when sources are given."""
+    linker = _LinkScripts(_repo_scripts(root), solvers or {})
     linker.feed(page)
     linker.close()
     return "".join(linker.out), linker.done
+
+
+def _link_api_scripts(page, root):
+    return _link_scripts(page, root, _solver_sources(root))
 
 
 class _ApiSource:
@@ -950,6 +961,10 @@ def build(md_text, root=None):
         print(f"linked {n} API names to GitHub")
         page = _prepare_api_page(page)
         page = page.replace("</body>", API_JS + "</body>", 1)
+    elif "user guide" in title.lower():
+        root = root or Path(__file__).resolve().parent.parent
+        page, n = _link_scripts(page, root)
+        print(f"linked {n} script names to GitHub")
     return page
 
 
