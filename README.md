@@ -182,11 +182,11 @@ flowchart LR
     class e,f,g,h on
 ```
 
-End-to-end timing of `two_region_beam_rom.py`, recorded in the user guide: 120-element beam, 10 training snapshots, 10-mode basis, 500-point parameter sweep, maximum relative tip error 1.51e-3. These are whole-script times for that sweep, not element-kernel times:
+End-to-end timing of `two_region_beam_rom.py`, recorded in the user guide: 120-element beam, 10 training snapshots, 10-mode basis, 500-point parameter sweep, maximum relative tip error 1.51e-3. These are whole-script times for that sweep on the machine used for the current guide, not element-kernel times, and the milliseconds change on another machine:
 
 ```text
-Full-order   1653.23 ms  ██████████████████████████████████████████████████████████████████████
-Reduced-order   7.45 ms  ▏                                                         221.8x faster
+Full-order   7908.41 ms
+Reduced-order  27.56 ms    287.0x faster for the online sweep
 ```
 
 The example gallery, including the contact examples, follows the contact module section below.

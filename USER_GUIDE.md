@@ -24,6 +24,8 @@
 | 🖼️ [Example Gallery](#s-26) | 🧭 [Where to go deeper](#s-43) |
 | 🔬 [Advanced capabilities (research-grade)](#s-29) |  |
 
+A first finite-element model and a first reduced model are in Get Started. Meshes, elements, solvers, contact and the ROM workflows are in the User Guide. Phase-field fracture, cohesive interfaces, hyper-reduction and the research-grade modules are later chapters. The capability table in Solvers is the place to check which solves can use PyTorch.
+
 ---
 
 
@@ -137,19 +139,11 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install torch --index-url https://download.pytorch.org/whl/cu126
 ```
 
-Two things worth knowing before you pick a CUDA build: (1) PyTorch's
-**default** PyPI wheel (a bare `pip install torch`, no `--index-url`) is
-CUDA-linked and will fail to `import torch` on a machine with no NVIDIA
-driver/CUDA runtime — use the CPU index above for a CPU-only machine.
-(2) PyTorch 2.8.0+'s CUDA builds dropped support for Maxwell/Pascal-
-architecture GPUs (compute capability 5.0/6.0, e.g. the GTX 9-series/
-10-series) — a Pascal card needs PyTorch ≤2.7.x with a matching `cuXXX`
-build (2.7.0/`cu126` is the last line confirmed to still support
-Pascal). On Windows with an Anaconda/MKL-based install, you may also hit
-`OMP: Error #15` / a hard crash the first time NumPy and a pip-installed
-PyTorch both load their own OpenMP runtime in the same process — set
-`KMP_DUPLICATE_LIB_OK=TRUE` as a quick workaround, or use a dedicated
-fresh environment.
+PyTorch installation, a successful import, CPU execution, and GPU execution are separate checks. A bare `pip install torch` may install a CUDA build. That build can still import on a machine with no NVIDIA GPU; `torch.cuda.is_available()` is then `False`, and `device="cuda"` will not run. Use the CPU index above when you want the CPU wheel. A CUDA build fails to import only when its CUDA runtime libraries cannot be loaded. GPU execution also needs a driver that matches the CUDA build, and a GPU whose compute capability that build still supports.
+
+PyTorch 2.8.0+ CUDA builds dropped Maxwell/Pascal GPUs (compute capability 5.0/6.0, for example the GTX 9-series and 10-series). A Pascal card needs PyTorch 2.7.x with a matching `cuXXX` build; 2.7.0/`cu126` is the last line confirmed here to still support Pascal. On this machine, PyTorch 2.7.0+cu126 imported, `torch.cuda.is_available()` was true, and a static solve on an NVIDIA GeForce GTX 1050 agreed with the SciPy solve.
+
+On Windows with an Anaconda/MKL install, NumPy and a pip-installed PyTorch can each load an OpenMP runtime and the process may abort with `OMP: Error #15`. `KMP_DUPLICATE_LIB_OK=TRUE` lets the process continue with two OpenMP runtimes loaded. It is a workaround for that duplicate-runtime abort, not a fix for wrong numerical results, and it can hide the underlying conflict. A fresh environment with one OpenMP runtime is the cleaner setup.
 
 <a id="s-4"></a>
 
@@ -214,13 +208,14 @@ raise a `ValueError` listing what's actually registered.
 ```python
 from rom_engine import PodBasis, GalerkinROM
 
+# snapshot_matrix has one full-order solution per column.
+# The runnable loop that builds it is in "ROM: linear workflow".
 basis = PodBasis().fit(snapshot_matrix, n_modes=6, M=sys.M)   # mass-weighted
 rom = GalerkinROM(basis).reduce_system(sys.K, M=sys.M, F=sys.F)
 x_full, q_reduced = rom.solve_static()
 ```
 
-The full worked version of this, with real snapshots and real numbers,
-is in "ROM: Linear Workflow" under the User Guide below.
+This snippet is the reduction step only. `snapshot_matrix` is not created here. The worked example, including the snapshot loop and the measured error, is in "ROM: linear workflow".
 
 <a id="s-5"></a>
 
@@ -233,7 +228,7 @@ python examples/main.py     # runs 8 problems end to end against closed-form ref
 
 ```bash
 python -c "import rom_engine; print(rom_engine.__version__)"
-pip install -e ".[fea,dev]" && pytest tests/ -q      # ~590 tests, validated against real fea_engine models
+pip install -e ".[fea,dev]" && pytest tests/ -q      # 822 tests collected; validated against real fea_engine models
 ```
 
 To run a package's full test suite, from inside its folder (`pytest-xdist` runs the tests in parallel and
@@ -241,8 +236,8 @@ is optional; drop `-n auto` without it):
 
 ```bash
 pip install pytest-xdist
-cd fea_engine && python -m pytest tests -q -rs -n auto     # ~1250 tests, about 10 minutes on a laptop
-cd ../rom_engine && python -m pytest tests -q -rs -n auto  # ~590 tests, about 4 minutes
+cd fea_engine && python -m pytest tests -q -rs -n auto     # 2072 tests collected
+cd ../rom_engine && python -m pytest tests -q -rs -n auto  # 822 tests collected
 ```
 
 A few tests skip when an optional dependency is missing (for example `meshio`); `-rs` lists them with the reason.
@@ -311,7 +306,20 @@ take **plain NumPy arrays** — `K`, `M`, `C`, `F`, snapshot matrices — not
 matrices from any FE source, and `fea_engine` is simply the most
 convenient way to *get* those matrices in this repository (it's the
 package used to build every validation fixture and example in
-`rom_engine`'s own test suite).
+`rom_engine`'s own test suite). The same routines accept `K`, `M`, `C` and `F` from another finite-element program.
+
+| You need to... | Use |
+|---|---|
+| Build a mesh, assemble a model, and solve it | `fea_engine` |
+| Run a modal, transient, contact, or fracture analysis | `fea_engine` |
+| Generate snapshot columns | `fea_engine`, or any other solver that returns arrays |
+| Build a POD, Krylov, or balanced-truncation basis | `rom_engine` |
+| Project a model and solve the reduced system | `rom_engine` |
+| Compare a reduced prediction with the full-order solution | both, or `rom_engine` plus the full-order arrays |
+
+Notation used later: `K`, `M`, `C` and `F` are the stiffness, mass, damping and force arrays; `U` is the full-order displacement; `V` is the reduced basis; `q` is the reduced coordinate vector; `n` is the full-order size and `r` is the reduced size. In Python these are ordinary arrays such as `sys.K`, `basis.V` and `q_reduced`.
+
+A check against a closed-form frequency or a second discretisation is code verification. A mesh study that shows the discretisation error falling is solution verification. Agreement with a measured structural test would be validation. A single worked example shows that a route runs; it is not, by itself, a validation of the package.
 
 <a id="s-9"></a>
 
@@ -323,8 +331,8 @@ reduced basis, projecting the full-order matrices onto it) **once,
 offline**; then answer every subsequent query — a new load, a new
 frequency, a new parameter value — **cheaply, online**, using only the
 small reduced system, never touching the full-order model again. The
-221.8x speedup measured in "ROM: Linear Workflow" below is what that
-split buys you in practice.
+online sweep measured in "ROM: linear workflow" is what that
+split buys after the offline basis has already been built.
 
 <a id="s-10"></a>
 
@@ -344,12 +352,7 @@ GPU-linked build of torch that doesn't match the local driver can fail
 partway through import with a different kind of error entirely, so the
 check is written to catch any way the import can go wrong.
 
-You'll see this switch in four places in this guide: `FESystem`'s
-`backend="torch"` static solve and `device="cpu"`/`"cuda"` choice;
-`solve_nonlinear_static(..., method="autograd")` for exact automatic-
-differentiation tangents; `rom_engine`'s `NeuralSurrogate` as a drop-in
-alternative to the RBF/polynomial surrogates; and the differentiable-
-correction layer in both packages.
+The switch appears in `FESystem`'s `backend="torch"` static solve, in element `method="autograd"` tangents, in the transient Newton solve, in selected `rom_engine` dense solves, in `NeuralSurrogate`, and in the differentiable-correction layer. The capability table in Solvers says which of those operations actually change.
 
 ---
 
@@ -570,8 +573,7 @@ add on purpose.
 `solve_nonlinear_displacement_control` there.
 
 **Springs.** `sys.add_spring("tip", "uy", 5.0e6)` attaches a grounded spring to every node of the set
-(`u_ref=` places the support at a displacement). With the plate above, the tip deflection drops from
--1.77e-4 m to -1.35e-4 m.
+(`u_ref=` places the support at a displacement). On the Quickstart plate, the mean tip deflection changes from -1.797e-4 m to -1.134e-4 m.
 
 **Elastic foundation (Winkler / Robin).** `sys.add_elastic_foundation("bottom", "uy", k, thickness=0.02)`
 adds the boundary term `k (u - u_ref)` over every element edge (2-D) or face (3-D) whose nodes lie in the
@@ -586,7 +588,7 @@ the period as `offset` for periodic boundaries):
 a = mesh.select_nodes(x=0.4, y=0.0)[0]           # the two tip corners
 b = mesh.select_nodes(x=0.4, y=0.2)[0]
 sys.add_constraint([(a, "ux", 1.0), (b, "ux", -1.0)])      # u_a = u_b: the end face stays flat in x
-U = sys.solve_static()                           # tip deflection becomes -7.5e-5 m (stiffer)
+U = sys.solve_static()                           # mean tip deflection becomes -8.48e-5 m (stiffer)
 sys.clear_constraints()
 ```
 
@@ -617,7 +619,7 @@ system (fixed DOFs removed, prescribed values and linear constraints already fol
 side) so you can use any solver, preconditioner or reduced model without redoing the bookkeeping:
 
 ```python
-rs = sys.form_linear_system()                # rs.K, rs.F: the free-DOF system (168 x 168 for the plate above)
+rs = sys.form_linear_system()                # rs.K, rs.F: the free-DOF system (624 x 624 for the Quickstart plate)
 u_free = my_solver(rs.K, rs.F)               # any solver you like
 U = rs.recover(u_free)                       # full FEField, prescribed values and constrained DOFs filled in
 Mff = rs.reduce_matrix(sys.M)                # reduce another matrix (mass, damping) the same way
@@ -655,13 +657,7 @@ sys = FESystem(mesh, elem, thickness=0.02, backend="torch", device="cuda")
 U = sys.solve_static()
 ```
 
-That's the whole CPU/GPU switch: `device="cpu"` or `device="cuda"` on
-the same `backend="torch"` construction call — nothing else about the
-model (mesh, element, material, loads, BCs) changes. `device="cuda"`
-needs a CUDA-enabled PyTorch install and an actual NVIDIA GPU on the
-machine running it (see Installation's notes, including the Pascal/
-GTX-10-series version pin); on a machine without a working CUDA runtime,
-`device="cuda"` fails wherever `torch` itself would.
+For `solve_static()`, the CPU/GPU choice is `device="cpu"` or `device="cuda"` on that `backend="torch"` construction call. The mesh, element, material, loads and boundary conditions stay the same. `device="cuda"` needs a CUDA-enabled PyTorch install, a matching driver, and a supported NVIDIA GPU. On this machine the Quickstart plate solved on the GTX 1050 and agreed with SciPy to about 2e-17. Other analyses do not all follow this same switch; the table below is the coverage list.
 
 `sparse=` combines with `backend=` to pick which torch routine actually
 runs:
@@ -675,13 +671,18 @@ A few things worth knowing: `backend="torch"` needs the optional `torch`
 dependency — `FESystem(..., backend="torch")` raises `ImportError`
 **immediately at construction** if torch isn't importable in that
 environment, rather than failing later inside `solve_static()` after
-assembly work is done. And `backend="torch"` currently only affects
-`solve_static()` — `solve_modal()`, `solve_linear_buckling()`, and every
-transient/nonlinear driver below remain SciPy/NumPy-only regardless of
-this setting, since no torch version of those exists yet. See
-`fea_engine/src/fea_engine/torch_sparse_solver.py` and
-`docs/consolidated_future_roadmap.md` for the full implementation and
-validation detail.
+assembly work is done. `FESystem(..., backend="torch")` selects the linear algebra used by `solve_static()`. It does not move the rest of an analysis onto PyTorch. A prescribed nonzero displacement is supported by the SciPy and `backend="auto"` static paths; the torch static path raises if a fixed value is not zero.
+
+| Operation | SciPy / NumPy | Torch CPU | Torch CUDA |
+|---|---|---|---|
+| Linear static solve, dense or sparse CG | Yes, default | Yes | Yes, when CUDA PyTorch and a supported GPU are available |
+| `solve_modal`, `solve_linear_buckling`, linear transient, harmonic, explicit transient | Yes | Unchanged SciPy path. Constructing `FESystem` with `backend="torch"` does not switch these | Same |
+| Static nonlinear Newton drivers | Yes; residual and tangent assembled in NumPy | `method="autograd"` selects an exact element tangent where that element implements it. The driver itself has no `backend=` argument | Same |
+| `solve_nonlinear_transient`, `solve_transient_displacement_control` | Yes | `backend="torch"` replaces only the Newton linear solve. Assembly stays in NumPy. `sparse_tangent=True` is rejected with torch | `device="cuda"` applies to that linear solve |
+| Batched total-Lagrangian kernels | Yes | Separate torch kernels in `batched_kernels_torch`. The Newton drivers keep the NumPy assembly | CUDA kernels exist. A kernel speed-up is not an end-to-end simulation speed-up |
+| Balanced truncation and Hankel singular values | Yes | `backend="torch"` | `device="cuda"` |
+
+`ReducedSystem.solve(backend="torch", device=...)` is a separate call on the condensed system from `form_linear_system()`. Stress recovery has its own `backend="torch"` argument. See `torch_sparse_solver.py` and the tests named in "Differentiability and GPU backends".
 
 **Free vibration (natural frequencies / mode shapes):**
 ```python
@@ -720,7 +721,7 @@ mesh and unit label. For any result you computed some other way, `sys.field(vect
 ```python
 sys.units = "SI"                                    # unit LABELS only: nothing is converted ("MM_N_TONNE" also exists)
 U = sys.solve_static()                              # FEField, U.units == "m"
-U.component("uy", nodes="tip").mean()               # -1.772e-04: named access, node-set names or node ids
+U.component("uy", nodes="tip").mean()               # -1.797e-04 on the Quickstart plate: named access, node-set names or node ids
 U.nodal                                             # (n_nodes, dofs_per_node) view
 U.magnitude(nodes="tip")                            # |translation| per node
 U.to_dataframe()                                    # pandas table with coordinates (needs pandas)
@@ -736,8 +737,8 @@ vm = sys.von_mises(U)               # scalar field "von_mises" (2-D: plane="stre
 e  = sys.strain(U)                  # exx, eyy, gxy (engineering shear)
 R  = sys.reactions(U)               # K U - F at the fixed DOFs, zero elsewhere
 
-S.component("sxx").max()            # 5.49e+07 Pa for the plate above; S.unit_of("sxx") == "Pa"
-vm.component("von_mises").max()     # 5.24e+07 Pa
+S.component("sxx").max()            # 6.49e+07 Pa on the Quickstart plate; S.unit_of("sxx") == "Pa"
+vm.component("von_mises").max()     # 6.21e+07 Pa
 R.component("uy", nodes="root").sum()    # +20000.0 N: balances the -2e4 N tip load
 sys.stress(U, at="elements")        # (n_elements, 3) element averages, handy for cell data
 ```
@@ -950,7 +951,7 @@ serially or on threads or processes, and can collect failures instead of stoppin
 
 ```python
 tips = fea_engine.batch.map(solve_case, [-1e4, -2e4, -4e4], n_jobs=4, backend="process")
-# [-8.86e-05, -1.77e-04, -3.54e-04]   (linear in the load, as it must be)
+# [-8.98e-05, -1.80e-04, -3.59e-04]   (linear in the load, as it must be)
 out = fea_engine.batch.map(solve_case, loads, on_error="collect")     # failed items come back as batch.Failed; on_error="raise" raises BatchError
 ```
 
@@ -1050,7 +1051,7 @@ dt_crit = sys.critical_timestep_local(wave_speed=c_e)
 dt = 0.5 * dt_crit                                     # extra safety margin
 
 tip = mesh.nodes_on_line(axis=0, value=0.4)
-tip_dofs = np.array([sys._global_dofs([n])[1] for n in tip])
+tip_dofs = sys.npn * np.asarray(tip) + 1   # uy is local DOF 1; numbering is npn * node + local DOF
 
 class ConstLoad:
     def force_at(self, t, n_dof, npn):
@@ -1062,7 +1063,7 @@ t_hist, U_hist = solve_transient_explicit_nonlinear(sys, D, ConstLoad(), T_total
 ```
 
 Run as written (32 elements, 90 DOF): `dt_crit ≈ 8.2996e-06 s`, so
-`dt ≈ 4.1498e-06 s`, 201 recorded steps, `2.16 s` wall time, tip
+`dt ≈ 4.1498e-06 s`, 201 recorded steps, tip
 displacement peaking at `≈ 6.742e-06 m` under the abrupt load (the
 dynamic overshoot above the static value — a plain step load excites a
 structure's own free-vibration response on top of its eventual static
@@ -2082,7 +2083,7 @@ hierarchy) is the next step up for genuinely large structured meshes
 where even a preconditioned CG's iteration count grows with mesh size.
 
 `preconditioned_cg` also takes `backend="scipy"` (default, unchanged) /
-`backend="torch"` + `device=` (Wave 9 addendum item 137) — with
+`backend="torch"` + `device=` — with
 `jacobi_preconditioner_torch()`/`ssor_preconditioner_torch()` as the
 torch-native preconditioners (IC(0) stays SciPy-only; passing it on the
 torch path raises `TypeError` rather than silently misbehaving), and
@@ -2091,8 +2092,7 @@ backend="torch")` — the same `backend=` this whole section starts from,
 no longer restricted to the direct-solve path. Validated for real on a
 PyTorch-equipped machine: 9/9 (`preconditioned_cg` itself) then 17/17
 (the `solve_static()` wiring) tests passed on the first real run each,
-agreeing with the SciPy path to `~1e-6` relative — see
-`docs/consolidated_future_roadmap.md` item 137 for the full record.
+agreeing with the SciPy path to `~1e-6` relative.
 
 **Adaptive mesh refinement** (`adaptivity.py`) — the capstone loop:
 solve, estimate the per-element error, mark elements, refine locally
@@ -2100,9 +2100,12 @@ solve, estimate the per-element error, mark elements, refine locally
 re-solve, automatically, without you hand-picking a refined mesh:
 
 ```python
+import numpy as np
 from fea_engine.mesh import Mesh, rectangle_mesh, weld_meshes
 from fea_engine import Tri3PlaneStress, D_plane_stress, Material
 from fea_engine.adaptivity import adaptive_refine_solve
+
+mat = Material(E=2.1e11, nu=0.3)
 
 def _quad_to_tri3(qmesh):
     tris = [[e[0], e[1], e[2]] for e in qmesh.elements] + \
@@ -2121,7 +2124,7 @@ def setup(fs, mesh):
         fs.fix_dofs([n], [0, 1])
     edge = [n for n in mesh.nodes_on_line(axis=1, value=1.0) if 1.0 <= mesh.nodes[n, 0] <= 2.0]
     for n in edge:
-        fs.F[fs._global_dofs([n])[1]] += -5000.0 / len(edge)
+        fs.F[fs.npn * int(n) + 1] += -5000.0 / len(edge)
 
 history = adaptive_refine_solve(mesh0, Tri3PlaneStress(), D_plane_stress(mat), setup,
                                  estimator="zz", marking="fixed_fraction",
@@ -2181,11 +2184,7 @@ that folder (package docs, not the book site).
 
 ## 🔥 Differentiability and GPU backends
 
-The static-solve `backend="torch"`/`device=` switch above extends to
-nonlinear tangents and nonlinear transient drivers — genuinely useful
-once a model is large enough, or a tangent expensive enough to
-differentiate by finite difference, that GPU compute or exact automatic
-differentiation pays for itself:
+Two different torch options sit next to the static solve. `method="autograd"` asks an element that implements it for an exact tangent. Separately, the two transient drivers below accept `backend="torch"` for the Newton linear solve only; the residual and the tangent are still assembled in NumPy. Neither option means that the whole nonlinear analysis runs on the GPU.
 
 ```python
 # exact AD tangent instead of finite-difference/complex-step (accuracy, not speed)
@@ -2197,24 +2196,7 @@ solve_nonlinear_transient(sys, mat, load, T_total, dt, backend="torch", device="
 solve_transient_displacement_control(sys, mat, control_dof, u_target, backend="torch", device="cuda")
 ```
 
-This sandbox can't install `torch` (its package index is blocked here —
-see Installation's own note), so these specific numbers come from the
-project's own validation record rather than a session run in this
-guide: on the developer's PyTorch-equipped machine, all 30 torch-gated
-tests across these items passed (`method="autograd"` agreeing with the
-existing finite-difference/complex-step tangents to within `1.25e-16`
-relative on the shell case; `backend="torch"` agreeing with the default
-`backend="scipy"` transient path to `~1e-9` relative on a linear-limit
-case and `~1e-6` relative on a genuinely nonlinear one). Every
-`method`/`backend` value not recognized raises `ValueError` immediately,
-and `backend="torch"` with torch unavailable fails fast at the call, not
-mid-solve — matching every other torch dispatch point in this package.
-See `docs/consolidated_future_roadmap.md` for the full per-item
-validation detail, and run `pytest
-tests/test_torch_autograd_tangent_stiffness.py
-tests/test_torch_transient_backend.py
-tests/test_torch_shell_autograd_tangent.py -v` yourself once torch is
-installed to reproduce that record on your own machine.
+The agreement figures below are from the project's torch test record: `method="autograd"` agreed with the finite-difference and complex-step tangents to within `1.25e-16` relative on the shell case, and `backend="torch"` agreed with `backend="scipy"` to about `1e-9` relative on a linear-limit transient and about `1e-6` relative on a nonlinear one. A static solve of the Quickstart plate on this machine, with `backend="torch"` on CPU and on the GTX 1050, agreed with SciPy to about `1e-17`. Every unrecognised `method` or `backend` value raises `ValueError` immediately, and `backend="torch"` with torch unavailable fails at the call. Reproduce the tangent and transient record with `pytest tests/test_torch_autograd_tangent_stiffness.py tests/test_torch_transient_backend.py tests/test_torch_shell_autograd_tangent.py -v`.
 
 **`rom_engine`'s differentiable-correction layer** (torch-gated,
 research-grade — see "Advanced Capabilities" below) builds on this same
@@ -2364,7 +2346,7 @@ Actually running `two_region_beam_rom.py` end to end (120-element beam,
 ```
 POD basis: 10 modes, energy captured = 1.000000
 max relative tip-deflection error over 8 held-out (EI1, EI2) points: 1.51e-03
-500-point sweep: full-order = 1653.23 ms, reduced-order = 7.45 ms → 221.8x speedup
+500-point sweep: full-order = 7908.41 ms, reduced-order = 27.56 ms → 287.0x speedup
 ```
 
 That's the whole point of the affine path: sub-2%-error answers, over
@@ -2495,7 +2477,7 @@ checked directly in `test_balanced_truncation.py`) and
 `is_stable() == True`, as guaranteed.
 
 `from_MCK` also takes `backend="numpy"` (default) / `backend="torch"` +
-`device=` (Wave 9 addendum item 138) — accelerates the two dense
+`device=` — accelerates the two dense
 Lyapunov solves plus the balancing SVD this method's own compute is
 dominated by (no native torch Lyapunov solver exists, so
 `torch_linalg.py` uses the classical Kronecker-sum vectorization
@@ -2507,7 +2489,7 @@ on a PyTorch-equipped machine, 21/21 then 13/13 tests passed (two real
 bugs found and fixed along the way — `torch.kron()` requiring
 contiguous operands, and an SVD sign-ambiguity in a test's own
 assertion, not in the underlying math) — see
-`docs/consolidated_future_roadmap.md` item 138 for the full record.
+`rom_engine/tests/test_balanced_truncation.py` for the comparison.
 `krylov.py`/`loewner.py` are NOT ported — both already operate on
 systems too small for a GPU to help (see `torch_linalg.py`'s own module
 docstring).
@@ -2589,10 +2571,7 @@ F_nl_pred = surrogate.predict(q_l_new)
 J = surrogate.jacobian(q_l_new)          # torch.autograd.grad, row by row
 ```
 
-This needs the optional `torch` dependency (Installation's notes apply
-here too), which this sandbox can't install — so unlike every other
-number in this guide, `NeuralSurrogate`'s own headline numbers aren't
-reproducible in this particular session. What *is* confirmed: the
+This needs the optional `torch` dependency (Installation's notes apply here too). The `NeuralSurrogate` figures below come from the torch-gated tests. What is confirmed without those tests: the
 plain-NumPy normalization helpers underneath it
 (`_fit_normalization`/`_normalize`/`_denormalize`) pass 3 unconditional
 tests with no torch at all, and a downstream consumer —
@@ -3108,7 +3087,7 @@ See `fea_engine/examples/` for the full, runnable set.
 
 - **`two_region_beam_rom.py`** — the affine-decomposition parametric
   sweep from "ROM: linear workflow" above; run it yourself for the full
-  221.8x-speedup numbers.
+  sweep timing. Milliseconds depend on the machine; the held-out error is the accuracy check.
 - **`frequency_sweep_cantilever.py`** — `FrequencyROM` against
   `fea_engine`'s own harmonic solver.
 - **`greedy_frequency_training.py`** — adaptive basis training in
@@ -3207,8 +3186,7 @@ run on a PyTorch-equipped machine, same pattern as everywhere else
 torch-gated in this project.
 
 `mesh_transform.py`/`vectorized_assembly.py` additionally take
-`backend="numpy"` (default) / `backend="torch"` + `device=` (Wave 9
-addendum items 135/136) — `MeshTransformation(..., backend="torch")`
+`backend="numpy"` (default) / `backend="torch"` + `device=` — `MeshTransformation(..., backend="torch")`
 keeps its shape functions/Jacobians as LIVE `torch.Tensor`s rather than
 converting back to NumPy, so `assemble_stiffness_vectorized(...,
 backend="torch")` consumes them directly with no GPU→NumPy→GPU round
@@ -3218,8 +3196,7 @@ regardless of assembly backend. Validated for real on a PyTorch-equipped
 machine: 11/11 tests for each item, agreeing with the NumPy path to
 `atol=1e-3` (ordinary float64 summation-order noise at the ~1e11
 stiffness scale, the same tolerance the existing NumPy-vs-per-element-
-loop regression already needs) — see `docs/consolidated_future_roadmap.md`
-items 135/136 for the full record.
+loop regression already needs).
 
 ---
 
@@ -3274,7 +3251,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `scm.py` | `SingularValueLowerBound`, `certified_error_bound` |
 | `mode_correction.py` | `mode_acceleration_correction`, `mode_acceleration_response`, `augmented_basis` |
 | `krylov.py` | `KrylovROM` — one- and two-sided moment matching |
-| `balanced_truncation.py` | `BalancedTruncationROM`, `SingularPerturbationROM`, `FrequencyWeightedBalancedTruncationROM` — all three take `backend="numpy"`/`"torch"` (Wave 9 addendum item 138, see `torch_linalg.py`) |
+| `balanced_truncation.py` | `BalancedTruncationROM`, `SingularPerturbationROM`, `FrequencyWeightedBalancedTruncationROM` — all three take `backend="numpy"`/`"torch"` (see `torch_linalg.py`) |
 | `hankel_norm.py` | `OptimalHankelNormROM` — same `backend=`/`device=` on its balancing step and its own empirical self-check |
 | `torch_linalg.py` | Shared torch-native dense linalg primitives (`torch_solve_continuous_lyapunov`, `torch_solve_sylvester`, `torch_gramian_square_root`) `balanced_truncation.py`/`hankel_norm.py` dispatch to on `backend="torch"` |
 | `loewner.py` | `LoewnerROM`, `screen_physical_modes` |
@@ -3310,9 +3287,7 @@ threads or a better solver choice help more than a GPU does**.
 | PyTorch (`backend="torch"`) CPU kernels | Yes, intra-op threads | `torch.set_num_threads(N)` (Section 3) |
 | PyTorch on GPU (`device="cuda"`) | Massively parallel on the GPU | Section 4 |
 
-So "use multiple cores" means three different knobs: BLAS threads
-(dense math), `n_jobs` (independent sweep points), and separate
-processes (independent models or parameter cases that you launch yourself).
+These mechanisms are not interchangeable, and their speed-ups do not add. BLAS threads parallelise dense numerical kernels. `n_jobs` and separate processes run independent cases. Vectorised assembly removes Python-loop overhead and stays on the CPU. A sparse iterative solve changes the algorithm. `backend="torch"` changes the library, and `device="cuda"` runs only the operations listed in the solver capability table. `n_jobs`, `backend="torch"` and `sparse=True` are separate choices.
 
 <a id="s-37"></a>
 
@@ -3425,11 +3400,7 @@ from rom_engine.balanced_truncation import hankel_singular_values
 hsv = hankel_singular_values(A, B, C, backend="torch", device="cuda")
 ```
 
-Coverage is selective. Every torch dispatch point takes `backend=`
-and/or `device=`; the list in the API Reference and the "Differentiability
-and GPU backends" section above names them. `solve_modal`,
-`solve_linear_buckling` and the explicit transient drivers remain
-SciPy/NumPy-only.
+Coverage is selective. The capability table in Solvers is the list to use. A nonlinear transient call with `backend="torch", device="cuda"` moves the Newton linear solve to the GPU. Residual and tangent assembly stay in NumPy. `solve_modal`, `solve_linear_buckling` and the explicit transient drivers remain SciPy/NumPy-only.
 
 ### 4.3 When a GPU helps, and when it does not
 
@@ -3442,10 +3413,7 @@ SciPy/NumPy-only.
 | Consumer GeForce card in float64 (the default precision) | float64 throughput is a small fraction of float32 on these cards, so the speed-up can be modest or absent. Data-centre GPUs (A100/H100 class) do not have this penalty |
 | float32 on GPU | Faster, but accuracy is limited to about 1e-6 relative; check the residual before trusting the result |
 
-The honest workflow: build the same model with `backend="scipy"` and
-with `backend="torch", device="cuda"`, compare the results (they should
-agree to the tolerance you asked for) and the wall time, and keep the
-faster one. A benchmark script is in
+Compare the same model with `backend="scipy"` and with `backend="torch", device="cuda"`, including the results and the wall time, and keep the faster one. A benchmark script is in
 `fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py`.
 
 When timing a GPU run, call `torch.cuda.synchronize()` before reading the
@@ -3453,9 +3421,13 @@ clock, because CUDA kernels run asynchronously:
 
 ```python
 import time, torch
-torch.cuda.synchronize(); t0 = time.perf_counter()
+if torch.cuda.is_available():
+    torch.cuda.synchronize()
+t0 = time.perf_counter()
 U = sys.solve_static()
-torch.cuda.synchronize(); print(time.perf_counter() - t0, "s")
+if torch.cuda.is_available():
+    torch.cuda.synchronize()
+print(time.perf_counter() - t0, "s")
 ```
 
 ### 4.4 Memory
@@ -3479,9 +3451,9 @@ with its own `CUDA_VISIBLE_DEVICES`.
 
 ### 4.6 Known problems
 
-- **`OMP: Error #15` on Windows with Anaconda:** NumPy (MKL) and pip-installed PyTorch both load an OpenMP runtime. Quick workaround: `$env:KMP_DUPLICATE_LIB_OK = "TRUE"`. Cleaner: use a fresh environment.
+- **`OMP: Error #15` on Windows with Anaconda:** NumPy (MKL) and pip-installed PyTorch both load an OpenMP runtime. `$env:KMP_DUPLICATE_LIB_OK = "TRUE"` lets the process continue. It does not repair a numerical result, and a fresh environment is the cleaner fix.
 - **Pascal / GTX 10-series GPUs:** PyTorch 2.8+ CUDA builds dropped them; use PyTorch 2.7.x with a matching `cuXXX` wheel (see Installation).
-- **`import torch` fails on a machine without an NVIDIA driver:** you installed the default CUDA-linked wheel. Install the CPU wheel instead.
+- **`import torch` fails:** the installed wheel cannot load its libraries. A CUDA wheel can import on a machine with no NVIDIA GPU; check `torch.cuda.is_available()` separately. Install the CPU wheel if you do not want a CUDA build.
 - **Results differ in the last digits between SciPy and torch:** expected (different summation order and algorithms). The test suite compares with tolerances, for example about `1e-6` relative for the CG paths.
 
 <a id="s-40"></a>
@@ -3526,16 +3498,14 @@ streamlit run streamlit_app.py
 
 # 📈 Performance
 
-Every number below came from an actual run against a real model in this
-repository (see the linked section for the full script/context) —
-nothing here is estimated.
+Every number below came from a run against a model in this repository. The linked section gives the model. Timings are measurements on the machine named there, or on the machine used for this guide, and they are not performance guarantees. A kernel speed-up is not an end-to-end simulation speed-up. For the reduced-order sweep, the quoted time is the online query loop; building the basis is an offline cost paid before those queries. Capturing the training-snapshot energy does not by itself show the error on an unseen load.
 
 | Capability | Result |
 |---|---|
 | Static solve accuracy, iterative vs. direct | Unpreconditioned CG: 116 iterations; SSOR-preconditioned CG: 58 iterations; both agree with the direct solve to `2.2e-15` absolute ("Batched workflows") |
 | Adaptive mesh refinement | 5 refinement steps, 96 → 486 elements, estimated error `8.818e-03` → `3.970e-03`, monotonically ("Batched workflows") |
-| Explicit nonlinear transient | 201 steps, `dt ≈ 4.15e-06 s`, `2.16 s` wall time, peak tip displacement `≈ 6.742e-06 m` ("Time integration") |
-| ROM: linear affine sweep | 500-point parameter sweep: full-order `1653.23 ms` vs. reduced-order `7.45 ms` → **221.8x speedup**, max relative error `1.51e-03` ("ROM: linear workflow") |
+| Explicit nonlinear transient | 201 steps, `dt ≈ 4.15e-06 s`, peak tip displacement `≈ 6.742e-06 m` ("Time integration") |
+| ROM: linear affine sweep | 500-point parameter sweep on this machine: full-order `7908.41 ms` vs. reduced-order `27.56 ms` → **287.0x** online speedup, max relative error `1.51e-03`. The offline basis is outside that timing ("ROM: linear workflow") |
 | ROM: POD/Galerkin accuracy | 8 snapshots, 6-mode basis, 100.0% training energy captured, `~7e-6` absolute error vs. full-order static solve ("ROM: linear workflow") |
 | ROM: Krylov moment matching | One-sided: `1.53e-01` mean relative error far from the expansion point; two-sided: `1.15e-02` ("ROM: classical MOR") |
 | ROM: balanced truncation | `<2.35e-03` max relative error across a 1–1500 rad/s sweep; computed H-infinity bound `2.34e-09`; provably stable ("ROM: classical MOR") |
@@ -3545,7 +3515,7 @@ nothing here is estimated.
 | Dynamic contact ROM, 324 DOFs, 120 steps | relative error 0.81% / 0.20% / 0.023% for p = p_λ = 10 / 30 / 40; reduced KKT residual at most 2.7e-18 ("Unilateral contact") |
 | Batched nonlinear kernels, force over the loop (author's machine) | 102x `Quad4PlaneStressTL`, 47x `Hex8SolidTL`, 23x `Hex20SolidTL`, 41x `Tet10SolidTL`; agreement 8.4e-15 or better ("Batched nonlinear element kernels") |
 | GPU/autograd tangents (developer-machine record) | `method="autograd"` vs. finite-difference/complex-step: `1.25e-16` relative (shell case); `backend="torch"` vs. `backend="scipy"` transient: `~1e-9` relative (linear limit), `~1e-6` relative (nonlinear) ("Differentiability and GPU backends") |
-| GPU torch side-by-side, Wave 9 addendum (developer-machine record) | `MeshTransformation`/`assemble_stiffness_vectorized` `backend="torch"`: 11/11 tests each, agreeing to `atol=1e-3` (summation-order noise at 1e11 scale); `preconditioned_cg`/`solve_static(method="cg"/"pcg")` `backend="torch"`: 9/9 then 17/17, `~1e-6` relative; `rom_engine` `balanced_truncation`/`hankel_norm` `backend="torch"`: 21/21 then 13/13, `~1e-6` relative ("Batched workflows", "Architecture upgrades", "ROM: classical MOR") |
+| GPU torch side-by-side (developer-machine record) | `MeshTransformation`/`assemble_stiffness_vectorized` `backend="torch"`: 11/11 tests each, agreeing to `atol=1e-3` (summation-order noise at 1e11 scale); `preconditioned_cg`/`solve_static(method="cg"/"pcg")` `backend="torch"`: 9/9 then 17/17, `~1e-6` relative; `rom_engine` `balanced_truncation`/`hankel_norm` `backend="torch"`: 21/21 then 13/13, `~1e-6` relative ("Batched workflows", "Architecture upgrades", "ROM: classical MOR") |
 
 For raw benchmark scripts and scaling behavior beyond what's captured
 here, see `fea_engine/examples/` (sparse-vs-dense timing, higher-order
