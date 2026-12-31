@@ -180,7 +180,8 @@ not written from memory — every number quoted (deflections, frequencies,
 speedups, error percentages) came out of a real Python session, not an
 illustrative estimate. Structured the way a documentation site would lay
 it out: Get Started, Concepts, User Guide, Example Gallery, API
-Reference, Multi-core/CPU/GPU usage, Performance, and pointers for going deeper.</p>
+Reference, Multi-core/CPU/GPU usage, Performance, and pointers for going deeper.
+On the rendered page, each script name outside a code listing opens that file on GitHub.</p>
 <p><a id="s-1"></a></p>
 <h2>💪 Core strengths</h2>
 <ul>
@@ -244,16 +245,16 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <code>visualization/gmsh_plot.py</code>, formerly installed via a <code>.[gmsh]</code> extra) has
 been removed from <code>fea_engine</code> entirely -- it required a system libGLU
 library that could not be reliably provided, and no verified example or
-result in this package depended on it. <code>mesh.py</code>'s structured mesh
+result in this package depended on it. <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh.py">mesh.py</a></code>'s structured mesh
 generation and matplotlib <code>plot_*</code> functions remain the supported path. 3-D rendering is now provided by
-<code>visualization/pyvista_plot.py</code> (PyVista, <code>.[viz]</code> extra; see "3-D visualization with PyVista" below).</p></div>
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/visualization/pyvista_plot.py" title="Open the script on GitHub: fea_engine/src/fea_engine/visualization/pyvista_plot.py">visualization/pyvista_plot.py</a></code> (PyVista, <code>.[viz]</code> extra; see "3-D visualization with PyVista" below).</p></div>
 <div class="hl"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>rom_engine
 pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w">                 </span><span class="c1"># core: numpy, scipy only</span>
 pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">&quot;.[fea]&quot;</span><span class="w">          </span><span class="c1"># + fea_engine, needed to run tests/examples (not the library itself)</span>
 pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">&quot;.[dev]&quot;</span><span class="w">          </span><span class="c1"># + pytest, to run the test suite</span>
 </code></pre></div>
 
-<p><code>matplotlib</code> is <strong>not</strong> imported by <code>fea_engine/__init__.py</code> — a plain
+<p><code>matplotlib</code> is <strong>not</strong> imported by <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/__init__.py" title="Open the script on GitHub: fea_engine/src/fea_engine/__init__.py">fea_engine/__init__.py</a></code> — a plain
 <code>import fea_engine</code> never requires it; it's pulled in explicitly only
 when you call a <code>plot_*</code> function, so the core package stays light.
 (Gmsh was previously in the same category, pulled in only via
@@ -286,12 +287,12 @@ pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> 
 <tbody>
 <tr>
 <td><code>Material</code> / <code>Section</code> / a <code>D_xxx(mat)</code> constitutive matrix</td>
-<td><code>material.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/material.py" title="Open the script on GitHub: fea_engine/src/fea_engine/material.py">material.py</a></code></td>
 <td>What the structure is made of</td>
 </tr>
 <tr>
 <td><code>Mesh</code> (or <code>MultiBlockMesh</code>)</td>
-<td><code>mesh.py</code> / <code>geometry.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh.py">mesh.py</a></code> / <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/geometry/shapes.py" title="Open the script on GitHub: fea_engine/src/fea_engine/geometry/shapes.py">geometry.py</a></code></td>
 <td>Where the nodes and elements are</td>
 </tr>
 <tr>
@@ -301,7 +302,7 @@ pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> 
 </tr>
 <tr>
 <td><code>FESystem</code></td>
-<td><code>solver.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/solver.py">solver.py</a></code></td>
 <td>Assembles <code>K</code>/<code>M</code>/<code>C</code>/<code>F</code>, applies loads/BCs, solves</td>
 </tr>
 </tbody>
@@ -331,7 +332,7 @@ with a mean tip deflection of <strong><code>U_y ≈ -1.797e-4 m</code></strong> 
 assemble/load/BC/solve — is the whole package. Everything else is a
 variation on it: a different mesh generator, a different element, a
 different <code>solve_*</code> call.</p>
-<div class="callout tip"><div class="ct">Tip</div><p><strong>Shortcut for the common cases:</strong> <code>geometry.py</code> collapses the
+<div class="callout tip"><div class="ct">Tip</div><p><strong>Shortcut for the common cases:</strong> <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/geometry/shapes.py" title="Open the script on GitHub: fea_engine/src/fea_engine/geometry/shapes.py">geometry.py</a></code> collapses the
 mesh+element+<code>FESystem</code> setup into one call:</p></div>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_system</span>
 <span class="n">sys</span><span class="p">,</span> <span class="n">mesh</span><span class="p">,</span> <span class="n">elem</span> <span class="o">=</span> <span class="n">build_system</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">Lx</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">Ly</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">nx</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">ny</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>   <span class="c1"># plane_stress rectangle, by default</span>
@@ -373,8 +374,8 @@ is optional; drop <code>-n auto</code> without it):</p>
 </code></pre></div>
 
 <p>A few tests skip when an optional dependency is missing (for example <code>meshio</code>); <code>-rs</code> lists them with the reason.</p>
-<p>The PyVista visualization tests (<code>tests/test_pyvista_plot.py</code>, <code>test_pyvista_animation.py</code>, <code>test_pyvista_sections.py</code>,
-<code>test_pyvista_comparison.py</code>, <code>test_pyvista_model.py</code>) need <code>pip install -e ".[viz]"</code> and skip without PyVista. The ones that render a
+<p>The PyVista visualization tests (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_pyvista_plot.py" title="Open the script on GitHub: fea_engine/tests/test_pyvista_plot.py">tests/test_pyvista_plot.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_pyvista_animation.py" title="Open the script on GitHub: fea_engine/tests/test_pyvista_animation.py">test_pyvista_animation.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_pyvista_sections.py" title="Open the script on GitHub: fea_engine/tests/test_pyvista_sections.py">test_pyvista_sections.py</a></code>,
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_pyvista_comparison.py" title="Open the script on GitHub: fea_engine/tests/test_pyvista_comparison.py">test_pyvista_comparison.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_pyvista_model.py" title="Open the script on GitHub: fea_engine/tests/test_pyvista_model.py">test_pyvista_model.py</a></code>) need <code>pip install -e ".[viz]"</code> and skip without PyVista. The ones that render a
 picture also skip when there is no display for VTK; on a headless Linux machine run them as
 <code>xvfb-run -a python -m pytest tests/test_pyvista_*.py -q -rs</code>. On a Windows desktop with the extra installed the
 suite passed, and gallery scripts 7, 8 and 16 reproduce the numbers quoted in <code>fea_README.md</code>.</p>
@@ -412,14 +413,14 @@ covers:</p>
 <p>The whole package is organized around one rule: every axis of variation
 — a new material, a new element, a new geometry, a new load type, a new
 solve strategy — lives behind a registry entry or a subclass, so
-<code>solver.py</code> never has to know whether it's solving a truss or a 3-D
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/solver.py">solver.py</a></code> never has to know whether it's solving a truss or a 3-D
 solid. That's also why it's a good base for <code>rom_engine</code> to sit on top
 of: <code>FESystem</code> always exposes the same <code>K</code>, <code>M</code>, <code>C</code>, <code>F</code>
 matrices/vectors regardless of the physics underneath.</p>
 <p><a id="s-8"></a></p>
 <h2><code>rom_engine</code>: what it is, and the one design decision that matters most</h2>
 <p><code>rom_engine</code> compresses and accelerates full-order structural models.
-Its core modules (<code>pod.py</code>, <code>galerkin.py</code>, <code>affine.py</code>, <code>frequency.py</code>)
+Its core modules (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/pod.py" title="Open the script on GitHub: rom_engine/src/rom_engine/pod.py">pod.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/galerkin.py" title="Open the script on GitHub: rom_engine/src/rom_engine/galerkin.py">galerkin.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/affine.py" title="Open the script on GitHub: rom_engine/src/rom_engine/affine.py">affine.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/frequency.py" title="Open the script on GitHub: rom_engine/src/rom_engine/frequency.py">frequency.py</a></code>)
 take <strong>plain NumPy arrays</strong> — <code>K</code>, <code>M</code>, <code>C</code>, <code>F</code>, snapshot matrices — not
 <code>fea_engine</code> objects. <code>rom_engine</code>'s library code never imports
 <code>fea_engine</code>. That decoupling is deliberate: <code>rom_engine</code> works with
@@ -498,7 +499,7 @@ check is written to catch any way the import can go wrong.</p>
 <code>MultiBlockMesh</code> if more than one element topology is present) — plain
 NumPy arrays. <code>FESystem</code>, <code>solve_static()</code>, <code>mesh.check_quality()</code>, all
 of it, work identically no matter which front end produced the mesh.</p>
-<p><strong><code>mesh.py</code> — zero-dependency, structured/mapped:</strong></p>
+<p><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh.py">mesh.py</a></code> — zero-dependency, structured/mapped:</strong></p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">line_mesh</span><span class="p">,</span> <span class="n">rectangle_mesh</span><span class="p">,</span> <span class="n">box_mesh</span><span class="p">,</span> <span class="n">rectangle_with_hole_mesh_quarter</span>
 
 <span class="n">m1</span> <span class="o">=</span> <span class="n">line_mesh</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>                          <span class="c1"># 1-D, for beams</span>
@@ -515,8 +516,8 @@ entirely -- it required <code>pip install gmsh</code> plus a system libGLU libra
 that could not be reliably provided, and no verified example or result
 in this package depended on it. See <code>fea_engine/README.md</code>'s "Removed:
 Gmsh support" section for the fuller note. The two front ends that remain
-are the structured generators in <code>mesh.py</code> and the file readers in <code>mesh_io.py</code>.</p></div>
-<p><strong><code>mesh_io.py</code> — meshes made in other programs:</strong></p>
+are the structured generators in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh.py">mesh.py</a></code> and the file readers in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_io.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_io.py">mesh_io.py</a></code>.</p></div>
+<p><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_io.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_io.py">mesh_io.py</a></code> — meshes made in other programs:</strong></p>
 <p><code>read_mesh(path, dim)</code> returns a <code>Mesh</code>, or a <code>MultiBlockMesh</code> if the file mixes shapes. <code>dim</code> is the dimension of the elements to keep.</p>
 <table>
 <thead>
@@ -567,7 +568,7 @@ are the structured generators in <code>mesh.py</code> and the file readers in <c
 <li><strong>Writing</strong> (<code>write_mesh</code>) needs <code>meshio</code>; <code>fea_engine.export.write_vtu</code> writes results for ParaView without it.</li>
 </ul>
 <p>A complete example, runnable as
-<code>python fea_engine/examples/import_abaqus_mesh_demo.py</code> (or with your own
+<code>python <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/import_abaqus_mesh_demo.py" title="Open the script on GitHub: fea_engine/examples/import_abaqus_mesh_demo.py">fea_engine/examples/import_abaqus_mesh_demo.py</a></code> (or with your own
 file: <code>python ... model.inp</code>), writes an Abaqus file by hand, reads it,
 checks it, solves a cantilever and writes a <code>.vtu</code>:</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_io</span>
@@ -928,7 +929,7 @@ assembly work is done. <code>FESystem(..., backend="torch")</code> selects the l
 </tr>
 </tbody>
 </table>
-<p><code>solve_nonlinear_transient(..., backend="torch")</code> rejects <code>sparse_tangent=True</code>. <code>ReducedSystem.solve(backend="torch", device=...)</code> is a separate call on the condensed system from <code>form_linear_system()</code>. Stress recovery has its own <code>backend="torch"</code> argument. A kernel timing is not an end-to-end simulation timing. See <code>torch_sparse_solver.py</code> and the tests named in "Differentiability and GPU backends".</p>
+<p><code>solve_nonlinear_transient(..., backend="torch")</code> rejects <code>sparse_tangent=True</code>. <code>ReducedSystem.solve(backend="torch", device=...)</code> is a separate call on the condensed system from <code>form_linear_system()</code>. Stress recovery has its own <code>backend="torch"</code> argument. A kernel timing is not an end-to-end simulation timing. See <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/torch_sparse_solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/torch_sparse_solver.py">torch_sparse_solver.py</a></code> and the tests named in "Differentiability and GPU backends".</p>
 <p><strong>Free vibration (natural frequencies / mode shapes):</strong></p>
 <div class="hl"><pre><span></span><code><span class="n">sys</span><span class="o">.</span><span class="n">assemble_mass</span><span class="p">(</span><span class="n">mat</span><span class="o">.</span><span class="n">rho</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>   <span class="c1"># rho*np.eye(dof_per_node) for 2-D/3-D continuum; rho*A for beams</span>
 <span class="n">freq_hz</span><span class="p">,</span> <span class="n">mode_shapes</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">solve_modal</span><span class="p">(</span><span class="n">n_modes</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
@@ -1021,13 +1022,13 @@ displacement magnification; <code>"auto"</code> draws the largest displacement a
 line2, tri3, quad4, tet4, hex8, tri6, quad8, tet10 and hex20. Pass the <code>FESystem</code> (or <code>formulation=</code>) so beams,
 plates and shells map named translational DOFs: a 2-D Euler beam's <code>uy</code> warps in y, a Mindlin plate's <code>w</code> in z, a
 3-D beam keeps <code>(ux, uy, uz)</code> even when <code>mesh.dim == 1</code>. Four-node shells in 3-D are drawn as quads, not tets.
-fea_engine's node order for the quadratic cells is the VTK order (checked in <code>tests/test_pyvista_plot.py</code>). On a
+fea_engine's node order for the quadratic cells is the VTK order (checked in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_pyvista_plot.py" title="Open the script on GitHub: fea_engine/tests/test_pyvista_plot.py">tests/test_pyvista_plot.py</a></code>). On a
 headless Linux machine run under a virtual display: <code>xvfb-run -a python script.py</code>. This is separate from
 <code>U.plot(...)</code> (matplotlib) and from <code>export.write_vtu</code> (no dependencies, writes ParaView files without PyVista).</p>
 <p><strong>Supports, loads, probes, iso-surfaces.</strong> <code>plot_model(sys, U=U, field=vm, component="von_mises", scale="auto")</code>
 draws the deformed mesh with constrained nodes and applied-load arrows. <code>sample_over_line</code> / <code>plot_over_line</code>
 return a field along a segment (a probe of nodal <code>x</code> on a box recovers <code>x</code>). <code>contour_field</code> / <code>plot_isosurface</code>
-extract iso-surfaces of a 3-D field. See <code>examples/gallery/fea_16_pyvista_model.py</code>.</p>
+extract iso-surfaces of a 3-D field. See <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_16_pyvista_model.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_16_pyvista_model.py">examples/gallery/fea_16_pyvista_model.py</a></code>.</p>
 <p><strong>Animations.</strong> <code>animate_history</code> writes one frame per row of a <code>(n_steps, n_dof)</code> history (a transient from
 <code>solve_transient_implicit</code>, a load-step or arc-length path, a ROM reconstruction) to a GIF or MP4; <code>animate_mode</code>
 oscillates a mode shape. The colour limits and the displacement magnification are computed once over all frames, so
@@ -1065,7 +1066,7 @@ numbers without plotting. With a POD basis <code>V</code> (for example from <cod
 <span class="nb">print</span><span class="p">(</span><span class="n">met</span><span class="p">[</span><span class="s2">&quot;rel_l2_displacement&quot;</span><span class="p">])</span>                       <span class="c1"># 2.9e-02 at rank 1, 5.0e-04 at rank 4 in gallery script 8</span>
 </code></pre></div>
 
-<p>The numbers in the last comment are measured by <code>examples/gallery/fea_08_pyvista_animation_sections_rom.py</code> (a 2-D
+<p>The numbers in the last comment are measured by <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_08_pyvista_animation_sections_rom.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_08_pyvista_animation_sections_rom.py">examples/gallery/fea_08_pyvista_animation_sections_rom.py</a></code> (a 2-D
 cantilever, POD of 8 static load cases); <code>U_rom</code> for a ROM that is solved rather than projected is its reconstruction
 <code>V @ q</code>.</p>
 <p><a id="s-15b"></a></p>
@@ -1155,7 +1156,7 @@ serially or on threads or processes, and can collect failures instead of stoppin
 closures. A failure is reported with the index of the item that caused it.</p>
 <p><a id="s-15d"></a></p>
 <h2>📏 Benchmarks and convergence studies</h2>
-<p>The package is checked against references that do not come from itself (<code>fea_engine/tests/test_benchmarks_convergence.py</code>):</p>
+<p>The package is checked against references that do not come from itself (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_benchmarks_convergence.py" title="Open the script on GitHub: fea_engine/tests/test_benchmarks_convergence.py">fea_engine/tests/test_benchmarks_convergence.py</a></code>):</p>
 <table>
 <thead>
 <tr>
@@ -1295,7 +1296,7 @@ step internally. See <code>fea_engine/docs/consolidated_future_roadmap.md</code>
 for the corotational-shell extension and the full derivation.</p>
 <p><a id="s-17"></a></p>
 <h2>🌀 Nonlinear analysis</h2>
-<p>Four drivers in <code>nonlinear_solver.py</code>, all calling the same
+<p>Four drivers in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/nonlinear_solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/nonlinear_solver.py">nonlinear_solver.py</a></code>, all calling the same
 <code>assemble_internal_force()</code>/<code>assemble_tangent_stiffness()</code> machinery
 regardless of <em>which</em> nonlinearity (geometric, material, contact) is in
 play:</p>
@@ -1486,8 +1487,8 @@ selection guidance.</p>
 <span class="nb">print</span><span class="p">(</span><span class="n">hist</span><span class="o">.</span><span class="n">selected</span><span class="p">,</span> <span class="n">hist</span><span class="o">.</span><span class="n">stop_reason</span><span class="p">)</span>
 </code></pre></div>
 
-<p><code>fom_solve</code> may return whole trajectories <code>(n, T)</code> and <code>(m, T)</code> (columns are concatenated in selection order; wrap a single-state indicator with <code>trajectory_indicator</code>); <code>pass_round=True</code> hands the round number to <code>make_rom</code> so basis sizes can follow <code>linear_basis_schedule</code>; <code>rel_tol</code> stops when the largest indicator is at most <code>rel_tol</code> times the largest after the first round. The <code>rel_tol</code> rule is the author's reading of line 15 of Algorithm 2 of Balajewicz, Amsallem and Farhat, which is printed with <code>&gt;</code> and is probably a typo. <code>ContactConditionIndicator</code> prepares its force estimate once, and not at all for <code>B = I</code>; <code>contact_condition_indicator</code> stays as the reference function. In the static example of <code>rom_07</code>, greedy selection gave a mean error of 0.82% with 8 snapshots against 1.63% (median) for random selection; the indicator took 0.04 to 0.45 ms per call up to 40,000 constraints (<code>rom_engine/tests/contact_indicator_timing.py</code>).</p>
-<p>For contact problems with a nonlinear internal force, <code>rom_engine</code> also has contact-aware ECSW (<code>fit_contact_aware_ecsw</code>), hybrid hyper-reduction on a reduced integration domain (<code>contact_rid.py</code>) and a linear/nonlinear partition with static condensation (<code>PartitionedModel</code>); see "ROM: hyper-reduction, substructuring, linear transients and validation".</p>
+<p><code>fom_solve</code> may return whole trajectories <code>(n, T)</code> and <code>(m, T)</code> (columns are concatenated in selection order; wrap a single-state indicator with <code>trajectory_indicator</code>); <code>pass_round=True</code> hands the round number to <code>make_rom</code> so basis sizes can follow <code>linear_basis_schedule</code>; <code>rel_tol</code> stops when the largest indicator is at most <code>rel_tol</code> times the largest after the first round. The <code>rel_tol</code> rule is the author's reading of line 15 of Algorithm 2 of Balajewicz, Amsallem and Farhat, which is printed with <code>&gt;</code> and is probably a typo. <code>ContactConditionIndicator</code> prepares its force estimate once, and not at all for <code>B = I</code>; <code>contact_condition_indicator</code> stays as the reference function. In the static example of <code>rom_07</code>, greedy selection gave a mean error of 0.82% with 8 snapshots against 1.63% (median) for random selection; the indicator took 0.04 to 0.45 ms per call up to 40,000 constraints (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/contact_indicator_timing.py" title="Open the script on GitHub: rom_engine/tests/contact_indicator_timing.py">rom_engine/tests/contact_indicator_timing.py</a></code>).</p>
+<p>For contact problems with a nonlinear internal force, <code>rom_engine</code> also has contact-aware ECSW (<code>fit_contact_aware_ecsw</code>), hybrid hyper-reduction on a reduced integration domain (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/contact_rid.py" title="Open the script on GitHub: rom_engine/src/rom_engine/contact_rid.py">contact_rid.py</a></code>) and a linear/nonlinear partition with static condensation (<code>PartitionedModel</code>); see "ROM: hyper-reduction, substructuring, linear transients and validation".</p>
 <h3>Measured, and what is not covered</h3>
 <table>
 <thead>
@@ -1512,7 +1513,7 @@ selection guidance.</p>
 </tbody>
 </table>
 <p>Not covered: friction in the new solvers, Newmark contact dynamics, parametric prediction of the dynamic ROM, a dense-route run at 39,601 unknowns. Times come from single runs and are not asserted by any test.</p>
-<p>Runnable examples: <code>fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py</code>, <code>fea_10_bdf2_contact_dynamics.py</code>, <code>rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py</code>. Tests: <code>fea_engine/tests/test_contact_solvers_sparse.py</code> (28), <code>test_quad4_laplace.py</code> (17), <code>test_contact_dynamics_bdf2.py</code> (14); <code>rom_engine/tests/test_contact_dynamic_rom.py</code> (13), <code>test_contact_greedy.py</code> (13), <code>test_contact_indicator.py</code> (37). The full section with figures is in the repository <code>README.md</code>.</p>
+<p>Runnable examples: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py">fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_10_bdf2_contact_dynamics.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_10_bdf2_contact_dynamics.py">fea_10_bdf2_contact_dynamics.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py" title="Open the script on GitHub: rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py">rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py</a></code>. Tests: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_contact_solvers_sparse.py" title="Open the script on GitHub: fea_engine/tests/test_contact_solvers_sparse.py">fea_engine/tests/test_contact_solvers_sparse.py</a></code> (28), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_quad4_laplace.py" title="Open the script on GitHub: fea_engine/tests/test_quad4_laplace.py">test_quad4_laplace.py</a></code> (17), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_contact_dynamics_bdf2.py" title="Open the script on GitHub: fea_engine/tests/test_contact_dynamics_bdf2.py">test_contact_dynamics_bdf2.py</a></code> (14); <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_contact_dynamic_rom.py" title="Open the script on GitHub: rom_engine/tests/test_contact_dynamic_rom.py">rom_engine/tests/test_contact_dynamic_rom.py</a></code> (13), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_contact_greedy.py" title="Open the script on GitHub: rom_engine/tests/test_contact_greedy.py">test_contact_greedy.py</a></code> (13), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_contact_indicator.py" title="Open the script on GitHub: rom_engine/tests/test_contact_indicator.py">test_contact_indicator.py</a></code> (37). The full section with figures is in the repository <code>README.md</code>.</p>
 <hr />
 <p><a id="s-17c"></a></p>
 <h2>🪓 Phase-field delamination: DCB, ENF and MMB</h2>
@@ -1721,7 +1722,7 @@ the fracture energy without softening the arms, so no band correction is needed 
 </table>
 <p>The tables in this part were made with 5 elements per <code>ell</code>. The default is now 12, which gives 1.01 for the DCB and 1.01 for the MMB run above.</p>
 <p><img alt="Stiffness left around a crack and load curves: sharp interface against AT2" src="https://raw.githubusercontent.com/abhi2k16/fea-rom-computation-suite/main/fea_engine/examples/gallery/fea_12_delamination.png" /></p>
-<p><em>Script: <code>fea_engine/examples/gallery/fea_12_delamination.py</code>. AT2 softens the arms next to the crack, so its load is too low; the sharp-interface model softens one element layer.</em></p>
+<p><em>Script: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_12_delamination.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_12_delamination.py">fea_engine/examples/gallery/fea_12_delamination.py</a></code>. AT2 softens the arms next to the crack, so its load is too low; the sharp-interface model softens one element layer.</em></p>
 <ul>
 <li>The remaining excess comes from the element size, not from <code>ell</code>: for the DCB it is about 5% at 0.066 mm, 3% at 0.044 mm and 2% at 0.033 mm.</li>
 <li><code>sigma_c</code> and <code>tau_c</code> set the length of the cohesive zone. Between 60 and 200 MPa the DCB toughness hardly changes (1.04 to 1.05), but the peak load does (0.90 to 0.97 of LEFM).</li>
@@ -1843,7 +1844,7 @@ Compute the energy your material needs with <code>mixed_toughness(mix, G_Ic, G_I
 <span class="c1"># peak load 0.03412 kN per mm thickness, crack at 25.0 degrees       (about 30 seconds)</span>
 </code></pre></div>
 
-<p><strong>How well does the crack follow the theory?</strong> Isotropic stiffness, edge crack in mode I, only the toughness depends on direction (<code>fea_engine/examples/phase_field_checks/fibre_kink.py</code>, <code>ell = 0.02</code>):</p>
+<p><strong>How well does the crack follow the theory?</strong> Isotropic stiffness, edge crack in mode I, only the toughness depends on direction (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/phase_field_checks/fibre_kink.py" title="Open the script on GitHub: fea_engine/examples/phase_field_checks/fibre_kink.py">fea_engine/examples/phase_field_checks/fibre_kink.py</a></code>, <code>ell = 0.02</code>):</p>
 <table>
 <thead>
 <tr>
@@ -2245,7 +2246,7 @@ relaxation up, compression slows it down. It works with <code>ViscoplasticStruct
 <li><strong><code>point_test</code></strong> simulates one test and returns a torch tensor that can be differentiated with respect to the parameters, for your own optimisation.</li>
 <li><strong>Several tests at once:</strong> each entry of the list may have its own <code>component</code> (0 = pull, 4 = shear), <code>a_T</code> (temperature shift), <code>weight</code> and either <code>strain</code> or <code>stress</code>. <code>nan</code> in <code>data</code> marks times without a measurement.</li>
 <li><strong>Cracking:</strong> add <code>strength</code> and <code>toughness</code> to the parameters and <code>size</code> (element size) to the test.</li>
-<li><strong>It is for fitting, not for speed.</strong> Cells and structures always use the NumPy materials. Complete example: <code>examples/epoxy_validation/fit_with_gradients.py</code>.</li>
+<li><strong>It is for fitting, not for speed.</strong> Cells and structures always use the NumPy materials. Complete example: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/epoxy_validation/fit_with_gradients.py" title="Open the script on GitHub: fea_engine/examples/epoxy_validation/fit_with_gradients.py">examples/epoxy_validation/fit_with_gradients.py</a></code>.</li>
 </ul>
 <p>Limits: small strain, isotropic, no softening after yield, no damage or failure, not tested in compression or unloading. The steps are first-order accurate, so check with smaller ones. Details: <a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/epoxy_validation/README.md#one-model-for-all-stress-activated-relaxation">validation</a>.</p>
 <p><a id="s-17i"></a></p>
@@ -2383,7 +2384,7 @@ in shear and tension 6 are enough. Details: <a href="https://github.com/abhi2k16
 </tr>
 </tbody>
 </table>
-<p>The loads change by at most 0.4% with finer elements. Script: <code>examples/delamination_3d/curved_fronts.py</code>.</p>
+<p>The loads change by at most 0.4% with finer elements. Script: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/delamination_3d/curved_fronts.py" title="Open the script on GitHub: fea_engine/examples/delamination_3d/curved_fronts.py">examples/delamination_3d/curved_fronts.py</a></code>.</p>
 <p>Limits: small strain and small rotations, linear elastic plies, no friction on the cracked faces, the crack stays in the given plane.</p>
 <p><a id="s-17k"></a></p>
 <h2>🧊 Phase-field cracks in 3-D</h2>
@@ -2481,7 +2482,7 @@ in shear and tension 6 are enough. Details: <a href="https://github.com/abhi2k16
 <table>
 <thead>
 <tr>
-<th>Validation (<code>examples/phase_field_3d/straight_cracks.py</code>)</th>
+<th>Validation (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/phase_field_3d/straight_cracks.py" title="Open the script on GitHub: fea_engine/examples/phase_field_3d/straight_cracks.py">examples/phase_field_3d/straight_cracks.py</a></code>)</th>
 <th>Result</th>
 </tr>
 </thead>
@@ -2495,11 +2496,11 @@ in shear and tension 6 are enough. Details: <a href="https://github.com/abhi2k16
 <td>load 0.97 to 1.01 of beam theory, front ahead in the middle of the width</td>
 </tr>
 <tr>
-<td>Penny-shaped crack (<code>curved_cracks.py</code>)</td>
+<td>Penny-shaped crack (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/phase_field_3d/curved_cracks.py" title="Open the script on GitHub: fea_engine/examples/phase_field_3d/curved_cracks.py">curved_cracks.py</a></code>)</td>
 <td>critical stress 0.89 / 0.92 / 0.94 of Sneddon's for <code>ell</code> = 0.15 / 0.10 / 0.07 of the crack radius</td>
 </tr>
 <tr>
-<td>Crack under tension and out-of-plane shear (<code>curved_cracks.py</code>)</td>
+<td>Crack under tension and out-of-plane shear (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/phase_field_3d/curved_cracks.py" title="Open the script on GitHub: fea_engine/examples/phase_field_3d/curved_cracks.py">curved_cracks.py</a></code>)</td>
 <td>twists smoothly from the notch towards the expected plane: 26 degrees where 30 are expected, 17 where 20 are expected (<code>ell</code> = 0.07, shifted nodes)</td>
 </tr>
 </tbody>
@@ -2557,7 +2558,7 @@ in shear and tension 6 are enough. Details: <a href="https://github.com/abhi2k16
 <table>
 <thead>
 <tr>
-<th>Validation (<code>examples/phase_field_3d/ply_crack_delamination.py</code>)</th>
+<th>Validation (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/phase_field_3d/ply_crack_delamination.py" title="Open the script on GitHub: fea_engine/examples/phase_field_3d/ply_crack_delamination.py">examples/phase_field_3d/ply_crack_delamination.py</a></code>)</th>
 <th>Result</th>
 </tr>
 </thead>
@@ -2705,13 +2706,13 @@ in shear and tension 6 are enough. Details: <a href="https://github.com/abhi2k16
 <li><code>reuse_factorization=True</code> (modified Newton) needs fewer assemblies and more iterations and can diverge; <code>lu_ordering</code> is problem dependent and no ordering is faster by default. Both stay off unless you ask.</li>
 <li>Not tested: meshes of 10⁵ elements, batched friction, updating contact pairs during a solve.</li>
 </ul>
-<p>Plan, research and every number above: <code>fea_engine/docs/batched_nonlinear_kernels_plan.md</code>; benchmark: <code>paper/experiments/e10_batched_kernels.py</code>. Tests: <code>fea_engine/tests/test_sparse_newton.py</code>, <code>test_quad4_tl_batched.py</code>, <code>test_hex_tl_batched.py</code>, <code>test_tet10_tl_batched.py</code>, <code>test_batched_kernels_foundation.py</code>. The note with the full table is in the repository <code>README.md</code>.</p>
+<p>Plan, research and every number above: <code>fea_engine/docs/batched_nonlinear_kernels_plan.md</code>; benchmark: <code>paper/experiments/e10_batched_kernels.py</code>. Tests: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_sparse_newton.py" title="Open the script on GitHub: fea_engine/tests/test_sparse_newton.py">fea_engine/tests/test_sparse_newton.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_quad4_tl_batched.py" title="Open the script on GitHub: fea_engine/tests/test_quad4_tl_batched.py">test_quad4_tl_batched.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_hex_tl_batched.py" title="Open the script on GitHub: fea_engine/tests/test_hex_tl_batched.py">test_hex_tl_batched.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_tet10_tl_batched.py" title="Open the script on GitHub: fea_engine/tests/test_tet10_tl_batched.py">test_tet10_tl_batched.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_batched_kernels_foundation.py" title="Open the script on GitHub: fea_engine/tests/test_batched_kernels_foundation.py">test_batched_kernels_foundation.py</a></code>. The note with the full table is in the repository <code>README.md</code>.</p>
 <hr />
 <p><a id="s-18"></a></p>
 <h2>📦 Batched workflows: iterative solvers and adaptive mesh refinement</h2>
 <p>Two independent large-model capabilities, both opt-in (the direct solve
 above remains the default and is unaffected by either).</p>
-<p><strong>Iterative solvers</strong> (<code>iterative_solvers.py</code>) — for a system too large
+<p><strong>Iterative solvers</strong> (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/iterative_solvers.py" title="Open the script on GitHub: fea_engine/src/fea_engine/iterative_solvers.py">iterative_solvers.py</a></code>) — for a system too large
 for a dense/sparse-direct factorization to be the best choice,
 <code>preconditioned_cg</code> runs a Jacobi- or SSOR-preconditioned conjugate
 gradient solve directly against <code>FESystem</code>'s own assembled <code>Kff</code>/<code>Ff</code>:</p>
@@ -2744,7 +2745,7 @@ no longer restricted to the direct-solve path. Validated for real on a
 PyTorch-equipped machine: 9/9 (<code>preconditioned_cg</code> itself) then 17/17
 (the <code>solve_static()</code> wiring) tests passed on the first real run each,
 agreeing with the SciPy path to <code>~1e-6</code> relative.</p>
-<p><strong>Adaptive mesh refinement</strong> (<code>adaptivity.py</code>) — the capstone loop:
+<p><strong>Adaptive mesh refinement</strong> (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/adaptivity.py" title="Open the script on GitHub: fea_engine/src/fea_engine/adaptivity.py">adaptivity.py</a></code>) — the capstone loop:
 solve, estimate the per-element error, mark elements, refine locally
 (conforming Rivara longest-edge splits, <code>Tri3PlaneStress</code> only), and
 re-solve, automatically, without you hand-picking a refined mesh:</p>
@@ -2787,7 +2788,7 @@ everywhere. <code>estimator="jump"</code> (inter-element traction jump) is the
 alternative estimator; <code>marking="threshold"</code>/<code>"equidistribution"</code> the
 alternative marking strategies; pass <code>tol=</code> instead of relying on
 <code>max_refinements</code> to stop once the estimated error meets a target.</p>
-<p><strong>Mesh optimization</strong> (<code>mesh_optimization.py</code>) — the same Rivara splits,
+<p><strong>Mesh optimization</strong> (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_optimization.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_optimization.py">mesh_optimization.py</a></code>) — the same Rivara splits,
 driven by a callback instead of a built-in estimator, so you can improve
 a mesh from <strong>element quality</strong> (no solve) or from a <strong>ZZ1 relative
 energy error</strong> after each plane-stress solve:</p>
@@ -2815,14 +2816,14 @@ energy error</strong> after each plane-stress solve:</p>
 
 <p><code>zz1_error</code> is <code>|W - W*| / W</code> with <code>W</code> from the raw CST stress and <code>W*</code>
 from the nodally recovered field (Zienkiewicz &amp; Zhu 1987 recovery, already
-in <code>adaptivity.py</code>). It is close to the <em>square</em> of the relative error; <code>make_zz_criterion</code>
+in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/adaptivity.py" title="Open the script on GitHub: fea_engine/src/fea_engine/adaptivity.py">adaptivity.py</a></code>). It is close to the <em>square</em> of the relative error; <code>make_zz_criterion</code>
 tests the error itself (<code>threshold=0.05</code> means 5 %). New nodes are edge midpoints. <strong>On a curved outline</strong>
 pass <code>boundary=arc_boundary([(center, radius)])</code> to <code>optimize_mesh</code>, <code>adaptive_refine_solve</code> or
 <code>refine_triangle_mesh_longest_edge</code>; otherwise the refined mesh keeps the corners of the first polygon and the
 stress there grows without limit. To improve only the shape of triangles, call <code>swap_edges(mesh)</code> first. Nested gallery:
 <code>fea_engine/examples/gallery/mesh_optimization/</code> (<code>mesh_optim0</code> quality,
 <code>mesh_optim1</code> L-bracket, <code>mesh_optim2</code> cantilever, <code>mesh_optim3</code> plate
-with a hole). Build the local HTML index with <code>python build_html.py</code> in
+with a hole). Build the local HTML index with <code>python <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/mesh_optimization/build_html.py" title="Open the script on GitHub: fea_engine/examples/gallery/mesh_optimization/build_html.py">build_html.py</a></code> in
 that folder (package docs, not the book site).</p>
 <p><a id="s-19"></a></p>
 <h2>🔥 Differentiability and GPU backends</h2>
@@ -2836,7 +2837,7 @@ that folder (package docs, not the book site).</p>
 <span class="n">solve_transient_displacement_control</span><span class="p">(</span><span class="n">sys</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="n">control_dof</span><span class="p">,</span> <span class="n">u_target</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;torch&quot;</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
 </code></pre></div>
 
-<p>The agreement figures below are from the project's torch test record: <code>method="autograd"</code> agreed with the finite-difference and complex-step tangents to within <code>1.25e-16</code> relative on the shell case, and <code>backend="torch"</code> agreed with <code>backend="scipy"</code> to about <code>1e-9</code> relative on a linear-limit transient and about <code>1e-6</code> relative on a nonlinear one. A static solve of the Quickstart plate on this machine, with <code>backend="torch"</code> on CPU and on the GTX 1050, agreed with SciPy to about <code>1e-17</code>. Every unrecognised <code>method</code> or <code>backend</code> value raises <code>ValueError</code> immediately, and <code>backend="torch"</code> with torch unavailable fails at the call. Reproduce the tangent and transient record with <code>pytest tests/test_torch_autograd_tangent_stiffness.py tests/test_torch_transient_backend.py tests/test_torch_shell_autograd_tangent.py -v</code>.</p>
+<p>The agreement figures below are from the project's torch test record: <code>method="autograd"</code> agreed with the finite-difference and complex-step tangents to within <code>1.25e-16</code> relative on the shell case, and <code>backend="torch"</code> agreed with <code>backend="scipy"</code> to about <code>1e-9</code> relative on a linear-limit transient and about <code>1e-6</code> relative on a nonlinear one. A static solve of the Quickstart plate on this machine, with <code>backend="torch"</code> on CPU and on the GTX 1050, agreed with SciPy to about <code>1e-17</code>. Every unrecognised <code>method</code> or <code>backend</code> value raises <code>ValueError</code> immediately, and <code>backend="torch"</code> with torch unavailable fails at the call. Reproduce the tangent and transient record with <code>pytest <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_torch_autograd_tangent_stiffness.py" title="Open the script on GitHub: fea_engine/tests/test_torch_autograd_tangent_stiffness.py">tests/test_torch_autograd_tangent_stiffness.py</a> <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_torch_transient_backend.py" title="Open the script on GitHub: fea_engine/tests/test_torch_transient_backend.py">tests/test_torch_transient_backend.py</a> <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_torch_shell_autograd_tangent.py" title="Open the script on GitHub: fea_engine/tests/test_torch_shell_autograd_tangent.py">tests/test_torch_shell_autograd_tangent.py</a> -v</code>.</p>
 <p><strong><code>rom_engine</code>'s differentiable-correction layer</strong> (torch-gated,
 research-grade — see "Advanced Capabilities" below) builds on this same
 switch: a trainable additive correction term inserted into an
@@ -2924,14 +2925,14 @@ is one orthonormal basis, block-diagonal over the domains, usable wherever a <co
 <p>A regime already spanned by earlier regimes adds no modes (its projected fraction is near zero). A full mass matrix
 would couple the domains and is not accepted (use <code>PodBasis(M=...)</code> instead); a diagonal weight vector is. The order of
 the regimes and the choice of partition are the user's: the class does not choose them. Tests:
-<code>rom_engine/tests/test_partitioned_pod.py</code> (6).</p>
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_partitioned_pod.py" title="Open the script on GitHub: rom_engine/tests/test_partitioned_pod.py">rom_engine/tests/test_partitioned_pod.py</a></code> (6).</p>
 <h3>The parametric case: affine decomposition for fast sweeps</h3>
 <p>When the stiffness (or mass) matrix is a <strong>linear combination of a
 parameter</strong>, <code>K(mu) = theta_1(mu)*K_1 + theta_2(mu)*K_2 + ...</code>, you can
 project the <em>components</em> once and reassemble cheaply online for every
 new <code>mu</code> — this is what makes many-query problems (design studies,
 sensitivity sweeps, uncertainty quantification) fast.
-<code>rom_engine/examples/two_region_beam_rom.py</code> is a complete, runnable
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/two_region_beam_rom.py" title="Open the script on GitHub: rom_engine/examples/two_region_beam_rom.py">rom_engine/examples/two_region_beam_rom.py</a></code> is a complete, runnable
 version of this — a cantilever beam split into two regions with
 independent bending rigidities <code>EI_1</code>, <code>EI_2</code>:</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiBlockMesh</span>
@@ -2966,7 +2967,7 @@ independent bending rigidities <code>EI_1</code>, <code>EI_2</code>:</p>
     <span class="n">x_rom</span> <span class="o">=</span> <span class="n">basis</span><span class="o">.</span><span class="n">V</span> <span class="o">@</span> <span class="n">q</span>
 </code></pre></div>
 
-<p>Actually running <code>two_region_beam_rom.py</code> end to end (120-element beam,
+<p>Actually running <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/two_region_beam_rom.py" title="Open the script on GitHub: rom_engine/examples/two_region_beam_rom.py">two_region_beam_rom.py</a></code> end to end (120-element beam,
 10 training snapshots, 10-mode basis) gives, verified live:</p>
 <div class="hl"><pre><span></span><code>POD basis: 10 modes, energy captured = 1.000000
 max relative tip-deflection error over 8 held-out (EI1, EI2) points: 1.51e-03
@@ -2977,7 +2978,7 @@ max relative tip-deflection error over 8 held-out (EI1, EI2) points: 1.51e-03
 <p><a id="s-21"></a></p>
 <h2>🧩 ROM: frequency-domain and certified bounds</h2>
 <p><code>A(omega) = -omega^2*M + i*omega*C + K</code> is exactly an affine-in-<code>omega</code>
-system, so <code>FrequencyROM</code> is <code>affine.py</code> + <code>galerkin.py</code> composed for
+system, so <code>FrequencyROM</code> is <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/affine.py" title="Open the script on GitHub: rom_engine/src/rom_engine/affine.py">affine.py</a></code> + <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/galerkin.py" title="Open the script on GitHub: rom_engine/src/rom_engine/galerkin.py">galerkin.py</a></code> composed for
 you, with a convenience constructor:</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">FrequencyROM</span>
 
@@ -3007,7 +3008,7 @@ near a reference frequency of interest:</p>
 </code></pre></div>
 
 <p>This bound is honestly weaker near resonance than away from it (a
-mathematical property of the underlying method, documented in <code>scm.py</code>
+mathematical property of the underlying method, documented in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/scm.py" title="Open the script on GitHub: rom_engine/src/rom_engine/scm.py">scm.py</a></code>
 — read that module's docstring before leaning on it far from your
 reference point).</p>
 <p><a id="s-22"></a></p>
@@ -3055,7 +3056,7 @@ Taylor moments exactly at an expansion point <code>s0</code>, for a general
 <code>s0=0</code>, one-sided moment matching had mean relative error <code>1.53e-01</code>;
 two-sided (matching roughly twice as many moments at the same order) cut
 that to <code>1.15e-02</code> — a real improvement, though its size varies with <code>k</code>
-(see <code>krylov.py</code>'s own module docstring).</p>
+(see <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/krylov.py" title="Open the script on GitHub: rom_engine/src/rom_engine/krylov.py">krylov.py</a></code>'s own module docstring).</p>
 <p><strong>Balanced truncation</strong> — the one method that stays accurate across the
 <em>whole</em> frequency range because it uses where the ports are, with a
 genuine a priori error bound:</p>
@@ -3074,13 +3075,13 @@ genuine a priori error bound:</p>
 stayed under <code>2.35e-03</code> max relative error across a <code>1</code>–<code>1500</code> rad/s
 sweep, with a computed H-infinity bound of <code>2.34e-09</code> (the raw, absolute
 worst-case bound — genuinely dominates the observed absolute error,
-checked directly in <code>test_balanced_truncation.py</code>) and
+checked directly in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_balanced_truncation.py" title="Open the script on GitHub: rom_engine/tests/test_balanced_truncation.py">test_balanced_truncation.py</a></code>) and
 <code>is_stable() == True</code>, as guaranteed.</p>
 <p><code>from_MCK</code> also takes <code>backend="numpy"</code> (default) / <code>backend="torch"</code> +
 <code>device=</code> — accelerates the two dense
 Lyapunov solves plus the balancing SVD this method's own compute is
 dominated by (no native torch Lyapunov solver exists, so
-<code>torch_linalg.py</code> uses the classical Kronecker-sum vectorization
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/torch_linalg.py" title="Open the script on GitHub: rom_engine/src/rom_engine/torch_linalg.py">torch_linalg.py</a></code> uses the classical Kronecker-sum vectorization
 instead of SciPy's Bartels-Stewart; cross-validated to machine precision
 before any torch code was written). Same <code>backend=</code>/<code>device=</code> on
 <code>SingularPerturbationROM</code>/<code>FrequencyWeightedBalancedTruncationROM</code>/
@@ -3089,9 +3090,9 @@ on a PyTorch-equipped machine, 21/21 then 13/13 tests passed (two real
 bugs found and fixed along the way — <code>torch.kron()</code> requiring
 contiguous operands, and an SVD sign-ambiguity in a test's own
 assertion, not in the underlying math) — see
-<code>rom_engine/tests/test_balanced_truncation.py</code> for the comparison.
-<code>krylov.py</code>/<code>loewner.py</code> are NOT ported — both already operate on
-systems too small for a GPU to help (see <code>torch_linalg.py</code>'s own module
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_balanced_truncation.py" title="Open the script on GitHub: rom_engine/tests/test_balanced_truncation.py">rom_engine/tests/test_balanced_truncation.py</a></code> for the comparison.
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/krylov.py" title="Open the script on GitHub: rom_engine/src/rom_engine/krylov.py">krylov.py</a></code>/<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/loewner.py" title="Open the script on GitHub: rom_engine/src/rom_engine/loewner.py">loewner.py</a></code> are NOT ported — both already operate on
+systems too small for a GPU to help (see <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/torch_linalg.py" title="Open the script on GitHub: rom_engine/src/rom_engine/torch_linalg.py">torch_linalg.py</a></code>'s own module
 docstring).</p>
 <p><a id="s-23"></a></p>
 <h2>🧩 ROM: non-intrusive identification (no <code>M</code>/<code>C</code>/<code>K</code> required)</h2>
@@ -3111,8 +3112,8 @@ useful for experimental data, or for treating a solver as a black box:</p>
 <p>Validated against both a synthetic mass-spring fixture and two real
 structural models (a <code>fea_engine</code> damped cantilever, and an 867-DOF
 plate model matching a published benchmark) — see
-<code>rom_engine/examples/plate_modal_identification.py</code> and
-<code>mode_shape_vibration_recovery.py</code>.</p>
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/plate_modal_identification.py" title="Open the script on GitHub: rom_engine/examples/plate_modal_identification.py">rom_engine/examples/plate_modal_identification.py</a></code> and
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/mode_shape_vibration_recovery.py" title="Open the script on GitHub: rom_engine/examples/mode_shape_vibration_recovery.py">mode_shape_vibration_recovery.py</a></code>.</p>
 <p><a id="s-24"></a></p>
 <h2>🧩 ROM: nonlinear structural ROMs</h2>
 <p>For geometrically nonlinear structures (large-deflection beams/plates),
@@ -3138,8 +3139,8 @@ running your own <code>fea_engine</code> nonlinear solver a modest number of tim
 <p><code>fom_solver</code> is a callable <strong>you</strong> supply — it's typically a thin
 wrapper around <code>fea_engine.nonlinear_solver.solve_nonlinear_static()</code> or
 <code>solve_nonlinear_transient()</code> on your model, which is exactly how
-<code>rom_engine</code>'s own tests build it (see <code>tests/fea_fixtures.py</code> and
-<code>tests/test_nonlinear_rom_fea.py</code> for a complete, real example against a
+<code>rom_engine</code>'s own tests build it (see <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/fea_fixtures.py" title="Open the script on GitHub: rom_engine/tests/fea_fixtures.py">tests/fea_fixtures.py</a></code> and
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_nonlinear_rom_fea.py" title="Open the script on GitHub: rom_engine/tests/test_nonlinear_rom_fea.py">tests/test_nonlinear_rom_fea.py</a></code> for a complete, real example against a
 clamped-clamped <code>Beam2DCorotational</code> beam).</p>
 <p><strong>A third option, <code>NeuralSurrogate</code></strong> — same role and
 <code>fit()</code>/<code>predict()</code>/<code>jacobian()</code> contract as <code>MultiFidelitySurrogate</code>
@@ -3166,7 +3167,7 @@ tests with no torch at all, and a downstream consumer —
 instances trained from different random seeds — is confirmed PASSING on
 the developer's own PyTorch-equipped machine (genuine nonzero predictive
 spread across independently-initialized members, the actual epistemic-UQ
-payoff that utility exists for). <code>pytest tests/test_nonlinear_rom.py tests/test_nonlinear_rom_fea.py</code> passed on this machine with PyTorch installed (71 tests).</p>
+payoff that utility exists for). <code>pytest <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_nonlinear_rom.py" title="Open the script on GitHub: rom_engine/tests/test_nonlinear_rom.py">tests/test_nonlinear_rom.py</a> <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_nonlinear_rom_fea.py" title="Open the script on GitHub: rom_engine/tests/test_nonlinear_rom_fea.py">tests/test_nonlinear_rom_fea.py</a></code> passed on this machine with PyTorch installed (71 tests).</p>
 <p>Once you have a surrogate, two more pieces close the loop:</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">integrate_newmark_surrogate</span><span class="p">,</span> <span class="n">HarmonicBalanceSystem</span><span class="p">,</span> <span class="n">solve_nnm_backbone</span>
 
@@ -3185,8 +3186,8 @@ payoff that utility exists for). <code>pytest tests/test_nonlinear_rom.py tests/
 <p>Both were validated against a real <code>fea_engine</code> clamped-clamped
 <code>Beam2DCorotational</code> model — a free-decay run for the time-integration
 path, and a backbone measured independently via time-integration + FFT
-period for the NNM path (<code>test_nonlinear_dynamics_fea.py</code>,
-<code>test_nnm_fea.py</code>).</p>
+period for the NNM path (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_nonlinear_dynamics_fea.py" title="Open the script on GitHub: rom_engine/tests/test_nonlinear_dynamics_fea.py">test_nonlinear_dynamics_fea.py</a></code>,
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_nnm_fea.py" title="Open the script on GitHub: rom_engine/tests/test_nnm_fea.py">test_nnm_fea.py</a></code>).</p>
 <p><a id="s-24-thin"></a></p>
 <h3>Thin shells: exact membrane condensation, closed-form STEP and output-oriented modes</h3>
 <p>For a von Kármán or Marguerre structure (for example a <code>Quad4Marguerre</code> panel), three modules build a nonlinear
@@ -3235,8 +3236,8 @@ identified cubic reproduced the condensed force to 3.5e-13 on held-out states (6
 all). The mode-selection measure is linear: it detects what part of a start shape's output a basis cannot carry, not
 nonlinear coupling, and its threshold is a modelling choice to calibrate on development cases and then fix. Residual
 load-dependent Ritz vectors are not a substitute for the ranked modes: they represent a local start shape but carry
-its dynamics at Ritz frequencies that mix many true modes. Tests: <code>rom_engine/tests/test_membrane_condensation.py</code>
-(5, on a curved <code>Quad4Marguerre</code> panel), <code>test_exact_step.py</code> (4), <code>test_output_mode_selection.py</code> (4).</p>
+its dynamics at Ritz frequencies that mix many true modes. Tests: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_membrane_condensation.py" title="Open the script on GitHub: rom_engine/tests/test_membrane_condensation.py">rom_engine/tests/test_membrane_condensation.py</a></code>
+(5, on a curved <code>Quad4Marguerre</code> panel), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_exact_step.py" title="Open the script on GitHub: rom_engine/tests/test_exact_step.py">test_exact_step.py</a></code> (4), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_output_mode_selection.py" title="Open the script on GitHub: rom_engine/tests/test_output_mode_selection.py">test_output_mode_selection.py</a></code> (4).</p>
 <p><a id="s-24-diagnostics"></a></p>
 <h3>Why is a nonlinear ROM inaccurate? Basis versus force error</h3>
 <p>When a surrogate-force ROM (ICE, STEP, RBF, a fitted polynomial) misses a full-order trajectory, the cause can be the
@@ -3263,7 +3264,7 @@ change; if representability dominates, no reduced dynamics on that basis can hel
 <code>||total||^2 = ||representability||^2 + ||in-span||^2</code> holds, and the split of the in-span part into dynamics and force
 depends on the path (the force error is measured along the exact-force trajectory). The surrogate must use the reduced
 coordinates of the same basis <code>V</code>. One diagnostic run costs as much as the exact-force ROM. Tests:
-<code>rom_engine/tests/test_rom_diagnostics.py</code> (7).</p>
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_rom_diagnostics.py" title="Open the script on GitHub: rom_engine/tests/test_rom_diagnostics.py">rom_engine/tests/test_rom_diagnostics.py</a></code> (7).</p>
 <p><code>rom_engine</code> also includes a family of newer, neural-operator-informed
 reduced-dynamics routes built the same way — trajectory-level,
 torch-gated, and generalizing across excitation shape, mesh resolution,
@@ -3276,7 +3277,7 @@ level API.</p>
 <p><a id="rom-newer-tools"></a></p>
 <h2>🧩 ROM: hyper-reduction, substructuring, linear transients and validation</h2>
 <p>Four newer <code>rom_engine</code> modules; all are validated against real <code>fea_engine</code> models in their own test files.</p>
-<p><strong>Hyper-reduction (<code>hyper_reduction.py</code>).</strong> <code>IntrusiveNonlinearROM</code> still calls the full-order internal force at every step. ECSW replaces that by a weighted sum over a few elements chosen offline:</p>
+<p><strong>Hyper-reduction (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/hyper_reduction.py" title="Open the script on GitHub: rom_engine/src/rom_engine/hyper_reduction.py">hyper_reduction.py</a></code>).</strong> <code>IntrusiveNonlinearROM</code> still calls the full-order internal force at every step. ECSW replaces that by a weighted sum over a few elements chosen offline:</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSW</span><span class="p">,</span> <span class="n">HyperReducedNonlinearROM</span>
 
 <span class="c1"># V: basis (n_dof x r), training_states: columns V @ q at the amplitudes you expect,</span>
@@ -3287,7 +3288,7 @@ level API.</p>
 </code></pre></div>
 
 <p>On a 40-element nonlinear <code>Beam2DCorotational</code> (3 modes, 60 training states), ECSW kept 16 of 40 elements, matched the full reduced force to about 3e-5 on held-out states, and a 300-step RK4 trajectory agreed with the full intrusive ROM to 1.1e-5. The force evaluation was about 3x faster; end to end the run was only about 1.4x faster on this small model, so expect the benefit to appear on larger meshes. <code>DEIM</code>, <code>deim_indices()</code>, <code>qdeim_indices()</code> and <code>gappy_reconstruct()</code> are available when you can only evaluate a force vector at selected DOFs rather than per element. Check any hyper-reduced model on held-out states (<code>reduced_force_error()</code>): outside the training range the error can grow quickly.</p>
-<p><strong>Component mode synthesis (<code>cms.py</code>).</strong> Reduce substructures separately and join them at their interface DOFs:</p>
+<p><strong>Component mode synthesis (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/cms.py" title="Open the script on GitHub: rom_engine/src/rom_engine/cms.py">cms.py</a></code>).</strong> Reduce substructures separately and join them at their interface DOFs:</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">craig_bampton</span><span class="p">,</span> <span class="n">couple</span>
 
 <span class="n">left</span> <span class="o">=</span> <span class="n">craig_bampton</span><span class="p">(</span><span class="n">K_left</span><span class="p">,</span> <span class="n">M_left</span><span class="p">,</span> <span class="n">interface_dofs_left</span><span class="p">,</span> <span class="n">n_modes</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
@@ -3299,7 +3300,7 @@ level API.</p>
 
 <p>For a clamped-clamped beam split in two, keeping all fixed-interface modes reproduces the full model's frequencies (error about 1e-9 relative to the first frequency); with 5 modes per half the error is about 8e-3 and with 10 about 4e-4. <code>guyan()</code> (static condensation) is exact for static loads on the kept DOFs but misses internal dynamics, so prefer Craig-Bampton for vibration.</p>
 <p><a id="s-roh-pfm"></a>
-<strong>Reduced-order homogenization with a matrix phase field (<code>roh_phase_field.py</code>).</strong> A few partitions of a periodic unit cell carry a piecewise-constant eigenstrain. The influence of each unit eigenstrain is computed once from the cell's periodic operators. Online, only those partition averages are unknown. The matrix partitions follow AT1 or AT2; the fibres stay elastic. This is Fish's eigendeformation ROH with Liu &amp; Yuan's matrix phase field. Damage is <strong>uniform inside a partition</strong>. Extra matrix partitions (<code>split_matrix_partitions</code>) are the reduced spatial resolution. <code>ell</code> sets the homogeneous strength of the matrix law, not a resolved process-zone width. The library does not import <code>fea_engine</code>; pass a solved <code>UnitCell</code> (or anything with the same operators).</p>
+<strong>Reduced-order homogenization with a matrix phase field (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/roh_phase_field.py" title="Open the script on GitHub: rom_engine/src/rom_engine/roh_phase_field.py">roh_phase_field.py</a></code>).</strong> A few partitions of a periodic unit cell carry a piecewise-constant eigenstrain. The influence of each unit eigenstrain is computed once from the cell's periodic operators. Online, only those partition averages are unknown. The matrix partitions follow AT1 or AT2; the fibres stay elastic. This is Fish's eigendeformation ROH with Liu &amp; Yuan's matrix phase field. Damage is <strong>uniform inside a partition</strong>. Extra matrix partitions (<code>split_matrix_partitions</code>) are the reduced spatial resolution. <code>ell</code> sets the homogeneous strength of the matrix law, not a resolved process-zone width. The library does not import <code>fea_engine</code>; pass a solved <code>UnitCell</code> (or anything with the same operators).</p>
 <div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">Material</span><span class="p">,</span> <span class="n">UnitCell</span><span class="p">,</span> <span class="n">fibre_cell_mesh</span><span class="p">,</span> <span class="n">orthotropic_solid</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">ROHPhaseFieldCell</span><span class="p">,</span> <span class="n">split_matrix_partitions</span>
@@ -3350,8 +3351,8 @@ level API.</p>
 </table>
 <p>Limits: periodic cells; matrix damage only; no resolved crack path, no fibre breaking, no interface debonding. The online problem is a dense system of size <code>(n_partitions × n_strain)</code>.</p>
 <p><img alt="Homogeneous AT2, matrix damage in a fibre cell, ply softening" src="https://raw.githubusercontent.com/abhi2k16/fea-rom-computation-suite/main/rom_engine/examples/gallery/rom_08_roh_phase_field.png" /></p>
-<p><strong>Linear time histories (<code>linear_dynamics.py</code>).</strong> <code>newmark_linear(M, C, K, load, dt, n_steps)</code> (one factorisation, second order), <code>modal_superposition(K, M, load, dt, n_steps, n_modes, rayleigh=(a, b))</code> (each mode integrated exactly for a load that is linear between samples) and <code>galerkin_transient(rom, load, dt, n_steps, C=C)</code> for a <code>GalerkinROM</code>.</p>
-<p><strong>One validation report (<code>validation.py</code>).</strong></p>
+<p><strong>Linear time histories (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/linear_dynamics.py" title="Open the script on GitHub: rom_engine/src/rom_engine/linear_dynamics.py">linear_dynamics.py</a></code>).</strong> <code>newmark_linear(M, C, K, load, dt, n_steps)</code> (one factorisation, second order), <code>modal_superposition(K, M, load, dt, n_steps, n_modes, rayleigh=(a, b))</code> (each mode integrated exactly for a load that is linear between samples) and <code>galerkin_transient(rom, load, dt, n_steps, C=C)</code> for a <code>GalerkinROM</code>.</p>
+<p><strong>One validation report (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/validation.py" title="Open the script on GitHub: rom_engine/src/rom_engine/validation.py">validation.py</a></code>).</strong></p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_rom</span><span class="p">,</span> <span class="n">convergence_study</span><span class="p">,</span> <span class="n">select_basis_size</span>
 
 <span class="n">report</span> <span class="o">=</span> <span class="n">validate_rom</span><span class="p">(</span><span class="n">rom_predict</span><span class="p">,</span> <span class="n">fom_predict</span><span class="p">,</span> <span class="n">held_out_inputs</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
@@ -3361,7 +3362,7 @@ level API.</p>
 </code></pre></div>
 
 <p>The report is only as meaningful as its test inputs: use inputs that were not used for training, and include a few outside the training range.</p>
-<p><strong>Designing a hyper-reduced model (<code>validation.py</code>, after Oliver et al. 2017, Section 5).</strong> Before building a reduced
+<p><strong>Designing a hyper-reduced model (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/validation.py" title="Open the script on GitHub: rom_engine/src/rom_engine/validation.py">validation.py</a></code>, after Oliver et al. 2017, Section 5).</strong> Before building a reduced
 model, <code>apriori_projection_error</code> gives the per-snapshot projection error of a basis against its size (maximum over
 the snapshots, optionally per row block), and <code>hyper_reduction_curve</code> the number of selected points and the training
 residual of ECSW (or any solver with the signature <code>solver(G, b, tol) -&gt; (w, info)</code>) against the tolerance. After
@@ -3383,7 +3384,7 @@ error to mode count, then to point count and expected speed-up.</p>
 </code></pre></div>
 
 <p>All selections come from the tested grids only (nothing is extrapolated), and the a-priori errors describe the
-training set, not unseen inputs. Tests: <code>rom_engine/tests/test_model_design.py</code> (6).</p>
+training set, not unseen inputs. Tests: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_model_design.py" title="Open the script on GitHub: rom_engine/tests/test_model_design.py">rom_engine/tests/test_model_design.py</a></code> (6).</p>
 <h3>Empirical cubature at integration points</h3>
 <p>Use <code>cubature_weights</code> to integrate scalar functionals or stacked force components.
 Each row of <code>G</code> contains a sampled integrand across the same candidate points.
@@ -3420,8 +3421,8 @@ nonnegative fit if a removed point violates the optimality condition.
 <code>info["min_relative_pivot"]</code> tracks the smallest fraction of a new column
 orthogonal to the selected span. A small value warns of near dependence.</p>
 <p>To reproduce the 24 × 24 selector comparison, set <code>QR_BENCH=1</code> in the
-environment and run <code>python rom_engine/examples/cubature_scaling_scan.py 24 8 16</code>
-and <code>python rom_engine/examples/cubature_scaling_scan.py 24 6 32</code>. The
+environment and run <code>python <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/cubature_scaling_scan.py" title="Open the script on GitHub: rom_engine/examples/cubature_scaling_scan.py">rom_engine/examples/cubature_scaling_scan.py</a> 24 8 16</code>
+and <code>python <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/cubature_scaling_scan.py" title="Open the script on GitHub: rom_engine/examples/cubature_scaling_scan.py">rom_engine/examples/cubature_scaling_scan.py</a> 24 6 32</code>. The
 benchmark uses identical moment matrices for incremental QR and the original
 full refit. Its timings exclude training, SVD, diagnostics and online evaluation.</p>
 <p>The 48 × 48 retrospective panel check uses the <a href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/data/cubature_panel/README.md">bundled model inputs</a>. Run from the repository root with both packages installed.</p>
@@ -3453,13 +3454,13 @@ the constitutive tuple <code>D</code>, an (E,20) global DOF map <code>dofs</code
 </code></pre></div>
 
 <p>Each selected point evaluates only membrane terms. The reduced bending and
-shear stiffness contributes exactly once. Run <code>rom_engine/examples/cubature_panel.py</code>
+shear stiffness contributes exactly once. Run <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/cubature_panel.py" title="Open the script on GitHub: rom_engine/examples/cubature_panel.py">rom_engine/examples/cubature_panel.py</a></code>
 to compare held-out forces and online cost against full integration and ECSW.
 For tall low-rank training matrices, set <code>block_size</code> to the number of rows per SVD block. Each block is combined with the previous singular values and right singular vectors before truncation to <code>n_modes</code>. The original training matrix still needs to fit in memory.</p>
 <p><a id="s-24b"></a></p>
 <h2>🧩 ROM: system-driven bases and quadratic manifolds</h2>
 <p>A thin structure bends easily and stretches stiffly. When it deflects by a few thicknesses, the bending motion pulls the membrane (in-plane) coordinates along, and a basis of vibration modes alone has no in-plane freedom to follow. The modules below add that freedom. They need only plain arrays and callables, never an <code>fea_engine</code> object: <code>K0</code> and <code>M</code> (free-DOF stiffness and mass), <code>Phi</code> (M-orthonormal vibration modes), the full-order callables <code>f_int(u)</code> and <code>tangent_fn(u)</code>, and, for dual modes, a nonlinear static solver <code>fom_solver(load)</code>.</p>
-<p><strong>Modal derivatives (<code>modal_derivatives.py</code>).</strong> The static derivative <code>theta_ij</code> solves <code>K theta_ij = -(dK/dq_j) phi_i</code>: how mode <code>i</code> changes when mode <code>j</code> is excited. <code>K</code> is factorised once and <code>dK/dq_j</code> comes from two tangent evaluations per mode.</p>
+<p><strong>Modal derivatives (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/modal_derivatives.py" title="Open the script on GitHub: rom_engine/src/rom_engine/modal_derivatives.py">modal_derivatives.py</a></code>).</strong> The static derivative <code>theta_ij</code> solves <code>K theta_ij = -(dK/dq_j) phi_i</code>: how mode <code>i</code> changes when mode <code>j</code> is excited. <code>K</code> is factorised once and <code>dK/dq_j</code> comes from two tangent evaluations per mode.</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rom_engine</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">static_modal_derivatives</span><span class="p">,</span> <span class="n">augment_with_derivatives</span><span class="p">,</span> <span class="n">manifold_from_derivatives</span><span class="p">,</span>
                         <span class="n">QuadraticManifoldROM</span><span class="p">,</span> <span class="n">dual_modes</span><span class="p">,</span> <span class="n">SlowFastROM</span><span class="p">)</span>
 
@@ -3470,13 +3471,13 @@ For tall low-rank training matrices, set <code>block_size</code> to the number o
 <span class="c1">#   V, info = augment_with_derivatives(Phi, md, pairs=pairs, M=M)</span>
 </code></pre></div>
 
-<p><strong>Dual modes (<code>dual_modes.py</code>)</strong> need no stiffness derivatives, only a few nonlinear static solves of the full model at response amplitudes that run from linear to strongly nonlinear:</p>
+<p><strong>Dual modes (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/dual_modes.py" title="Open the script on GitHub: rom_engine/src/rom_engine/dual_modes.py">dual_modes.py</a></code>)</strong> need no stiffness derivatives, only a few nonlinear static solves of the full model at response amplitudes that run from linear to strongly nonlinear:</p>
 <div class="hl"><pre><span></span><code><span class="n">D</span><span class="p">,</span> <span class="n">dinfo</span> <span class="o">=</span> <span class="n">dual_modes</span><span class="p">(</span><span class="n">K0</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">fom_solver</span><span class="p">,</span> <span class="n">amplitudes</span><span class="o">=</span><span class="p">[</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">h</span><span class="p">,</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">h</span><span class="p">,</span> <span class="mi">6</span> <span class="o">*</span> <span class="n">h</span><span class="p">],</span> <span class="n">dominant</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">dinfo</span><span class="p">[</span><span class="s2">&quot;n_solves&quot;</span><span class="p">])</span>        <span class="c1"># modes x amplitudes full-order solves</span>
 </code></pre></div>
 
 <p>The ranking of the candidate dual modes is reconstructed from a partly garbled source equation and is flagged as such in the docstring; treat it as a way to build a basis to compare, not a certified selection.</p>
-<p><strong>Quadratic manifold (<code>quadratic_manifold.py</code>).</strong> Instead of adding columns, let the state curve away from the mode subspace, <code>u = Phi q + 1/2 Omega(q, q)</code>, keeping the same number of coordinates. <code>manifold_from_derivatives</code> sets <code>Omega</code> to the modal derivatives; <code>fit_quadratic_manifold(Phi, snapshots, M=M)</code> fits it from snapshots instead. The reduced mass <code>P^T M P</code> and a convective force then depend on <code>q</code>, and <code>QuadraticManifoldROM</code> handles that:</p>
+<p><strong>Quadratic manifold (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/quadratic_manifold.py" title="Open the script on GitHub: rom_engine/src/rom_engine/quadratic_manifold.py">quadratic_manifold.py</a></code>).</strong> Instead of adding columns, let the state curve away from the mode subspace, <code>u = Phi q + 1/2 Omega(q, q)</code>, keeping the same number of coordinates. <code>manifold_from_derivatives</code> sets <code>Omega</code> to the modal derivatives; <code>fit_quadratic_manifold(Phi, snapshots, M=M)</code> fits it from snapshots instead. The reduced mass <code>P^T M P</code> and a convective force then depend on <code>q</code>, and <code>QuadraticManifoldROM</code> handles that:</p>
 <div class="hl"><pre><span></span><code><span class="n">man</span> <span class="o">=</span> <span class="n">manifold_from_derivatives</span><span class="p">(</span><span class="n">Phi</span><span class="p">,</span> <span class="n">md</span><span class="p">,</span> <span class="n">M</span><span class="p">)</span>
 <span class="n">rom</span> <span class="o">=</span> <span class="n">QuadraticManifoldROM</span><span class="p">(</span><span class="n">man</span><span class="p">,</span> <span class="n">f_int</span><span class="o">=</span><span class="n">f_int</span><span class="p">)</span>
 <span class="n">q</span> <span class="o">=</span> <span class="n">rom</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="n">F</span><span class="p">)</span>         <span class="c1"># solves P(q)^T (f_int(Gamma(q)) - F) = 0</span>
@@ -3485,7 +3486,7 @@ For tall low-rank training matrices, set <code>block_size</code> to the number o
 </code></pre></div>
 
 <p>For hyper-reduction, <code>ManifoldECSW.fit(man, Q, elem_dofs, elem_force_fn)</code> selects weighted elements from the tangent-space-projected element forces. <code>Q, _ = lifted_training_states(man, amplitudes)</code> generates the training coordinates by lifting modal coordinates inside a box, so no full-order simulation is run.</p>
-<p><strong>Slow-fast condensation (<code>slow_fast.py</code>).</strong> Keep the bending modes as slow coordinates and treat the derivative vectors as quasi-static fast coordinates solved out by an inner Newton iteration:</p>
+<p><strong>Slow-fast condensation (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/slow_fast.py" title="Open the script on GitHub: rom_engine/src/rom_engine/slow_fast.py">slow_fast.py</a></code>).</strong> Keep the bending modes as slow coordinates and treat the derivative vectors as quasi-static fast coordinates solved out by an inner Newton iteration:</p>
 <div class="hl"><pre><span></span><code><span class="n">sf</span> <span class="o">=</span> <span class="n">SlowFastROM</span><span class="p">(</span><span class="n">Phi</span><span class="p">,</span> <span class="n">V</span><span class="p">[:,</span> <span class="n">Phi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:],</span> <span class="n">f_int</span><span class="p">,</span> <span class="n">tangent_fn</span><span class="p">)</span>
 <span class="n">q</span> <span class="o">=</span> <span class="n">sf</span><span class="o">.</span><span class="n">static_solve</span><span class="p">(</span><span class="n">F</span><span class="p">)</span>
 <span class="n">u</span> <span class="o">=</span> <span class="n">sf</span><span class="o">.</span><span class="n">state</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">F</span><span class="p">)</span>
@@ -3530,7 +3531,7 @@ For tall low-rank training matrices, set <code>block_size</code> to the number o
 </tr>
 </tbody>
 </table>
-<p><strong>Speed.</strong> The table above says nothing about time, and a smaller basis is not automatically faster: Galerkin on any basis still calls the full-order internal force at every Newton iteration. <code>examples/system_driven_bases_timing.py</code> times a sweep of 8 load levels (1 to 4 thicknesses) against the full-order Newton solver on three mesh sizes. Measured here (2 CPU cores, NumPy, best of 3; worst relative error over the sweep; your machine will differ):</p>
+<p><strong>Speed.</strong> The table above says nothing about time, and a smaller basis is not automatically faster: Galerkin on any basis still calls the full-order internal force at every Newton iteration. <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/system_driven_bases_timing.py" title="Open the script on GitHub: rom_engine/examples/system_driven_bases_timing.py">examples/system_driven_bases_timing.py</a></code> times a sweep of 8 load levels (1 to 4 thicknesses) against the full-order Newton solver on three mesh sizes. Measured here (2 CPU cores, NumPy, best of 3; worst relative error over the sweep; your machine will differ):</p>
 <table>
 <thead>
 <tr>
@@ -3655,7 +3656,7 @@ For tall low-rank training matrices, set <code>block_size</code> to the number o
 </tbody>
 </table>
 <p>What this shows: the speed comes from not evaluating the full-order force, not from the basis itself. On the small mesh nothing gains more than about 4x. The manifold with ECSW pays off as the mesh grows (3x, 11x, 57x) and breaks even after one or two queries; over the 8-query sweep at 400 elements its effective speed-up, with the 1 s offline cost charged, is 11x. The polynomial (EED) force is the fastest per query at 400 elements (168x), but its offline cost is the highest (the tangent probes assemble the full tangent 361 times) and it was less accurate than Galerkin on the same basis (13.7% against 3.7%), and its Newton solve failed to converge on the 100-element mesh, so treat it as the least robust of the four. Accuracy of every reduced model got worse on the finer meshes with the same modes. One beam, one load direction.</p>
-<p><strong>Transient and shell runs.</strong> The same script (<code>python examples/system_driven_bases_timing.py &lt;beam|shell&gt; &lt;size&gt; &lt;n_sweep&gt;</code>) also releases the structure from its static state at about 2.2 to 2.8 thicknesses for two linear periods and compares against full-order average-acceleration Newmark (the manifold uses RK4). Shells are a clamped square corotational MITC plate under uniform pressure (a coarse mesh: its first frequency is about 20% above the analytic value). Same machine; error is the worst relative field error over time.</p>
+<p><strong>Transient and shell runs.</strong> The same script (<code>python <a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/system_driven_bases_timing.py" title="Open the script on GitHub: rom_engine/examples/system_driven_bases_timing.py">examples/system_driven_bases_timing.py</a> &lt;beam|shell&gt; &lt;size&gt; &lt;n_sweep&gt;</code>) also releases the structure from its static state at about 2.2 to 2.8 thicknesses for two linear periods and compares against full-order average-acceleration Newmark (the manifold uses RK4). Shells are a clamped square corotational MITC plate under uniform pressure (a coarse mesh: its first frequency is about 20% above the analytic value). Same machine; error is the worst relative field error over time.</p>
 <table>
 <thead>
 <tr>
@@ -3853,7 +3854,7 @@ For tall low-rank training matrices, set <code>block_size</code> to the number o
 </table>
 <p>What this shows: in transient runs Galerkin on any basis is about 1x to 1.6x, because the full-order force is evaluated at every Newton iteration of every step. The manifold with ECSW gives 9x on the 100-element beam and 4x to 10x on the plates, and its offline cost is repaid in one run. The polynomial force is two to three orders of magnitude faster per run, but its tangent probes cost 124 s and 274 s on the plates and it failed on the beam transient, so it only pays off when the same model is run many times. On the 4x4 plate the nonlinearity is mild: ECSW kept all 16 elements, and the manifold's 2.1% transient error is a period error (0.16%) and is no better than three modes alone. On the 6x6 plate every reduced model, including the 9-vector bases, sits at 7.5% to 7.7% in both static and transient runs; we did not find out why, so treat the 6x6 accuracy numbers as unexplained (the speed-ups are unaffected). Beam at 400 elements was not run for the transient case. One plate geometry and one load shape.</p>
 <p>The free-vibration backbone in the derivative-augmented subspace agreed with a full-order Newmark run to within 3% at the two amplitudes tested.</p>
-<div class="callout note"><div class="ct">Note</div><p>Each function has an opt-in PyTorch counterpart named <code>torch_*</code> in <code>rom_engine/torch_system_bases.py</code> (import the module directly; it is not re-exported). The full-order callables must then be torch-native. For the small dense matrices of a reduced model the NumPy path is often faster; the torch versions are for batched or differentiable use.</p></div>
+<div class="callout note"><div class="ct">Note</div><p>Each function has an opt-in PyTorch counterpart named <code>torch_*</code> in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/torch_system_bases.py" title="Open the script on GitHub: rom_engine/src/rom_engine/torch_system_bases.py">rom_engine/torch_system_bases.py</a></code> (import the module directly; it is not re-exported). The full-order callables must then be torch-native. For the small dense matrices of a reduced model the NumPy path is often faster; the torch versions are for batched or differentiable use.</p></div>
 <p><a id="s-25"></a></p>
 <h2>🧭 Choosing a ROM method</h2>
 <table>
@@ -3920,13 +3921,13 @@ For tall low-rank training matrices, set <code>block_size</code> to the number o
 <p>Runnable, end-to-end scripts, grouped by workflow.</p>
 <p>For a guided, numbered tour instead of this topic-by-topic list, see the
 dedicated galleries: <code>fea_engine/examples/gallery/</code> (<code>fea_01_...</code> through
-<code>fea_18_...</code>, plus the related <code>fea_scipy_vs_torch_gpu_benchmark.py</code>
+<code>fea_18_...</code>, plus the related <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py" title="Open the script on GitHub: fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py">fea_scipy_vs_torch_gpu_benchmark.py</a></code>
 solver-backend benchmark one level up) and <code>rom_engine/examples/gallery/</code>
 (<code>rom_01_...</code> through <code>rom_08_...</code>) — each script is self-contained,
 prints its own validation numbers, and saves a plot; see each folder's
 own <code>fea_README.md</code>/<code>rom_README.md</code> for the full script-by-script
 breakdown.</p>
-<p>Contact examples: <code>fea_03_hertzian_contact.py</code> (penalty contact, qualitative pressure shape), <code>fea_17_hertz_line_contact.py</code> (exact Signorini vs Johnson cylinder and wedge: half-width 5%, peak pressure 1.5% on the gallery mesh), <code>fea_09_sparse_obstacle_contact.py</code> (<code>Quad4Laplace</code> membrane, <code>solve_contact_static_sparse</code>, route timing), <code>fea_10_bdf2_contact_dynamics.py</code> (BDF2 against the default scheme, bar impact) and <code>rom_07_contact_rom_dynamics.py</code> (dynamic contact ROM, greedy against random snapshots).</p>
+<p>Contact examples: <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_03_hertzian_contact.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_03_hertzian_contact.py">fea_03_hertzian_contact.py</a></code> (penalty contact, qualitative pressure shape), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_17_hertz_line_contact.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_17_hertz_line_contact.py">fea_17_hertz_line_contact.py</a></code> (exact Signorini vs Johnson cylinder and wedge: half-width 5%, peak pressure 1.5% on the gallery mesh), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.py">fea_09_sparse_obstacle_contact.py</a></code> (<code>Quad4Laplace</code> membrane, <code>solve_contact_static_sparse</code>, route timing), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_10_bdf2_contact_dynamics.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_10_bdf2_contact_dynamics.py">fea_10_bdf2_contact_dynamics.py</a></code> (BDF2 against the default scheme, bar impact) and <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py" title="Open the script on GitHub: rom_engine/examples/gallery/rom_07_contact_rom_dynamics.py">rom_07_contact_rom_dynamics.py</a></code> (dynamic contact ROM, greedy against random snapshots).</p>
 <div class="hl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fea_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">indent_hertz_cylinder</span><span class="p">,</span> <span class="n">e_star</span><span class="p">,</span> <span class="n">hertz_line_half_width</span><span class="p">,</span> <span class="n">hertz_line_peak</span>
 
 <span class="n">res</span> <span class="o">=</span> <span class="n">indent_hertz_cylinder</span><span class="p">(</span><span class="n">R</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">delta</span><span class="o">=</span><span class="mf">0.04</span><span class="p">,</span> <span class="n">E</span><span class="o">=</span><span class="mf">2.1e5</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
@@ -3937,7 +3938,7 @@ breakdown.</p>
 <p><a id="s-27"></a></p>
 <h2>🏗️ Structural mechanics</h2>
 <ul>
-<li><strong>Cantilever statics/modal/transient</strong> — <code>fea_engine/examples/main.py</code>
+<li><strong>Cantilever statics/modal/transient</strong> — <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/main.py" title="Open the script on GitHub: fea_engine/examples/main.py">fea_engine/examples/main.py</a></code>
   runs 8 problems end to end against closed-form references; the
   Quickstart section above walks through the static case by hand.</li>
 <li><strong>Buckling</strong> — linear buckling eigenproblem examples.</li>
@@ -3950,33 +3951,33 @@ breakdown.</p>
   worked models.</li>
 <li><strong>Sparse vs. dense timing, higher-order elements</strong> — direct
   performance comparisons.</li>
-<li><strong>3-D visualization (PyVista)</strong> — <code>examples/gallery/fea_07_pyvista_visualization.py</code> (von Mises contour on the
-  deformed mesh, deformed 3-D cantilever, <code>.vtu</code> export), <code>fea_08_pyvista_animation_sections_rom.py</code> (transient and
+<li><strong>3-D visualization (PyVista)</strong> — <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_07_pyvista_visualization.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_07_pyvista_visualization.py">examples/gallery/fea_07_pyvista_visualization.py</a></code> (von Mises contour on the
+  deformed mesh, deformed 3-D cantilever, <code>.vtu</code> export), <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_08_pyvista_animation_sections_rom.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_08_pyvista_animation_sections_rom.py">fea_08_pyvista_animation_sections_rom.py</a></code> (transient and
   mode-shape GIFs, slices and thresholds of a 3-D result, full-order vs POD-reconstructed comparison with error
-  metrics) and <code>fea_16_pyvista_model.py</code> (beam deformed shape, supports and loads, line probe, iso-surfaces).
+  metrics) and <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/gallery/fea_16_pyvista_model.py" title="Open the script on GitHub: fea_engine/examples/gallery/fea_16_pyvista_model.py">fea_16_pyvista_model.py</a></code> (beam deformed shape, supports and loads, line probe, iso-surfaces).
   They need <code>pip install -e ".[viz]"</code>; see "3-D visualization with PyVista" in the Results section.</li>
 </ul>
 <p>See <code>fea_engine/examples/</code> for the full, runnable set.</p>
 <p><a id="s-28"></a></p>
 <h2>📉 Reduced-order modeling</h2>
 <ul>
-<li><strong><code>two_region_beam_rom.py</code></strong> — the affine-decomposition parametric
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/two_region_beam_rom.py" title="Open the script on GitHub: rom_engine/examples/two_region_beam_rom.py">two_region_beam_rom.py</a></code></strong> — the affine-decomposition parametric
   sweep from "ROM: linear workflow" above; run it yourself for the full
   sweep timing. Milliseconds depend on the machine; the held-out error is the accuracy check.</li>
-<li><strong><code>frequency_sweep_cantilever.py</code></strong> — <code>FrequencyROM</code> against
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/frequency_sweep_cantilever.py" title="Open the script on GitHub: rom_engine/examples/frequency_sweep_cantilever.py">frequency_sweep_cantilever.py</a></code></strong> — <code>FrequencyROM</code> against
   <code>fea_engine</code>'s own harmonic solver.</li>
-<li><strong><code>greedy_frequency_training.py</code></strong> — adaptive basis training in
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/greedy_frequency_training.py" title="Open the script on GitHub: rom_engine/examples/greedy_frequency_training.py">greedy_frequency_training.py</a></code></strong> — adaptive basis training in
   action.</li>
-<li><strong><code>certified_bound_cantilever.py</code></strong> — the Successive Constraint Method
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/certified_bound_cantilever.py" title="Open the script on GitHub: rom_engine/examples/certified_bound_cantilever.py">certified_bound_cantilever.py</a></code></strong> — the Successive Constraint Method
   bound from "ROM: frequency-domain and certified bounds."</li>
-<li><strong><code>plate_modal_identification.py</code></strong> and
-  <strong><code>mode_shape_vibration_recovery.py</code></strong> — <code>LoewnerROM</code> against both a
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/plate_modal_identification.py" title="Open the script on GitHub: rom_engine/examples/plate_modal_identification.py">plate_modal_identification.py</a></code></strong> and
+  <strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/mode_shape_vibration_recovery.py" title="Open the script on GitHub: rom_engine/examples/mode_shape_vibration_recovery.py">mode_shape_vibration_recovery.py</a></code></strong> — <code>LoewnerROM</code> against both a
   synthetic fixture and an 867-DOF plate benchmark.</li>
 </ul>
 <p>The classical-MOR methods (mode acceleration, <code>KrylovROM</code>,
 <code>BalancedTruncationROM</code>) don't yet have a dedicated example script — see
-<code>rom_engine/tests/test_mode_correction.py</code>/<code>test_krylov.py</code>/
-<code>test_balanced_truncation.py</code> for further worked patterns.</p>
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_mode_correction.py" title="Open the script on GitHub: rom_engine/tests/test_mode_correction.py">rom_engine/tests/test_mode_correction.py</a></code>/<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_krylov.py" title="Open the script on GitHub: rom_engine/tests/test_krylov.py">test_krylov.py</a></code>/
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/tests/test_balanced_truncation.py" title="Open the script on GitHub: rom_engine/tests/test_balanced_truncation.py">test_balanced_truncation.py</a></code> for further worked patterns.</p>
 <hr />
 <p><a id="s-29"></a></p>
 <h1>🔬 Advanced capabilities (research-grade)</h1>
@@ -3997,7 +3998,7 @@ so a trainable additive correction term can be calibrated end-to-end
 against reference data, via either an adjoint (implicit-differentiation)
 backward pass or explicit residual minimization.</p>
 <ul>
-<li><strong><code>fea_engine/differentiable.py</code></strong> — the full-order version.
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/differentiable.py" title="Open the script on GitHub: fea_engine/src/fea_engine/differentiable.py">fea_engine/differentiable.py</a></code></strong> — the full-order version.
   <code>AdditiveCorrection</code> is the protocol a correction term implements
   (<code>value()</code>/<code>jacobian()</code>, plus <code>torch_value()</code>/<code>parameters()</code> if
   trainable); <code>corrected_residual()</code>/<code>corrected_tangent()</code> insert it
@@ -4007,18 +4008,18 @@ backward pass or explicit residual minimization.</p>
   unrolling the Newton iteration. <code>ScalarFieldCorrection</code>/
   <code>MLPCorrection</code> are the two concrete trainable corrections
   (torch-gated); <code>calibrate_correction_explicit()</code> is the training loop.</li>
-<li><strong><code>rom_engine/differentiable_correction.py</code></strong> — the reduced-order
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/differentiable_correction.py" title="Open the script on GitHub: rom_engine/src/rom_engine/differentiable_correction.py">rom_engine/differentiable_correction.py</a></code></strong> — the reduced-order
   analogue, independently reimplemented at reduced-coordinate scale
   (deliberately <em>not</em> importing <code>fea_engine.differentiable</code> — see
   <code>fea_engine_rom_engine_coupling.html</code>'s shared-pattern-coupling
   section for why): <code>reduced_residual()</code>, <code>ScalarModalCorrection</code>,
   <code>calibrate_reduced_correction_explicit()</code>.</li>
-<li><strong><code>rom_engine/dataset_diagnostics.py</code></strong> / <strong><code>ensemble_uq.py</code></strong> —
+<li><strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/dataset_diagnostics.py" title="Open the script on GitHub: rom_engine/src/rom_engine/dataset_diagnostics.py">rom_engine/dataset_diagnostics.py</a></code></strong> / <strong><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/ensemble_uq.py" title="Open the script on GitHub: rom_engine/src/rom_engine/ensemble_uq.py">ensemble_uq.py</a></code></strong> —
   PCA/Sobol-based dataset completeness diagnostics, and the ensemble
   epistemic-UQ wrapper mentioned in "ROM: nonlinear structural ROMs"
   above.</li>
 </ul>
-<p>Validation: 8 core tests in <code>fea_engine/tests/test_differentiable.py</code>
+<p>Validation: 8 core tests in <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/tests/test_differentiable.py" title="Open the script on GitHub: fea_engine/tests/test_differentiable.py">fea_engine/tests/test_differentiable.py</a></code>
 run and pass unconditionally, no torch needed (the adjoint-formula and
 Newton-convergence math is checkable against a hand-coded pure-NumPy
 correction). The torch-gated pieces — concrete NN corrections, the
@@ -4040,40 +4041,40 @@ GPU-native architecture, each independently opt-in.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>mesh_transform.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_transform.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_transform.py">mesh_transform.py</a></code></td>
 <td><code>MeshTransformation</code> — precomputes shape functions/gradients/Jacobians for a whole homogeneous-element-type mesh in one batched NumPy pass, the shared input every other item below builds on.</td>
 </tr>
 <tr>
-<td><code>vectorized_assembly.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/vectorized_assembly.py" title="Open the script on GitHub: fea_engine/src/fea_engine/vectorized_assembly.py">vectorized_assembly.py</a></code></td>
 <td><code>assemble_stiffness_vectorized()</code> / <code>FESystem.assemble_stiffness(vectorized=True)</code> — a loop-free global assembly path (one <code>einsum</code> + one vectorized sparse scatter) as an opt-in alternative to the existing per-element Python loop.</td>
 </tr>
 <tr>
-<td><code>backend_dispatch.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/backend_dispatch.py" title="Open the script on GitHub: fea_engine/src/fea_engine/backend_dispatch.py">backend_dispatch.py</a></code></td>
 <td><code>FESystem(backend="auto")</code> + <code>solve_static(verbose=True)</code> — inspects the assembled system (size, symmetry, SPD-ness) and picks scipy vs. torch automatically, printing a one-line diagnostic; never routes a non-SPD/non-symmetric system to torch regardless of size.</td>
 </tr>
 <tr>
-<td><code>batched_solve.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/batched_solve.py" title="Open the script on GitHub: fea_engine/src/fea_engine/batched_solve.py">batched_solve.py</a></code></td>
 <td><code>solve_batched()</code> / <code>solve_static_batched()</code> — one factorization, many right-hand sides (a parametric load sweep) instead of re-solving from scratch each time.</td>
 </tr>
 <tr>
-<td><code>topopt.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/topopt.py" title="Open the script on GitHub: fea_engine/src/fea_engine/topopt.py">topopt.py</a></code></td>
 <td><code>topology_optimize_compliance()</code> — SIMP-based compliance topology optimization (optimality-criteria update + sensitivity filter), reusing the differentiable-correction layer's adjoint machinery for the compliance sensitivity.</td>
 </tr>
 <tr>
-<td><code>mixed_assembly.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mixed_assembly.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mixed_assembly.py">mixed_assembly.py</a></code></td>
 <td><code>assemble_mixed_tet10_p1()</code> — Taylor-Hood (P2 displacement / P1 pressure) mixed u-p assembly for 3-D solids, an LBB-stable alternative to B-bar for the near-incompressible limit; scoped to the 3-D solid case only (no shell analogue yet).</td>
 </tr>
 </tbody>
 </table>
-<p>None of these six modules are imported into <code>fea_engine/__init__.py</code>
+<p>None of these six modules are imported into <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/__init__.py" title="Open the script on GitHub: fea_engine/src/fea_engine/__init__.py">fea_engine/__init__.py</a></code>
 (the same "flat, directly-imported-by-the-caller" convention as
-<code>differentiable.py</code>/<code>autograd_tangent.py</code>) — import them explicitly from
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/differentiable.py" title="Open the script on GitHub: fea_engine/src/fea_engine/differentiable.py">differentiable.py</a></code>/<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/autograd_tangent.py" title="Open the script on GitHub: fea_engine/src/fea_engine/autograd_tangent.py">autograd_tangent.py</a></code>) — import them explicitly from
 their own module path, as shown above. All 47 unconditional tests across
 the six new test files pass in this sandbox; the one torch-gated test
-(<code>topopt.py</code>'s adjoint-sensitivity cross-check) skips here and awaits a
+(<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/topopt.py" title="Open the script on GitHub: fea_engine/src/fea_engine/topopt.py">topopt.py</a></code>'s adjoint-sensitivity cross-check) skips here and awaits a
 run on a PyTorch-equipped machine, same pattern as everywhere else
 torch-gated in this project.</p>
-<p><code>mesh_transform.py</code>/<code>vectorized_assembly.py</code> additionally take
+<p><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_transform.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_transform.py">mesh_transform.py</a></code>/<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/vectorized_assembly.py" title="Open the script on GitHub: fea_engine/src/fea_engine/vectorized_assembly.py">vectorized_assembly.py</a></code> additionally take
 <code>backend="numpy"</code> (default) / <code>backend="torch"</code> + <code>device=</code> — <code>MeshTransformation(..., backend="torch")</code>
 keeps its shape functions/Jacobians as LIVE <code>torch.Tensor</code>s rather than
 converting back to NumPy, so <code>assemble_stiffness_vectorized(...,
@@ -4101,15 +4102,15 @@ loop regression already needs).</p>
 </thead>
 <tbody>
 <tr>
-<td><code>material.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/material.py" title="Open the script on GitHub: fea_engine/src/fea_engine/material.py">material.py</a></code></td>
 <td><code>Material</code>, <code>Section</code>, <code>D_xxx(mat)</code> constitutive matrices</td>
 </tr>
 <tr>
-<td><code>mesh.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh.py">mesh.py</a></code></td>
 <td><code>Mesh</code>, <code>MultiBlockMesh</code>, structured mesh generators, quality checks, plotting</td>
 </tr>
 <tr>
-<td><code>geometry.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/geometry/shapes.py" title="Open the script on GitHub: fea_engine/src/fea_engine/geometry/shapes.py">geometry.py</a></code></td>
 <td>Dimension-driven <code>build_system()</code> shortcut (<code>geometry/gmsh_engine.py</code>, Gmsh-driven meshing/CAD import, was removed -- see <code>fea_engine/README.md</code>'s "Removed: Gmsh support")</td>
 </tr>
 <tr>
@@ -4117,79 +4118,79 @@ loop regression already needs).</p>
 <td>Every registered <code>Element</code> subclass; see "Elements and quadrature" above</td>
 </tr>
 <tr>
-<td><code>solver.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/solver.py">solver.py</a></code></td>
 <td><code>FESystem</code> — assembly, boundary conditions, <code>solve_static</code>/<code>solve_modal</code>/<code>solve_frequency_sweep</code>/<code>solve_random_vibration</code>, plus <code>stress</code>/<code>strain</code>/<code>von_mises</code>/<code>reactions</code>, <code>form_linear_system</code>, <code>add_spring</code>/<code>add_elastic_foundation</code>/<code>add_constraint</code>/<code>tie</code></td>
 </tr>
 <tr>
-<td><code>fields.py</code>, <code>series.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/fields.py" title="Open the script on GitHub: fea_engine/src/fea_engine/fields.py">fields.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/series.py" title="Open the script on GitHub: fea_engine/src/fea_engine/series.py">series.py</a></code></td>
 <td><code>FEField</code> (named, unit-aware solution arrays with <code>.plot</code>) and <code>FieldSeries</code> (load paths, time histories, modes)</td>
 </tr>
 <tr>
-<td><code>recovery.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/recovery.py" title="Open the script on GitHub: fea_engine/src/fea_engine/recovery.py">recovery.py</a></code></td>
 <td>Stress, strain, von Mises and reactions as <code>FEField</code>s</td>
 </tr>
 <tr>
-<td><code>boundary.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/boundary.py" title="Open the script on GitHub: fea_engine/src/fea_engine/boundary.py">boundary.py</a></code></td>
 <td>Springs, Winkler/Robin foundations, linear constraints and ties (<code>facets_on</code> lists boundary facets)</td>
 </tr>
 <tr>
-<td><code>coefficients.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/coefficients.py" title="Open the script on GitHub: fea_engine/src/fea_engine/coefficients.py">coefficients.py</a></code></td>
 <td><code>by_position</code>, <code>by_element</code>, <code>from_material</code>: material, density and thickness that vary in space</td>
 </tr>
 <tr>
-<td><code>linear_system.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/linear_system.py" title="Open the script on GitHub: fea_engine/src/fea_engine/linear_system.py">linear_system.py</a></code></td>
 <td><code>ReducedSystem</code> — the constrained <code>K</code>, <code>F</code> with <code>recover</code> / <code>reduce_matrix</code></td>
 </tr>
 <tr>
-<td><code>export.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/export.py" title="Open the script on GitHub: fea_engine/src/fea_engine/export.py">export.py</a></code></td>
 <td><code>write_vtu</code>, <code>write_series</code> — ParaView output</td>
 </tr>
 <tr>
-<td><code>newton_options.py</code>, <code>batch.py</code>, <code>units.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/newton_options.py" title="Open the script on GitHub: fea_engine/src/fea_engine/newton_options.py">newton_options.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/batch.py" title="Open the script on GitHub: fea_engine/src/fea_engine/batch.py">batch.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/units.py" title="Open the script on GitHub: fea_engine/src/fea_engine/units.py">units.py</a></code></td>
 <td><code>NewtonOptions</code>, <code>batch.map</code>, unit labels (<code>SI</code>, <code>MM_N_TONNE</code>)</td>
 </tr>
 <tr>
-<td><code>convergence.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/convergence.py" title="Open the script on GitHub: fea_engine/src/fea_engine/convergence.py">convergence.py</a></code></td>
 <td><code>run_study</code>, <code>observed_order</code>, <code>richardson</code> for mesh-convergence studies</td>
 </tr>
 <tr>
-<td><code>nonlinear_solver.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/nonlinear_solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/nonlinear_solver.py">nonlinear_solver.py</a></code></td>
 <td>The four nonlinear drivers, plus <code>solve_transient_explicit_nonlinear</code></td>
 </tr>
 <tr>
-<td><code>loads.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/loads.py" title="Open the script on GitHub: fea_engine/src/fea_engine/loads.py">loads.py</a></code></td>
 <td><code>LoadPattern</code>, <code>TimeHistoryLoad</code>, <code>HarmonicLoad</code>, <code>PSDLoad</code></td>
 </tr>
 <tr>
-<td><code>damping.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/damping.py" title="Open the script on GitHub: fea_engine/src/fea_engine/damping.py">damping.py</a></code></td>
 <td><code>RayleighDamping</code> and calibration helpers</td>
 </tr>
 <tr>
-<td><code>iterative_solvers.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/iterative_solvers.py" title="Open the script on GitHub: fea_engine/src/fea_engine/iterative_solvers.py">iterative_solvers.py</a></code></td>
 <td><code>preconditioned_cg</code>, <code>jacobi_preconditioner</code>, <code>ssor_preconditioner</code>, <code>incomplete_cholesky0</code>, <code>multigrid_solve</code></td>
 </tr>
 <tr>
-<td><code>adaptivity.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/adaptivity.py" title="Open the script on GitHub: fea_engine/src/fea_engine/adaptivity.py">adaptivity.py</a></code></td>
 <td><code>adaptive_refine_solve</code> and its estimator/marking strategies</td>
 </tr>
 <tr>
-<td><code>mesh_optimization.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_optimization.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_optimization.py">mesh_optimization.py</a></code></td>
 <td><code>optimize_mesh</code> with quality and ZZ1 criteria (Tri3, Rivara)</td>
 </tr>
 <tr>
-<td><code>contact_hertz.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/contact_hertz.py" title="Open the script on GitHub: fea_engine/src/fea_engine/contact_hertz.py">contact_hertz.py</a></code></td>
 <td>Johnson cylinder/wedge closed forms and exact Signorini indent (<code>fea_17</code>)</td>
 </tr>
 <tr>
-<td><code>torch_sparse_solver.py</code>, <code>autograd_tangent.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/torch_sparse_solver.py" title="Open the script on GitHub: fea_engine/src/fea_engine/torch_sparse_solver.py">torch_sparse_solver.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/autograd_tangent.py" title="Open the script on GitHub: fea_engine/src/fea_engine/autograd_tangent.py">autograd_tangent.py</a></code></td>
 <td>The <code>backend="torch"</code>/<code>method="autograd"</code> dispatch points</td>
 </tr>
 <tr>
-<td><code>differentiable.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/differentiable.py" title="Open the script on GitHub: fea_engine/src/fea_engine/differentiable.py">differentiable.py</a></code></td>
 <td>The full-order differentiable-correction layer (see "Advanced capabilities")</td>
 </tr>
 <tr>
-<td><code>mesh_transform.py</code>, <code>vectorized_assembly.py</code>, <code>backend_dispatch.py</code>, <code>batched_solve.py</code>, <code>topopt.py</code>, <code>mixed_assembly.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mesh_transform.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mesh_transform.py">mesh_transform.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/vectorized_assembly.py" title="Open the script on GitHub: fea_engine/src/fea_engine/vectorized_assembly.py">vectorized_assembly.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/backend_dispatch.py" title="Open the script on GitHub: fea_engine/src/fea_engine/backend_dispatch.py">backend_dispatch.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/batched_solve.py" title="Open the script on GitHub: fea_engine/src/fea_engine/batched_solve.py">batched_solve.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/topopt.py" title="Open the script on GitHub: fea_engine/src/fea_engine/topopt.py">topopt.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/src/fea_engine/mixed_assembly.py" title="Open the script on GitHub: fea_engine/src/fea_engine/mixed_assembly.py">mixed_assembly.py</a></code></td>
 <td>The architecture-upgrade modules (see "Advanced capabilities")</td>
 </tr>
 </tbody>
@@ -4205,75 +4206,75 @@ loop regression already needs).</p>
 </thead>
 <tbody>
 <tr>
-<td><code>pod.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/pod.py" title="Open the script on GitHub: rom_engine/src/rom_engine/pod.py">pod.py</a></code></td>
 <td><code>PodBasis</code> — Proper Orthogonal Decomposition, standard and mass-weighted</td>
 </tr>
 <tr>
-<td><code>galerkin.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/galerkin.py" title="Open the script on GitHub: rom_engine/src/rom_engine/galerkin.py">galerkin.py</a></code></td>
 <td><code>GalerkinROM</code> — intrusive projection of <code>K</code>/<code>M</code>/<code>F</code> onto a reduced basis</td>
 </tr>
 <tr>
-<td><code>affine.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/affine.py" title="Open the script on GitHub: rom_engine/src/rom_engine/affine.py">affine.py</a></code></td>
 <td><code>AffineDecomposition</code> — offline/online split for parameter-dependent systems</td>
 </tr>
 <tr>
-<td><code>frequency.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/frequency.py" title="Open the script on GitHub: rom_engine/src/rom_engine/frequency.py">frequency.py</a></code></td>
 <td><code>FrequencyROM</code>, <code>build_pod_basis_from_frf_snapshots</code></td>
 </tr>
 <tr>
-<td><code>greedy.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/greedy.py" title="Open the script on GitHub: rom_engine/src/rom_engine/greedy.py">greedy.py</a></code></td>
 <td><code>greedy_train_frequency_basis</code> — adaptive basis training</td>
 </tr>
 <tr>
-<td><code>scm.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/scm.py" title="Open the script on GitHub: rom_engine/src/rom_engine/scm.py">scm.py</a></code></td>
 <td><code>SingularValueLowerBound</code>, <code>certified_error_bound</code></td>
 </tr>
 <tr>
-<td><code>mode_correction.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/mode_correction.py" title="Open the script on GitHub: rom_engine/src/rom_engine/mode_correction.py">mode_correction.py</a></code></td>
 <td><code>mode_acceleration_correction</code>, <code>mode_acceleration_response</code>, <code>augmented_basis</code></td>
 </tr>
 <tr>
-<td><code>krylov.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/krylov.py" title="Open the script on GitHub: rom_engine/src/rom_engine/krylov.py">krylov.py</a></code></td>
 <td><code>KrylovROM</code> — one- and two-sided moment matching</td>
 </tr>
 <tr>
-<td><code>balanced_truncation.py</code></td>
-<td><code>BalancedTruncationROM</code>, <code>SingularPerturbationROM</code>, <code>FrequencyWeightedBalancedTruncationROM</code> — all three take <code>backend="numpy"</code>/<code>"torch"</code> (see <code>torch_linalg.py</code>)</td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/balanced_truncation.py" title="Open the script on GitHub: rom_engine/src/rom_engine/balanced_truncation.py">balanced_truncation.py</a></code></td>
+<td><code>BalancedTruncationROM</code>, <code>SingularPerturbationROM</code>, <code>FrequencyWeightedBalancedTruncationROM</code> — all three take <code>backend="numpy"</code>/<code>"torch"</code> (see <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/torch_linalg.py" title="Open the script on GitHub: rom_engine/src/rom_engine/torch_linalg.py">torch_linalg.py</a></code>)</td>
 </tr>
 <tr>
-<td><code>hankel_norm.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/hankel_norm.py" title="Open the script on GitHub: rom_engine/src/rom_engine/hankel_norm.py">hankel_norm.py</a></code></td>
 <td><code>OptimalHankelNormROM</code> — same <code>backend=</code>/<code>device=</code> on its balancing step and its own empirical self-check</td>
 </tr>
 <tr>
-<td><code>torch_linalg.py</code></td>
-<td>Shared torch-native dense linalg primitives (<code>torch_solve_continuous_lyapunov</code>, <code>torch_solve_sylvester</code>, <code>torch_gramian_square_root</code>) <code>balanced_truncation.py</code>/<code>hankel_norm.py</code> dispatch to on <code>backend="torch"</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/torch_linalg.py" title="Open the script on GitHub: rom_engine/src/rom_engine/torch_linalg.py">torch_linalg.py</a></code></td>
+<td>Shared torch-native dense linalg primitives (<code>torch_solve_continuous_lyapunov</code>, <code>torch_solve_sylvester</code>, <code>torch_gramian_square_root</code>) <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/balanced_truncation.py" title="Open the script on GitHub: rom_engine/src/rom_engine/balanced_truncation.py">balanced_truncation.py</a></code>/<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/hankel_norm.py" title="Open the script on GitHub: rom_engine/src/rom_engine/hankel_norm.py">hankel_norm.py</a></code> dispatch to on <code>backend="torch"</code></td>
 </tr>
 <tr>
-<td><code>loewner.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/loewner.py" title="Open the script on GitHub: rom_engine/src/rom_engine/loewner.py">loewner.py</a></code></td>
 <td><code>LoewnerROM</code>, <code>screen_physical_modes</code></td>
 </tr>
 <tr>
-<td><code>nonlinear_rom.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/nonlinear_rom.py" title="Open the script on GitHub: rom_engine/src/rom_engine/nonlinear_rom.py">nonlinear_rom.py</a></code></td>
 <td><code>MultiFidelitySurrogate</code>, <code>PolynomialModalROM</code>, <code>NeuralSurrogate</code>, <code>AppliedLoadStrategy</code> and other training strategies</td>
 </tr>
 <tr>
-<td><code>nonlinear_dynamics.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/nonlinear_dynamics.py" title="Open the script on GitHub: rom_engine/src/rom_engine/nonlinear_dynamics.py">nonlinear_dynamics.py</a></code></td>
 <td><code>integrate_newmark_surrogate</code></td>
 </tr>
 <tr>
-<td><code>nnm.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/nnm.py" title="Open the script on GitHub: rom_engine/src/rom_engine/nnm.py">nnm.py</a></code></td>
 <td><code>HarmonicBalanceSystem</code>, <code>solve_nnm_backbone</code></td>
 </tr>
 <tr>
-<td><code>differentiable_correction.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/differentiable_correction.py" title="Open the script on GitHub: rom_engine/src/rom_engine/differentiable_correction.py">differentiable_correction.py</a></code></td>
 <td>The reduced-order differentiable-correction layer (see "Advanced capabilities")</td>
 </tr>
 <tr>
-<td><code>dataset_diagnostics.py</code>, <code>ensemble_uq.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/dataset_diagnostics.py" title="Open the script on GitHub: rom_engine/src/rom_engine/dataset_diagnostics.py">dataset_diagnostics.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/ensemble_uq.py" title="Open the script on GitHub: rom_engine/src/rom_engine/ensemble_uq.py">ensemble_uq.py</a></code></td>
 <td>Dataset completeness diagnostics; ensemble epistemic UQ</td>
 </tr>
 <tr>
-<td><code>neural_operator.py</code>, <code>reduced_basis_operator.py</code>, <code>parameterized_latent_ode.py</code></td>
+<td><code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/neural_operator.py" title="Open the script on GitHub: rom_engine/src/rom_engine/neural_operator.py">neural_operator.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/reduced_basis_operator.py" title="Open the script on GitHub: rom_engine/src/rom_engine/reduced_basis_operator.py">reduced_basis_operator.py</a></code>, <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/src/rom_engine/parameterized_latent_ode.py" title="Open the script on GitHub: rom_engine/src/rom_engine/parameterized_latent_ode.py">parameterized_latent_ode.py</a></code></td>
 <td>The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see <code>fea_engine_rom_engine_coupling.html</code> for the full explanation</td>
 </tr>
 </tbody>
@@ -4457,7 +4458,7 @@ dashboard's <em>Environment</em> page shows the same torch/CUDA status.</p>
 </tbody>
 </table>
 <p>Compare the same model with <code>backend="scipy"</code> and with <code>backend="torch", device="cuda"</code>, including the results and the wall time, and keep the faster one. A benchmark script is in
-<code>fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py</code>.</p>
+<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py" title="Open the script on GitHub: fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py">fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py</a></code>.</p>
 <p>When timing a GPU run, call <code>torch.cuda.synchronize()</code> before reading the
 clock, because CUDA kernels run asynchronously:</p>
 <div class="hl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">time</span><span class="o">,</span><span class="w"> </span><span class="nn">torch</span>
@@ -4647,7 +4648,7 @@ every number above.</p>
   sparse-vs-dense timing, higher-order elements.</li>
 <li><code>fea_engine/examples/gallery/</code> — the numbered <code>fea_01_...</code>–<code>fea_18_...</code>
   gallery (see its own <code>fea_README.md</code>) and the sibling
-  <code>fea_scipy_vs_torch_gpu_benchmark.py</code> solver-backend benchmark.</li>
+  <code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py" title="Open the script on GitHub: fea_engine/examples/fea_scipy_vs_torch_gpu_benchmark.py">fea_scipy_vs_torch_gpu_benchmark.py</a></code> solver-backend benchmark.</li>
 <li><code>fea_engine/docs/geometry_meshing_alternatives_research.md</code> — how to
   bring in CAD-authored geometry (CadQuery, FreeCAD, Gmsh's own GUI) and
   quadratic meshing.</li>
@@ -4683,4 +4684,4 @@ go negative; <code>ContactROM(K, B, U, U_lam).solve(f, c)</code> solves the redu
 <code>greedy_contact_sampling</code> picks snapshots by the violation of the contact conditions (<code>ContactConditionIndicator(K, B, f, weights)</code> is the cheap form of its indicator: the force estimate is prepared once, not at all for <code>B = I</code> or a node selection, and trajectories are summed over the time steps; for dynamic problems the full-order solve may return whole trajectories, <code>trajectory_indicator</code> sums a single-state indicator over the time steps, <code>pass_round=True</code> hands the round number to <code>make_rom</code> so the basis sizes can follow <code>linear_basis_schedule</code>, and <code>rel_tol</code> stops when the largest indicator is at most that fraction of the one after the first round), <code>fit_contact_aware_ecsw</code> keeps the contact
 elements at weight one, and <code>PartitionedModel</code> condenses a linear zone onto the interface. Errors are compared with
 <code>contact_errors</code>. Scope: frictionless contact, constant gap map, small displacements, straight mortar interfaces.</p>
-<p><strong>Frictional joints, interface reduction and component models.</strong> <code>JenkinsContact</code> gives stick/slip/lift-off joint forces for harmonic balance; <code>ForcedHBM</code> with <code>forced_response_continuation</code> traces the forced damped response through folds, and <code>equivalent_properties_vs_force</code> extracts the resonance frequency and half-power damping per force level. <code>fit_harmonic_ecsw</code> selects joint elements from the harmonic force components and <code>residual_error_indicator</code> scores a reduced orbit without a full-order solve. <code>dual_craig_bampton</code>, <code>jim_craig_bampton</code>, <code>gram_schmidt_interface_modes</code>, <code>multistage_fourier_basis</code> and <code>trial_vector_derivative_basis</code> build reduced component bases, compared with <code>natural_frequency_errors</code> and <code>mac_diagonal</code>; <code>rubin_dual_basis</code> adds dual modes of the open-contact model. <code>ComponentBasis</code> and <code>ReducedAssembly</code> reduce non-matching components coupled by a mortar operator, <code>infer_contact_operators</code> learns SPD Craig-Bampton operators from data, and <code>compare_contact_models</code> tabulates errors and effective speed-up (<code>examples/contact_rom_comparison.py</code>).</p></div></body></html>
+<p><strong>Frictional joints, interface reduction and component models.</strong> <code>JenkinsContact</code> gives stick/slip/lift-off joint forces for harmonic balance; <code>ForcedHBM</code> with <code>forced_response_continuation</code> traces the forced damped response through folds, and <code>equivalent_properties_vs_force</code> extracts the resonance frequency and half-power damping per force level. <code>fit_harmonic_ecsw</code> selects joint elements from the harmonic force components and <code>residual_error_indicator</code> scores a reduced orbit without a full-order solve. <code>dual_craig_bampton</code>, <code>jim_craig_bampton</code>, <code>gram_schmidt_interface_modes</code>, <code>multistage_fourier_basis</code> and <code>trial_vector_derivative_basis</code> build reduced component bases, compared with <code>natural_frequency_errors</code> and <code>mac_diagonal</code>; <code>rubin_dual_basis</code> adds dual modes of the open-contact model. <code>ComponentBasis</code> and <code>ReducedAssembly</code> reduce non-matching components coupled by a mortar operator, <code>infer_contact_operators</code> learns SPD Craig-Bampton operators from data, and <code>compare_contact_models</code> tabulates errors and effective speed-up (<code><a class="script" href="https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/rom_engine/examples/contact_rom_comparison.py" title="Open the script on GitHub: rom_engine/examples/contact_rom_comparison.py">examples/contact_rom_comparison.py</a></code>).</p></div></body></html>
