@@ -513,7 +513,7 @@ Mesh containers and structured mesh generators (lines, rectangles, boxes), node 
 
 Import: `fea_engine.mesh`.
 
-<details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 17 functions</summary>
+<details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 18 functions</summary>
 
 - 🧱 **`class Mesh(nodes: np.ndarray, elements: np.ndarray, dim: int, point_data: dict=field(default_factory=dict), cell_data: dict=field(default_factory=dict), field_data: dict=field(default_factory=dict))`** ★
   - `.register_point_data(name, array)` — Attach a per-node field (first axis of length `len(self.nodes)`) under `name` in `self.point_data`. Returns the mesh, so that calls can be chained: `mesh.register_point_data("u", u).register_point_data("v", v)`.
@@ -926,7 +926,7 @@ Nonlinear continuum elements: J2 plasticity (hexahedron), Neo-Hookean tetrahedro
 
 Import: `fea_engine.elements.nonlinear_solids`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 5 classes &nbsp;·&nbsp; 🔧 0 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 6 classes &nbsp;·&nbsp; 🔧 0 functions</summary>
 
 - 🧱 **`class Hex8PlasticJ2()`** ★ (extends `Hex8Solid3D`) — `Hex8Solid3D` with small-strain J2 (von Mises) plasticity and linear isotropic hardening (`PlasticMaterialJ2`), integrated with the closed-form radial return of `j2_radial_return_3d()`.
   - `.init_state()`
@@ -949,7 +949,7 @@ Import: `fea_engine.elements.nonlinear_solids`.
   - `.stiffness(elem_coords, mat, thickness=1.0)` — Initial (zero-displacement) tangent – interface completeness only, matching TrussTL2D's stiffness().
 - 🧱 **`class Tet10SolidTL()`** ★ (extends `Tet10Solid3D`) — `Tet10Solid3D` with total-Lagrangian geometric nonlinearity; linear elastic law (`D_solid3d`) on the Green-Lagrange strain.
   - `.internal_force(elem_coords, u_elem, mat, thickness=1.0, **kwargs)` — f_int = sum_gp w_gp * (V0 weight) * (F @ S @ dN/dX), the same per-Gauss-point virtual-work expression Tet4NeoHookean.
-  - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, **kwargs)` — Analytic Total-Lagrangian/St.
+  - `.tangent_stiffness(elem_coords, u_elem, mat, thickness=1.0, **kwargs)` — Analytic tangent for the total-Lagrangian formulation with the St. Venant-Kirchhoff law: K_T = integral of (B_L^T D B_L + K_geo) over the undeformed volume. Material and geometric part.
   - `.stiffness(elem_coords, mat, thickness=1.0)` — Tangent at zero displacement.
   - `.internal_force_batch(coords, u, mat, thickness=1.0, geometry=None)`, `.tangent_stiffness_batch(...)` — batched kernels, E elements at once ((E, 30) and (E, 30, 30)); own 4-point rule; `mat` a Material or a 6 x 6 matrix.
 - 🧱 **`class Quad4PlaneStressTL()`** ★ (extends `Quad4PlaneStress`) — Quad4PlaneStress + Total-Lagrangian geometric nonlinearity, St. Venant-Kirchhoff law (`D_plane_stress` on the Green-Lagrange strain); `mat` is the 3x3 plane-stress matrix. Full 2x2 integration, no hourglass control; shear-locks in bending like its parent. Provides opt-in batched `internal_force_batch` / `tangent_stiffness_batch` (equal to the per-element methods to about 1e-15 relative).
@@ -1443,7 +1443,7 @@ Import: `fea_engine.iterative_solvers`.
 - 🔧 **`v_cycle(A_levels, P_levels, b, n_pre=2, n_post=2, smoother='gauss_seidel', omega=1.0)`** ★ — One recursive V-cycle correction for A_levels[-1] x = b.
 - 🔧 **`multigrid_solve(A_levels, P_levels, b, tol=1e-08, maxiter=50, n_pre=2, n_post=2, smoother='gauss_seidel', omega=1.0)`** ★ — Iterative solver of repeated V-cycles: each iteration solves the residual equation A e = r with one `v_cycle()` and adds e to x.
 - 🔧 **`grid_prolongation(fine_points, coarse_points)`** ★ — Linear interpolation from a regular grid of nodes to other points, one to three dimensions.
-- 🧱 **`class MultigridPreconditioner(A, prolongations, sweeps=2)`** ★ — One V-cycle as preconditioner: `preconditioned_cg(A, b, M=MultigridPreconditioner(A, P))`. `.update(A)` takes a new matrix with the same meshes.
+- 🧱 **`class MultigridPreconditioner(A, prolongations, sweeps=2)`** ★ — One V-cycle as preconditioner: `preconditioned_cg(A, b, M=MultigridPreconditioner(A, P))`. The method `.update(A)` takes a new matrix with the same meshes.
 
 </details>
 
@@ -2757,7 +2757,7 @@ Frequency-domain ROM: modal/POD projection of the dynamic stiffness, frequency r
 
 Import: `rom_engine.frequency`.
 
-<details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 3 functions</summary>
+<details open markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 4 functions</summary>
 
 - 🧱 **`class FrequencyROM(components, theta_func, basis)`** ★ — An intrusive reduced-order model of A(omega) = -omega^2\*M + i\*omega\*C + K, built by composing affine.AffineDecomposition (for the {M, C, K} affine-in-omega structure) with galerkin.GalerkinROM (for projecting loads and expanding solutions).
   - `FrequencyROM.from_MCK(M, K, basis, C=None, rayleigh=None)` — Build a FrequencyROM directly from mass/stiffness (and, optionally, damping) matrices – the usual entry point.
@@ -2886,7 +2886,7 @@ One method-agnostic way to validate any reduced model against the full-order one
 
 Import: `rom_engine.validation`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 6 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 11 functions</summary>
 
 - 🧱 **`class ValidationReport(errors: np.ndarray, norm: str, tol: float, t_fom: float, t_rom: float, worst_index: int, extra: dict)`** ★
   - 🏷️ `.mean` *(property)*
@@ -3032,7 +3032,7 @@ Second-order Arnoldi (SOAR) moment-matching ROM that keeps the second-order (M, 
 
 Import: `rom_engine.soar`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 2 functions</summary>
 
 - 🔧 **`soar_basis(M, K, B, k, C=None, s0=0.0, tol=1e-12, max_generations=None)`** ★ — Orthonormal basis of the second-order Krylov subspace of order k, r_1 = K0^-1 B, r_j = A1 r_(j-1) + A2 r_(j-2).
 - 🔧 **`undamped_krylov_basis(M, K, B, k, s0=0.0, tol=1e-12)`** ★ — Second-order Krylov vectors of the structure without damping (`K^-1 B`, `K^-1 M K^-1 B`, ...), orthonormal; better than `soar_basis` for light or Rayleigh damping. Use it through `SOARROM.from_MCK(..., basis="undamped")`. Sparse or dense matrices.
@@ -3340,7 +3340,7 @@ Membrane-basis estimation and expansion step for nonlinear structural ROMs of th
 
 Import: `rom_engine.membrane_expansion`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 2 functions</summary>
 
 - 🔧 **`full_displacement(V, q, membrane=None, remainder=None, load=1.0)`**, **`static_remainder(u_static, V, Lambda, f_hat)`** ★ — Complete displacement of a fitted modal model: modes, stretching, static part of the modes left out.
 - 🧱 **`class MembraneBasis()`** ★ — Estimates a membrane basis from the static training data of an ICE model (`AppliedLoadStrategy.generate(..., return_snapshots=True)`) and expands a history of bending amplitudes into the membrane displacement.
@@ -3409,7 +3409,7 @@ Hyper-reduction for nonlinear ROMs: ECSW (weighted element subset), DEIM/QDEIM a
 
 Import: `rom_engine.hyper_reduction`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 6 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 15 functions</summary>
 
 - 🔧 **Cost estimate** — `polynomial_ops(r, degree=3, batch=1, form="unique")`, `hyper_reduced_ops(r, m, batch=1, products=None, pointwise=0.0)`, `panel_cubic_products(r, m)`, `lepage_quadratic_ops(r, m, batch)`, `lepage_crossover(r)`, `crossover_points(polynomial, hyper_fn)`, `time_evaluation(fn, Q)` and `compare_evaluation_cost(poly_ops, hyper_ops, poly_s, hyper_s, tie=0.10)` returning the predicted and the measured winner and `agreement` (`'agree'`, `'tie'`, `'MISMATCH'`). The operation counts are a first estimate; measured times decide.
 - 🔧 **`deim_indices(U)`** ★ — Greedy DEIM point selection for a force basis U (n x m, orthonormal columns preferred).
@@ -3419,8 +3419,6 @@ Import: `rom_engine.hyper_reduction`.
   - `.approximate(f_at_indices)` — Approximate the full vector from its values at `self.indices`.
   - `.approximate_reduced(V, f_at_indices)` — V^T f without ever forming the full f: (V^T interp) @ f_P (precompute for speed).
 - 🔧 **`gappy_reconstruct(U, indices, f_at_indices)`** ★ — Least-squares gappy-POD reconstruction f ~= U argmin_c \|\| f_P - U_P c \|\| (len(indices) >= m).
-- **`cubature_weights(G, b=None, tol=1e-6, *, weights=None, n_modes=None, max_points=None, block_size=None)`** returns a dense weight vector with zeros at discarded points and a diagnostics dictionary. Columns contain unweighted integrands. The optional target must equal `G @ weights` with unit weights by default.
-- **`EmpiricalCubature.fit(V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None, tol=1e-6, max_points=None, *, weights=None, n_modes=None, linear_stiffness=None, block_size=None)`** fits point densities with one DOF map per candidate. `fit_batched` accepts callbacks on arrays of point IDs and local states. `linear_stiffness` is an optional exact reduced matrix. Use `reduced_force(q, chunk=None)`, `reduced_tangent(q, chunk=None)` (1-D `q`, or an `(r, B)` column batch returning `(r, B)` / `(B, r, r)`; the constructor flag `state_batched=True` makes batched callbacks take `(E, ndof, b)` states), `n_selected` and `elements` (selected point indices).
 - 🔧 **`ecsw_weights(G, b, tol=1e-6, max_elements=None, *, method="lh", max_iterations=None, w0=None, snapshot_stride=1, block=None)`** ★ — Sparse non-negative weights `w >= 0` with `||G w - b|| <= tol * ||b||` (Lawson-Hanson NNLS with an early stop at the tolerance). `method` is `"lh"` (default), `"greedy"` or `"qr"`. `max_iterations` caps the search; `w0` warm-starts the support for `"lh"` and `"greedy"`; `snapshot_stride` is used with `block`. `info` has `residual`, `n_selected`, `iterations`, `method`, `seconds` and `converged`. A `RuntimeWarning` is given if the tolerance is not reached, unless `max_elements` or `max_iterations` ended the search. `ECSW.fit` and `fit_batched` forward these as keyword options.
 - 🔧 **`ecsw_training_matrix(V, snapshots, elem_dofs, elem_force_fn)`** ★ — Build (G, b) for `ecsw_weights`.
 - 🔧 **`ecsw_training_matrix_batched(V, snapshots, elem_dofs, elem_forces_fn)`** — Same (G, b) with one batched callback `elem_forces_fn(elements, U_local) -> (E, ndof)` per snapshot.
@@ -3447,12 +3445,12 @@ Import: `rom_engine.cubature`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
 
-- 🔧 **`cubature_weights(G, b=None, tol=1e-06, *, weights=None, n_modes=None, max_points=None, block_size=None)`** ★ — Return physical weights and diagnostics for scalar or stacked vector integrands.
-- 🧱 **`class EmpiricalCubature(*args, linear_stiffness=None, **kwargs)`** ★ (extends `ECSW`) — ECSW-compatible projection with one DOF map per point (repeat as needed).
+- 🔧 **`cubature_weights(G, b=None, tol=1e-06, *, weights=None, n_modes=None, max_points=None, block_size=None)`** ★ — Returns a dense weight vector, zero at discarded points, and a dictionary of diagnostics. The columns of `G` hold unweighted integrands, scalar or stacked vectors. `b`, if given, must equal `G @ weights` (unit weights by default).
+- 🧱 **`class EmpiricalCubature(*args, linear_stiffness=None, **kwargs)`** ★ (extends `ECSW`) — Cubature with the interface of `ECSW` and one DOF map per point. `linear_stiffness` is an optional exact reduced matrix. `.n_selected` and `.elements` give the number and the indices of the selected points.
   - `.fit(V, snapshots, point_dofs, point_force_fn, point_tangent_fn=None, tol=1e-06, max_points=None, *, weights=None, ...)` *(classmethod)* — Train the rule from displacement snapshots; the callbacks return the force and tangent of one point.
   - `.fit_batched(V, snapshots, point_dofs, point_forces_fn, point_tangents_fn=None, tol=1e-06, max_points=None, *, weights=None, ...)` *(classmethod)* — Same as `fit`, with callbacks that evaluate many points at once.
-  - `.reduced_force(q, chunk=None)` — Reduced internal force at the reduced coordinates `q`.
-  - `.reduced_tangent(q, chunk=None)` — Reduced tangent stiffness at `q`.
+  - `.reduced_force(q, chunk=None)` — Reduced internal force at `q`, for one state or a batch `(r, B)` with the result `(r, B)`. With `state_batched=True` in the constructor, batched callbacks take states of shape `(E, ndof, b)`.
+  - `.reduced_tangent(q, chunk=None)` — Reduced tangent at `q`; `(B, r, r)` for a batch.
 
 </details>
 
@@ -3464,7 +3462,7 @@ Component mode synthesis: Guyan static condensation and Craig-Bampton substructu
 
 Import: `rom_engine.cms`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 5 classes &nbsp;·&nbsp; 🔧 5 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 6 classes &nbsp;·&nbsp; 🔧 6 functions</summary>
 
 - 🧱 **`class GuyanModel(T: np.ndarray, K: np.ndarray, M: np.ndarray, master: np.ndarray, slave: np.ndarray)`** ★
   - `.expand(u_master)`
@@ -3473,7 +3471,7 @@ Import: `rom_engine.cms`.
   - `.expand(coords)` — Full-order displacement from reduced coordinates.
   - 🏷️ `.freq_fixed_hz` *(property)*
 - 🔧 **`craig_bampton(K, M, interface, n_modes=None)`** ★ — Craig-Bampton reduction of one substructure. Dense or scipy sparse matrices (sparse: give `n_modes`).
-- 🧱 **`class CoupledModel(subs, interface_maps)`** ★ — Several reduced substructures (Craig-Bampton, or free-interface with interface coordinates) joined at shared interface DOFs. `.reduce_interface(n_keep=None, shapes=None)` returns a `ReducedCoupledModel` with a few interface shapes.
+- 🧱 **`class CoupledModel(subs, interface_maps)`** ★ — Several reduced substructures (Craig-Bampton, or free-interface with interface coordinates) joined at shared interface DOFs. The method `.reduce_interface(n_keep=None, shapes=None)` returns a `ReducedCoupledModel` with a few interface shapes.
   - 🏷️ `.n` *(property)*
   - `.solve_modal(n_modes=6)` — Lowest natural frequencies [Hz] and shapes in reduced coordinates.
   - `.local_coords(k, x)` — Reduced coordinates of substructure k extracted from a global reduced vector x.
@@ -3903,7 +3901,7 @@ Learn reduced mass and stiffness matrices from data (states, accelerations, forc
 
 Import: `rom_engine.operator_inference`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 5 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 6 functions</summary>
 
 - 🔧 **`static_coupling(solve_interior, n_boundary)`** ★ — Psi from static solves.
 - 🔧 **`lstsq_coupling(U_interior, U_boundary, Phi)`** ★ — Psi minimising the part of the interior data not spanned by Phi.
