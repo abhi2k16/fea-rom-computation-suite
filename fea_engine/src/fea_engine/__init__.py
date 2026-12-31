@@ -188,6 +188,7 @@ from .phase_field_delamination import (build_delamination as phase_field_build_d
                                         run_delamination as phase_field_run_delamination)
 from .phase_field_sharp_interface import run_sharp_delamination as phase_field_run_sharp_delamination
 from .phase_field_specimens import DelaminationSpecimen, RCurve
+from .phase_field_tabulated import TabulatedPhaseFieldFE
 from .materials.cohesive_laws import (CohesiveLaw, BilinearCohesiveLaw, ExponentialCohesiveLaw, UserCohesiveLaw, ExtrinsicCohesiveLaw,
                                       energy_check as cohesive_energy_check)
 from .contact_batch import ContactSet2D, candidate_pairs_2d, ContactSet3D, candidate_pairs_3d
@@ -212,7 +213,7 @@ __all__ = [
     "PhaseFieldFE", "solve_bounded_spd", "analytic_homogeneous_response", "phase_field_run_displacement_control",
     "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",
     "phase_field_lumped_mass", "phase_field_stable_dt", "phase_field_solve_dynamic_explicit", "kalthoff_winkler",
-    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination", "phase_field_run_sharp_delamination", "DelaminationSpecimen", "RCurve",
+    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination", "phase_field_run_sharp_delamination", "DelaminationSpecimen", "RCurve", "TabulatedPhaseFieldFE",
     "Bond", "BondedCell", "CrackingMaterial", "PhaseFieldFE3D", "shifted_nodes", "CohesiveLaw3D", "DelaminationFE3D", "CrackedLaminateFE3D", "split_interface", "GlassyPolymerMaterial", "ViscoplasticCell", "ViscoplasticMaterial", "ViscoplasticStructure",
     "MaxwellMaterial", "ViscoelasticCell", "ViscoelasticStructure", "fit_prony",
     "UnitCell", "engineering_constants", "fibre_cell_mesh", "hashin_shtrikman", "laminate_stiffness", "orthotropic_solid", "voigt_reuss",
