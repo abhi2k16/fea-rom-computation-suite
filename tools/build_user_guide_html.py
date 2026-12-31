@@ -54,7 +54,7 @@ def _plain(text):
 def _nav(lines):
     items = []
     for i, line in enumerate(lines):
-        m = re.fullmatch(r'<a id="((?:s-|mod-|part)[^"]+)"></a>', line.strip())
+        m = re.fullmatch(r'<a id="((?:s-|mod-|part|grp-)[^"]+)"></a>', line.strip())
         if not m:
             continue
         j = i + 1
@@ -101,8 +101,8 @@ def build(md_text):
     text = "\n".join(lines)
     if "API Reference" in title:                      # the inventory nests members two spaces deep; Markdown needs four
         text = re.sub(r"(?m)^  - ", "    - ", text)
-        nav = nav.replace('<a class="sm" href="#mod-adaptivity-py">', '<div class="sg">fea_engine</div><a class="sm" href="#mod-adaptivity-py">', 1)
-        nav = nav.replace('<a class="sm" href="#mod-affine-py">', '<div class="sg">rom_engine</div><a class="sm" href="#mod-affine-py">', 1)
+        nav = nav.replace('<a class="sm" href="#part3-fea">', '<div class="sg">fea_engine</div><a class="sm" href="#part3-fea">', 1)
+        nav = nav.replace('<a class="sm" href="#part3-rom">', '<div class="sg">rom_engine</div><a class="sm" href="#part3-rom">', 1)
     text = text.replace('<div align="center">', CENTER_OPEN).replace("</div>", CENTER_CLOSE)
     body = md.convert(text)
     body = body.replace(f"<p>{CENTER_OPEN}</p>", '<div align="center">').replace(CENTER_OPEN, '<div align="center">')
