@@ -65,4 +65,4 @@ A vulnerability report belongs in [SECURITY.md](SECURITY.md), and stays private 
 
 ## Documentation
 
-A user-visible change also updates [CHANGELOG.md](CHANGELOG.md). When the public interface changes, also update [USER_GUIDE.md](USER_GUIDE.md) or [API_REFERENCE.md](API_REFERENCE.md).
+A user-visible change also updates [CHANGELOG.md](CHANGELOG.md). When the public interface changes, also update [USER_GUIDE.md](USER_GUIDE.md) or [API_REFERENCE.md](API_REFERENCE.md). After editing `API_REFERENCE.md`, rebuild the page with `python tools/build_user_guide_html.py API_REFERENCE.md API_REFERENCE.html`. The page is [API_REFERENCE.html](API_REFERENCE.html), and [docs/index.md](docs/index.md) lists it with the other documents.

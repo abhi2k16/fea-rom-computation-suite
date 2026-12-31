@@ -533,7 +533,8 @@ The element has passed static element, curved-strip and distributed-load
 convergence checks. The point-load roof closely matched the reference
 load path, with one recorded miss on the limit-deflection criterion.
 Full panel transient qualification is pending. See the
-[API reference](API_REFERENCE.md#mod-elements-shells-marguerre-py) for
+[API reference](API_REFERENCE.md#mod-elements-shells-marguerre-py) and the
+[API reference page](API_REFERENCE.html#mod-elements-shells-marguerre-py) for
 the verification results and interface details.
 
 <a id="s-14"></a>
@@ -3228,7 +3229,7 @@ items 135/136 for the full record.
 # 📘 API Reference
 
 A compact pointer table — the full per-function reference lives in each
-package's own `README.md`, and `API_REFERENCE.md` lists every public name with its signature.
+package's own `README.md`, and `API_REFERENCE.md` lists every public name with its signature. The same reference is the page [API_REFERENCE.html](API_REFERENCE.html), where each script and API name opens the source on GitHub.
 `CHANGELOG.md` records what changed in each release.
 
 <a id="s-33"></a>
@@ -3571,6 +3572,7 @@ every number above.
 - `fea_engine/docs/consolidated_future_roadmap.md` — the full
   development history with full validation detail.
 - `API_REFERENCE.md` — every public name with its exact signature and verified examples.
+- `API_REFERENCE.html` — the same reference as a page, with script and API names linked to the source on GitHub.
 - `CHANGELOG.md` — what changed in each release of both packages.
 - `rom_engine/README.md` — the full module reference and every
   validation result.
