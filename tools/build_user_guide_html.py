@@ -10,11 +10,15 @@ build_user_guide_html.py -- render USER_GUIDE.md (or README.md / API_REFERENCE.m
 The markdown is the source of truth; edit it and rebuild. Every ``<a id="s-..."></a>`` (or ``mod-...`` / ``part...``) anchor that sits right
 above a heading becomes an entry in the sidebar (level-1 headings flush left, deeper ones indented).
 GitHub-style alert quotes (``> [!NOTE]``, TIP, WARNING, IMPORTANT) become coloured callout boxes.
+On the API reference page, each script name outside a code listing opens that file on GitHub, as the book HTML does.
+The sidebar keeps its links to the sections of the page.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import html
 import re
+import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 HEAD_CSS = r''':root{--bg:#0b1220;--panel:#131c2e;--panel2:#1b2740;--line:#26344f;--tx:#e5edf7;--dim:#94a3b8;--cy:#22d3ee;--pu:#a78bfa;--pk:#e879f9;--gr:#34d399;--am:#fbbf24;--rd:#f87171;--bl:#60a5fa}
@@ -24,7 +28,8 @@ HEAD_CSS = r''':root{--bg:#0b1220;--panel:#131c2e;--panel2:#1b2740;--line:#26344
 #main{margin-left:270px;padding:26px 44px 90px;max-width:1180px}
 h1{font-size:30px;background:linear-gradient(90deg,var(--cy),var(--pu),var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent;margin-top:46px}
 h2{border-left:5px solid var(--cy);padding-left:10px;margin-top:38px}h3{border-left:4px solid var(--pu);padding-left:10px;margin-top:28px}h4{color:var(--pk)}
-a{color:var(--cy)}code{background:#0f1a30;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.88em;color:#bde9ff}
+a{color:var(--cy)}a.script{text-decoration:underline dotted;text-underline-offset:.2em}a.script:hover{text-decoration:underline}
+code{background:#0f1a30;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.88em;color:#bde9ff}
 pre{background:#0f1a30;border:1px solid var(--line);border-left:4px solid var(--cy);border-radius:10px;padding:12px 14px;overflow:auto}pre code{background:none;border:0;padding:0;color:inherit}
 .hl{background:#0f1a30;border-radius:10px;margin:10px 0}.hl pre{border:1px solid var(--line);border-left:4px solid var(--cy);margin:0}
 '''
@@ -42,6 +47,139 @@ div[align=center]{text-align:center;padding:10px 0}div[align=center] h1{margin-t
 
 CENTER_OPEN, CENTER_CLOSE = "@@CENTER_OPEN@@", "@@CENTER_CLOSE@@"
 ALERT = re.compile(r"^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*$", re.I)
+REPO = "https://github.com/abhi2k16/fea-rom-computation-suite/blob/main/"
+SCRIPT = re.compile(r"(?<![\w./*-])[\w./-]*\w\.py\b")
+SCRIPT_ROOTS = ("fea_engine/", "rom_engine/", "packages_book/book_v4/")
+
+
+def _repo_scripts(root):
+    """Python files on the pushed main branch, so a link never points to a file that is only local."""
+    out = subprocess.run(["git", "ls-tree", "-r", "--name-only", "--full-tree", "origin/main"],
+                         cwd=root, capture_output=True, text=True, check=True).stdout
+    return [f for f in out.splitlines() if f.endswith(".py")]
+
+
+def _find_script(name, files):
+    """Path in the repository of a script named in the text; None if absent or not unique."""
+    if name in files:
+        return name
+    for prefix in SCRIPT_ROOTS:
+        hits = [f for f in files if f.startswith(prefix) and f.endswith("/" + name)]
+        if hits:
+            return hits[0] if len(hits) == 1 else None
+    return None
+
+
+def _script_anchor(name, path):
+    return (f'<a class="script" href="{REPO}{path}" title="Open the script on GitHub: {path}">'
+            f"{html.escape(name, quote=False)}</a>")
+
+
+class _LinkScripts(HTMLParser):
+    """Link script names in the API reference, and point the contents list at the same files."""
+
+    def __init__(self, files):
+        super().__init__(convert_charrefs=False)
+        self.files = files
+        self.out = []
+        self.skip = 0          # inside a code listing
+        self.in_side = 0
+        self.mod_link = None   # contents link whose label is a script name
+        self.done = 0
+
+    def handle_starttag(self, tag, attrs):
+        raw = self.get_starttag_text()
+        if tag == "nav" and dict(attrs).get("id") == "side":
+            self.in_side += 1
+        if tag == "pre":
+            self.skip += 1
+        href = dict(attrs).get("href", "")
+        if tag == "a" and not self.in_side and href.startswith("#mod-"):
+            self.mod_link = {"raw": raw, "text": "", "inner": []}
+            return
+        if self.mod_link is not None:
+            self.mod_link["inner"].append(raw)
+            return
+        self.out.append(raw)
+
+    def handle_endtag(self, tag):
+        if self.mod_link is not None and tag != "a":
+            self.mod_link["inner"].append(f"</{tag}>")
+            return
+        if tag == "a" and self.mod_link is not None:
+            label = self.mod_link["text"]
+            path = _find_script(label, self.files) if SCRIPT.fullmatch(label) else None
+            if path:
+                self.out.append("<code>" + _script_anchor(label, path) + "</code>")
+                self.done += 1
+            else:
+                self.out.append(self.mod_link["raw"] + "".join(self.mod_link["inner"]) + "</a>")
+            self.mod_link = None
+            return
+        self.out.append(f"</{tag}>")
+        if tag == "pre" and self.skip:
+            self.skip -= 1
+        if tag == "nav" and self.in_side:
+            self.in_side -= 1
+
+    def handle_startendtag(self, tag, attrs):
+        raw = self.get_starttag_text()
+        if self.mod_link is not None:
+            self.mod_link["inner"].append(raw)
+        else:
+            self.out.append(raw)
+
+    def handle_data(self, data):
+        if self.mod_link is not None:
+            self.mod_link["text"] += data
+            self.mod_link["inner"].append(data)
+            return
+        if self.skip or self.in_side or not SCRIPT.search(data):
+            self.out.append(data)
+            return
+        parts, pos = [], 0
+        for m in SCRIPT.finditer(data):
+            path = _find_script(m.group(0), self.files)
+            if path is None:
+                continue
+            parts.append(html.escape(data[pos:m.start()], quote=False))
+            parts.append(_script_anchor(m.group(0), path))
+            pos = m.end()
+            self.done += 1
+        if pos == 0:
+            self.out.append(data)
+            return
+        parts.append(html.escape(data[pos:], quote=False))
+        self.out.append("".join(parts))
+
+    def handle_entityref(self, name):
+        token = f"&{name};"
+        if self.mod_link is not None:
+            self.mod_link["text"] += token
+            self.mod_link["inner"].append(token)
+        else:
+            self.out.append(token)
+
+    def handle_charref(self, name):
+        token = f"&#{name};"
+        if self.mod_link is not None:
+            self.mod_link["text"] += token
+            self.mod_link["inner"].append(token)
+        else:
+            self.out.append(token)
+
+    def handle_comment(self, data):
+        self.out.append(f"<!--{data}-->")
+
+    def handle_decl(self, decl):
+        self.out.append(f"<!{decl}>")
+
+
+def _link_api_scripts(page, root):
+    linker = _LinkScripts(_repo_scripts(root))
+    linker.feed(page)
+    linker.close()
+    return "".join(linker.out), linker.done
 
 
 def _plain(text):
@@ -89,7 +227,7 @@ def _callouts(lines, md):
     return out, boxes
 
 
-def build(md_text):
+def build(md_text, root=None):
     import markdown
     from pygments.formatters import HtmlFormatter
     md = markdown.Markdown(extensions=["tables", "fenced_code", "codehilite", "md_in_html"],
@@ -110,16 +248,20 @@ def build(md_text):
     for key, box in boxes.items():
         body = body.replace(f"<p>{key}</p>", box).replace(key, box)
     css = HEAD_CSS + HtmlFormatter(style="monokai").get_style_defs(".hl") + "\n" + TAIL_CSS
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>\n'
+    page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<style>\n{css}</style></head>'
             f'<body><nav id="side">{nav}</nav><div id="main">{body}</div></body></html>')
+    if "API Reference" in title:
+        page, n = _link_api_scripts(page, root or Path(__file__).resolve().parent.parent)
+        print(f"linked {n} script names to GitHub")
+    return page
 
 
 def main(argv):
     root = Path(__file__).resolve().parent.parent
     src = Path(argv[1]) if len(argv) > 1 else root / "USER_GUIDE.md"
     dst = Path(argv[2]) if len(argv) > 2 else src.with_suffix(".html")
-    dst.write_text(build(src.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    dst.write_text(build(src.read_text(encoding="utf-8"), root), encoding="utf-8", newline="\n")
     print(f"wrote {dst} ({dst.stat().st_size} bytes)")
 
 
