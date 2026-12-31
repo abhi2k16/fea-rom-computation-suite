@@ -439,7 +439,7 @@ All of these passed on the author's machine. In the full-suite runs there, `fea_
 
 ## 💥 Fracture and delamination
 
-`fea_engine` covers cracks from classical fracture mechanics to phase-field models. All of it is 2-D.
+`fea_engine` covers cracks from classical fracture mechanics to phase-field models in 2-D, as well as 3-D phase-field fracture (`phase_field_3d.py`) and 3-D interface delamination (`cohesive_3d.py`).
 
 | Module | Use it for |
 |---|---|
@@ -451,6 +451,8 @@ All of these passed on the author's machine. In the full-suite runs there, `fea_
 | `phase_field_delamination.py`, `phase_field_effective_toughness.py` | DCB, ENF and MMB with a weak band, and the band toughness that gives the right energy |
 | `phase_field_sharp_interface.py`, `phase_field_condensed.py` | Delamination along a known interface: accurate load curves, separate mode I and mode II toughness, fast solver |
 | `phase_field_specimens.py` | Real test specimens: orthotropic arms, MMB lever, toughness that rises with crack growth |
+| `phase_field_3d.py` | Phase-field cracks in bricks and tetrahedra |
+| `cohesive_3d.py` | 3-D cohesive interfaces and delamination with curved crack fronts |
 
 **Which one?** For a crack on a known interface, such as a delamination, use the sharp-interface model. For a crack path you do not know, use `phase_field.py`. For the load at which a given crack starts to grow, `fracture.py` is enough.
 
