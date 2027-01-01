@@ -27,6 +27,8 @@ References (methods in this module are adopted from)
 - Irwin (1958), Dugdale (1960) J. Mech. Phys. Solids 8:100, as given by Janssen et al., Chapter 3 (plastic zone, crack opening).
 - R6 revision 3, as given by Janssen et al., Section 8.4, and BS 7910:2019, as given by Wijnen et al. (2025) (assessment curves, options 1 and 2;
   the standards themselves were not read).
+- Glinka & Shen (1991) Eng. Fract. Mech. 40:1135 (form of the weight function; its constants for the edge crack are checked against the known K of uniform
+  and linear stress).
 - ASTM E399 (size rule 2.5 (K / yield)^2; the standard itself was not read).
 """
 from __future__ import annotations
@@ -43,7 +45,7 @@ __all__ = ["k_centre_crack", "k_edge_crack", "k_double_edge_crack", "k_embedded_
            "k_loaded_hole_cracks", "k_pipe_axial_crack", "k_compact_tension", "k_bend_specimen", "k_dcb", "g_from_k", "k_from_g",
            "plastic_zone", "plastic_zone_shape", "crack_opening", "crack_opening_wide_plate", "k_with_yielding", "check_validity", "Validity",
            "yield_centre_crack", "yield_double_edge_crack", "yield_edge_crack", "yield_surface_crack", "yield_bend_specimen",
-           "FailureDiagram", "Assessment"]
+           "FailureDiagram", "Assessment", "k_from_stress", "secondary_shift"]
 
 
 def _array(*x):
@@ -404,19 +406,65 @@ def yield_bend_specimen(yield_strength, B, W, a, S=None):
     return yield_strength * B * (W - a) ** 2 / (4 * W if S is None else S)
 
 
+# ------------------------------------------------------------------ residual and thermal stress
+def k_from_stress(stress, a, crack="centre"):
+    """K from a stress that varies along the crack, such as residual stress across a weld, in a WIDE plate.
+
+    ``stress(x)``: stress perpendicular to the crack in the part WITHOUT the crack; takes and returns an array.  ``crack="centre"``: crack from ``-a`` to ``a``,
+    result for the tip at ``+a`` (exact).  ``crack="edge"``: crack from the edge ``x = 0`` to ``x = a`` (weight function, about 0.5%).
+
+    The crack must be short compared with the plate, and the stress must not be relaxed by yielding.  For other shapes: a finite element model with the
+    stress or the temperature, and ``fracture_parameters(initial_strain=...)``."""
+    a, = _array(a)
+    z, w = np.polynomial.legendre.leggauss(200)
+    z, w = 0.5 * (1 + z), 0.5 * w
+
+    def one(a):
+        if crack == "centre":
+            t = np.pi * (z - 0.5)                                                                  # x = a sin(t) removes the singularity
+            return np.sqrt(a / np.pi) * np.pi * np.sum(w * (1 + np.sin(t)) * np.asarray(stress(a * np.sin(t)), float))
+        m = 1 + 0.0719768 * z + 0.246984 * z ** 2 + 0.514465 * z ** 3                              # z^2 = 1 - x / a
+        return 4 * np.sqrt(a / (2 * np.pi)) * np.sum(w * m * np.asarray(stress(a * (1 - z ** 2)), float))
+
+    if crack not in ("centre", "edge"):
+        raise ValueError("crack must be 'centre' or 'edge'")
+    return np.array([one(v) for v in a.ravel()]).reshape(a.shape)[()]
+
+
+def _shift(rho1, L):
+    return rho1 * np.clip(4 * (1.05 - L), 0.0, 1.0)
+
+
+def secondary_shift(chi, L_r):
+    """Shift ``rho`` added to K_r for the interaction of load and secondary stress (R6 revision 3, Janssen et al., Eqs. 8.39 to 8.41).
+
+    ``chi = K_secondary / K_primary * L_r``, which does not depend on the load.  Constant up to ``L_r = 0.8``, zero from 1.05.  Meant for ``chi <= 4``."""
+    x, L = np.asarray(chi, float), np.asarray(L_r, float)
+    if np.any(x < 0) or np.any(L < 0):
+        raise ValueError("chi and L_r must not be negative")
+    return (0.1 * x ** 0.714 - 0.007 * x ** 2 + 0.00003 * x ** 5) * np.clip(4 * (1.05 - L), 0.0, 1.0)
+
+
 # ------------------------------------------------------------------ failure assessment diagram
 @dataclass(frozen=True)
 class Assessment:
     """Result of `FailureDiagram.assess`.  ``L_r``: load divided by the yield load.  ``K_r``: K divided by the toughness.  ``limit``: largest K_r allowed
     at this L_r (0 beyond the cut-off).  ``load_factor``: the load may be multiplied by this before the part fails.  ``toughness_factor``: toughness
     divided by the smallest toughness that would do (0 beyond the cut-off).  ``mode``: what ends the line of growing load: ``"collapse"`` at the
-    cut-off, ``"fracture"`` for ``L_r`` below 0.3 at failure, otherwise ``"both"`` (the 0.3 only chooses the word)."""
+    cut-off, ``"fracture"`` for ``L_r`` below 0.3 at failure, otherwise ``"both"`` (the 0.3 only chooses the word).
+
+    With residual or thermal stress K_r = (K + K_secondary) / toughness + rho.  ``secondary``: K_secondary / toughness; ``rho``: the shift at this load; ``chi``:
+    size of the secondary stress relative to yielding.  ``load_factor`` is then the first failure while the load grows from zero, 0 if none is
+    needed."""
     L_r: float
     K_r: float
     limit: float
     load_factor: float
     toughness_factor: float
     mode: str
+    secondary: float = 0.0
+    rho: float = 0.0
+    chi: float = 0.0
 
     @property
     def safe(self):
@@ -427,7 +475,7 @@ class Assessment:
 class FailureDiagram:
     """Failure assessment diagram of a material: a part is safe if its point (L_r, K_r) lies below the curve.
 
-    ``L_r`` = load / load at which the cracked section yields; ``K_r`` = K / toughness.  Primary loads only: residual and thermal stress is not included.
+    ``L_r`` = load / load at which the cracked section yields; ``K_r`` = K / toughness.  Residual and thermal stress enters through ``K_secondary``.
 
     Option 1 (default) needs only the strengths.  ``version="BS7910"`` needs ``E`` as well; ``"R6"`` is the older curve of R6 revision 3.  The older
     one allows less near ``L_r = 1`` for materials with a high yield strength and low modulus, such as aluminium, and a little more around 0.6.
@@ -488,47 +536,66 @@ class FailureDiagram:
             f = (1 + 0.5 * x ** 2) ** -0.5 * (0.3 + 0.7 * np.exp(-min(0.001 * self.E / self.yield_strength, 0.6) * x ** 6))
         return np.where(L <= self.L_max, f, 0.0)[()]
 
-    def _load_factor(self, L, K):
+    def _load_factor(self, L, K, Ks=0.0, rho1=0.0):
+        """First multiple s of the load at which ``s K + Ks + rho(s L)`` meets the curve."""
         if L == 0 and K == 0:
-            return np.inf
-        end = self.L_max / L if L > 0 else np.inf
-        top = min(end, 1 / K if K > 0 else np.inf)                                                 # the curve never exceeds 1
-        gap = lambda s: self.limit(min(s * L, self.L_max)) - s * K
-        s = np.linspace(0.0, top, 201)
+            return np.inf if Ks < 1 else 0.0
+        top = min(self.L_max / L if L > 0 else np.inf, 1 / K if K > 0 else np.inf)                 # the curve never exceeds 1
+        gap = lambda s: self.limit(min(s * L, self.L_max)) - s * K - Ks - _shift(rho1, s * L)
+        s = np.linspace(0.0, top, 401)
+        if rho1 > 0:
+            s = np.unique(np.r_[s, [v / L for v in (0.8, 1.05) if v / L < top]])                  # the corners of rho
         bad = np.flatnonzero([gap(v) < 0 for v in s])
-        return float(top) if len(bad) == 0 else float(brentq(gap, s[bad[0] - 1], s[bad[0]], xtol=1e-14 * top, rtol=1e-12))
+        if len(bad) == 0:
+            return float(top)
+        return 0.0 if bad[0] == 0 else float(brentq(gap, s[bad[0] - 1], s[bad[0]], xtol=1e-14 * top, rtol=1e-12))
 
-    def assess(self, K, load, yield_load, toughness):
+    def assess(self, K, load, yield_load, toughness, K_secondary=0.0):
         """Point and reserve of a cracked part.
 
         ``K``: stress intensity factor at ``load``, from a formula or from ``fracture_parameters``.  ``yield_load``: load at which the cracked section yields, in the
         unit of ``load`` (force or stress), from ``yield_centre_crack`` and the like or from an analysis with plasticity.  ``toughness``: in the unit of
-        K, for the thickness of the part.  Returns an `Assessment`."""
-        K, load, yield_load, toughness = float(K), float(load), float(yield_load), float(toughness)
+        K, for the thickness of the part.  ``K_secondary``: K of residual and thermal stress (`k_from_stress` or a finite element model), which does not grow
+        with the load.  It adds to K_r together with the shift ``rho`` of R6 (`secondary_shift`).  A negative value (stress that closes the crack) is
+        counted as 0.  Returns an `Assessment`.
+
+        Warns if the shift is outside its range: ``chi > 4``, where it can be much too large (the safe side), and secondary stress without load, where it is
+        not defined and is left out.  Both need an analysis with plasticity."""
+        K, load, yield_load, toughness, Ks = float(K), float(load), float(yield_load), float(toughness), float(K_secondary)
         if K < 0 or load < 0:
             raise ValueError("K and load must not be negative (a closed crack is not covered)")
         if yield_load <= 0 or toughness <= 0:
             raise ValueError("yield load and toughness must be positive")
-        L, Kr = load / yield_load, K / toughness
-        f, s = float(self.limit(L)), self._load_factor(L, Kr)
+        L, chi, rho1, Ks = load / yield_load, 0.0, 0.0, max(Ks, 0.0)
+        if Ks > 0 and (K == 0 or L == 0):
+            warnings.warn("secondary stress without load: the shift rho is not defined and is left out; use an analysis with plasticity", RuntimeWarning, stacklevel=2)
+        elif Ks > 0:
+            chi = Ks * L / K
+            rho1 = float(secondary_shift(chi, 0.0))
+            if chi > 4:
+                warnings.warn(f"chi = {chi:.3g} is above 4: high secondary stress, the result can be much too cautious", RuntimeWarning, stacklevel=2)
+        rho, Kp, Ks = _shift(rho1, L), K / toughness, Ks / toughness
+        Kr, f, s = Kp + Ks + rho, float(self.limit(L)), self._load_factor(L, Kp, Ks, rho1)
         mode = "collapse" if L > 0 and s * L >= self.L_max * (1 - 1e-9) else "fracture" if s * L < 0.3 or L == 0 else "both"
-        return Assessment(L, Kr, f, s, f / Kr if Kr > 0 else np.inf if f > 0 else 0.0, mode)
+        need = max(f - rho, 0.0)
+        return Assessment(L, Kr, f, s, need / (Kp + Ks) if Kp + Ks > 0 else np.inf if f > 0 else 0.0, mode, Ks, rho, chi)
 
-    def failure_load(self, k_unit, yield_load, a, toughness):
-        """Load at failure for the crack length(s) ``a``.
+    def failure_load(self, k_unit, yield_load, a, toughness, k_secondary=None):
+        """Load at failure for the crack length(s) ``a``; 0 if the secondary stress alone is enough.
 
         ``k_unit(a)``: K for a load of 1; ``yield_load(a)``: load at which the section yields.  For example ``lambda a: k_centre_crack(1.0, a, W)`` and
-        ``lambda a: yield_centre_crack(yield_strength, a, W)``."""
+        ``lambda a: yield_centre_crack(yield_strength, a, W)``.  ``k_secondary(a)``: K of residual and thermal stress."""
         x = np.asarray(a, float)
-        return np.array([self.assess(k_unit(v), 1.0, yield_load(v), toughness).load_factor for v in x.ravel()]).reshape(x.shape)[()]
+        ks = (lambda v: 0.0) if k_secondary is None else k_secondary
+        return np.array([self.assess(k_unit(v), 1.0, yield_load(v), toughness, ks(v)).load_factor for v in x.ravel()]).reshape(x.shape)[()]
 
-    def critical_crack(self, load, k_unit, yield_load, toughness, a_min, a_max, n=100):
+    def critical_crack(self, load, k_unit, yield_load, toughness, a_min, a_max, n=100, k_secondary=None):
         """Shortest crack between ``a_min`` and ``a_max`` that fails at ``load``; ``inf`` if none does.  Functions as in `failure_load`.
 
         ``n``: number of lengths tried before the root is refined.  Raises ``ValueError`` if already ``a_min`` fails."""
         if not 0 <= a_min < a_max:
             raise ValueError("needed: 0 <= a_min < a_max")
-        gap = lambda a: self.failure_load(k_unit, yield_load, a, toughness) / load - 1
+        gap = lambda a: self.failure_load(k_unit, yield_load, a, toughness, k_secondary) / load - 1
         if load <= 0:
             raise ValueError("the load must be positive")
         last = a_min
@@ -549,8 +616,9 @@ class FailureDiagram:
         line, = ax.plot(np.r_[L, self.L_max], np.r_[self.limit(L), 0.0], label=label)
         for p in [points] if isinstance(points, Assessment) else points:
             c = "tab:green" if p.safe else "tab:red"
-            s = max(p.load_factor, 1.0) if np.isfinite(p.load_factor) else 1.0
-            ax.plot([0, s * p.L_r], [0, s * p.K_r], ":", color="0.5", lw=1)
+            s = np.linspace(0, max(p.load_factor, 1.0) if np.isfinite(p.load_factor) else 1.0, 200)
+            rho1 = float(secondary_shift(p.chi, 0.0))
+            ax.plot(s * p.L_r, s * (p.K_r - p.secondary - p.rho) + p.secondary + _shift(rho1, s * p.L_r), ":", color="0.5", lw=1)
             ax.plot(p.L_r, p.K_r, "o" if p.safe else "X", color=c)
         ax.set(xlabel=r"$L_r$ = load / yield load", ylabel=r"$K_r$ = K / toughness", xlim=(0, None), ylim=(0, None))
         return ax
