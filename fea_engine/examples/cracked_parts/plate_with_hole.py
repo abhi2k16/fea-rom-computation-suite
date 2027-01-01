@@ -7,7 +7,7 @@
 Units: N, mm, MPa.  A steel plate 200 mm wide with a hole of 20 mm is pulled by a stress that changes between 0 and 100 MPa.  A crack of 1 mm has started on each
 side of the hole.  Four steps:
 
-1. K for crack lengths of 1 to 60 mm from finite element models (one quarter of the plate; every mesh node on the crack line can be the tip, so one mesh is enough);
+1. K for crack lengths of 1 to 75 mm from finite element models (one quarter of the plate; every mesh node on the crack line can be the tip, so one mesh is enough);
    check against known limits: a tiny crack at the edge of a hole, and a long crack, for which the hole does not matter.
 2. Failure assessment diagram: is the plate safe today?
 3. The crack length at which it fails at 100 MPa.
@@ -55,7 +55,7 @@ def k_table(nr=60, ntheta=32):
     a, K = [], []
     for i in range(5, len(corners) - 4):
         tip = x[corners[i]]
-        if tip[0] - R > 62.0:
+        if tip[0] - R > 76.0:
             break
         held = np.r_[2 * left, 2 * line[x[line, 0] > tip[0] - 1e-9] + 1]
         free = np.setdiff1d(np.arange(2 * len(x)), held)
