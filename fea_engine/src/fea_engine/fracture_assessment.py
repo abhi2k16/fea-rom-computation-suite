@@ -1,10 +1,11 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Assessment of cracked parts, first part: formulas for the stress intensity factor K of common cracks.
+"""Assessment of cracked parts: formulas for the stress intensity factor K of common cracks, yielding at the crack tip, and a check whether
+K may be used at all.
 
 For teaching and research.  Not a replacement for BS 7910, R6 or API 579.
 
-The formulas serve two purposes: a quick answer without a mesh, and a check of ``fracture.fracture_parameters``.  Each one states its
+The K formulas serve two purposes: a quick answer without a mesh, and a check of ``fracture.fracture_parameters``.  Each one states its
 range and its accuracy, and gives a ``RuntimeWarning`` outside that range.  All arguments may be arrays.  Linear elastic material, mode I
 (opening).  Any consistent units; with MPa and mm, K is in MPa sqrt(mm), and 1 MPa sqrt(m) = 31.62 MPa sqrt(mm).
 
@@ -23,17 +24,21 @@ References (methods in this module are adopted from)
   test specimens, loaded hole).
 - Tada, Paris & Irwin, The Stress Analysis of Cracks Handbook (centre crack and double edge crack in a strip).
 - Folias (1965) Int. J. Fract. Mech. 1:104 (bulging of an axial crack in a pipe).
+- Irwin (1958), Dugdale (1960) J. Mech. Phys. Solids 8:100, as given by Janssen et al., Chapter 3 (plastic zone, crack opening).
+- ASTM E399 (size rule 2.5 (K / yield)^2; the standard itself was not read).
 """
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
 
 import numpy as np
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
 __all__ = ["k_centre_crack", "k_edge_crack", "k_double_edge_crack", "k_embedded_crack", "k_surface_crack", "k_corner_crack", "k_penny_crack",
-           "k_loaded_hole_cracks", "k_pipe_axial_crack", "k_compact_tension", "k_bend_specimen", "k_dcb", "g_from_k", "k_from_g"]
+           "k_loaded_hole_cracks", "k_pipe_axial_crack", "k_compact_tension", "k_bend_specimen", "k_dcb", "g_from_k", "k_from_g",
+           "plastic_zone", "plastic_zone_shape", "crack_opening", "crack_opening_wide_plate", "k_with_yielding", "check_validity", "Validity"]
 
 
 def _array(*x):
@@ -243,3 +248,111 @@ def k_from_g(E, nu, G, plane_strain=True):
     """``K_I = sqrt(E' G)`` in pure mode I; also gives the toughness ``K_Ic`` from ``G_c``."""
     G, = _array(G)
     return np.sqrt((E / (1 - nu ** 2) if plane_strain else E) * G)
+
+
+# ------------------------------------------------------------------ yielding at the crack tip
+def plastic_zone(K, yield_strength, model="irwin", plane_strain=False):
+    """Length of the yielded zone ahead of the tip.
+
+    ``"irwin"``: ``(K / yield)^2 / pi``, a third of it in plane strain.  The third is a compromise of Irwin between the surface of a plate (1)
+    and its interior (1/9).  ``"dugdale"``: ``pi / 8 (K / yield)^2``, a thin strip, plane stress only."""
+    x = (np.asarray(K, float) / yield_strength) ** 2
+    if model == "irwin":
+        return x / (3 * np.pi) if plane_strain else x / np.pi
+    if model != "dugdale":
+        raise ValueError("model must be 'irwin' or 'dugdale'")
+    if plane_strain:
+        raise ValueError("the strip of Dugdale is a model for plane stress")
+    return np.pi / 8 * x
+
+
+def plastic_zone_shape(theta, K_I, yield_strength, nu=0.3, plane_strain=False, K_II=0.0):
+    """Distance from the tip at which the elastic near field reaches the yield strength (von Mises), for the angles ``theta`` in radians.
+
+    Shows the shape, not the size: the stress that is cut off is not redistributed, which makes the zone ahead of the tip about twice as
+    long (`plastic_zone`)."""
+    t = np.asarray(theta, float)
+    s, c, s3, c3 = np.sin(t / 2), np.cos(t / 2), np.sin(1.5 * t), np.cos(1.5 * t)
+    xx = K_I * c * (1 - s * s3) - K_II * s * (2 + c * c3)
+    yy = K_I * c * (1 + s * s3) + K_II * s * c * c3
+    xy = K_I * s * c * c3 + K_II * c * (1 - s * s3)
+    zz = nu * (xx + yy) if plane_strain else 0.0
+    return (0.5 * ((xx - yy) ** 2 + (yy - zz) ** 2 + (zz - xx) ** 2) + 3 * xy ** 2) / (2 * np.pi * yield_strength ** 2)
+
+
+def crack_opening(K, E, yield_strength, model="dugdale"):
+    """Opening of the crack at its tip (CTOD) for small yielding in plane stress: ``K^2 / (E yield)``, with ``"irwin"`` 1.27 times as much."""
+    d = np.square(np.asarray(K, float)) / (E * yield_strength)
+    if model not in ("irwin", "dugdale"):
+        raise ValueError("model must be 'irwin' or 'dugdale'")
+    return d if model == "dugdale" else 4 / np.pi * d
+
+
+def crack_opening_wide_plate(stress, a, E, yield_strength):
+    """Opening at the tip of a crack of length ``2 a`` in a wide thin plate, strip of Dugdale: ``8 yield a / (pi E) ln sec(pi stress / (2 yield))``.
+
+    Also for large zones, up to ``stress`` = yield strength, where it becomes infinite."""
+    x = np.asarray(stress, float) / yield_strength
+    _below(np.abs(x) < 1, "the stress must be below the yield strength")
+    return -8 * yield_strength * np.asarray(a, float) / (np.pi * E) * np.log(np.cos(np.pi / 2 * x))
+
+
+def k_with_yielding(k_of_a, a, yield_strength, plane_strain=False, tol=1e-9):
+    """K for the crack length ``a + r``, where ``r``, half the zone of Irwin, depends on this K.
+
+    ``k_of_a``: function of the crack length, for example ``lambda a: k_centre_crack(200, a, 100)``.  A first correction for moderate yielding;
+    raises ``ValueError`` if no such K exists, because the part yields completely."""
+    K = float(k_of_a(a))
+    for _ in range(500):
+        try:
+            new = float(k_of_a(a + 0.5 * float(plastic_zone(K, yield_strength, plane_strain=plane_strain))))
+        except ValueError:
+            break
+        if not np.isfinite(new) or new > 1e3 * abs(K) + 1e300:
+            break
+        if abs(new - K) <= tol * abs(new):
+            return new
+        K = new
+    raise ValueError("no solution: the yielded zone grows without limit, K is not meaningful for this load")
+
+
+@dataclass(frozen=True)
+class Validity:
+    """Result of `check_validity`.  ``needed``: length required by the size rule.  ``small_yielding``: crack and remaining width are long enough, so
+    K describes the tip.  ``plane_strain``: the thickness is large enough for the toughness K_Ic (None: thickness not given).  ``zone``: yielded
+    length in plane stress.  ``state``: "plane strain", "plane stress", "between" or "unknown", from zone and thickness.  ``problems``: texts."""
+    needed: float
+    small_yielding: bool
+    plane_strain: object
+    zone: float
+    state: str
+    problems: tuple
+
+    @property
+    def ok(self):
+        return not self.problems
+
+
+def check_validity(K, yield_strength, a, ligament=None, thickness=None, factor=2.5, warn=True):
+    """May this K be used?  Compares crack length, remaining width and thickness with ``factor (K / yield)^2``.
+
+    ``a``: crack length as in the K formulas.  ``ligament``: shortest distance from the tip to the next free edge.  A crack or ligament that is too short
+    means that the material yields too much for K.  A thickness that is too small means only that the toughness of a thick specimen,
+    K_Ic, is not the right one: a thin sheet is usually tougher, and its K_c has to be measured on that thickness.
+
+    Gives a ``RuntimeWarning`` for every problem unless ``warn=False``.  The factor 2.5 is the one of toughness tests; it is strict for an
+    assessment.  If the check fails, use the failure assessment diagram or an analysis with plasticity instead of K alone."""
+    K, a = abs(float(K)), float(a)
+    if yield_strength <= 0 or a < 0:
+        raise ValueError("the yield strength must be positive and the crack length not negative")
+    need, zone = factor * (K / yield_strength) ** 2, float(plastic_zone(K, yield_strength))
+    problems = [f"{name} {v:.4g} is below the {need:.4g} needed: too much yielding for K alone"
+                for name, v in (("crack length", a), ("remaining width", ligament)) if v is not None and v < need]
+    small, thick = not problems, None if thickness is None else bool(thickness >= need)
+    if thick is False:
+        problems.append(f"thickness {float(thickness):.4g} is below the {need:.4g} needed for plane strain: K_Ic is not the right toughness")
+    state = "unknown" if thickness is None else "plane stress" if zone >= thickness else "plane strain" if zone <= 0.1 * thickness else "between"
+    if warn:
+        for p in problems:
+            warnings.warn(p, RuntimeWarning, stacklevel=2)
+    return Validity(need, small, thick, zone, state, tuple(problems))

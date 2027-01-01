@@ -167,3 +167,67 @@ def test_no_warning_inside_the_range_and_arrays_work():
         K = fa.k_surface_crack(1.0, 2.0, 4.0, 10.0, np.linspace(0, PI, 7))
         assert np.allclose(K, K[::-1])                                         # symmetric front
         assert fa.k_edge_crack([1.0, 2.0], 0.1, 1.0).shape == (2,)
+
+
+# ------------------------------------------------------------------ item 260: yielding at the crack tip
+def test_plastic_zone_and_opening_ratios():
+    K, s = 30.0, 400.0
+    assert fa.plastic_zone(K, s) / (K / s) ** 2 == pytest.approx(0.318, abs=5e-4)
+    assert fa.plastic_zone(K, s, "dugdale") / (K / s) ** 2 == pytest.approx(0.393, abs=5e-4)
+    assert fa.plastic_zone(K, s) / fa.plastic_zone(K, s, plane_strain=True) == pytest.approx(3.0)
+    assert fa.crack_opening(K, 70e3, s, "irwin") / fa.crack_opening(K, 70e3, s) == pytest.approx(1.273, abs=1e-3)
+    with pytest.raises(ValueError):
+        fa.plastic_zone(K, s, "dugdale", plane_strain=True)
+
+
+def test_shape_of_the_plastic_zone():
+    K, s = 30.0, 400.0
+    ahead = fa.plastic_zone_shape(0.0, K, s)
+    assert ahead == pytest.approx(0.5 * fa.plastic_zone(K, s))                                       # redistribution doubles it
+    assert fa.plastic_zone_shape(0.0, K, s, nu=1 / 3, plane_strain=True) == pytest.approx(ahead / 9)
+    t = np.linspace(-PI, PI, 201)
+    assert np.allclose(fa.plastic_zone_shape(t, K, s), K ** 2 / (4 * PI * s ** 2) * (1 + 1.5 * np.sin(t) ** 2 + np.cos(t)))     # Janssen et al., Section 3.4
+    strain = fa.plastic_zone_shape(t, K, s, plane_strain=True)
+    assert np.all(strain <= fa.plastic_zone_shape(t, K, s) + 1e-15) and abs(t[strain.argmax()]) > PI / 4       # two lobes, smaller
+    assert fa.plastic_zone_shape(0.0, 0.0, s, K_II=K) == pytest.approx(3 * K ** 2 / (2 * PI * s ** 2))          # pure shear: 3 tau^2
+
+
+def test_opening_in_a_wide_plate():
+    E, s, a = 70e3, 400.0, 10.0
+    small = fa.crack_opening_wide_plate(8.0, a, E, s)
+    assert small == pytest.approx(fa.crack_opening(fa.k_centre_crack(8.0, a), E, s), rel=1e-3)
+    assert fa.crack_opening_wide_plate(300.0, a, E, s) > 1.3 * fa.crack_opening(fa.k_centre_crack(300.0, a), E, s)
+    with pytest.raises(ValueError):
+        fa.crack_opening_wide_plate(400.0, a, E, s)
+
+
+def test_k_with_yielding():
+    stress, a, s = 200.0, 10.0, 400.0                                                                  # wide plate: K^2 = pi a stress^2 / (1 - (stress / s)^2 / 2)
+    K = fa.k_with_yielding(lambda x: fa.k_centre_crack(stress, x), a, s)
+    assert K == pytest.approx(stress * np.sqrt(PI * a / (1 - 0.5 * (stress / s) ** 2)))
+    assert fa.k_centre_crack(stress, a) < fa.k_with_yielding(lambda x: fa.k_centre_crack(stress, x), a, s, plane_strain=True) < K
+    with pytest.raises(ValueError, match="no solution"):
+        fa.k_with_yielding(lambda x: fa.k_centre_crack(700.0, x), a, s)
+    with pytest.raises(ValueError, match="no solution"):
+        fa.k_with_yielding(lambda x: fa.k_centre_crack(390.0, x, 30.0), a, s)
+
+
+def test_validity_of_the_pressure_vessel():
+    """Roylance (2001): K_Ic = 41 MPa sqrt(m), yield 330 MPa, hoop stress 247.5 MPa, wall 5 mm."""
+    K = 41 * np.sqrt(1000)
+    a = (K / 247.5) ** 2 / PI
+    assert a == pytest.approx(8.74, abs=0.01) and a / 1.12 ** 2 == pytest.approx(6.96, abs=0.01)
+    with pytest.warns(RuntimeWarning) as w:
+        v = fa.check_validity(K, 330.0, a, thickness=5.0)
+    assert len(w) == 2 and "yielding" in str(w[0].message) and "K_Ic is not the right toughness" in str(w[1].message)
+    assert v.needed == pytest.approx(38.6, abs=0.1) and not v.ok and not v.small_yielding and v.plane_strain is False and v.state == "between"
+
+
+def test_validity_of_a_thick_part_and_of_a_sheet():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        v = fa.check_validity(30 * np.sqrt(1000), 1500.0, 20.0, ligament=40.0, thickness=25.0)          # high-strength steel
+    assert v.ok and v.small_yielding and v.plane_strain and v.state == "plane strain"
+    sheet = fa.check_validity(60 * np.sqrt(1000), 400.0, 100.0, ligament=100.0, thickness=2.0, warn=False)
+    assert sheet.small_yielding and sheet.plane_strain is False and sheet.state == "plane stress" and len(sheet.problems) == 1
+    assert fa.check_validity(1.0, 400.0, 10.0).state == "unknown"
