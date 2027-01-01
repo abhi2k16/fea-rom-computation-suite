@@ -29,7 +29,7 @@ CACHE = Path(__file__).resolve().parent / "cache"
 W, H, NOTCH, ELL, BAND = 0.55, 1.2, 0.05, 0.005, 0.1
 FIBRE = 1e3 * np.array([[4.0385, 1.7308, 1.7308, 0], [1.7308, 2.0192, 0.8654, 0], [1.7308, 0.8654, 2.0192, 0], [0, 0, 0, 1.1538]])
 LAMINATES = [(0, 90), (30, -30), (60, -60)]
-STRAINS = np.r_[np.arange(0.001, 0.0045, 0.001), np.arange(0.0045, 0.01401, 0.00025)]
+STRAINS = np.r_[np.arange(0.001, 0.0045, 0.001), np.arange(0.0045, 0.0063, 0.00025), np.arange(0.0065, 0.01401, 0.0005)]
 KEEP = (0.0060, 0.0075, 0.0095)                                                       # strains at which the damage is stored
 PEAK_PAPER = {(0, 90): 87.0, (30, -30): 84.0, (60, -60): 96.0}                        # MPa, read off Figure 12
 
@@ -83,9 +83,16 @@ def run(angles, h=0.005, seconds=np.inf):
             return True
     finished = False
     for strain in STRAINS[len(rows):]:
-        info = m.step(pdofs, np.r_[np.zeros(len(bottom) + len(right)), np.full(len(top), strain * H)])
-        if not info["converged"]:
-            raise RuntimeError("%s: no convergence at strain %g" % (angles, strain))
+        pvals, half = np.r_[np.zeros(len(bottom) + len(right)), np.full(len(top), strain * H)], path.with_suffix(".half.npz")
+        info = dict(np.load(half)) if half.exists() else {"iterations": 0, "converged": False}
+        while not info["converged"]:                                              # a running crack takes long: save the state in between
+            n = int(info["iterations"])
+            info = m.step(pdofs, pvals, max_iter=100, start=info if n else None); info["iterations"] += n
+            if not info["converged"]:
+                np.savez(half, U=info["U"], d=info["d"], iterations=info["iterations"], converged=False)
+                if info["iterations"] > 5000:
+                    raise RuntimeError("%s: no convergence at strain %g" % (angles, strain))
+        half.unlink(missing_ok=True)
         F = float(info["reaction"][2 * top + 1].sum())
         work += 0.5 * (F + last) * H * (strain - (rows[-1][0] if rows else 0.0)); last = F
         rows.append([strain, F / W, *m.crack_front(), *(m.fracture_energy() - E0), info["elastic"], work, info["iterations"], time.time() - t0])

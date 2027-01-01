@@ -178,24 +178,31 @@ class MultiPhaseFieldFE:
         return np.array([s[di > level].max() if np.any(di > level) else np.nan for di in self.d])
 
     # ------------------------------------------------------------------ load steps
-    def step(self, pdofs, pvals, tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, max_iter=2000, relax=1.5, commit=True, solver="staggered"):
+    def step(self, pdofs, pvals, tol_energy=1e-6, tol_d=1e-4, tol_res=1e-8, max_iter=2000, relax=1.5, commit=True, solver="staggered",
+             start=None):
         """One load step with the displacements ``pvals`` prescribed at ``pdofs``.
 
         Alternates between displacements and damage fields until the energy and the damage settle.  ``relax`` between 1 and 2
         enlarges every change of the damage, which saves iterations (1.5: about a third).  The equilibrium conditions are the same; at a load
-        where a crack jumps, several states fulfil them and another one may be reached.  Returns a dict with ``converged``,
+        where a crack jumps, several states fulfil them and another one may be reached.  A running crack needs hundreds of alternations
+        with small changes; a larger ``tol_d`` stops it half-way.  Returns a dict with ``converged``,
         ``iterations``, ``reaction`` (internal forces), ``elastic``, ``fracture`` (sums over the constituents) and ``energy``.
-        ``run_displacement_control`` can drive the model."""
+        If ``max_iter`` is not enough, ``converged`` is ``False`` and the dict holds the state reached; given as ``start`` in another call for the same
+        load, the alternation goes on from there.  ``run_displacement_control`` can drive the model."""
         if solver != "staggered":
             raise ValueError("only solver='staggered' is available")
         if not 1.0 <= relax < 2.0:
             raise ValueError("relax must be in [1, 2)")
         pdofs = np.asarray(pdofs, int)
         U, d, free = self.U.copy(), [m.d.copy() for m in self.models], self._free(pdofs)
+        if start is not None:
+            U, d = start["U"].copy(), [di.copy() for di in start["d"]]
         U[pdofs] = np.asarray(pvals, float)
         lb, E_old, n_u = [m._lower_bound() for m in self.models], None, 0
+        change = np.inf
         for it in range(1, max_iter + 1):
-            U, n, ok = self._newton_u(U, d, pdofs, free, tol_res, 40)
+            tol_u = tol_res if change <= 10 * tol_d else max(tol_res, 1e-3)      # exact displacements are needed only near the end
+            U, n, ok = self._newton_u(U, d, pdofs, free, tol_u, 40)
             n_u += n
             if not ok:
                 return {"converged": False, "iterations": it, "newton_u": n_u, "reason": "displacements did not converge"}
@@ -209,14 +216,15 @@ class MultiPhaseFieldFE:
                 d[i] = new if relax == 1.0 else np.clip(d[i] + relax * (new - d[i]), lb[i], 1.0)
             el, fr = float(self.elastic_energy(U, d).sum()), float(self.fracture_energy(d).sum())
             E = el + fr
-            if change < 1e-13 or (E_old is not None and change <= tol_d and abs(E - E_old) <= tol_energy * max(abs(E), 1e-300)):
+            if tol_u == tol_res and (change < 1e-13 or E_old is not None and change <= tol_d and abs(E - E_old) <= tol_energy * max(abs(E), 1e-300)):
                 info = {"converged": True, "iterations": it, "newton_u": n_u, "elastic": el, "fracture": fr, "energy": E,
                         "reaction": self.assemble_u(U, d, want_K=False), "U": U, "d": np.array(d)}
                 if commit:
                     self.commit_step(info)
                 return info
             E_old = E
-        return {"converged": False, "iterations": max_iter, "newton_u": n_u, "reason": "no convergence of the alternation"}
+        return {"converged": False, "iterations": max_iter, "newton_u": n_u, "reason": "no convergence of the alternation",
+                "U": U, "d": np.array(d)}
 
     def commit_step(self, info):
         """Accept the state returned by ``step(..., commit=False)``."""

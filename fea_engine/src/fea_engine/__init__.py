@@ -189,6 +189,7 @@ from .phase_field_delamination import (build_delamination as phase_field_build_d
 from .phase_field_sharp_interface import run_sharp_delamination as phase_field_run_sharp_delamination
 from .phase_field_specimens import DelaminationSpecimen, RCurve
 from .phase_field_tabulated import TabulatedPhaseFieldFE
+from .phase_field_multi import Constituent, MultiPhaseFieldFE, mixture_response, remaining_stiffness
 from .materials.cohesive_laws import (CohesiveLaw, BilinearCohesiveLaw, ExponentialCohesiveLaw, UserCohesiveLaw, ExtrinsicCohesiveLaw,
                                       energy_check as cohesive_energy_check)
 from .contact_batch import ContactSet2D, candidate_pairs_2d, ContactSet3D, candidate_pairs_3d
