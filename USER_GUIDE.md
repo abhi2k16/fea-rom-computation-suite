@@ -1385,6 +1385,52 @@ The reserve of 44% shrinks to 6%, and the critical crack to half its length.
 - **Warnings:** `chi` above 4 (very high residual stress; the result can be much too cautious) and residual stress without any load (the correction is not defined). Both need an analysis with plasticity.
 - **Stress that closes the crack** is counted as zero, the cautious choice.
 
+<a id="s-17p"></a>
+## 🔁 Fatigue: how many load cycles does a crack last?
+
+A crack grows a little with every load cycle, even if the part is far from failure. The module `crack_growth` adds up this growth from a first to a last crack length. **For teaching and research only.** Measured lives of equal specimens scatter, often by a factor of two or more.
+
+```python
+# Units: N, mm and MPa
+import numpy as np
+from fea_engine.crack_growth import GrowthLaw, fatigue_life
+from fea_engine.fracture_assessment import FailureDiagram, k_centre_crack, yield_centre_crack
+
+W, root_m = 200, np.sqrt(1000)                                     # steel plate 200 mm wide, load between 0 and 100 MPa
+k_unit = lambda a: k_centre_crack(1.0, a, W)
+d = FailureDiagram(yield_strength=350, ultimate_strength=500, E=207e3)
+a_end = d.critical_crack(100, k_unit, lambda a: yield_centre_crack(350, a, W), toughness=80 * root_m, a_min=5, a_max=95)
+
+law = GrowthLaw(C=5.01e-12, m=3.1, units="m")                      # BS 4360 steel: C for m per cycle and MPa sqrt(m)
+g = fatigue_life(law, lambda a: 100 * k_unit(a), a_first=5, a_last=a_end)
+print("critical crack 2a = %.0f mm, life %.0f cycles" % (2 * a_end, g.life))
+print("2a after half of the life: %.1f mm" % (2 * g.length_at(g.life / 2)))
+small = fatigue_life(law, lambda a: 100 * k_unit(a), a_first=2.5, a_last=a_end)
+print("first crack half as long: life %.0f cycles" % small.life)
+# critical crack 2a = 129 mm, life 494659 cycles
+# 2a after half of the life: 21.8 mm
+# first crack half as long: life 826057 cycles
+```
+
+Most of the life passes while the crack is short. The first crack length therefore matters much more than the last one.
+
+| Law (`kind`) | Describes | Needs |
+|---|---|---|
+| `"paris"` (default) | the middle range | `C`, `m`; optional `threshold`, `K_c` |
+| `"forman"` | fast growth near failure, stress ratio | `C`, `m`, `K_c` |
+| `"general"` | threshold, middle range and failure | `C`, `m`, `threshold`, `K_c`, three exponents `n` |
+| `"mcevily"` | the same with fewer constants | `C`, `threshold`, `K_c` |
+
+- **Units of `C`:** they must be stated, because a wrong unit changes the life many times over. `units="m"`: m per cycle and MPa√m. `units="mm"`: mm per cycle and MPa√m. `units="same"`: those of your K and crack length. `threshold` and `K_c` are always in the units of your K.
+- **Each law has its own `C`.** The constant of one law does not fit another.
+- **Stress ratio** `R` = smallest load / largest load: a law holds for the `R` at which it was measured. `closure="schijve"` or `"elber"` converts to other ratios; give the measured one as `R_data`. Both formulas come from tests on one aluminium alloy.
+- **Residual stress** raises `R` but not the range of K. `R` may be a function of the crack length: `R = (K_min + K_res) / (K_max + K_res)`.
+- **K from finite element models:** pass a table `(a, dK)` instead of a function.
+- **No growth:** if the range of K is at or below the threshold, the life is infinite and `g.end` is `"threshold"`.
+- **Inspection:** `g.length_at(cycles)` gives the crack length after a number of cycles.
+- **Not included:** varying loads and overloads, very short cracks, and surface cracks that change their shape while they grow.
+- **Checks:** the closed solution for a wide plate (420,428 cycles for half lengths of 5 to 25 mm at 100 MPa), and a separate fine summation. There is no comparison with measured lives.
+
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?
 
@@ -3496,7 +3542,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `dataset_diagnostics.py`, `ensemble_uq.py` | Dataset completeness diagnostics; ensemble epistemic UQ |
 | `neural_operator.py`, `reduced_basis_operator.py`, `parameterized_latent_ode.py` | The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see `fea_engine_rom_engine_coupling.html` for the full explanation |
 
-The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 166 modules.
+The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 167 modules.
 
 ---
 

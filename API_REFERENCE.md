@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-128_classes_%C2%B7_408_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-130_classes_%C2%B7_410_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -43,7 +43,7 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 128 | 408 | 525 | 93 |
+| **`fea_engine`** | 130 | 410 | 529 | 94 |
 | **`rom_engine`** | 104 | 223 | 289 | 73 |
 
 > [!NOTE]
@@ -68,7 +68,7 @@ flowchart LR
 | [Nonlinear analysis](#grp-fea-nonlinear) | [`nonlinear_solver.py`](#mod-nonlinear-solver-py), [`constraint_elimination.py`](#mod-constraint-elimination-py), [`subcycling.py`](#mod-subcycling-py) |
 | [Contact](#grp-fea-contact) | [`contact_solvers.py`](#mod-contact-solvers-py), [`contact_batch.py`](#mod-contact-batch-py), [`contact_hertz.py`](#mod-contact-hertz-py), [`mortar.py`](#mod-mortar-py) |
 | [Results, checks and visualization](#grp-fea-results) | [`postprocess.py`](#mod-postprocess-py), [`recovery.py`](#mod-recovery-py), [`fields.py`](#mod-fields-py), [`series.py`](#mod-series-py), [`units.py`](#mod-units-py), [`export.py`](#mod-export-py), [`convergence.py`](#mod-convergence-py), [`visualization/pyvista_plot.py`](#mod-visualization-pyvista-plot-py), [`visualization/pyvista_glyphs.py`](#mod-visualization-pyvista-glyphs-py), [`visualization/pyvista_probes.py`](#mod-visualization-pyvista-probes-py), [`visualization/pyvista_sections.py`](#mod-visualization-pyvista-sections-py), [`visualization/pyvista_animation.py`](#mod-visualization-pyvista-animation-py), [`visualization/pyvista_comparison.py`](#mod-visualization-pyvista-comparison-py) |
-| [Fracture and interfaces](#grp-fea-fracture) | [`fracture.py`](#mod-fracture-py), [`fracture_assessment.py`](#mod-fracture-assessment-py), [`cracking.py`](#mod-cracking-py), [`interface_insertion.py`](#mod-interface-insertion-py), [`delamination.py`](#mod-delamination-py), [`cohesive_3d.py`](#mod-cohesive-3d-py), [`phase_field.py`](#mod-phase-field-py), [`phase_field_tabulated.py`](#mod-phase-field-tabulated-py), [`phase_field_multi.py`](#mod-phase-field-multi-py), [`phase_field_anisotropic.py`](#mod-phase-field-anisotropic-py), [`phase_field_benchmarks.py`](#mod-phase-field-benchmarks-py), [`phase_field_dynamic.py`](#mod-phase-field-dynamic-py), [`phase_field_adaptive.py`](#mod-phase-field-adaptive-py), [`phase_field_delamination.py`](#mod-phase-field-delamination-py), [`phase_field_effective_toughness.py`](#mod-phase-field-effective-toughness-py), [`phase_field_sharp_interface.py`](#mod-phase-field-sharp-interface-py), [`phase_field_condensed.py`](#mod-phase-field-condensed-py), [`phase_field_specimens.py`](#mod-phase-field-specimens-py), [`phase_field_3d.py`](#mod-phase-field-3d-py) |
+| [Fracture and interfaces](#grp-fea-fracture) | [`fracture.py`](#mod-fracture-py), [`fracture_assessment.py`](#mod-fracture-assessment-py), [`crack_growth.py`](#mod-crack-growth-py), [`cracking.py`](#mod-cracking-py), [`interface_insertion.py`](#mod-interface-insertion-py), [`delamination.py`](#mod-delamination-py), [`cohesive_3d.py`](#mod-cohesive-3d-py), [`phase_field.py`](#mod-phase-field-py), [`phase_field_tabulated.py`](#mod-phase-field-tabulated-py), [`phase_field_multi.py`](#mod-phase-field-multi-py), [`phase_field_anisotropic.py`](#mod-phase-field-anisotropic-py), [`phase_field_benchmarks.py`](#mod-phase-field-benchmarks-py), [`phase_field_dynamic.py`](#mod-phase-field-dynamic-py), [`phase_field_adaptive.py`](#mod-phase-field-adaptive-py), [`phase_field_delamination.py`](#mod-phase-field-delamination-py), [`phase_field_effective_toughness.py`](#mod-phase-field-effective-toughness-py), [`phase_field_sharp_interface.py`](#mod-phase-field-sharp-interface-py), [`phase_field_condensed.py`](#mod-phase-field-condensed-py), [`phase_field_specimens.py`](#mod-phase-field-specimens-py), [`phase_field_3d.py`](#mod-phase-field-3d-py) |
 | [Constitutive models and unit cells](#grp-fea-constitutive) | [`homogenization.py`](#mod-homogenization-py), [`viscoelasticity.py`](#mod-viscoelasticity-py), [`viscoplasticity.py`](#mod-viscoplasticity-py), [`glassy_polymer.py`](#mod-glassy-polymer-py), [`bonded_cell.py`](#mod-bonded-cell-py), [`polymer_laws_torch.py`](#mod-polymer-laws-torch-py) |
 | [Performance and differentiation](#grp-fea-performance) | [`vectorized_assembly.py`](#mod-vectorized-assembly-py), [`batched_kernels.py`](#mod-batched-kernels-py), [`batched_kernels_torch.py`](#mod-batched-kernels-torch-py), [`beam2d_reissner_vectorized.py`](#mod-beam2d-reissner-vectorized-py), [`beam2d_reissner_vectorized_torch.py`](#mod-beam2d-reissner-vectorized-torch-py), [`backend_dispatch.py`](#mod-backend-dispatch-py), [`torch_sparse_solver.py`](#mod-torch-sparse-solver-py), [`batch.py`](#mod-batch-py), [`autograd_tangent.py`](#mod-autograd-tangent-py), [`differentiable.py`](#mod-differentiable-py), [`topopt.py`](#mod-topopt-py) |
 
@@ -162,6 +162,7 @@ flowchart LR
 | Refine the mesh while a phase-field crack grows | `phase_field_run_adaptive` | [`fea_engine.phase_field_adaptive`](#mod-phase-field-adaptive-py) |
 | Is K valid, how large is the yielded zone? | `check_validity`, `plastic_zone`, `crack_opening` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
 | Is the cracked part safe, which crack is critical, also with residual stress? | `FailureDiagram`, `yield_centre_crack`, `k_from_stress` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
+| How many load cycles does a crack last? | `GrowthLaw`, `fatigue_life` | [`fea_engine.crack_growth`](#mod-crack-growth-py) |
 | Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
 | Matrix and fibres that crack on their own, fibre bridging | `MultiPhaseFieldFE`, `Constituent` | [`fea_engine.phase_field_multi`](#mod-phase-field-multi-py) |
 | Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
@@ -1979,6 +1980,27 @@ Import: `fea_engine.fracture_assessment`.
   - `.plot(points=(), ax=None, label=None)` — Curve and points as a picture.
 - 🧱 **`class Assessment(L_r, K_r, limit, load_factor, toughness_factor, mode, secondary=0.0, rho=0.0, chi=0.0)`** — Result of `assess`: the point, its limit, the reserve in load and toughness, and the kind of failure.
   - 🏷️ `.safe` *(property)* — True if the load may still grow.
+
+</details>
+
+<a id="mod-crack-growth-py"></a>
+
+#### 📦 `crack_growth.py`
+
+Fatigue crack growth: cycles from a first to a last crack length under a constant load range. For teaching and research, not a replacement for BS 7910, R6 or API 579. How to use it: [User Guide](USER_GUIDE.md#s-17p).
+
+Import: `fea_engine.crack_growth`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🔧 **`fatigue_life(law, k_range, a_first, a_last, R=0.0, steps=200, rtol=1e-08)`** — Cycles for the growth between two crack lengths; `k_range` is a function of the crack length or a table `(a, dK)`. Returns a `CrackGrowth`.
+- 🔧 **`closure_ratio(R, model='schijve')`** — Share of the load cycle during which the crack is open, after Elber or Schijve.
+- 🧱 **`class GrowthLaw(C, m=2.0, kind='paris', units=None, threshold=0.0, K_c=np.inf, n=(1.0, 1.0, 1.0), closure=None, R_data=None)`** — Growth per cycle; `kind` is `'paris'`, `'forman'`, `'general'` or `'mcevily'`. `units` of C must be given: `'same'`, `'m'` or `'mm'`.
+  - 🏷️ `.C_used` *(property)* — C in the units of the calculation.
+  - `.effective(dK, R=0.0)` — Range of K that drives the growth, with crack closure if it is set.
+  - `.rate(dK, R=0.0)` — Growth per cycle; 0 below the threshold, infinite once `K_max` reaches `K_c`.
+- 🧱 **`class CrackGrowth(a, cycles, life, end)`** — Result: crack length over cycles, life, and why the growth ended.
+  - `.length_at(cycles)` — Crack length after a number of cycles.
 
 </details>
 

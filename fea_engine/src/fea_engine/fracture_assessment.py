@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 from scipy.optimize import brentq
@@ -407,6 +408,13 @@ def yield_bend_specimen(yield_strength, B, W, a, S=None):
 
 
 # ------------------------------------------------------------------ residual and thermal stress
+@lru_cache(maxsize=1)
+def _points():
+    """Gauss points and weights on 0 to 1; computed once, because this takes much longer than their use."""
+    z, w = np.polynomial.legendre.leggauss(200)
+    return 0.5 * (1 + z), 0.5 * w
+
+
 def k_from_stress(stress, a, crack="centre"):
     """K from a stress that varies along the crack, such as residual stress across a weld, in a WIDE plate.
 
@@ -418,8 +426,7 @@ def k_from_stress(stress, a, crack="centre"):
     within about 1% up to ``a = 0.025 W`` and 2 to 3% too low at 0.05 W.  For longer cracks and other shapes: a finite element model with the
     stress or the temperature, and ``fracture_parameters(initial_strain=...)``."""
     a, = _array(a)
-    z, w = np.polynomial.legendre.leggauss(200)
-    z, w = 0.5 * (1 + z), 0.5 * w
+    z, w = _points()
 
     def one(a):
         if crack == "centre":
