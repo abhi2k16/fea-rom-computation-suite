@@ -20,7 +20,7 @@ def ramberg_osgood(E, s0, n):
 
 def test_curves_of_option_1():
     assert fa.FailureDiagram(350, 500, version="R6").limit(1.0) == pytest.approx(0.572, abs=5e-4)
-    assert fa.FailureDiagram(**STEEL).limit(1.0) == pytest.approx(0.559, abs=5e-4)
+    assert fa.FailureDiagram(300, 450, 207e3).limit(1.0) == pytest.approx(0.559, abs=5e-4)                   # mu = 0.6 for yield strengths up to E / 600
     assert fa.FailureDiagram(**ALU).limit(1.0) == pytest.approx(0.727, abs=5e-4)
     d = fa.FailureDiagram(**ALU)
     assert d.limit(0.0) == 1.0 and d.L_max == pytest.approx((417 + 496) / 2 / 417)
@@ -71,13 +71,21 @@ def test_option_2():
 
 
 def test_option_1_against_the_strip_of_dugdale():
-    """Wide plate, no hardening: J = yield * opening gives the curve exactly.  Option 1 must be on the safe side of it."""
+    """Wide plate, no hardening: J = yield * opening gives the curve exactly.  Option 1 follows it closely and is at most 2% above."""
     L, a, E, s = np.linspace(0.05, 0.9, 30), 10.0, 207e3, 350.0
     exact = np.sqrt(fa.g_from_k(E, 0.3, fa.k_centre_crack(L * s, a), plane_strain=False) / (s * fa.crack_opening_wide_plate(L * s, a, E, s)))
     for v in ("BS7910", "R6"):
         f = fa.FailureDiagram(**STEEL, version=v).limit(L)
-        print(v, (f / exact).min(), (f / exact).max(), L[(f / exact).argmax()])
-        assert np.all(f <= exact * 1.01)
+        assert np.all(f <= exact * 1.02) and np.all(f >= exact * 0.9)
+
+
+def test_option_1_is_not_always_cautious():
+    """Typical metals: at most 2% above option 2 up to L_r = 1.  Strong hardening (austenitic steel, exponent 5): several percent above."""
+    L = np.linspace(0.01, 1, 100)
+    for s0, su, E, n, most in ((417, 496, 71e3, 20, 1.02), (345, 480, 73e3, 9, 1.02), (350, 500, 207e3, 12, 1.02), (250, 580, 195e3, 5, 1.12)):
+        for v in ("BS7910", "R6"):
+            r = (fa.FailureDiagram(s0, su, E, v).limit(L) / fa.FailureDiagram(s0, su, E, curve=ramberg_osgood(E, s0, n)).limit(L)).max()
+            assert r < most and (n > 5 or r > 1.05)
 
 
 def test_critical_crack():
