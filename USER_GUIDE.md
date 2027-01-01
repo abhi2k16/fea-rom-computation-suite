@@ -1350,7 +1350,7 @@ In this example K alone overestimates the strength by 17%.
 - **Residual and thermal stress:** see below. In welded parts they can decide the result.
 - **Not included:** safety factors. Those on load, crack size and toughness are up to the user.
 - **Picture:** `d.plot([p])` draws the curve and the points.
-- **Checks:** published values of the curves, and the exact curve for a wide plate without hardening (Dugdale), which option 1 exceeds by at most 2%. There is no comparison with measured failure loads yet.
+- **Checks:** published values of the curves, and the exact curve for a wide plate without hardening (Dugdale), which option 1 exceeds by at most 2%; 46 measured failure loads, see "Against measured failure loads" below.
 
 **Residual and thermal stress.** Such stress balances itself inside the part. It does not help the section to yield, so `L_r` stays the same, but it loads the crack and adds to `K_r`. Give its K as `K_secondary`, here for a residual stress of 100 MPa in the middle of a weld:
 
@@ -1431,14 +1431,32 @@ Most of the life passes while the crack is short. The first crack length therefo
 - **Not included:** varying loads and overloads, very short cracks, and surface cracks that change their shape while they grow.
 - **Checks:** the closed solution for a wide plate (420,428 cycles for half lengths of 5 to 25 mm at 100 MPa), and a separate fine summation. There is no comparison with measured lives.
 
-### Two complete examples
+### Complete examples
 
 | Example | Shows | Result |
 |---|---|---|
 | [`plate_with_hole.py`](fea_engine/examples/cracked_parts/plate_with_hole.py) | from a finite element model to the life: K for all crack lengths from one mesh, diagram, critical crack, load cycles | cracks of 1 mm beside a hole last about 230,000 cycles and fail at 55 mm; K alone would allow 66 mm |
+| [`measured_failure_loads.py`](fea_engine/examples/cracked_parts/measured_failure_loads.py) | prediction against 46 tests of NASA | see below |
 | [`pressure_vessel.py`](fea_engine/examples/cracked_parts/pressure_vessel.py) | a case in which K alone is not valid | tolerable crack (half length) 5.9 mm instead of 8.7 mm; the package warns |
 
 ![Plate with a hole: load on the crack, assessment diagram and life](fea_engine/examples/cracked_parts/plate_with_hole.png)
+
+### Against measured failure loads
+
+NASA TN D-7173 (Hudson & Newman 1973) lists 46 tests on cracked plates of the aluminium alloys 7075-T6 and 7178-T6, 292 mm wide and 1.3 to 12.7 mm thick. For each alloy and thickness, the toughness is taken from one test and the failure stress of the others is predicted:
+
+| Toughness from the test with | Method | Predicted / measured: mean | Range | More than 5% too high |
+|---|---|---|---|---|
+| the longest crack | K alone | 1.14 | 0.97 to 1.62 | 28 of 40 |
+| the longest crack | diagram | 1.11 | 0.96 to 1.42 | 28 of 40 |
+| the shortest crack | K alone | 0.84 | 0.62 to 1.06 | 1 of 40 |
+| the shortest crack | diagram | 0.87 | 0.66 to 1.06 | 1 of 40 |
+
+![Toughness over crack length, the tests in the diagram, and the error of the prediction](fea_engine/examples/cracked_parts/measured_failure_loads.png)
+
+- **Take the toughness from a crack that is not longer than the one you assess.** The toughness of these sheets rises with the crack length, by up to 56%. A value from a long crack is unsafe for a short one, with K alone and with the diagram.
+- **The diagram is better than K alone, but it does not remove this effect.** It accounts for yielding, not for the rise of the toughness. The usual reason for the rise is stable tearing before failure, which was not measured in these tests.
+- **Not tested:** failure close to plastic collapse. These plates fail at 18 to 61% of their yield load.
 
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?

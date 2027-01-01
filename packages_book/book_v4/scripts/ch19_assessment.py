@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[2] / "fea_engine" / "src"), str(HERE.parents[2] / "fea_engine" / "examples" / "cracked_parts")]
 import palette as pal  # noqa: E402
 import print_text  # noqa: E402,F401
+import measured_failure_loads as tests  # noqa: E402
 import plate_with_hole as plate  # noqa: E402
 import pressure_vessel as vessel  # noqa: E402
 from ch17_assets import BLUE, GREY, RED  # noqa: E402
@@ -55,6 +56,16 @@ bulged = brentq(lambda a: vessel.PRESSURE * vessel.k_through(a) - vessel.K_IC, 0
 num("cczFadVesP", "%.1f" % vessel.PRESSURE); num("cczFadVesHoop", "%.1f" % (vessel.PRESSURE * vessel.HOOP)); num("cczFadVesK", "%.1f" % v["k_alone"])
 num("cczFadVesBulge", "%.1f" % bulged); num("cczFadVesA", "%.1f" % v["through"]); num("cczFadVesFail", "%.1f" % v["at_k_alone"]); num("cczFadVesNeed", "%.0f" % v["valid"].needed)
 num("cczFadVesSurfFour", "%.1f" % v["surface"][0.4]); num("cczFadVesSurfSix", "%.1f" % v["surface"][0.6])
+
+m, groups = tests.summary(), tests.read()
+num("cczFadTests", "%d" % sum(len(q[2]) for q in groups.values())); num("cczFadPred", "%d" % len(m["longest", "diagram"]))
+for key, name in (("longest", "Long"), ("shortest", "Short")):
+    for how, tag in (("K alone", "K"), ("diagram", "D")):
+        num("cczFad%s%sMin" % (name, tag), "%.2f" % m[key, how].min()); num("cczFad%s%sMax" % (name, tag), "%.2f" % m[key, how].max())
+num("cczFadShortHigh", "%d" % (m["shortest", "diagram"] > 1.05).sum())
+num("cczFadRise", "%.0f" % max(100 * (tests.toughness(q)[1].max() / tests.toughness(q)[1].min() - 1) for q in groups.values()))
+ratio = np.concatenate([q[3] / tests.yield_centre_crack(q[1], q[2], tests.WIDTH) for q in groups.values()])
+num("cczFadLrMax", "%.0f" % (100 * ratio.max()))
 
 a, K, (x, e) = plate.k_table()
 r = plate.assess(a, K); g = r["growth"]

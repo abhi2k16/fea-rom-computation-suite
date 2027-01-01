@@ -30,3 +30,16 @@ def test_plate_with_hole():
     assert 2.5 < K[0] / np.sqrt(np.pi * a[0]) < 1.122 * 3.14                                            # below the limit for a tiny crack
     r = plate.assess(a, K)
     assert r["last"] == pytest.approx(54.6, abs=0.3) and r["growth"].life == pytest.approx(229600, rel=0.02) and r["last"] < r["k_alone"]
+
+
+def test_measured_failure_loads():
+    import measured_failure_loads as tests
+    data, s = tests.read(), tests.summary()
+    assert sum(len(g[2]) for g in data.values()) == 46
+    for g in data.values():
+        assert np.allclose(tests.toughness(g)[0] / np.sqrt(1000), g[4], rtol=0.015)                     # K printed in the report: the table is copied correctly
+    rms = {k: np.sqrt(np.mean((v - 1) ** 2)) for k, v in s.items()}
+    for source in ("longest", "shortest"):
+        assert rms[source, "diagram"] < 0.9 * rms[source, "K alone"]
+    assert s["longest", "diagram"].max() > 1.3                                                           # documented: unsafe with the toughness of a long crack
+    assert (s["shortest", "diagram"] > 1.05).sum() <= 1 and s["shortest", "diagram"].max() < 1.07
