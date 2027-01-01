@@ -83,3 +83,16 @@ def test_adaptive_run_matches_fine_uniform_with_fewer_elements():
     assert hist["fracture"][-1] == pytest.approx(ru["fracture"][-1], rel=0.10)
     assert len(ad.elems) < 0.9 * len(uni.elems)
     assert element_size(ad).min() < h_t
+
+
+def test_a_crack_given_as_damage_survives_refinement():
+    nodes, el, _ = slit_rectangle_mesh(0, 1, 0, 1, 20, 20, (0, 0.05))
+    nodes, tr = quads_to_tris(nodes, el)
+    m = PhaseFieldFE(nodes, tr, 210.0, 0.3, 2.7e-3, 0.1, irreversibility="history")
+    before = m.initialize_crack((0, 0.5), (0.5, 0.5))
+    m, _ = refine_model(m, mark_for_damage(m, 0.04))
+    assert len(m.elems) > len(tr)
+    fixed, values, load, pattern = _bc(m.nodes)
+    info = m.step(np.r_[fixed, load], np.r_[values, 1e-5 * pattern])
+    assert info["converged"] and m.d.max() > 0.99
+    assert m.crack_surface() == pytest.approx(before, rel=0.1)

@@ -12,6 +12,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 - Documentation index (`docs/index.md`), `CONTRIBUTING.md`, and `SECURITY.md`.
 
 ### Fixed
+- Phase field with adaptive mesh (`phase_field_adaptive.refine_model`, `run_adaptive`): a crack given with `initialize_crack()` disappeared when the mesh was refined. It is now carried over to the new mesh. Cracks modelled as a slit were not affected.
 - User guide page: the pictures were missing online, because their addresses only worked inside the repository. They are now loaded from GitHub.
 - POD example (example E5 of the API reference, quick start of the README, "ROM: linear workflow" of the user guide): only the size of one load changed, so all snapshots were multiples of each other and five of the six modes were rounding noise. The reduced displacement was about 3% off and the frequencies above the first were meaningless. The load now has two components and the basis two modes; the result agrees with the full model to rounding.
 - API reference: more than 300 entries are rewritten or cleaned. Purposes no longer stop in the middle of a sentence, and references to internal notes, plans and docstrings are gone. Six classes and one function that exist only with PyTorch, and `translation_slots`, were missing and are listed. The task table has rows for constitutive models, unit cells, calibration and the research modules. Examples E1 to E4 state their units. The contact summary at the end, a repetition of Part 3, is removed.

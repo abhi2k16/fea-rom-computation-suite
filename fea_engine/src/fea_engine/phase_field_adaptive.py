@@ -115,6 +115,8 @@ def refine_model(model, marked):
     new.U = U
     new.d = _interp_new_nodes(nodes, elems, n_old, model.d)
     new.d_prev = _interp_new_nodes(nodes, elems, n_old, model.d_prev)
+    if hasattr(model, "d_pre"):                           # a crack from initialize_crack() must not heal
+        new.d_pre = _interp_new_nodes(nodes, elems, n_old, model.d_pre)
     new.H = model.H[rec.parent_element].copy()
     return new, len(elems)
 
