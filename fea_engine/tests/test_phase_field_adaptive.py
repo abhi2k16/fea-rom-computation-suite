@@ -96,3 +96,20 @@ def test_a_crack_given_as_damage_survives_refinement():
     info = m.step(np.r_[fixed, load], np.r_[values, 1e-5 * pattern])
     assert info["converged"] and m.d.max() > 0.99
     assert m.crack_surface() == pytest.approx(before, rel=0.1)
+
+
+def test_default_threshold_depends_on_the_model():
+    """AT2 damages loaded material slightly everywhere: 0.05 would refine the whole plate."""
+    m = _tri_sent(8, 0.1)
+    m.d[:] = 0.1
+    assert not mark_for_damage(m, 0.05).any()
+    assert mark_for_damage(m, 0.05, d_threshold=0.05).all()
+    nodes, el, _ = slit_rectangle_mesh(0, 1, 0, 1, 8, 8, (0, 0.5))
+    at1 = PhaseFieldFE(*quads_to_tris(nodes, el), 210.0, 0.3, 2.7e-3, 0.1, model="AT1", irreversibility="bound")
+    at1.d[:] = 0.1
+    assert mark_for_damage(at1, 0.05).all()
+
+
+def test_warning_when_most_of_the_mesh_is_refined():
+    with pytest.warns(RuntimeWarning, match="more than half"):
+        run_adaptive(_tri_sent(8, 0.12), _bc, [4e-3], 0.1, seeds=[(0.5, 0.5)], d_threshold=0.01)

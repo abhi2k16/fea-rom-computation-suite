@@ -160,7 +160,7 @@ from .mesh_optimization import (
 
 from .fracture import (fracture_parameters, fracture_rings, ring_spread, slit_rectangle_mesh, FractureResult,
                        crack_face_edges, crack_face_pressure_load, to_quadratic_mesh, crack_direction,
-                       KinkResult, crack_tip_geometry, TipGeometry, thermal_initial_strain)
+                       KinkResult, crack_tip_geometry, TipGeometry, thermal_initial_strain, crack_tip_rings)
 from .interface_insertion import (insert_interfaces, interior_edges, InsertionResult, AdaptiveInterfaceInserter)
 from .subcycling import solve_transient_explicit_subcycled
 from .phase_field import (PhaseFieldFE, solve_bounded_spd, analytic_homogeneous_response,
@@ -209,7 +209,7 @@ __all__ = [
     "loads", "solver", "postprocess", "nonlinear_solver", "iterative_solvers", "adaptivity",
     "mesh_optimization", "contact_hertz", "fracture",
     "fracture_parameters", "fracture_rings", "ring_spread", "slit_rectangle_mesh", "FractureResult",
-    "crack_face_edges", "crack_face_pressure_load", "to_quadratic_mesh", "crack_direction", "KinkResult", "crack_tip_geometry", "TipGeometry", "thermal_initial_strain",
+    "crack_face_edges", "crack_face_pressure_load", "to_quadratic_mesh", "crack_direction", "KinkResult", "crack_tip_geometry", "TipGeometry", "crack_tip_rings", "thermal_initial_strain",
     "insert_interfaces", "interior_edges", "InsertionResult", "AdaptiveInterfaceInserter", "solve_transient_explicit_subcycled",
     "PhaseFieldFE", "solve_bounded_spd", "analytic_homogeneous_response", "phase_field_run_displacement_control",
     "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",

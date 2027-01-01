@@ -8,7 +8,8 @@ Tri3) wherever the crack runs, but the crack path is not known in advance.
 Here Rivara longest-edge bisection (``adaptivity.refine_triangle_mesh_longest_edge``,
 conforming, no hanging nodes) refines elements that are
 
-- larger than ``h_target`` and carry damage (``max nodal d > d_threshold``), or
+- larger than ``h_target`` and carry damage (``max nodal d > d_threshold``; by default 0.3 for AT2, where slight damage
+  appears in all loaded parts, and 0.05 for the other models), or
 - larger than ``h_target`` and within ``radius`` of the crack front (nodes with
   ``d > d_front``) or of user seed points (the notch tip).
 
@@ -28,6 +29,8 @@ References (methods in this module are adopted from)
   25:... (anisotropic adaptive phase-field).
 """
 from __future__ import annotations
+
+import warnings
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -61,10 +64,12 @@ def element_size(model):
     return e.max(axis=1)
 
 
-def mark_for_damage(model, h_target, d_threshold=0.05, d_front=0.5, radius=None,
+def mark_for_damage(model, h_target, d_threshold=None, d_front=0.5, radius=None,
                     seeds=()):
     """Boolean mask of elements to refine (see module docstring)."""
     radius = 3.0 * model.ell if radius is None else radius
+    if d_threshold is None:
+        d_threshold = 0.3 if model.model == "AT2" else 0.05
     big = element_size(model) > h_target
     dmax = model.d[model.elems].max(axis=1)
     mark = dmax > d_threshold
@@ -121,15 +126,21 @@ def refine_model(model, marked):
     return new, len(elems)
 
 
+def _coarse_area(model, h_target):
+    """Area of the elements that are larger than ``h_target``."""
+    return float(model.detw.sum(axis=1)[element_size(model) > h_target].sum())
+
+
 def run_adaptive(model, bc_fn, amplitudes, h_target, solver="staggered", seeds=(),
-                 d_threshold=0.05, d_front=0.5, radius=None, max_passes=8,
+                 d_threshold=None, d_front=0.5, radius=None, max_passes=8,
                  initial_passes=6, **step_kw):
     """Displacement-controlled run with solution-driven refinement.
 
     ``bc_fn(nodes) -> (fixed_dofs, fixed_vals, load_dofs, pattern)`` rebuilds the
     boundary conditions on each new mesh (the dofs change when nodes are added).
     Returns ``(model, history)`` with ``amp, force, elastic, fracture, n_elements,
-    refinements`` and the final (refined) model.
+    refinements`` and the final (refined) model.  A ``RuntimeWarning`` is given once if more than half of the area that
+    was coarse at the start has been refined: a uniform fine mesh is then faster.
     """
     hist = {k: [] for k in ("amp", "force", "elastic", "fracture", "n_elements", "iters")}
     hist["refinements"] = 0
@@ -141,6 +152,7 @@ def run_adaptive(model, bc_fn, amplitudes, h_target, solver="staggered", seeds=(
             break
         model, _ = refine_model(model, mk)
         hist["refinements"] += 1
+    coarse, warned = _coarse_area(model, h_target), False
     for amp in amplitudes:
         for _ in range(max_passes):
             fixed, fv, load, pat = bc_fn(model.nodes)
@@ -156,6 +168,10 @@ def run_adaptive(model, bc_fn, amplitudes, h_target, solver="staggered", seeds=(
                 break
             model, _ = refine_model(model, mk)               # refine, restore committed state, redo
             hist["refinements"] += 1
+            if not warned and _coarse_area(model, h_target) < 0.5 * coarse:
+                warned = True
+                warnings.warn("more than half of the coarse mesh has been refined; raise d_threshold or reduce radius, or use a "
+                              "uniform mesh", RuntimeWarning, stacklevel=2)
         model.step(pd, np.concatenate([fv, amp * pat]), solver=solver, commit=True, **step_kw)
         f = model.assemble_u(model.U, model.d, want_K=False)
         hist["amp"].append(amp)
