@@ -1,0 +1,236 @@
+# Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
+# SPDX-License-Identifier: MIT
+"""Assessment of cracked parts, first part: formulas for the stress intensity factor K of common cracks.
+
+For teaching and research.  Not a replacement for BS 7910, R6 or API 579.
+
+The formulas serve two purposes: a quick answer without a mesh, and a check of ``fracture.fracture_parameters``.  Each one states its
+range and its accuracy, and gives a ``RuntimeWarning`` outside that range.  All arguments may be arrays.  Linear elastic material, mode I
+(opening).  Any consistent units; with MPa and mm, K is in MPa sqrt(mm), and 1 MPa sqrt(m) = 31.62 MPa sqrt(mm).
+
+Lengths, the same in all functions:
+
+- ``a``: crack length from the surface, or HALF the length of a crack with two tips; depth of a surface, corner or embedded crack
+  (embedded: half of its height).
+- ``c``: half the length of a surface or embedded crack, length of a corner crack, along the plate.
+- ``W``: FULL width of the plate.  ``t``: full thickness.
+- ``phi``: angle on the front of an elliptical crack in radians: 0 on the axis of ``c`` (at the surface), pi/2 on the axis of ``a`` (deepest point).
+
+References (methods in this module are adopted from)
+----------------------------------------------------
+- Newman & Raju (1981) NASA TM-83200 (embedded, surface and corner cracks in tension).
+- Janssen, Zuidema & Wanhill (2002) Fracture Mechanics, 2nd ed., VSSD, Delft, Section 2.8 (collection with accuracies: Brown, Feddersen, Tada;
+  test specimens, loaded hole).
+- Tada, Paris & Irwin, The Stress Analysis of Cracks Handbook (centre crack and double edge crack in a strip).
+- Folias (1965) Int. J. Fract. Mech. 1:104 (bulging of an axial crack in a pipe).
+"""
+from __future__ import annotations
+
+import warnings
+
+import numpy as np
+
+__author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
+
+__all__ = ["k_centre_crack", "k_edge_crack", "k_double_edge_crack", "k_embedded_crack", "k_surface_crack", "k_corner_crack", "k_penny_crack",
+           "k_loaded_hole_cracks", "k_pipe_axial_crack", "k_compact_tension", "k_bend_specimen", "k_dcb", "g_from_k", "k_from_g"]
+
+
+def _array(*x):
+    x = [np.asarray(v, float) for v in x]
+    if any(np.any(v < 0) for v in x):
+        raise ValueError("lengths must not be negative")
+    return x
+
+
+def _range(ok, name, text):
+    if not np.all(ok):
+        warnings.warn(f"{name}: outside the verified range ({text}); the accuracy is unknown", RuntimeWarning, stacklevel=3)
+
+
+def _below(ok, text):
+    if not np.all(ok):
+        raise ValueError(text)
+
+
+# ------------------------------------------------------------------ cracks through the thickness
+def k_centre_crack(stress, a, W=None, formula="tada"):
+    """Crack of length ``2 a`` in the middle of a plate in tension.
+
+    ``W=None``: very wide plate, ``stress sqrt(pi a)``.  ``formula``: ``"tada"`` (usually given as 0.1%, for any ``a / W``), ``"feddersen"`` (0.3% for
+    ``a / W <= 0.35``) or ``"brown"`` (0.5% for ``a / W <= 0.35``).  Also for a crack under internal pressure ``stress``."""
+    a, = _array(a)
+    K = np.asarray(stress, float) * np.sqrt(np.pi * a)
+    if W is None:
+        return K
+    r = a / np.asarray(W, float)
+    _below(2 * r < 1, "the crack must be shorter than the width: 2 a < W")
+    if formula == "tada":
+        return K * (1 - 0.025 * (2 * r) ** 2 + 0.06 * (2 * r) ** 4) / np.sqrt(np.cos(np.pi * r))
+    if formula not in ("feddersen", "brown"):
+        raise ValueError("formula must be 'tada', 'feddersen' or 'brown'")
+    _range(r <= 0.35, "k_centre_crack", "a / W <= 0.35")
+    return K / np.sqrt(np.cos(np.pi * r)) if formula == "feddersen" else K * (1 + 0.256 * r - 1.152 * r ** 2 + 12.2 * r ** 3)
+
+
+def k_edge_crack(stress, a, W=None):
+    """Crack of length ``a`` at one edge of a plate in tension whose ends can rotate (Brown, 0.5% for ``a / W <= 0.6``).
+
+    ``W=None``: small crack, ``1.12 stress sqrt(pi a)``.  If the ends are clamped against rotation, K is smaller."""
+    a, = _array(a)
+    K = np.asarray(stress, float) * np.sqrt(np.pi * a)
+    if W is None:
+        return 1.12 * K
+    r = a / np.asarray(W, float)
+    _below(r < 1, "the crack must be shorter than the width: a < W")
+    _range(r <= 0.6, "k_edge_crack", "a / W <= 0.6")
+    return K * (1.122 - 0.231 * r + 10.55 * r ** 2 - 21.71 * r ** 3 + 30.382 * r ** 4)
+
+
+def k_double_edge_crack(stress, a, W=None):
+    """Two cracks of length ``a``, one at each edge of a plate in tension (Tada, 0.5% for any ``a / W``).  ``W=None``: small cracks."""
+    a, = _array(a)
+    K = np.asarray(stress, float) * np.sqrt(np.pi * a)
+    if W is None:
+        return 1.12 * K
+    r = a / np.asarray(W, float)
+    _below(2 * r < 1, "the cracks must not meet: 2 a < W")
+    return K * (1.122 - 1.122 * r - 0.82 * r ** 2 + 3.768 * r ** 3 - 3.04 * r ** 4) / np.sqrt(1 - 2 * r)
+
+
+def k_loaded_hole_cracks(stress, a, line_load=0.0, W=None):
+    """Two cracks that start at a hole with a pin in it; ``a`` from the centre of the hole to the tip.
+
+    ``line_load``: force of the pin per thickness, balanced by ``stress`` at one end of the plate (``stress W = line_load``).  Only for cracks much longer than the
+    radius of the hole."""
+    a, = _array(a)
+    shape = 1.0 if W is None else k_centre_crack(1.0, a, W) / np.sqrt(np.pi * a)
+    return shape * (0.5 * np.asarray(stress, float) * np.sqrt(np.pi * a) + np.asarray(line_load, float) / (2 * np.sqrt(np.pi * a)))
+
+
+def k_pipe_axial_crack(pressure, a, R, t):
+    """Crack of length ``2 a`` through the wall along a thin pipe of mean radius ``R`` under internal pressure.
+
+    Hoop stress ``pressure R / t`` times the factor of Folias for the bulging of the crack faces, ``sqrt(1 + 1.255 x - 0.0135 x^2)`` with
+    ``x = a^2 / (R t)``.  (The collection of Janssen et al. prints 1.225, a misprint.)  The fit turns around at ``x = 46``; it is an
+    approximation for thin walls, ``t <= R / 10``."""
+    a, R, t = _array(a, R, t)
+    x = a ** 2 / (R * t)
+    _below(x < 46.0, "the crack is too long for this formula: a^2 / (R t) < 46")
+    _range(t <= 0.1 * R, "k_pipe_axial_crack", "t <= R / 10")
+    return np.asarray(pressure, float) * R / t * np.sqrt(1 + 1.255 * x - 0.0135 * x ** 2) * np.sqrt(np.pi * a)
+
+
+# ------------------------------------------------------------------ elliptical cracks
+def _ellipse(a, c, phi):
+    """Square root of pi a / Q and the angular function of an elliptical crack."""
+    r = a / c
+    q = np.where(r <= 1, r, 1 / r)
+    s, co = np.sin(phi) ** 2, np.cos(phi) ** 2
+    return r, np.sqrt(np.pi * a / (1 + 1.464 * q ** 1.65)), np.where(r <= 1, r ** 2 * co + s, co + s / r ** 2) ** 0.25
+
+
+def _width(c, W, depth):
+    return 1.0 if W is None else 1 / np.sqrt(np.cos(np.pi * c / W * np.sqrt(depth)))
+
+
+def _shape_ok(r, depth, c, W, name, width=0.25):
+    _below(depth < 1, "the crack must be smaller than the thickness")
+    _range((r >= 0.2) & (r <= 2) & (depth <= 0.8), name, "0.2 <= a / c <= 2 and depth up to 0.8 of the thickness")
+    if W is not None:
+        _below(2 * c < W, "the crack must be shorter than the width: 2 c < W")
+        _range(c / W < width, name, f"c / W < {width}")
+
+
+def k_penny_crack(stress, a):
+    """Circular crack of radius ``a`` inside a large body, tension perpendicular to it: ``2 stress sqrt(a / pi)`` (exact)."""
+    a, = _array(a)
+    return 2 * np.asarray(stress, float) * np.sqrt(a / np.pi)
+
+
+def k_embedded_crack(stress, a, c, t, phi=np.pi / 2, W=None):
+    """Elliptical crack of height ``2 a`` and length ``2 c`` in the middle of a plate of thickness ``t`` in tension (Newman & Raju 1981).
+
+    Within about 5% of their finite element results for ``0.2 <= a / c <= 2`` and ``2 a / t <= 0.8``.  The influence of the width is an estimate."""
+    a, c, t, phi = np.broadcast_arrays(*_array(a, c, t), np.asarray(phi, float))
+    d = 2 * a / t                                                                                  # the report uses half the thickness
+    r, root, f = _ellipse(a, c, phi)
+    _shape_ok(r, d, c, W, "k_embedded_crack")
+    M = np.where(r <= 1, 1.0, np.sqrt(1 / r)) + 0.05 / (0.11 + r ** 1.5) * d ** 2 + 0.29 / (0.23 + r ** 1.5) * d ** 4
+    g = 1 - d ** 4 * np.sqrt(2.6 - 2 * d) / (1 + 4 * r) * np.abs(np.cos(phi))
+    return np.asarray(stress, float) * root * M * g * f * _width(c, W, d)
+
+
+def k_surface_crack(stress, a, c, t, phi=np.pi / 2, W=None):
+    """Half-elliptical surface crack of depth ``a`` and length ``2 c`` in a plate of thickness ``t`` in tension (Newman & Raju 1981).
+
+    Within about 5% of their finite element results for ``0.2 <= a / c <= 2`` and ``a / t <= 0.8``.  The largest K of a shallow crack is at the
+    deepest point, that of a half circle at the surface: evaluate both, ``phi=[0, pi/2]``.  Width: an estimate."""
+    a, c, t, phi = np.broadcast_arrays(*_array(a, c, t), np.asarray(phi, float))
+    d = a / t
+    r, root, f = _ellipse(a, c, phi)
+    _shape_ok(r, d, c, W, "k_surface_crack")
+    q, s = 1 / r, 1 - np.sin(phi)
+    M = np.where(r <= 1, 1.13 - 0.09 * r + (-0.54 + 0.89 / (0.2 + r)) * d ** 2 + (0.5 - 1 / (0.65 + r) + 14 * np.maximum(1 - r, 0) ** 24) * d ** 4,
+                 np.sqrt(q) * (1 + 0.04 * q) + 0.2 * q ** 4 * d ** 2 - 0.11 * q ** 4 * d ** 4)
+    g = 1 + (0.1 + 0.35 * np.where(r <= 1, 1.0, q) * d ** 2) * s ** 2
+    return np.asarray(stress, float) * root * M * g * f * _width(c, W, d)
+
+
+def k_corner_crack(stress, a, c, t, phi=np.pi / 2):
+    """Quarter-elliptical crack at a corner, ``a`` into the thickness ``t`` and ``c`` along the plate, tension (Newman & Raju 1981).
+
+    Within about 6% of their finite element results inside the body for ``0.2 <= a / c <= 2`` and ``a / t <= 0.8``.  Where the front meets a surface the
+    formula is up to 7% higher; the authors expect the finite element values to be too low there.  Wide plates only."""
+    a, c, t, phi = np.broadcast_arrays(*_array(a, c, t), np.asarray(phi, float))
+    d = a / t
+    r, root, f = _ellipse(a, c, phi)
+    _shape_ok(r, d, c, None, "k_corner_crack")
+    q = 1 / r
+    M = np.where(r <= 1, 1.08 - 0.03 * r + (-0.44 + 1.06 / (0.3 + r)) * d ** 2 + (-0.5 + 0.25 * r + 14.8 * np.maximum(1 - r, 0) ** 15) * d ** 4,
+                 np.sqrt(q) * (1.08 - 0.03 * q) + 0.375 * q ** 2 * d ** 2 - 0.25 * q ** 2 * d ** 4)
+    u = np.where(r <= 1, d, c / t) ** 2
+    g = (1 + (0.08 + 0.4 * u) * (1 - np.sin(phi)) ** 3) * (1 + (0.08 + 0.15 * u) * (1 - np.cos(phi)) ** 3)
+    return np.asarray(stress, float) * root * M * g * f
+
+
+# ------------------------------------------------------------------ test specimens
+def k_compact_tension(P, B, W, a):
+    """Compact tension specimen: load ``P``, thickness ``B``, width ``W`` from the load line, crack ``a`` from the load line.  For ``0.2 <= a / W < 1``."""
+    B, W, a = _array(B, W, a)
+    r = a / W
+    _below(r < 1, "the crack must be shorter than the width: a < W")
+    _range(r >= 0.2, "k_compact_tension", "0.2 <= a / W < 1")
+    return np.asarray(P, float) / (B * np.sqrt(W)) * (2 + r) * (0.886 + 4.64 * r - 13.32 * r ** 2 + 14.72 * r ** 3 - 5.6 * r ** 4) / (1 - r) ** 1.5
+
+
+def k_bend_specimen(P, B, W, a, S=None):
+    """Single edge notched specimen in three-point bending: load ``P``, thickness ``B``, depth ``W``, crack ``a``, span ``S`` (default and range: ``4 W``)."""
+    B, W, a = _array(B, W, a)
+    S = 4 * W if S is None else np.asarray(S, float)
+    r = a / W
+    _below(r < 1, "the crack must be shorter than the depth: a < W")
+    _range(np.isclose(S, 4 * W), "k_bend_specimen", "span S = 4 W")
+    return np.asarray(P, float) * S / (B * W ** 1.5) * 3 * np.sqrt(r) * (1.99 - r * (1 - r) * (2.15 - 3.93 * r + 2.7 * r ** 2)) / (2 * (1 + 2 * r) * (1 - r) ** 1.5)
+
+
+def k_dcb(P, B, h, a):
+    """Double cantilever beam: load ``P``, width ``B``, height ``h`` of ONE arm, crack ``a``.  Beam theory in plane stress, ``2 sqrt(3) P a / (B h^1.5)``.
+
+    Too small for short cracks, because the arms also bend beyond the tip: about 7% for ``a = 10 h`` in an isotropic material.  See ``delamination.py``."""
+    B, h, a = _array(B, h, a)
+    _range(a >= 10 * h, "k_dcb", "a >= 10 h")
+    return 2 * np.sqrt(3) * np.asarray(P, float) * a / (B * h ** 1.5)
+
+
+# ------------------------------------------------------------------ K and G
+def g_from_k(E, nu, K_I, K_II=0.0, K_III=0.0, plane_strain=True):
+    """Energy release rate ``(K_I^2 + K_II^2) / E' + (1 + nu) K_III^2 / E``, with ``E' = E / (1 - nu^2)`` in plane strain and ``E`` in plane stress."""
+    Ep = E / (1 - nu ** 2) if plane_strain else E
+    return (np.square(K_I) + np.square(K_II)) / Ep + (1 + nu) * np.square(K_III) / E
+
+
+def k_from_g(E, nu, G, plane_strain=True):
+    """``K_I = sqrt(E' G)`` in pure mode I; also gives the toughness ``K_Ic`` from ``G_c``."""
+    G, = _array(G)
+    return np.sqrt((E / (1 - nu ** 2) if plane_strain else E) * G)
