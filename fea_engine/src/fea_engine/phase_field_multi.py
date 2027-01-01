@@ -182,9 +182,10 @@ class MultiPhaseFieldFE:
         """One load step with the displacements ``pvals`` prescribed at ``pdofs``.
 
         Alternates between displacements and damage fields until the energy and the damage settle.  ``relax`` between 1 and 2
-        enlarges every change of the damage, which saves iterations; it does not change the result.  Returns a dict with ``converged``,
-        ``iterations``, ``reaction`` (internal forces), ``elastic``, ``fracture`` (sums), ``energy``, and is accepted by
-        ``run_displacement_control``."""
+        enlarges every change of the damage, which saves iterations (1.5: about a third).  The equilibrium conditions are the same; at a load
+        where a crack jumps, several states fulfil them and another one may be reached.  Returns a dict with ``converged``,
+        ``iterations``, ``reaction`` (internal forces), ``elastic``, ``fracture`` (sums over the constituents) and ``energy``.
+        ``run_displacement_control`` can drive the model."""
         if solver != "staggered":
             raise ValueError("only solver='staggered' is available")
         if not 1.0 <= relax < 2.0:
