@@ -414,7 +414,8 @@ def k_from_stress(stress, a, crack="centre"):
     result for the tip at ``+a`` (exact).  ``crack="edge"``: crack from the edge ``x = 0`` to ``x = a`` (weight function, about 0.5%).
 
     The crack must be short compared with the plate, and the stress must not be relaxed by yielding.  For a centre crack in a plate with a weld, finite
-    element results agree within 1% up to ``2 a = 0.1 W``; for longer cracks this function is too LOW (by 2 to 4% at 0.2 W, 27% at 0.4 W).  For those and other shapes: a finite element model with the
+    element results agree within 1% up to ``2 a = 0.1 W``; for longer cracks this function is too LOW (by 2 to 4% at 0.2 W, 27% at 0.4 W).  For an edge crack it is
+    within about 1% up to ``a = 0.025 W`` and 2 to 3% too low at 0.05 W.  For longer cracks and other shapes: a finite element model with the
     stress or the temperature, and ``fracture_parameters(initial_strain=...)``."""
     a, = _array(a)
     z, w = np.polynomial.legendre.leggauss(200)

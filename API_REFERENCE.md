@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-128_classes_%C2%B7_406_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-128_classes_%C2%B7_408_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -43,7 +43,7 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 128 | 406 | 525 | 93 |
+| **`fea_engine`** | 128 | 408 | 525 | 93 |
 | **`rom_engine`** | 104 | 223 | 289 | 73 |
 
 > [!NOTE]
@@ -161,7 +161,7 @@ flowchart LR
 | Fine mesh around a crack tip | `crack_tip_rings`, `to_quadratic_mesh` | [`fea_engine.fracture`](#mod-fracture-py) |
 | Refine the mesh while a phase-field crack grows | `phase_field_run_adaptive` | [`fea_engine.phase_field_adaptive`](#mod-phase-field-adaptive-py) |
 | Is K valid, how large is the yielded zone? | `check_validity`, `plastic_zone`, `crack_opening` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
-| Is the cracked part safe, which crack is critical? | `FailureDiagram`, `yield_centre_crack` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
+| Is the cracked part safe, which crack is critical, also with residual stress? | `FailureDiagram`, `yield_centre_crack`, `k_from_stress` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
 | Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
 | Matrix and fibres that crack on their own, fibre bridging | `MultiPhaseFieldFE`, `Constituent` | [`fea_engine.phase_field_multi`](#mod-phase-field-multi-py) |
 | Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
@@ -1939,7 +1939,7 @@ Stress intensity factors of common cracks from formulas, yielding at the crack t
 
 Import: `fea_engine.fracture_assessment`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 25 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 27 functions</summary>
 
 - 🔧 **`k_centre_crack(stress, a, W=None, formula='tada')`** — Crack of length 2a in the middle of a plate; `formula` is `'tada'`, `'feddersen'` or `'brown'`. Also for a crack under internal pressure.
 - 🔧 **`k_edge_crack(stress, a, W=None)`** — Crack at one edge of a plate whose ends can rotate, for `a / W <= 0.6`.
@@ -1968,14 +1968,16 @@ Import: `fea_engine.fracture_assessment`.
 - 🔧 **`yield_edge_crack(yield_strength, a, W)`** — The same for one edge crack, with the bending it causes.
 - 🔧 **`yield_surface_crack(yield_strength, a, c, t, W=None)`** — Estimate of local yielding around a surface crack.
 - 🔧 **`yield_bend_specimen(yield_strength, B, W, a, S=None)`** — Load at which a notched three-point bend specimen yields.
-- 🧱 **`class FailureDiagram(yield_strength, ultimate_strength, E=None, version='BS7910', curve=None, plateau=False)`** — Failure assessment diagram: option 1 (`version` is `'BS7910'` or `'R6'`), or option 2 with a stress-strain `curve`. Primary loads only.
+- 🔧 **`k_from_stress(stress, a, crack='centre')`** — K from a stress that varies along the crack, such as residual stress across a weld, in a wide plate; `crack` is `'centre'` or `'edge'`.
+- 🔧 **`secondary_shift(chi, L_r)`** — Shift `rho` of R6 for load and secondary stress acting together.
+- 🧱 **`class FailureDiagram(yield_strength, ultimate_strength, E=None, version='BS7910', curve=None, plateau=False)`** — Failure assessment diagram: option 1 (`version` is `'BS7910'` or `'R6'`), or option 2 with a stress-strain `curve`. Residual and thermal stress enters as `K_secondary`.
   - 🏷️ `.L_max` *(property)* — End of the diagram (plastic collapse).
   - `.limit(L_r)` — Largest allowed `K_r`.
-  - `.assess(K, load, yield_load, toughness)` — Point and reserve of a cracked part; returns an `Assessment`.
-  - `.failure_load(k_unit, yield_load, a, toughness)` — Load at failure for one or more crack lengths.
-  - `.critical_crack(load, k_unit, yield_load, toughness, a_min, a_max, n=100)` — Shortest crack that fails at the given load; `inf` if none does.
+  - `.assess(K, load, yield_load, toughness, K_secondary=0.0)` — Point and reserve of a cracked part; returns an `Assessment`.
+  - `.failure_load(k_unit, yield_load, a, toughness, k_secondary=None)` — Load at failure for one or more crack lengths.
+  - `.critical_crack(load, k_unit, yield_load, toughness, a_min, a_max, n=100, k_secondary=None)` — Shortest crack that fails at the given load; `inf` if none does.
   - `.plot(points=(), ax=None, label=None)` — Curve and points as a picture.
-- 🧱 **`class Assessment(L_r, K_r, limit, load_factor, toughness_factor, mode)`** — Result of `assess`: the point, its limit, the reserve in load and toughness, and the kind of failure.
+- 🧱 **`class Assessment(L_r, K_r, limit, load_factor, toughness_factor, mode, secondary=0.0, rho=0.0, chi=0.0)`** — Result of `assess`: the point, its limit, the reserve in load and toughness, and the kind of failure.
   - 🏷️ `.safe` *(property)* — True if the load may still grow.
 
 </details>

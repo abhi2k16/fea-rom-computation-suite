@@ -124,11 +124,10 @@ def test_weld_against_a_finite_element_model():
 def test_edge_crack_against_a_finite_element_model():
     """Stress that fades away from the edge, applied to the faces of an edge crack."""
     a, stress = 10.0, lambda t: 100 * np.exp(-(t / 6.0) ** 2)
-    x, e, tips = slit_rectangle_mesh(0, 200, -150, 150, 80, 60, (0, a))
+    x, e, tips = slit_rectangle_mesh(0, 400, -300, 300, 80, 60, (0, a))                              # the plate must be wide: 2.7% more at 200
     x, e, _ = crack_tip_rings(x, e, tips[0], radius=6.0)
     x, e = to_quadratic_mesh(x, e)
     tip, face = np.array(tips[0]), lambda x1: stress(a + np.asarray(x1))
     U = _solve(x, e, crack_face_pressure_load(x, e, tip, face))
     K = fracture_parameters(x, e, U, tip, E=70e3, nu=0.33, r_inner=2.0, r_outer=5.0, face_pressure=face).K_I
-    print(K, fa.k_from_stress(stress, a, "edge"))
     assert fa.k_from_stress(stress, a, "edge") == pytest.approx(K, rel=0.02)

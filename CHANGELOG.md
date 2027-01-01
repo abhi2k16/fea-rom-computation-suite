@@ -7,7 +7,8 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
-- **Failure assessment diagram** (`fracture_assessment.py`: `FailureDiagram`, `Assessment`, yield loads of five cracked sections): judges fracture and plastic collapse together, with option 1 (BS 7910:2019 or the older R6 form) and option 2 (stress-strain curve). Gives reserve in load and toughness, failure load over crack length, critical crack and a picture. Residual stress is not included yet.
+- **Failure assessment diagram** (`fracture_assessment.py`: `FailureDiagram`, `Assessment`, yield loads of five cracked sections): judges fracture and plastic collapse together, with option 1 (BS 7910:2019 or the older R6 form) and option 2 (stress-strain curve). Gives reserve in load and toughness, failure load over crack length, critical crack and a picture.
+- **Residual and thermal stress in the failure assessment diagram** (`K_secondary`, `k_secondary`), with the correction of R6 (`secondary_shift`), and `k_from_stress`: K from a stress profile, such as residual stress across a weld, for centre and edge cracks in wide plates.
 - **Rings of elements around a crack tip** (`crack_tip_rings`): replaces the elements near the tip in any quadrilateral or triangle mesh. With quadratic elements the error of K on a coarse mesh fell from 1.4% to 0.07% (centre crack) and from 4.7% to 0.14% (edge crack). 12 tests.
 - **Yielding at the crack tip** (`fracture_assessment.py`): `plastic_zone`, `plastic_zone_shape`, `crack_opening`, `crack_opening_wide_plate`, `k_with_yielding`, and `check_validity`, which warns when the material yields too much for K or when the part is too thin for `K_Ic`. 6 tests.
 - User guide: section "Which mesh for which crack?" with measured comparisons, and the first description of `phase_field_run_adaptive`.

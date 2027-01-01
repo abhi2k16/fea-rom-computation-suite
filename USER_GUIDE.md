@@ -1347,9 +1347,43 @@ In this example K alone overestimates the strength by 17%.
 - **Mild steel with a yield plateau:** set `plateau=True`; the diagram then ends at `L_r = 1`.
 - **Yield load:** `yield_centre_crack`, `yield_double_edge_crack`, `yield_edge_crack`, `yield_surface_crack` and `yield_bend_specimen`. They hold for plane stress and do not count on constraint. The one for the surface crack is an estimate.
 - **K from a finite element model:** pass `K_I` of `fracture_parameters` and the load of that model to `assess`.
-- **Not included:** residual and thermal stress. In welded parts they can decide the result. Safety factors on load, crack size and toughness are also up to the user.
+- **Residual and thermal stress:** see below. In welded parts they can decide the result.
+- **Not included:** safety factors. Those on load, crack size and toughness are up to the user.
 - **Picture:** `d.plot([p])` draws the curve and the points.
 - **Checks:** published values of the curves, and the exact curve for a wide plate without hardening (Dugdale), which option 1 exceeds by at most 2%. There is no comparison with measured failure loads yet.
+
+**Residual and thermal stress.** Such stress balances itself inside the part. It does not help the section to yield, so `L_r` stays the same, but it loads the crack and adds to `K_r`. Give its K as `K_secondary`, here for a residual stress of 100 MPa in the middle of a weld:
+
+```python
+# Units: N, mm and MPa (continues the example above)
+from fea_engine.fracture_assessment import k_from_stress
+
+residual = lambda x: 100 * np.exp(-(x / 20) ** 2)                  # across the weld: 100 MPa in the middle, gone after about 40 mm
+k_res = lambda a: k_from_stress(residual, a)
+p = d.assess(200 * k_unit(10), 200, yields(10), toughness, K_secondary=k_res(10))
+print("K_r = %.2f, of which residual stress %.2f and shift %.2f; load may grow by a factor %.2f" % (p.K_r, p.secondary, p.rho, p.load_factor))
+print("failure at %.0f MPa" % d.failure_load(k_unit, yields, 10, toughness, k_res))
+print("critical crack at 200 MPa: 2a = %.1f mm" % (2 * d.critical_crack(200, k_unit, yields, toughness, 1, 80, k_secondary=k_res)))
+# K_r = 0.89, of which residual stress 0.26 and shift 0.04; load may grow by a factor 1.06
+# failure at 212 MPa
+# critical crack at 200 MPa: 2a = 22.3 mm
+```
+
+The reserve of 44% shrinks to 6%, and the critical crack to half its length.
+
+- **K from a stress:** `k_from_stress` needs the stress in the part without the crack, for a centre crack or an edge crack in a wide plate. For a long crack in a narrow plate it is too low, which is the unsafe side:
+
+| Crack | Length | Compared with finite elements |
+|---|---|---|
+| Centre | `2a` up to 0.1 `W` | within 1% |
+| Centre | `2a` = 0.2 `W`, 0.4 `W` | 2 to 4% too low, 27% too low |
+| Edge | `a` up to 0.025 `W` | within about 1% |
+| Edge | `a` = 0.05 `W` | 2 to 3% too low |
+
+- **Other shapes:** a finite element model with the temperature or the shrinkage strain, and `fracture_parameters(..., initial_strain=...)`.
+- **Shift `rho`:** load and residual stress together are worse than the sum of their K values. The correction of R6 accounts for this; it fades near plastic collapse.
+- **Warnings:** `chi` above 4 (very high residual stress; the result can be much too cautious) and residual stress without any load (the correction is not defined). Both need an analysis with plasticity.
+- **Stress that closes the crack** is counted as zero, the cautious choice.
 
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?
