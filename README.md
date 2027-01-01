@@ -214,6 +214,7 @@ run time (the `fea` extra only installs it for the examples and tests).
 - **Fracture and delamination:** stress intensity factors and J-integral, cohesive elements and laws with adaptive insertion, phase-field models (AT1, AT2, PF-CZM; static, dynamic, adaptive), and a sharp-interface delamination model compared with DCB, ENF and MMB experiments. See [Fracture and delamination](#fracture).
 - **Mesh and loads:** structured mesh generators (lines, rectangles, boxes, with holes and notches), graded meshes, multi-block meshes, reading Abaqus, Gmsh and Ansys meshes with their named sets (other formats through `meshio`), 3-D contour, deformed-shape, animation, slice and full-vs-reduced comparison plots (`pyvista`, optional), edge and face pressure loads by quadrature, adaptive refinement with error estimators.
 - **Homogenization:** effective stiffness of 2-D and 3-D unit cells, for example a ply from its fibres and epoxy (`UnitCell`, `fibre_cell_mesh`; [User Guide](USER_GUIDE.md#s-17e)).
+- **Mesh for cracks:** rings around a crack tip (`crack_tip_rings`) and refinement while a crack grows (`phase_field_run_adaptive`); [which mesh for which crack](USER_GUIDE.md#s-17o).
 - **Matrix and fibres that crack on their own:** one damage field per constituent, so that fibres bridge a crack in the matrix (`MultiPhaseFieldFE`; [User Guide](USER_GUIDE.md#s-17m)).
 - **Viscoelasticity:** creep and relaxation of structures and of composite unit cells, generalised Maxwell material ([User Guide](USER_GUIDE.md#s-17f)).
 - **Viscoplasticity:** permanent deformation that depends on loading speed, Norton creep and cyclic hardening, for structures and composite unit cells ([User Guide](USER_GUIDE.md#s-17g)). Checked against tests on four epoxies, with clear limits (creep at high stress, shear against tension): [validation](fea_engine/examples/epoxy_validation/README.md).
@@ -445,7 +446,7 @@ The fracture framework includes linear-elastic fracture mechanics, cohesive-zone
 | Module | Use it for |
 |---|---|
 | `fracture.py` | Stress intensity factors and J-integral of a given crack (linear elastic) |
-| `fracture_assessment.py` | Stress intensity factors of common cracks from formulas, with ranges and accuracies |
+| `fracture_assessment.py` | Stress intensity factors of common cracks from formulas, yielding at the crack tip, check whether K may be used |
 | `elements/cohesive.py`, `materials/cohesive_laws.py`, `delamination.py`, `interface_insertion.py` | Cohesive interface elements and laws, DCB models, interfaces inserted while the crack grows |
 | `phase_field.py` | Cracks that choose their own path: AT1, AT2 and cohesive (PF-CZM) models; staggered, Newton or BFGS solvers |
 | `phase_field_anisotropic.py` | Cracks inside a ply: orthotropic stiffness and toughness that depends on direction |

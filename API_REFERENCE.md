@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-125_classes_%C2%B7_394_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-126_classes_%C2%B7_401_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -43,7 +43,7 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 125 | 394 | 517 | 93 |
+| **`fea_engine`** | 126 | 401 | 518 | 93 |
 | **`rom_engine`** | 104 | 223 | 289 | 73 |
 
 > [!NOTE]
@@ -158,6 +158,9 @@ flowchart LR
 | I want to... | Use | Package.module |
 |---|---|---|
 | Stress intensity factor of a common crack without a mesh | `k_centre_crack`, `k_edge_crack`, `k_surface_crack`, `k_from_g` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
+| Fine mesh around a crack tip | `crack_tip_rings`, `to_quadratic_mesh` | [`fea_engine.fracture`](#mod-fracture-py) |
+| Refine the mesh while a phase-field crack grows | `phase_field_run_adaptive` | [`fea_engine.phase_field_adaptive`](#mod-phase-field-adaptive-py) |
+| Is K valid, how large is the yielded zone? | `check_validity`, `plastic_zone`, `crack_opening` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
 | Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
 | Matrix and fibres that crack on their own, fibre bridging | `MultiPhaseFieldFE`, `Constituent` | [`fea_engine.phase_field_multi`](#mod-phase-field-multi-py) |
 | Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
@@ -1903,7 +1906,7 @@ Fracture parameters from a 2-D linear-elastic finite-element solution (Quad4, Qu
 
 Import: `fea_engine.fracture`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 10 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 11 functions</summary>
 
 - 🧱 **`class FractureResult()`** ★ — Fracture parameters from one ring pair.
   - `.kink(criterion='mts')` — Predicted kink angle and equivalent K for this result's K_I and K_II (see `crack_direction`).
@@ -1923,6 +1926,7 @@ Import: `fea_engine.fracture`.
 - 🔧 **`fracture_rings(nodes, elements, U, tip, radii, **kwargs)`** ★ — `fracture_parameters` for several (r_inner, r_outer) pairs.
 - 🔧 **`ring_spread(results, name='K_I')`** ★ — Relative range (max - min) / |mean| of a result field over a list of ring results.
 - 🔧 **`slit_rectangle_mesh(x0, x1, y0, y1, nx, ny, crack_x, crack_y=None)`** ★ — Quad4 mesh of the rectangle [x0, x1] x [y0, y1] with a straight horizontal crack modelled as a slit.
+- 🔧 **`crack_tip_rings(nodes, elements, tip, radius, rings=6, grading=2.0)`** ★ — Replaces the elements around a crack tip by rings that get finer towards it. Returns `(nodes, elements, kept)`.
 
 </details>
 
@@ -1930,11 +1934,11 @@ Import: `fea_engine.fracture`.
 
 #### 📦 `fracture_assessment.py`
 
-Stress intensity factors of common cracks from formulas, with a warning outside the verified range. For teaching and research, not a replacement for BS 7910, R6 or API 579. How to use it: [User Guide](USER_GUIDE.md#s-17n).
+Stress intensity factors of common cracks from formulas, yielding at the crack tip, and a check whether K may be used. Warnings outside the verified range. For teaching and research, not a replacement for BS 7910, R6 or API 579. How to use it: [User Guide](USER_GUIDE.md#s-17n).
 
 Import: `fea_engine.fracture_assessment`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 14 functions</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 20 functions</summary>
 
 - 🔧 **`k_centre_crack(stress, a, W=None, formula='tada')`** — Crack of length 2a in the middle of a plate; `formula` is `'tada'`, `'feddersen'` or `'brown'`. Also for a crack under internal pressure.
 - 🔧 **`k_edge_crack(stress, a, W=None)`** — Crack at one edge of a plate whose ends can rotate, for `a / W <= 0.6`.
@@ -1950,6 +1954,14 @@ Import: `fea_engine.fracture_assessment`.
 - 🔧 **`k_dcb(P, B, h, a)`** — Double cantilever beam after beam theory, for `a >= 10 h`.
 - 🔧 **`g_from_k(E, nu, K_I, K_II=0.0, K_III=0.0, plane_strain=True)`** — Energy release rate from K_I, K_II and K_III, in plane strain or plane stress.
 - 🔧 **`k_from_g(E, nu, G, plane_strain=True)`** — K_I from G in pure mode I; also the toughness K_Ic from G_c.
+- 🔧 **`plastic_zone(K, yield_strength, model='irwin', plane_strain=False)`** — Length of the yielded zone ahead of the tip after Irwin or Dugdale.
+- 🔧 **`plastic_zone_shape(theta, K_I, yield_strength, nu=0.3, plane_strain=False, K_II=0.0)`** — Outline of the yielded zone after von Mises, for given angles.
+- 🔧 **`crack_opening(K, E, yield_strength, model='dugdale')`** — Opening at the crack tip (CTOD) for small yielding in plane stress.
+- 🔧 **`crack_opening_wide_plate(stress, a, E, yield_strength)`** — The same for a crack in a wide thin plate, also for large yielded zones.
+- 🔧 **`k_with_yielding(k_of_a, a, yield_strength, plane_strain=False, tol=1e-09)`** — K for the crack length increased by half the yielded zone.
+- 🔧 **`check_validity(K, yield_strength, a, ligament=None, thickness=None, factor=2.5, warn=True)`** — Compares crack, remaining width and thickness with the size rule and warns; returns a `Validity`.
+- 🧱 **`class Validity(needed, small_yielding, plane_strain, zone, state, problems)`** — Result of `check_validity`.
+  - 🏷️ `.ok` *(property)* — True if there are no problems.
 
 </details>
 
@@ -2192,9 +2204,9 @@ Import: `fea_engine.phase_field_adaptive`.
 
 - 🔧 **`quads_to_tris(nodes, elements)`** ★ — Split Quad4 cells into two Tri3 each (alternating diagonal).
 - 🔧 **`element_size(model)`** — Longest edge of every element.
-- 🔧 **`mark_for_damage(model, h_target, d_threshold=0.05, d_front=0.5, radius=None, seeds=())`** ★ — Boolean mask of elements to refine.
+- 🔧 **`mark_for_damage(model, h_target, d_threshold=None, d_front=0.5, radius=None, seeds=())`** ★ — Boolean mask of elements to refine.
 - 🔧 **`refine_model(model, marked)`** ★ — Refine `model` where `marked` and transfer the committed state.
-- 🔧 **`run_adaptive(model, bc_fn, amplitudes, h_target, solver='staggered', seeds=(), d_threshold=0.05, d_front=0.5, radius=None, max_passes=8, initial_passes=6, **step_kw)`** ★ — Displacement-controlled run with solution-driven refinement.
+- 🔧 **`run_adaptive(model, bc_fn, amplitudes, h_target, solver='staggered', seeds=(), d_threshold=None, d_front=0.5, radius=None, max_passes=8, initial_passes=6, **step_kw)`** ★ — Displacement-controlled run with solution-driven refinement.
 
 </details>
 

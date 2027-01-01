@@ -1255,7 +1255,7 @@ Runnable examples: `fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.p
 ---
 
 <a id="s-17n"></a>
-## 📏 Stress intensity factors from formulas
+## 📏 Stress intensity factors from formulas, and when they hold
 
 For common cracks K is known from formulas. The module `fracture_assessment` holds them. They give a quick answer without a mesh, and they check the result of `fracture_parameters`. **For teaching and research only: not a replacement for BS 7910, R6 or API 579.**
 
@@ -1290,6 +1290,128 @@ print("toughness      %.0f MPa sqrt(m) for G_c = 20 N/mm" % (k_from_g(71e3, 0.33
 - **Outside its range** a function gives a `RuntimeWarning`. Impossible input, such as a crack longer than the plate is wide, is an error.
 - **K and G:** `g_from_k` and `k_from_g` convert, for plane stress and plane strain.
 - **Checks:** embedded and corner cracks are compared with the tables of NASA TM-83200, the plates with `fracture_parameters`. For two edge cracks a textbook formula turned out 1.5% too high at `a/W = 0.2`; the default is a better one, the other is `formula="polynomial"`.
+
+**May K be used at all?** K describes the crack tip only if the yielded zone is small. `check_validity` compares the crack, the remaining width and the thickness with `2.5 (K / yield)^2`, the size rule of toughness tests:
+
+```python
+# Units: N, mm and MPa
+from fea_engine.fracture_assessment import check_validity, k_edge_crack, plastic_zone
+
+K = k_edge_crack(stress=180, a=10, W=100)                          # plate 100 mm wide, 8 mm thick, yield strength 330 MPa
+v = check_validity(K, yield_strength=330, a=10, ligament=90, thickness=8)
+print("K = %.0f, needed length %.1f mm, yielded zone %.1f mm, state: %s" % (K, v.needed, v.zone, v.state))
+# K = 1196, needed length 32.9 mm, yielded zone 4.2 mm, state: between
+```
+
+This call gives two warnings: the crack is too short for K alone, and the plate is too thin for the toughness `K_Ic`. The first means that the material yields too much, and K alone can overestimate the strength. The second means that a toughness measured on this thickness is needed. The rule is strict; a part that fails it is not unsafe for that reason.
+
+- `plastic_zone`: length of the yielded zone after Irwin or Dugdale; `plastic_zone_shape`: its shape after von Mises.
+- `crack_opening`, `crack_opening_wide_plate`: opening at the tip (CTOD) in plane stress.
+- `k_with_yielding`: K for the crack made longer by half the yielded zone, a first correction for moderate yielding.
+
+<a id="s-17o"></a>
+## 🕸️ Which mesh for which crack?
+
+| Crack | Mesh | In the package |
+|---|---|---|
+| Given crack, K or J wanted | Rings around the tip, any mesh elsewhere, quadratic elements | `crack_tip_rings`, then `to_quadratic_mesh` |
+| Runs along a known interface (delamination) | Regular mesh along the interface | delamination models, `graded_x` |
+| Path not known (phase field) | At least 4 elements per `ell` near the crack; refined while the crack grows | `phase_field_run_adaptive` |
+
+**Rings around a given crack tip.** The function replaces the elements near the tip and leaves the rest as it is:
+
+```python
+# Units: N, mm and MPa
+import numpy as np
+from fea_engine import (FESystem, Material, D_plane_stress, crack_tip_rings, fracture_parameters, slit_rectangle_mesh, to_quadratic_mesh)
+from fea_engine.elements import Quad8PlaneStress
+from fea_engine.mesh import Mesh
+from fea_engine.fracture_assessment import k_edge_crack
+
+mat = Material(E=70e3, nu=0.33, rho=2.7e-9)
+nodes, elements, tips = slit_rectangle_mesh(0, 50, -75, 75, 10, 30, (0, 20))           # plate 50 mm wide, edge crack 20 mm, elements of 5 mm
+for rings in (False, True):
+    x, e = nodes, elements
+    if rings:
+        x, e, kept = crack_tip_rings(x, e, tips[0], radius=12)                           # elements within 12 mm of the tip become rings
+    x, e = to_quadratic_mesh(x, e)
+    s = FESystem(Mesh(nodes=x, elements=e, dim=2), Quad8PlaneStress(), thickness=1.0)
+    s.assemble_stiffness(D_plane_stress(mat), thickness=1.0)
+    top, bottom = (np.flatnonzero(np.isclose(x[:, 1], y)) for y in (75, -75))
+    for side, sign in ((top, 1), (bottom, -1)):
+        side = side[np.argsort(x[side, 0])]
+        for k in range(0, len(side) - 2, 2):                                              # 100 MPa on both ends
+            s.F[2 * side[k:k + 3] + 1] += sign * 100 * 5 * np.array([1, 4, 1]) / 6
+    corner, other = bottom[x[bottom, 0].argmin()], bottom[x[bottom, 0].argmax()]
+    s.fix_dofs([corner], [0, 1]); s.fix_dofs([other], [1])
+    K = fracture_parameters(x, e, s.solve_static(), np.array(tips[0]), E=70e3, nu=0.33, r_inner=4, r_outer=10).K_I
+    print("rings" if rings else "plain", "%d unknowns, K = %.0f, formula %.0f MPa sqrt(mm), difference %.2f%%" % (s.n_dof, K, k_edge_crack(100, 20, 50), 100 * (K / k_edge_crack(100, 20, 50) - 1)))
+# plain 1978 unknowns, K = 1603, formula 1669 MPa sqrt(mm), difference -3.97%
+# rings 2590 unknowns, K = 1667, formula 1669 MPa sqrt(mm), difference -0.13%
+```
+
+Error of K for a centre crack whose exact K is known (half a plate, crack 0.4 of its width):
+
+| Mesh | Unknowns | Error of K |
+|---|---|---|
+| Linear triangles, equal size | 1,287 | -4.3% |
+| Linear quadrilaterals, equal size | 1,287 | -1.7% |
+| Quadratic quadrilaterals, equal size | 3,775 | -1.1% |
+| The same with nodes moved at random | 3,775 | -1.1% |
+| Quadratic quadrilaterals, half the size | 14,751 | -0.4% |
+| Rings, quadratic | about 4,000 | -0.1% |
+
+- The rings matter, a regular mesh alone does not. Linear triangles are not suited for K.
+- Special quarter-point elements at the tip were tried too. They bring little once the rings get finer towards the tip.
+- `radius`: one to three element sizes. Choose `r_outer` of `fracture_parameters` not larger than `radius`, and `r_inner` larger than the first ring.
+- The crack must be a slit and straight within `radius`. For a second tip call the function again.
+
+**Cracks that find their own path.** The phase field needs small elements only where the crack runs. `phase_field_run_adaptive` refines the mesh there and repeats the load step:
+
+```python
+# Units: kN and mm
+import numpy as np
+from fea_engine import PhaseFieldFE, phase_field_run_adaptive, quads_to_tris, slit_rectangle_mesh
+
+nodes, quads, _ = slit_rectangle_mesh(0, 1, 0, 1, 10, 10, (0, 0.5))                       # coarse: elements of 0.1 mm
+m = PhaseFieldFE(*quads_to_tris(nodes, quads), 210.0, 0.3, 2.7e-3, 0.06, model="AT2", split="spectral")
+
+def supports(x):                                                                          # called again for every new mesh
+    bottom, top = np.flatnonzero(x[:, 1] < 1e-9), np.flatnonzero(x[:, 1] > 1 - 1e-9)
+    held = np.r_[2 * bottom, 2 * bottom + 1, 2 * top]
+    return held, np.zeros(len(held)), 2 * top + 1, np.ones(len(top))
+
+m, r = phase_field_run_adaptive(m, supports, np.r_[0.002, 0.004, np.arange(0.0045, 0.0076, 0.0005)], h_target=0.03, seeds=[(0.5, 0.5)])
+print("peak %.3f kN per mm, %d elements at the start, %d at the end" % (r["force"].max(), r["n_elements"][0], r["n_elements"][-1]))
+# peak 0.586 kN per mm, 1016 elements at the start, 2336 at the end
+```
+
+A notched plate pulled until it breaks, `ell` = 0.03 mm, AT2, same smallest elements:
+
+| Mesh | Elements at the end | Time | Peak load |
+|---|---|---|---|
+| Fine everywhere | 18,432 | 299 s | 0.660 kN |
+| Adaptive, damage above 0.05 | 15,512 | 466 s | 0.659 kN |
+| Adaptive, damage above 0.3 (default for AT2) | 5,262 | 103 s | 0.664 kN |
+
+- With AT2 loaded material is slightly damaged everywhere. A low `d_threshold` then refines the whole plate and is slower than a fine mesh. A warning tells you when more than half of the coarse mesh has been refined.
+- 2-D, triangles. Refined regions are not made coarse again behind the crack.
+
+**How far does the mesh steer the crack?** An edge crack under tension and shear, `ell` = 0.04, expected turn 16.4 or 35.4 degrees at the tip (largest hoop stress):
+
+| Expected | Elements per `ell` | Regular quadrilaterals | Nodes moved at random | Random triangles |
+|---|---|---|---|---|
+| 16.4 | 2 | 4 | 25 | 5 |
+| 16.4 | 4 | 13 | 19, 17, 12 | 10, 10, 19 |
+| 16.4 | 6 | 12 | 14 | - |
+| 35.4 | 2 | 44 | 35 | 24 |
+| 35.4 | 4 | 37 | 38 | 37 |
+| 35.4 | 6 | 37 | 36 | - |
+
+- Two elements per `ell` are not enough for the direction, whatever the mesh.
+- An irregular mesh is no cure. It replaces a steady pull by scatter: three random meshes gave three directions.
+- Where 5.7 degrees were expected, almost all runs stayed within 2 degrees of straight. The reason is not known.
+- So run the analysis a second time on another mesh and compare the paths. In 3-D, `shifted_nodes` helped clearly.
 
 <a id="s-17c"></a>
 ## 🪓 Phase-field delamination: DCB, ENF and MMB

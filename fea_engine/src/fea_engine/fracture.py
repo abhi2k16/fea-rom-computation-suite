@@ -308,9 +308,6 @@ def to_quadratic_mesh(nodes, elements):
     for el in elements:
         row = list(el)
         for a, b in local:
-            if el[a] == el[b]:                                # collapsed side of a quadrilateral at a crack tip
-                row.append(el[a])
-                continue
             key = (min(el[a], el[b]), max(el[a], el[b]))
             if key not in mid:
                 mid[key] = count
@@ -793,9 +790,9 @@ def crack_tip_rings(nodes, elements, tip, radius, rings=6, grading=2.0):
     replaced; take one to three element sizes, and less than the distance to another tip or to the edge ahead.  ``rings``: number of rings.
     ``grading``: the radii grow with this power, 1 = equal widths.
 
-    The innermost ring consists of triangles; in a Quad4 mesh these are quadrilaterals with two corners at the tip.  Use
+    Around the tip lie triangles, or in a Quad4 mesh quadrilaterals with one corner at the tip that span two sectors.  Use
     `to_quadratic_mesh` afterwards for accurate K.  With elements of a quarter of the crack length outside the rings the error of K fell from
-    1.4% to 0.04% for a centre crack and from 4.7% to 0.01% for an edge crack.  Call it again for a second tip.
+    1.4% to 0.07% for a centre crack and from 4.7% to 0.14% for an edge crack.  Call it again for a second tip.
 
     Returns ``(nodes, elements, kept)``.  Nodes are renumbered.  ``kept``: numbers of the old elements that are still there; they come first and in
     the old order, so properties per element are taken over with ``old[kept]``."""
@@ -838,12 +835,14 @@ def crack_tip_rings(nodes, elements, tip, radius, rings=6, grading=2.0):
     r = level[:, None] * (level[:, None] * R + (1 - level[:, None]) * R.min())           # circles inside, the rim outside
     inner = (tip + r[:, :, None] * unit).reshape(-1, 2)
     grid = np.vstack([len(nodes) + np.arange(r.size).reshape(r.shape), rim])
-    fan = np.c_[np.full(len(rim) - 1, t), grid[0, :-1], grid[0, 1:]]
     quads = np.stack([grid[:-1, :-1], grid[1:, :-1], grid[1:, 1:], grid[:-1, 1:]], axis=-1).reshape(-1, 4)
     if elements.shape[1] == 4:
-        new = np.vstack([fan[:, [0, 1, 2, 0]], quads])
+        n = len(rim) - 1                                             # even, because the patch consists of quadrilaterals
+        centre = np.c_[np.full(n // 2, t), grid[0, 0:n:2], grid[0, 1:n:2], grid[0, 2:n + 1:2]]
+        new = np.vstack([centre, quads])
     else:
-        new = np.vstack([fan, quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+        centre = np.c_[np.full(len(rim) - 1, t), grid[0, :-1], grid[0, 1:]]
+        new = np.vstack([centre, quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
     kept = np.flatnonzero(~out)
     nodes, elements = np.vstack([nodes, inner]), np.vstack([elements[kept], new])
     used = np.unique(elements)

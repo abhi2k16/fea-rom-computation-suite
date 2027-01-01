@@ -7,10 +7,11 @@ import pytest
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
-from fea_engine import D_plane_stress, Material, crack_tip_rings, slit_rectangle_mesh, to_quadratic_mesh
+from fea_engine import D_plane_stress, FESystem, Material, crack_tip_rings, slit_rectangle_mesh, to_quadratic_mesh
 from fea_engine.elements import Quad4PlaneStress, Quad8PlaneStress, Tri3PlaneStress, Tri6PlaneStress
 from fea_engine.fracture import fracture_parameters
 from fea_engine.fracture_assessment import k_centre_crack, k_edge_crack
+from fea_engine.mesh import Mesh
 
 ELEMENT = {3: Tri3PlaneStress(), 4: Quad4PlaneStress(), 6: Tri6PlaneStress(), 8: Quad8PlaneStress()}
 D = D_plane_stress(Material(E=1.0, nu=0.3, rho=1.0))
@@ -58,6 +59,7 @@ def test_geometry_of_the_new_mesh(kind):
     x, e, kept = crack_tip_rings(nodes, elements, tips[0], 0.25, rings=5)
     assert e.shape[1] == kind and np.all(area(x, e) > 0) and area(x, e).sum() == pytest.approx(2.0)
     assert np.array_equal(np.unique(e), np.arange(len(x)))
+    assert all(len(set(i)) == kind for i in e)                                        # no element names a node twice
     assert np.allclose(x[e[:len(kept)]], nodes[elements[kept]])                      # what is kept is not touched
     assert np.isclose(np.linalg.norm(x - tips[0], axis=1), 0).sum() == 1             # one node at the tip
     faces = x[(np.abs(x[:, 1]) < 1e-12) & (x[:, 0] < 0.4 - 1e-9)]                    # both faces carry the same points
@@ -111,6 +113,20 @@ def test_both_tips_of_one_crack():
     assert area(x, e).sum() == pytest.approx(4.0) and np.all(area(x, e) > 0)
     old = np.flatnonzero(kept < len(label))                                            # elements of the first mesh that are still there
     assert np.allclose(x[e[old]], nodes[elements[label[kept[old]]]])
+
+
+def test_the_same_K_with_the_solver_of_the_package():
+    """FESystem adds element matrices by index: an element that names a node twice would lose stiffness."""
+    nodes, elements, tips = slit_rectangle_mesh(0, 1, -1.5, 1.5, 10, 30, (0, 0.4))
+    x, e, _ = crack_tip_rings(nodes, elements, tips[0], 0.25)
+    x, e = to_quadratic_mesh(x, e)
+    low, top = np.flatnonzero(np.isclose(x[:, 1], -1.5)), np.flatnonzero(np.isclose(x[:, 1], 1.5))
+    s = FESystem(Mesh(nodes=x, elements=e, dim=2), Quad8PlaneStress(), thickness=1.0)
+    s.assemble_stiffness(D, thickness=1.0)
+    s.fix_dofs(low, [0, 1]); s.add_nodal_force(top, dof_index=1, total_force=1.0)
+    F = np.zeros(2 * len(x)); F[2 * top + 1] = 1.0 / len(top)
+    U = solve(x, e, np.r_[2 * low, 2 * low + 1], 0.0, F)
+    assert np.allclose(s.solve_static(), U, rtol=1e-8, atol=1e-10)
 
 
 def test_refusals():
