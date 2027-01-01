@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Abhijeet <abhijeetshandilya19@gmail.com>
 # SPDX-License-Identifier: MIT
-"""Assessment of cracked parts: formulas for the stress intensity factor K of common cracks, yielding at the crack tip, and a check whether
-K may be used at all.
+"""Assessment of cracked parts: formulas for the stress intensity factor K of common cracks, yielding at the crack tip, a check whether
+K may be used at all, and the failure assessment diagram, which judges fracture and plastic collapse together.
 
 For teaching and research.  Not a replacement for BS 7910, R6 or API 579.
 
@@ -25,6 +25,8 @@ References (methods in this module are adopted from)
 - Tada, Paris & Irwin, The Stress Analysis of Cracks Handbook (centre crack and double edge crack in a strip).
 - Folias (1965) Int. J. Fract. Mech. 1:104 (bulging of an axial crack in a pipe).
 - Irwin (1958), Dugdale (1960) J. Mech. Phys. Solids 8:100, as given by Janssen et al., Chapter 3 (plastic zone, crack opening).
+- R6 revision 3, as given by Janssen et al., Section 8.4, and BS 7910:2019, as given by Wijnen et al. (2025) (assessment curves, options 1 and 2;
+  the standards themselves were not read).
 - ASTM E399 (size rule 2.5 (K / yield)^2; the standard itself was not read).
 """
 from __future__ import annotations
@@ -33,12 +35,15 @@ import warnings
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.optimize import brentq
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
 __all__ = ["k_centre_crack", "k_edge_crack", "k_double_edge_crack", "k_embedded_crack", "k_surface_crack", "k_corner_crack", "k_penny_crack",
            "k_loaded_hole_cracks", "k_pipe_axial_crack", "k_compact_tension", "k_bend_specimen", "k_dcb", "g_from_k", "k_from_g",
-           "plastic_zone", "plastic_zone_shape", "crack_opening", "crack_opening_wide_plate", "k_with_yielding", "check_validity", "Validity"]
+           "plastic_zone", "plastic_zone_shape", "crack_opening", "crack_opening_wide_plate", "k_with_yielding", "check_validity", "Validity",
+           "yield_centre_crack", "yield_double_edge_crack", "yield_edge_crack", "yield_surface_crack", "yield_bend_specimen",
+           "FailureDiagram", "Assessment"]
 
 
 def _array(*x):
@@ -356,3 +361,193 @@ def check_validity(K, yield_strength, a, ligament=None, thickness=None, factor=2
         for p in problems:
             warnings.warn(p, RuntimeWarning, stacklevel=2)
     return Validity(need, small, thick, zone, state, tuple(problems))
+
+
+# ------------------------------------------------------------------ load at which the cracked section yields
+def yield_centre_crack(yield_strength, a, W):
+    """Stress on the full plate at which the section beside a centre crack of length ``2 a`` yields: ``yield (1 - 2 a / W)``.  Plane stress."""
+    a, W = _array(a, W)
+    _below(2 * a < W, "the crack must be shorter than the width: 2 a < W")
+    return yield_strength * (1 - 2 * a / W)
+
+
+def yield_double_edge_crack(yield_strength, a, W):
+    """The same for two edge cracks of length ``a``, without the constraint between them, which would allow a little more."""
+    return yield_centre_crack(yield_strength, a, W)
+
+
+def yield_edge_crack(yield_strength, a, W):
+    """The same for one edge crack of length ``a`` in a plate whose ends can rotate: ``yield (sqrt((1 - r)^2 + r^2) - r)``, ``r = a / W``.
+
+    Tension and the bending caused by the one-sided crack, each part of the section at the yield strength (lower bound in plane stress)."""
+    a, W = _array(a, W)
+    _below(a < W, "the crack must be shorter than the width: a < W")
+    r = a / W
+    return yield_strength * (np.sqrt((1 - r) ** 2 + r ** 2) - r)
+
+
+def yield_surface_crack(yield_strength, a, c, t, W=None):
+    """The same for a surface crack of depth ``a`` and length ``2 c``: the crack as a rectangle in a strip ``2 (c + t)`` wide, at most ``W``.
+
+    An estimate of local yielding around the crack, before the whole plate yields.  Bending is not included."""
+    a, c, t = _array(a, c, t)
+    _below(a < t, "the crack must be smaller than the thickness")
+    strip = 2 * (c + t) if W is None else np.minimum(2 * (c + t), W)
+    _below(2 * c <= strip, "the crack must be shorter than the width: 2 c <= W")
+    return yield_strength * (1 - 2 * a * c / (t * strip))
+
+
+def yield_bend_specimen(yield_strength, B, W, a, S=None):
+    """Load at which a notched three-point bend specimen yields: ``yield B (W - a)^2 / S`` (lower bound in plane stress), span ``S`` = ``4 W`` by default."""
+    B, W, a = _array(B, W, a)
+    _below(a < W, "the crack must be shorter than the depth: a < W")
+    return yield_strength * B * (W - a) ** 2 / (4 * W if S is None else S)
+
+
+# ------------------------------------------------------------------ failure assessment diagram
+@dataclass(frozen=True)
+class Assessment:
+    """Result of `FailureDiagram.assess`.  ``L_r``: load divided by the yield load.  ``K_r``: K divided by the toughness.  ``limit``: largest K_r allowed
+    at this L_r (0 beyond the cut-off).  ``load_factor``: the load may be multiplied by this before the part fails.  ``toughness_factor``: toughness
+    divided by the smallest toughness that would do (0 beyond the cut-off).  ``mode``: what ends the line of growing load: ``"collapse"`` at the
+    cut-off, ``"fracture"`` for ``L_r`` below 0.3 at failure, otherwise ``"both"`` (the 0.3 only chooses the word)."""
+    L_r: float
+    K_r: float
+    limit: float
+    load_factor: float
+    toughness_factor: float
+    mode: str
+
+    @property
+    def safe(self):
+        return self.load_factor > 1
+
+
+@dataclass(frozen=True)
+class FailureDiagram:
+    """Failure assessment diagram of a material: a part is safe if its point (L_r, K_r) lies below the curve.
+
+    ``L_r`` = load / load at which the cracked section yields; ``K_r`` = K / toughness.  Primary loads only: residual and thermal stress is not included.
+
+    Option 1 (default) needs only the strengths.  ``version="BS7910"`` needs ``E`` as well; ``"R6"`` is the older curve of R6 revision 3.  The older
+    one allows less near ``L_r = 1`` for materials with a high yield strength and low modulus, such as aluminium, and a little more around 0.6.
+    Option 2 uses the stress-strain curve: ``curve`` = ``(strain, stress)``, true values and increasing stress up to the mean of yield and
+    ultimate strength, or a function that gives the strain for a stress.
+
+    ``plateau=True``: material with a yield plateau (many mild steels); the diagram then ends at ``L_r = 1``.  Otherwise it ends at the mean of yield
+    and ultimate strength, divided by the yield strength (``L_max``)."""
+    yield_strength: float
+    ultimate_strength: float
+    E: float = None
+    version: str = "BS7910"
+    curve: object = None
+    plateau: bool = False
+
+    def __post_init__(self):
+        if not 0 < self.yield_strength <= self.ultimate_strength:
+            raise ValueError("needed: 0 < yield strength <= ultimate strength")
+        if self.version not in ("BS7910", "R6"):
+            raise ValueError("version must be 'BS7910' or 'R6'")
+        if self.E is None and (self.curve is not None or self.version == "BS7910"):
+            raise ValueError("E is needed, except for version='R6' without a stress-strain curve")
+        if self.E is not None and self.E <= 0:
+            raise ValueError("E must be positive")
+        if self.curve is not None and not callable(self.curve):
+            e, s = (np.asarray(v, float) for v in self.curve)
+            if e.ndim != 1 or e.shape != s.shape or np.any(np.diff(s) <= 0) or np.any(np.diff(e) < 0) or s[0] < 0 or e[0] < 0:
+                raise ValueError("curve must be (strain, stress) with increasing stress; for a yield plateau use option 1 with plateau=True")
+            if s[-1] < self.L_max * self.yield_strength * (1 - 1e-9):
+                raise ValueError(f"the stress-strain curve must reach {self.L_max * self.yield_strength:.4g}, the end of the diagram")
+
+    @property
+    def L_max(self):
+        """End of the diagram: plastic collapse."""
+        return 1.0 if self.plateau else 0.5 * (1 + self.ultimate_strength / self.yield_strength)
+
+    def limit(self, L_r):
+        """Largest allowed K_r for the given ``L_r``; 0 beyond ``L_max``."""
+        L = np.asarray(L_r, float)
+        if np.any(L < 0):
+            raise ValueError("L_r must not be negative")
+        x = np.minimum(L, self.L_max)
+        if self.curve is not None:
+            s = x * self.yield_strength
+            if callable(self.curve):
+                strain = np.asarray(self.curve(s), float)
+            else:
+                e, t = (np.asarray(v, float) for v in self.curve)
+                strain = np.interp(s, np.r_[0.0, t[t > 0]], np.r_[0.0, e[t > 0]])
+            ratio = np.maximum(self.E * strain / np.where(s > 0, s, 1.0), 1.0)                     # E strain / stress, 1 while elastic
+            f = (ratio + 0.5 * x ** 2 / ratio) ** -0.5
+        elif self.version == "R6":
+            f = (1 - 0.14 * x ** 2) * (0.3 + 0.7 * np.exp(-0.65 * x ** 6))
+        else:
+            f = (1 + 0.5 * x ** 2) ** -0.5 * (0.3 + 0.7 * np.exp(-min(0.001 * self.E / self.yield_strength, 0.6) * x ** 6))
+        return np.where(L <= self.L_max, f, 0.0)[()]
+
+    def _load_factor(self, L, K):
+        if L == 0 and K == 0:
+            return np.inf
+        end = self.L_max / L if L > 0 else np.inf
+        top = min(end, 1 / K if K > 0 else np.inf)                                                 # the curve never exceeds 1
+        gap = lambda s: self.limit(min(s * L, self.L_max)) - s * K
+        s = np.linspace(0.0, top, 201)
+        bad = np.flatnonzero([gap(v) < 0 for v in s])
+        return float(top) if len(bad) == 0 else float(brentq(gap, s[bad[0] - 1], s[bad[0]], xtol=1e-14 * top, rtol=1e-12))
+
+    def assess(self, K, load, yield_load, toughness):
+        """Point and reserve of a cracked part.
+
+        ``K``: stress intensity factor at ``load``, from a formula or from ``fracture_parameters``.  ``yield_load``: load at which the cracked section yields, in the
+        unit of ``load`` (force or stress), from ``yield_centre_crack`` and the like or from an analysis with plasticity.  ``toughness``: in the unit of
+        K, for the thickness of the part.  Returns an `Assessment`."""
+        K, load, yield_load, toughness = float(K), float(load), float(yield_load), float(toughness)
+        if K < 0 or load < 0:
+            raise ValueError("K and load must not be negative (a closed crack is not covered)")
+        if yield_load <= 0 or toughness <= 0:
+            raise ValueError("yield load and toughness must be positive")
+        L, Kr = load / yield_load, K / toughness
+        f, s = float(self.limit(L)), self._load_factor(L, Kr)
+        mode = "collapse" if L > 0 and s * L >= self.L_max * (1 - 1e-9) else "fracture" if s * L < 0.3 or L == 0 else "both"
+        return Assessment(L, Kr, f, s, f / Kr if Kr > 0 else np.inf if f > 0 else 0.0, mode)
+
+    def failure_load(self, k_unit, yield_load, a, toughness):
+        """Load at failure for the crack length(s) ``a``.
+
+        ``k_unit(a)``: K for a load of 1; ``yield_load(a)``: load at which the section yields.  For example ``lambda a: k_centre_crack(1.0, a, W)`` and
+        ``lambda a: yield_centre_crack(yield_strength, a, W)``."""
+        x = np.asarray(a, float)
+        return np.array([self.assess(k_unit(v), 1.0, yield_load(v), toughness).load_factor for v in x.ravel()]).reshape(x.shape)[()]
+
+    def critical_crack(self, load, k_unit, yield_load, toughness, a_min, a_max, n=100):
+        """Shortest crack between ``a_min`` and ``a_max`` that fails at ``load``; ``inf`` if none does.  Functions as in `failure_load`.
+
+        ``n``: number of lengths tried before the root is refined.  Raises ``ValueError`` if already ``a_min`` fails."""
+        if not 0 <= a_min < a_max:
+            raise ValueError("needed: 0 <= a_min < a_max")
+        gap = lambda a: self.failure_load(k_unit, yield_load, a, toughness) / load - 1
+        if load <= 0:
+            raise ValueError("the load must be positive")
+        last = a_min
+        for a in np.linspace(a_min, a_max, n + 1):
+            if gap(a) <= 0:
+                if a == a_min:
+                    raise ValueError("the part fails already with the shortest crack, a_min")
+                return float(brentq(gap, last, a, rtol=1e-12))
+            last = a
+        return np.inf
+
+    def plot(self, points=(), ax=None, label=None):
+        """Draw the curve and `Assessment` points with their lines of growing load; returns the axes.  Needs matplotlib."""
+        if ax is None:
+            import matplotlib.pyplot as plt
+            ax = plt.subplots()[1]
+        L = np.linspace(0, self.L_max, 300)
+        line, = ax.plot(np.r_[L, self.L_max], np.r_[self.limit(L), 0.0], label=label)
+        for p in [points] if isinstance(points, Assessment) else points:
+            c = "tab:green" if p.safe else "tab:red"
+            s = max(p.load_factor, 1.0) if np.isfinite(p.load_factor) else 1.0
+            ax.plot([0, s * p.L_r], [0, s * p.K_r], ":", color="0.5", lw=1)
+            ax.plot(p.L_r, p.K_r, "o" if p.safe else "X", color=c)
+        ax.set(xlabel=r"$L_r$ = load / yield load", ylabel=r"$K_r$ = K / toughness", xlim=(0, None), ylim=(0, None))
+        return ax
