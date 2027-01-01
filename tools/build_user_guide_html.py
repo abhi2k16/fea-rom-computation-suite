@@ -968,11 +968,18 @@ def build(md_text, root=None):
     return page
 
 
+def online_images(page):
+    """Pictures of the repository from GitHub, because the published page stands alone; without a connection the local file is shown."""
+    raw = REPO.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/")
+    return re.sub(r'(<img[^>]*?)src="(?!https?:|data:)([^"]+)"',
+                  lambda m: f"""{m[1]}src="{raw}{m[2]}" onerror="this.onerror=null;this.src='{m[2]}'\"""", page)
+
+
 def main(argv):
     root = Path(__file__).resolve().parent.parent
     src = Path(argv[1]) if len(argv) > 1 else root / "USER_GUIDE.md"
     dst = Path(argv[2]) if len(argv) > 2 else src.with_suffix(".html")
-    dst.write_text(build(src.read_text(encoding="utf-8"), root), encoding="utf-8", newline="\n")
+    dst.write_text(online_images(build(src.read_text(encoding="utf-8"), root)), encoding="utf-8", newline="\n")
     print(f"wrote {dst} ({dst.stat().st_size} bytes)")
 
 

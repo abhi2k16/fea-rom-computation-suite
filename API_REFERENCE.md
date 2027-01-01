@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-123_classes_%C2%B7_378_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-125_classes_%C2%B7_380_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -43,7 +43,7 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 123 | 378 | 508 | 91 |
+| **`fea_engine`** | 125 | 380 | 517 | 92 |
 | **`rom_engine`** | 104 | 223 | 289 | 73 |
 
 > [!NOTE]
@@ -68,7 +68,7 @@ flowchart LR
 | [Nonlinear analysis](#grp-fea-nonlinear) | [`nonlinear_solver.py`](#mod-nonlinear-solver-py), [`constraint_elimination.py`](#mod-constraint-elimination-py), [`subcycling.py`](#mod-subcycling-py) |
 | [Contact](#grp-fea-contact) | [`contact_solvers.py`](#mod-contact-solvers-py), [`contact_batch.py`](#mod-contact-batch-py), [`contact_hertz.py`](#mod-contact-hertz-py), [`mortar.py`](#mod-mortar-py) |
 | [Results, checks and visualization](#grp-fea-results) | [`postprocess.py`](#mod-postprocess-py), [`recovery.py`](#mod-recovery-py), [`fields.py`](#mod-fields-py), [`series.py`](#mod-series-py), [`units.py`](#mod-units-py), [`export.py`](#mod-export-py), [`convergence.py`](#mod-convergence-py), [`visualization/pyvista_plot.py`](#mod-visualization-pyvista-plot-py), [`visualization/pyvista_glyphs.py`](#mod-visualization-pyvista-glyphs-py), [`visualization/pyvista_probes.py`](#mod-visualization-pyvista-probes-py), [`visualization/pyvista_sections.py`](#mod-visualization-pyvista-sections-py), [`visualization/pyvista_animation.py`](#mod-visualization-pyvista-animation-py), [`visualization/pyvista_comparison.py`](#mod-visualization-pyvista-comparison-py) |
-| [Fracture and interfaces](#grp-fea-fracture) | [`fracture.py`](#mod-fracture-py), [`cracking.py`](#mod-cracking-py), [`interface_insertion.py`](#mod-interface-insertion-py), [`delamination.py`](#mod-delamination-py), [`cohesive_3d.py`](#mod-cohesive-3d-py), [`phase_field.py`](#mod-phase-field-py), [`phase_field_tabulated.py`](#mod-phase-field-tabulated-py), [`phase_field_anisotropic.py`](#mod-phase-field-anisotropic-py), [`phase_field_benchmarks.py`](#mod-phase-field-benchmarks-py), [`phase_field_dynamic.py`](#mod-phase-field-dynamic-py), [`phase_field_adaptive.py`](#mod-phase-field-adaptive-py), [`phase_field_delamination.py`](#mod-phase-field-delamination-py), [`phase_field_effective_toughness.py`](#mod-phase-field-effective-toughness-py), [`phase_field_sharp_interface.py`](#mod-phase-field-sharp-interface-py), [`phase_field_condensed.py`](#mod-phase-field-condensed-py), [`phase_field_specimens.py`](#mod-phase-field-specimens-py), [`phase_field_3d.py`](#mod-phase-field-3d-py) |
+| [Fracture and interfaces](#grp-fea-fracture) | [`fracture.py`](#mod-fracture-py), [`cracking.py`](#mod-cracking-py), [`interface_insertion.py`](#mod-interface-insertion-py), [`delamination.py`](#mod-delamination-py), [`cohesive_3d.py`](#mod-cohesive-3d-py), [`phase_field.py`](#mod-phase-field-py), [`phase_field_tabulated.py`](#mod-phase-field-tabulated-py), [`phase_field_multi.py`](#mod-phase-field-multi-py), [`phase_field_anisotropic.py`](#mod-phase-field-anisotropic-py), [`phase_field_benchmarks.py`](#mod-phase-field-benchmarks-py), [`phase_field_dynamic.py`](#mod-phase-field-dynamic-py), [`phase_field_adaptive.py`](#mod-phase-field-adaptive-py), [`phase_field_delamination.py`](#mod-phase-field-delamination-py), [`phase_field_effective_toughness.py`](#mod-phase-field-effective-toughness-py), [`phase_field_sharp_interface.py`](#mod-phase-field-sharp-interface-py), [`phase_field_condensed.py`](#mod-phase-field-condensed-py), [`phase_field_specimens.py`](#mod-phase-field-specimens-py), [`phase_field_3d.py`](#mod-phase-field-3d-py) |
 | [Constitutive models and unit cells](#grp-fea-constitutive) | [`homogenization.py`](#mod-homogenization-py), [`viscoelasticity.py`](#mod-viscoelasticity-py), [`viscoplasticity.py`](#mod-viscoplasticity-py), [`glassy_polymer.py`](#mod-glassy-polymer-py), [`bonded_cell.py`](#mod-bonded-cell-py), [`polymer_laws_torch.py`](#mod-polymer-laws-torch-py) |
 | [Performance and differentiation](#grp-fea-performance) | [`vectorized_assembly.py`](#mod-vectorized-assembly-py), [`batched_kernels.py`](#mod-batched-kernels-py), [`batched_kernels_torch.py`](#mod-batched-kernels-torch-py), [`beam2d_reissner_vectorized.py`](#mod-beam2d-reissner-vectorized-py), [`beam2d_reissner_vectorized_torch.py`](#mod-beam2d-reissner-vectorized-torch-py), [`backend_dispatch.py`](#mod-backend-dispatch-py), [`torch_sparse_solver.py`](#mod-torch-sparse-solver-py), [`batch.py`](#mod-batch-py), [`autograd_tangent.py`](#mod-autograd-tangent-py), [`differentiable.py`](#mod-differentiable-py), [`topopt.py`](#mod-topopt-py) |
 
@@ -158,6 +158,7 @@ flowchart LR
 | I want to... | Use | Package.module |
 |---|---|---|
 | Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
+| Matrix and fibres that crack on their own, fibre bridging | `MultiPhaseFieldFE`, `Constituent` | [`fea_engine.phase_field_multi`](#mod-phase-field-multi-py) |
 | Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
 | Homogenize a damaging fibre cell (matrix phase field) | `ReducedOrderHomogenization`, `ROHPhaseFieldCell` | `rom_engine.roh_phase_field` |
 | Homogenize a cell whose damaged phases share one damage value | `DegradedStiffnessTable` | `rom_engine.degraded_stiffness` |
@@ -2063,9 +2064,35 @@ The energy is the AT2 form with no tension-compression split: `0.5 eps . D(d) . 
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 0 functions</summary>
 
-- 🧱 **`class TabulatedPhaseFieldFE(nodes, elements, table, Gc, ell, thickness=1.0)`** ★ — `nodes` (N, 2), `elements` (E, 4) counter-clockwise, `table(d, derivative)`, `Gc`, `ell`.
+- 🧱 **`class TabulatedPhaseFieldFE(nodes, elements, table, Gc, ell, thickness=1.0, A=None)`** ★ — `nodes` (N, 2), `elements` (E, 4) counter-clockwise, `table(d, derivative)`, `Gc`, `ell`. `A`: structural tensor for a toughness that depends on direction, see `fibre_tensor`.
   - `.stiffness(d=None)` — Sparse displacement stiffness at the nodal damage `d`.
   - `.step(dofs, values, tol=0.002, max_iter=300)` — Advance to the prescribed displacements `U[dofs] = values`.
+
+</details>
+
+<a id="mod-phase-field-multi-py"></a>
+
+#### 📦 `phase_field_multi.py`
+
+Phase-field fracture with one damage field per constituent, so that unbroken fibres can bridge a crack in the matrix. How to use it: [User Guide](USER_GUIDE.md#s-17m). All names are also in `fea_engine`.
+
+Import: `fea_engine.phase_field_multi`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 2 functions</summary>
+
+- 🧱 **`class Constituent(fraction, Gc, ell, E=None, nu=None, C=None, A=None, model='AT2', split='he', name='')`** ★ — One constituent: volume fraction, its own toughness and length scale, and `E, nu` or `C`. `C` and `A` may be lists with one matrix per region.
+- 🧱 **`class MultiPhaseFieldFE(nodes, elements, constituents, region=None, plane='strain', irreversibility='history', k=1e-08, thickness=1.0)`** ★ — Solid of several constituents with common displacements and separate damage (Tri3 or Quad4). The fractions must add up to 1; `region` holds one number per element.
+  - 🏷️ `.d` *(property)* — Damage, one row per constituent.
+  - `.step(pdofs, pvals, tol_energy=1e-06, tol_d=0.0001, tol_res=1e-08, max_iter=2000, relax=1.5, commit=True, solver='staggered', start=None)` — One load step with prescribed displacements, by alternation with over-relaxed damage. Returns a dict with `converged`, `reaction`, `elastic`, `fracture` and `energy`. An unfinished step goes on with `start=info`.
+  - `.commit_step(info)` — Accepts the state of `step(..., commit=False)`.
+  - `.initialize_crack(p0, p1, which=None, tol=1e-09)` — Crack along a segment in all constituents or in those of `which`.
+  - `.crack_front(direction=(1.0, 0.0), level=0.95)` — How far the crack of every constituent reaches; the difference is the length of the bridged zone.
+  - `.crack_surface()` — Crack length of every constituent from the crack density.
+  - `.fracture_energy(d=None)` — Energy spent on cracks in every constituent.
+  - `.elastic_energy(U=None, d=None)` — Elastic energy of every constituent.
+  - `.assemble_u(U, d, want_K=True)` — Internal forces and tangent for the displacements `U` and the damage `d`.
+- 🔧 **`remaining_stiffness(C, others)`** ★ — Stiffness of the last constituent, so that the mixture has the measured stiffness `C` of the ply.
+- 🔧 **`mixture_response(eps, constituents)`** ★ — Closed-form stress and damage of a uniformly strained bar.
 
 </details>
 

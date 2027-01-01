@@ -368,6 +368,7 @@ All of these passed on the author's machine. In the full-suite runs there, `fea_
 | `elements/cohesive.py`, `materials/cohesive_laws.py`, `delamination.py`, `interface_insertion.py` | Cohesive interface elements and laws, DCB models, interfaces inserted while the crack grows |
 | `phase_field.py` | Cracks that choose their own path: AT1, AT2 and cohesive (PF-CZM) models; staggered, Newton or BFGS solvers |
 | `phase_field_anisotropic.py` | Cracks inside a ply: orthotropic stiffness and toughness that depends on direction |
+| `phase_field_multi.py` | One damage field per constituent: a cracked matrix bridged by unbroken fibres |
 | `phase_field_dynamic.py`, `phase_field_adaptive.py`, `phase_field_benchmarks.py` | Dynamic fracture, adaptive refinement, standard benchmarks |
 | `phase_field_delamination.py`, `phase_field_effective_toughness.py` | DCB, ENF and MMB with a weak band, and the band toughness that gives the right energy |
 | `phase_field_sharp_interface.py`, `phase_field_condensed.py` | Delamination along a known interface: accurate load curves, separate mode I and mode II toughness, fast solver |

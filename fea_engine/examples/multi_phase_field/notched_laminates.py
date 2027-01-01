@@ -12,7 +12,7 @@ Length scale 0.005 mm for both.
 
 The width of the plate is not printed in the paper; 0.55 mm is read off its Figure 11.  The paper uses 66,589 elements of 0.0015 mm at the crack and splits the
 energy into volume change and the rest; here the split after He & Shao is used, which fits the turned fibres.  Every load step is saved, so a run
-that was stopped goes on where it ended.  One laminate takes about half an hour.
+that was stopped goes on where it ended.  One laminate takes one to two hours.
 """
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 import sys
@@ -106,6 +106,43 @@ def run(angles, h=0.005, seconds=np.inf):
     return finished
 
 
+def draw():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 10, "axes.grid": True, "grid.alpha": 0.3, "legend.frameon": False})
+    col = ("#1f5fa8", "#d1601f", "#1a8f63")
+    fig = plt.figure(figsize=(11, 6.0), constrained_layout=True)
+    top, low = fig.subfigures(2, 1, height_ratios=(1, 0.62))
+    ax = top.subplots(1, 2)
+    for a, c in zip(LAMINATES, col):
+        s = np.load(CACHE / ("laminate_%d_%d_h0.005.npz" % a)); r = s["rows"]
+        ax[0].plot(np.r_[0, 100 * r[:, 0]], np.r_[0, r[:, 1]], color=c, label="%d/%d" % a)
+        ax[0].plot([100 * r[r[:, 1].argmax(), 0]], [PEAK_PAPER[a]], "x", color=c, ms=8, mew=2, label="_")
+        ax[1].plot(100 * r[:, 0], r[:, 2] - r[:, 3], color=c, label="%d/%d" % a)
+    ax[0].plot([], [], "kx", label="peak in the paper")
+    ax[0].set(xlabel="strain (%)", ylabel="stress (MPa)", title="Fibres carry the load after the matrix has cracked"); ax[0].legend()
+    ax[1].set(xlabel="strain (%)", ylabel="length (mm)", title="Bridged zone: matrix crack ahead of the fibre crack"); ax[1].legend()
+    ax = low.subplots(1, 6)
+    for i, a in enumerate(LAMINATES):
+        s = np.load(CACHE / ("laminate_%d_%d_h0.005.npz" % a)); x, y = s["nodes"].T
+        for j, name in enumerate(("matrix", "fibres")):
+            p = ax[2 * i + j]; p.grid(False)
+            im = p.tripcolor(x, y, np.r_[s["elems"][:, [0, 1, 2]], s["elems"][:, [0, 2, 3]]], s["d_%.4f" % KEEP[-1]][j], shading="gouraud", cmap="turbo", vmin=0, vmax=1)
+            for v in np.r_[0.1, np.arange(0.15, W - 0.01, 0.05)]:
+                p.axvline(v, color="white", lw=0.4, alpha=0.6)
+            p.set(xlim=(0, W), ylim=(0.35, 0.85), aspect="equal", xticks=[], yticks=[], title="%d/%d, %s" % (*a, name))
+    low.colorbar(im, ax=ax, label="damage at %.2f%% strain" % (100 * KEEP[-1]), shrink=0.8)
+    fig.savefig(Path(__file__).with_suffix(".png"), dpi=130); print("wrote", Path(__file__).with_suffix(".png").name)
+    for a in LAMINATES:
+        r = np.load(CACHE / ("laminate_%d_%d_h0.005.npz" % a))["rows"]; k = r[:, 1].argmax(); g = lambda e: np.interp(e, r[:, 0], r[:, 1])
+        print("%4d/%-4d peak %.1f MPa (paper %.0f) at %.2f%%; stress at 0.75%% %.1f, at 0.95%% %.1f; below half of the peak at %.2f%%; cracks in matrix %.3f and fibres %.3f N mm/mm; energy error %.1f%% of the work"
+              % (*a, r[k, 1], PEAK_PAPER[a], 100 * r[k, 0], g(0.0075), g(0.0095), 100 * r[k:, 0][r[k:, 1] < 0.5 * r[k, 1]][0], r[-1, 4], r[-1, 5], 100 * ((r[-1, 4:7].sum()) / r[-1, 7] - 1)))
+
+
 if __name__ == "__main__":
     a = [float(v) for v in sys.argv[1:]]
-    run((int(a[0]), int(a[1])), *a[2:])
+    for angles in [(int(a[0]), int(a[1]))] if a else LAMINATES:
+        run(angles, *a[2:])
+    if not a:
+        draw()

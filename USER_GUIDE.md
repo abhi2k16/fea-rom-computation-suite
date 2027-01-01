@@ -1478,6 +1478,55 @@ print(r["force"].max().round(5), np.degrees(np.arctan(np.polyfit(*crack.T, 1)[0]
 - Not available with `C`: PF-CZM, `GIIc_ratio`, and the splits `amor`, `spectral` and `stress`. `A` works with all models and splits.
 - 2-D only, and not yet compared with experiments on composites.
 
+<a id="s-17m"></a>
+## 🧵 Matrix and fibres that crack on their own
+
+`PhaseFieldFE` has one damage field: where it is broken, nothing is left. In a composite the matrix often cracks first while the fibres still hold the crack together. `MultiPhaseFieldFE` gives every constituent its own damage field (Singh & Pal 2021). They share the displacements, and their energies add up with the volume fractions. The bridging is then a result. `RCurve` in the delamination models prescribes it instead.
+
+```python
+# Units: N, mm and MPa
+import numpy as np
+from fea_engine import Constituent, MultiPhaseFieldFE
+from fea_engine.fracture import slit_rectangle_mesh
+
+nodes, elems, _ = slit_rectangle_mesh(0, 1, 0, 1, 30, 30, (0, 0.3))                       # notch 0.3 mm deep
+matrix = Constituent(0.6, Gc=0.05, ell=0.05, E=30e3, nu=0.3, name="matrix")
+fibres = Constituent(0.4, Gc=0.5, ell=0.05, E=3e3, nu=0.3, name="fibres")                 # soft and tough
+m = MultiPhaseFieldFE(nodes, elems, [matrix, fibres])
+bottom, top = np.flatnonzero(nodes[:, 1] < 1e-9), np.flatnonzero(nodes[:, 1] > 1 - 1e-9)
+held = np.r_[2 * bottom, 2 * bottom + 1, 2 * top, 2 * top + 1]
+for u in np.r_[0.001, np.arange(0.002, 0.0121, 0.0005)]:
+    info = m.step(held, np.r_[np.zeros(2 * len(bottom) + len(top)), np.full(len(top), u)])
+    if round(1e4 * u) % 20 == 0:
+        print("%.3f mm  %5.1f N/mm  crack in matrix %.2f, fibres %.2f" % (u, info["reaction"][2 * top + 1].sum(), *m.crack_front()))
+# 0.002 mm   27.5 N/mm  crack in matrix nan, fibres nan             nan: no crack in this constituent yet
+# 0.004 mm   23.9 N/mm  crack in matrix 0.33, fibres nan
+# 0.006 mm   21.0 N/mm  crack in matrix 1.00, fibres nan              matrix broken through, fibres carry the load
+# 0.012 mm   18.0 N/mm  crack in matrix 1.00, fibres nan              (about 30 seconds)
+```
+
+- **Plies:** give `C` (from `orthotropic_stiffness`) and `A` (from `fibre_tensor`) as lists with one matrix per direction, and `region=` with the number of the direction for every element.
+- **Stiffness across the fibres:** all constituents have the same strain, which makes a ply too stiff across the fibres. If you know the stiffness of the ply, use `remaining_stiffness(C_ply, [(fraction, E, nu)])` for the fibres. Matrix and fibres together then have the stiffness of the ply.
+- **Results:** `m.d` (one row per constituent), `m.fracture_energy()`, `m.elastic_energy()`, `m.crack_surface()` and `m.crack_front()`. The difference between two crack fronts is the length of the bridged zone.
+- **Check:** `mixture_response` gives the closed-form stress and damage of a uniformly strained bar.
+
+**Notched laminates of the paper** (`fea_engine/examples/multi_phase_field/notched_laminates.py`, one to two hours each, 0.005 mm elements). The values of the paper are read off its Figure 12:
+
+| Fibres | Peak stress | Paper | Stress at 0.75% strain | Paper | Plate broken at | Paper |
+|---|---|---|---|---|---|---|
+| 0/90 | 88 MPa | 87 | 68 MPa | 70 | 1.2% | 1.2% |
+| 30/-30 | 82 MPa | 84 | 59 MPa | 63 | 0.85% | 1.05% |
+| 60/-60 | 94 MPa | 96 | 80 MPa | 81 | 1.05% | 1.1% |
+
+![Notched laminates: stress, bridged zone and damage in matrix and fibres](fea_engine/examples/multi_phase_field/notched_laminates.png)
+
+- The 30/-30 plate breaks earlier than in the paper. The energy split and the mesh differ; which of them is the reason was not examined.
+- With elements half as large the 0/90 plate has a peak of 86 MPa and 70 MPa at 0.6% strain instead of 88 and 71 MPa.
+- `ell` sets the strength of a constituent and with it when it cracks and how far the bridging reaches. It has to be calibrated, like the toughness.
+- The fibres take more energy than their toughness times the crack length, because large parts of them are slightly damaged while they bridge.
+- Keep the default tolerances. A crack that runs through the plate needs hundreds of alternations with small changes. With `tol_d=5e-4` the crack in the 0/90 plate stopped half-way, and the stress was 80 instead of 71 MPa. If `max_iter` is reached, continue with `step(..., start=info)`.
+- 2-D only. Fibres do not slide or pull out. Not compared with measurements.
+
 <a id="s-17e"></a>
 ## 🧩 Homogenization: effective stiffness from a unit cell
 
@@ -3212,7 +3261,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `dataset_diagnostics.py`, `ensemble_uq.py` | Dataset completeness diagnostics; ensemble epistemic UQ |
 | `neural_operator.py`, `reduced_basis_operator.py`, `parameterized_latent_ode.py` | The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see `fea_engine_rom_engine_coupling.html` for the full explanation |
 
-The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 164 modules.
+The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 165 modules.
 
 ---
 

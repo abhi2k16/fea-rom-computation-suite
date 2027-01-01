@@ -214,7 +214,7 @@ __all__ = [
     "PhaseFieldFE", "solve_bounded_spd", "analytic_homogeneous_response", "phase_field_run_displacement_control",
     "PhaseFieldBenchmarkRecord", "build_sent", "run_sent", "griffith_reference", "convergence_study",
     "phase_field_lumped_mass", "phase_field_stable_dt", "phase_field_solve_dynamic_explicit", "kalthoff_winkler",
-    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination", "phase_field_run_sharp_delamination", "DelaminationSpecimen", "RCurve", "TabulatedPhaseFieldFE",
+    "kw_crack_angles", "quads_to_tris", "mark_for_damage", "phase_field_refine_model", "phase_field_run_adaptive", "phase_field_build_delamination", "phase_field_lefm_reference", "phase_field_run_delamination", "phase_field_run_sharp_delamination", "DelaminationSpecimen", "RCurve", "TabulatedPhaseFieldFE", "MultiPhaseFieldFE", "Constituent", "mixture_response", "remaining_stiffness",
     "Bond", "BondedCell", "CrackingMaterial", "PhaseFieldFE3D", "shifted_nodes", "CohesiveLaw3D", "DelaminationFE3D", "CrackedLaminateFE3D", "split_interface", "GlassyPolymerMaterial", "ViscoplasticCell", "ViscoplasticMaterial", "ViscoplasticStructure",
     "MaxwellMaterial", "ViscoelasticCell", "ViscoelasticStructure", "fit_prony",
     "UnitCell", "engineering_constants", "fibre_cell_mesh", "hashin_shtrikman", "laminate_stiffness", "orthotropic_solid", "voigt_reuss",

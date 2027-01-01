@@ -7,9 +7,11 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- **Matrix and fibres with their own damage** (`phase_field_multi.py`: `MultiPhaseFieldFE`, `Constituent`, `remaining_stiffness`, `mixture_response`), after Singh & Pal (2021): phase-field fracture in 2-D with one damage field per constituent and plies of different direction, so that unbroken fibres bridge a crack in the matrix. Uniform bar equal to the closed form; the peak stress of three notched laminates is within 3% of the paper, the 30/-30 laminate breaks at 0.85% strain instead of about 1.05% (`examples/multi_phase_field`). 9 tests. User guide, section "Matrix and fibres that crack on their own".
 - Documentation index (`docs/index.md`), `CONTRIBUTING.md`, and `SECURITY.md`.
 
 ### Fixed
+- User guide page: the pictures were missing online, because their addresses only worked inside the repository. They are now loaded from GitHub.
 - POD example (example E5 of the API reference, quick start of the README, "ROM: linear workflow" of the user guide): only the size of one load changed, so all snapshots were multiples of each other and five of the six modes were rounding noise. The reduced displacement was about 3% off and the frequencies above the first were meaningless. The load now has two components and the basis two modes; the result agrees with the full model to rounding.
 - API reference: more than 300 entries are rewritten or cleaned. Purposes no longer stop in the middle of a sentence, and references to internal notes, plans and docstrings are gone. Six classes and one function that exist only with PyTorch, and `translation_slots`, were missing and are listed. The task table has rows for constitutive models, unit cells, calibration and the research modules. Examples E1 to E4 state their units. The contact summary at the end, a repetition of Part 3, is removed.
 - User guide: the reader path is first in the contents. The leftover machine-specific phrases are tightened. The mesh-import, explicit-transient, homogenization, cracked-laminate and reduced-homogenization examples start with a units comment. The performance lead-in matches the takeaway table.
