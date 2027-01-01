@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-125_classes_%C2%B7_380_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-125_classes_%C2%B7_394_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -43,7 +43,7 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 125 | 380 | 517 | 92 |
+| **`fea_engine`** | 125 | 394 | 517 | 93 |
 | **`rom_engine`** | 104 | 223 | 289 | 73 |
 
 > [!NOTE]
@@ -68,7 +68,7 @@ flowchart LR
 | [Nonlinear analysis](#grp-fea-nonlinear) | [`nonlinear_solver.py`](#mod-nonlinear-solver-py), [`constraint_elimination.py`](#mod-constraint-elimination-py), [`subcycling.py`](#mod-subcycling-py) |
 | [Contact](#grp-fea-contact) | [`contact_solvers.py`](#mod-contact-solvers-py), [`contact_batch.py`](#mod-contact-batch-py), [`contact_hertz.py`](#mod-contact-hertz-py), [`mortar.py`](#mod-mortar-py) |
 | [Results, checks and visualization](#grp-fea-results) | [`postprocess.py`](#mod-postprocess-py), [`recovery.py`](#mod-recovery-py), [`fields.py`](#mod-fields-py), [`series.py`](#mod-series-py), [`units.py`](#mod-units-py), [`export.py`](#mod-export-py), [`convergence.py`](#mod-convergence-py), [`visualization/pyvista_plot.py`](#mod-visualization-pyvista-plot-py), [`visualization/pyvista_glyphs.py`](#mod-visualization-pyvista-glyphs-py), [`visualization/pyvista_probes.py`](#mod-visualization-pyvista-probes-py), [`visualization/pyvista_sections.py`](#mod-visualization-pyvista-sections-py), [`visualization/pyvista_animation.py`](#mod-visualization-pyvista-animation-py), [`visualization/pyvista_comparison.py`](#mod-visualization-pyvista-comparison-py) |
-| [Fracture and interfaces](#grp-fea-fracture) | [`fracture.py`](#mod-fracture-py), [`cracking.py`](#mod-cracking-py), [`interface_insertion.py`](#mod-interface-insertion-py), [`delamination.py`](#mod-delamination-py), [`cohesive_3d.py`](#mod-cohesive-3d-py), [`phase_field.py`](#mod-phase-field-py), [`phase_field_tabulated.py`](#mod-phase-field-tabulated-py), [`phase_field_multi.py`](#mod-phase-field-multi-py), [`phase_field_anisotropic.py`](#mod-phase-field-anisotropic-py), [`phase_field_benchmarks.py`](#mod-phase-field-benchmarks-py), [`phase_field_dynamic.py`](#mod-phase-field-dynamic-py), [`phase_field_adaptive.py`](#mod-phase-field-adaptive-py), [`phase_field_delamination.py`](#mod-phase-field-delamination-py), [`phase_field_effective_toughness.py`](#mod-phase-field-effective-toughness-py), [`phase_field_sharp_interface.py`](#mod-phase-field-sharp-interface-py), [`phase_field_condensed.py`](#mod-phase-field-condensed-py), [`phase_field_specimens.py`](#mod-phase-field-specimens-py), [`phase_field_3d.py`](#mod-phase-field-3d-py) |
+| [Fracture and interfaces](#grp-fea-fracture) | [`fracture.py`](#mod-fracture-py), [`fracture_assessment.py`](#mod-fracture-assessment-py), [`cracking.py`](#mod-cracking-py), [`interface_insertion.py`](#mod-interface-insertion-py), [`delamination.py`](#mod-delamination-py), [`cohesive_3d.py`](#mod-cohesive-3d-py), [`phase_field.py`](#mod-phase-field-py), [`phase_field_tabulated.py`](#mod-phase-field-tabulated-py), [`phase_field_multi.py`](#mod-phase-field-multi-py), [`phase_field_anisotropic.py`](#mod-phase-field-anisotropic-py), [`phase_field_benchmarks.py`](#mod-phase-field-benchmarks-py), [`phase_field_dynamic.py`](#mod-phase-field-dynamic-py), [`phase_field_adaptive.py`](#mod-phase-field-adaptive-py), [`phase_field_delamination.py`](#mod-phase-field-delamination-py), [`phase_field_effective_toughness.py`](#mod-phase-field-effective-toughness-py), [`phase_field_sharp_interface.py`](#mod-phase-field-sharp-interface-py), [`phase_field_condensed.py`](#mod-phase-field-condensed-py), [`phase_field_specimens.py`](#mod-phase-field-specimens-py), [`phase_field_3d.py`](#mod-phase-field-3d-py) |
 | [Constitutive models and unit cells](#grp-fea-constitutive) | [`homogenization.py`](#mod-homogenization-py), [`viscoelasticity.py`](#mod-viscoelasticity-py), [`viscoplasticity.py`](#mod-viscoplasticity-py), [`glassy_polymer.py`](#mod-glassy-polymer-py), [`bonded_cell.py`](#mod-bonded-cell-py), [`polymer_laws_torch.py`](#mod-polymer-laws-torch-py) |
 | [Performance and differentiation](#grp-fea-performance) | [`vectorized_assembly.py`](#mod-vectorized-assembly-py), [`batched_kernels.py`](#mod-batched-kernels-py), [`batched_kernels_torch.py`](#mod-batched-kernels-torch-py), [`beam2d_reissner_vectorized.py`](#mod-beam2d-reissner-vectorized-py), [`beam2d_reissner_vectorized_torch.py`](#mod-beam2d-reissner-vectorized-torch-py), [`backend_dispatch.py`](#mod-backend-dispatch-py), [`torch_sparse_solver.py`](#mod-torch-sparse-solver-py), [`batch.py`](#mod-batch-py), [`autograd_tangent.py`](#mod-autograd-tangent-py), [`differentiable.py`](#mod-differentiable-py), [`topopt.py`](#mod-topopt-py) |
 
@@ -157,6 +157,7 @@ flowchart LR
 
 | I want to... | Use | Package.module |
 |---|---|---|
+| Stress intensity factor of a common crack without a mesh | `k_centre_crack`, `k_edge_crack`, `k_surface_crack`, `k_from_g` | [`fea_engine.fracture_assessment`](#mod-fracture-assessment-py) |
 | Cracks and delamination | `fracture_parameters`, `PhaseFieldFE`, `DelaminationSpecimen` | `fea_engine.fracture`, `.phase_field`, `.phase_field_specimens` |
 | Matrix and fibres that crack on their own, fibre bridging | `MultiPhaseFieldFE`, `Constituent` | [`fea_engine.phase_field_multi`](#mod-phase-field-multi-py) |
 | Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
@@ -1922,6 +1923,33 @@ Import: `fea_engine.fracture`.
 - 🔧 **`fracture_rings(nodes, elements, U, tip, radii, **kwargs)`** ★ — `fracture_parameters` for several (r_inner, r_outer) pairs.
 - 🔧 **`ring_spread(results, name='K_I')`** ★ — Relative range (max - min) / |mean| of a result field over a list of ring results.
 - 🔧 **`slit_rectangle_mesh(x0, x1, y0, y1, nx, ny, crack_x, crack_y=None)`** ★ — Quad4 mesh of the rectangle [x0, x1] x [y0, y1] with a straight horizontal crack modelled as a slit.
+
+</details>
+
+<a id="mod-fracture-assessment-py"></a>
+
+#### 📦 `fracture_assessment.py`
+
+Stress intensity factors of common cracks from formulas, with a warning outside the verified range. For teaching and research, not a replacement for BS 7910, R6 or API 579. How to use it: [User Guide](USER_GUIDE.md#s-17n).
+
+Import: `fea_engine.fracture_assessment`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 0 classes &nbsp;·&nbsp; 🔧 14 functions</summary>
+
+- 🔧 **`k_centre_crack(stress, a, W=None, formula='tada')`** — Crack of length 2a in the middle of a plate; `formula` is `'tada'`, `'feddersen'` or `'brown'`. Also for a crack under internal pressure.
+- 🔧 **`k_edge_crack(stress, a, W=None)`** — Crack at one edge of a plate whose ends can rotate, for `a / W <= 0.6`.
+- 🔧 **`k_double_edge_crack(stress, a, W=None, formula='tangent')`** — Two equal edge cracks; `formula` is `'tangent'` or `'polynomial'` (textbook form, up to 1.5% too high).
+- 🔧 **`k_loaded_hole_cracks(stress, a, line_load=0.0, W=None)`** — Two long cracks from a hole with a pin in it.
+- 🔧 **`k_pipe_axial_crack(pressure, a, R, t)`** — Crack through the wall along a thin pipe under pressure, with the bulging factor of Folias.
+- 🔧 **`k_penny_crack(stress, a)`** — Circular crack in a large body (exact).
+- 🔧 **`k_embedded_crack(stress, a, c, t, phi=np.pi / 2, W=None)`** — Elliptical crack inside a plate at the angle `phi` of its front (Newman & Raju 1981).
+- 🔧 **`k_surface_crack(stress, a, c, t, phi=np.pi / 2, W=None)`** — Half-elliptical surface crack at the angle `phi` of its front (Newman & Raju 1981).
+- 🔧 **`k_corner_crack(stress, a, c, t, phi=np.pi / 2)`** — Quarter-elliptical corner crack at the angle `phi` of its front (Newman & Raju 1981).
+- 🔧 **`k_compact_tension(P, B, W, a)`** — Compact tension specimen.
+- 🔧 **`k_bend_specimen(P, B, W, a, S=None)`** — Notched three-point bend specimen, span `4 W`.
+- 🔧 **`k_dcb(P, B, h, a)`** — Double cantilever beam after beam theory, for `a >= 10 h`.
+- 🔧 **`g_from_k(E, nu, K_I, K_II=0.0, K_III=0.0, plane_strain=True)`** — Energy release rate from K_I, K_II and K_III, in plane strain or plane stress.
+- 🔧 **`k_from_g(E, nu, G, plane_strain=True)`** — K_I from G in pure mode I; also the toughness K_Ic from G_c.
 
 </details>
 

@@ -1254,6 +1254,43 @@ Runnable examples: `fea_engine/examples/gallery/fea_09_sparse_obstacle_contact.p
 
 ---
 
+<a id="s-17n"></a>
+## 📏 Stress intensity factors from formulas
+
+For common cracks K is known from formulas. The module `fracture_assessment` holds them. They give a quick answer without a mesh, and they check the result of `fracture_parameters`. **For teaching and research only: not a replacement for BS 7910, R6 or API 579.**
+
+```python
+# Units: N, mm and MPa
+import numpy as np
+from fea_engine.fracture_assessment import k_centre_crack, k_surface_crack, k_from_g, g_from_k
+
+root_m = np.sqrt(1000)                                             # 1 MPa sqrt(m) = 31.62 MPa sqrt(mm)
+K = k_centre_crack(stress=120, a=10, W=200)                        # plate 200 mm wide, crack 20 mm long
+print("centre crack   %.1f MPa sqrt(m), G = %.2f N/mm" % (K / root_m, g_from_k(71e3, 0.33, K, plane_strain=False)))
+K = k_surface_crack(stress=120, a=3, c=6, t=10, phi=[0, np.pi / 2])   # 3 mm deep, 12 mm long
+print("surface crack  %.1f at the surface, %.1f at the deepest point" % tuple(K / root_m))
+print("toughness      %.0f MPa sqrt(m) for G_c = 20 N/mm" % (k_from_g(71e3, 0.33, 20.0) / root_m))
+# centre crack   21.4 MPa sqrt(m), G = 6.45 N/mm
+# surface crack  8.8 at the surface, 11.0 at the deepest point
+# toughness      40 MPa sqrt(m) for G_c = 20 N/mm
+```
+
+| Crack | Function | Accuracy and range |
+|---|---|---|
+| Middle of a plate | `k_centre_crack` | 0.1%, any length |
+| One edge, two edges | `k_edge_crack`, `k_double_edge_crack` | 0.5% for `a/W <= 0.6`; about 0.7% |
+| Surface, inside, corner (elliptical) | `k_surface_crack`, `k_embedded_crack`, `k_corner_crack` | about 5% (corner 6%) for `0.2 <= a/c <= 2` and depth up to 0.8 of the thickness |
+| Circular, in a large body | `k_penny_crack` | exact |
+| From a loaded hole | `k_loaded_hole_cracks` | only for cracks much longer than the hole radius |
+| Along a pipe under pressure | `k_pipe_axial_crack` | approximation for thin walls |
+| Test specimens | `k_compact_tension`, `k_bend_specimen`, `k_dcb` | formulas of the test standards; beam theory for the last |
+
+- **Lengths:** `a` is half the length of a crack with two tips, and the full length or depth of a crack that starts at a surface. `W` is always the full width, `t` the full thickness.
+- **Where is K largest?** At the deepest point for a shallow surface crack, at the surface for a half circle. Ask for both with `phi=[0, np.pi/2]`.
+- **Outside its range** a function gives a `RuntimeWarning`. Impossible input, such as a crack longer than the plate is wide, is an error.
+- **K and G:** `g_from_k` and `k_from_g` convert, for plane stress and plane strain.
+- **Checks:** embedded and corner cracks are compared with the tables of NASA TM-83200, the plates with `fracture_parameters`. For two edge cracks a textbook formula turned out 1.5% too high at `a/W = 0.2`; the default is a better one, the other is `formula="polynomial"`.
+
 <a id="s-17c"></a>
 ## 🪓 Phase-field delamination: DCB, ENF and MMB
 
@@ -3261,7 +3298,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `dataset_diagnostics.py`, `ensemble_uq.py` | Dataset completeness diagnostics; ensemble epistemic UQ |
 | `neural_operator.py`, `reduced_basis_operator.py`, `parameterized_latent_ode.py` | The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see `fea_engine_rom_engine_coupling.html` for the full explanation |
 
-The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 165 modules.
+The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 166 modules.
 
 ---
 

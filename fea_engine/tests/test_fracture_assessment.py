@@ -6,12 +6,13 @@ import warnings
 
 import numpy as np
 import pytest
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 
 import fea_engine.fracture_assessment as fa
-from fea_engine import FESystem, Material, D_plane_stress
+from fea_engine import D_plane_stress, Material
 from fea_engine.elements import Quad8PlaneStress
-from fea_engine.fracture import fracture_rings, slit_rectangle_mesh, to_quadratic_mesh
-from fea_engine.mesh import Mesh
+from fea_engine.fracture import fracture_parameters, slit_rectangle_mesh, to_quadratic_mesh
 
 PI = np.pi
 # Newman & Raju (1981), Tables 1 and 2: boundary correction F for 2 phi / pi = 0, 1/8 ... 1 (rows of three: a/t = 0.2, 0.5, 0.8)
@@ -79,37 +80,44 @@ def test_centre_crack_formulas_agree_and_small_cracks_give_the_wide_plate():
         assert k(1.0, 1.0, 1e6) == pytest.approx(k(1.0, 1.0), rel=0.003)
 
 
-def _finite_element_K(x0, crack, width, symmetry, nx=40, H=6.0):
-    """Mode I factor of a strip in tension, Quad8.  ``symmetry``: "left", "right" (that edge is a symmetry line) or None."""
-    nodes, elems, tips = slit_rectangle_mesh(x0, x0 + width, -H / 2, H / 2, nx, 2 * round(nx * H / width / 4), crack)
+def _finite_element_K(a, symmetry, nx, W=1.0, H=6.0):
+    """Mode I factor of a strip of width ``W`` in unit tension with a crack from its left edge; Quad8, all elements equal.
+
+    ``symmetry``: "left" (centre crack, half a plate), "right" (two edge cracks, half a plate) or None (one edge crack)."""
+    nodes, elems, tips = slit_rectangle_mesh(0, W, -H / 2, H / 2, nx, 2 * round(nx * H / 4), (0, a))
     nodes, elems = to_quadratic_mesh(nodes, elems)
-    mat = Material(E=200e3, nu=0.3, rho=1.0)
-    s = FESystem(Mesh(nodes=nodes, elements=elems, dim=2), Quad8PlaneStress(), thickness=1.0, sparse=True)
-    s.assemble_stiffness(D_plane_stress(mat), thickness=1.0)
+    ke = Quad8PlaneStress().stiffness(nodes[elems[0]], D_plane_stress(Material(E=1.0, nu=0.3, rho=1.0)), 1.0)
+    d, n = np.stack([2 * elems, 2 * elems + 1], axis=2).reshape(len(elems), -1), 2 * len(nodes)
+    K = sp.coo_matrix((np.tile(ke.ravel(), len(elems)), (np.repeat(d, 16, axis=1).ravel(), np.tile(d, (1, 16)).ravel())), shape=(n, n)).tocsc()
+    F = np.zeros(n)
     for y, sign in ((H / 2, 1.0), (-H / 2, -1.0)):
         i = np.flatnonzero(np.isclose(nodes[:, 1], y)); i = i[np.argsort(nodes[i, 0])]
         for k in range(0, len(i) - 2, 2):
-            le = nodes[i[k + 2], 0] - nodes[i[k], 0]
-            s.F[2 * i[k:k + 3] + 1] += sign * le * np.array([1, 4, 1]) / 6
-    far = np.flatnonzero(np.isclose(nodes[:, 1], -H / 2)); p, q = far[nodes[far, 0].argmin()], far[nodes[far, 0].argmax()]
+            F[2 * i[k:k + 3] + 1] += sign * (nodes[i[k + 2], 0] - nodes[i[k], 0]) * np.array([1, 4, 1]) / 6
+    low = np.flatnonzero(np.isclose(nodes[:, 1], -H / 2)); p, q = low[nodes[low, 0].argmin()], low[nodes[low, 0].argmax()]
     if symmetry is None:
-        s.fix_dofs([p], [0, 1]); s.fix_dofs([q], [1])
+        fixed = [2 * p, 2 * p + 1, 2 * q + 1]
     else:
-        x = x0 if symmetry == "left" else x0 + width
-        s.fix_dofs(np.flatnonzero(np.isclose(nodes[:, 0], x)), [0]); s.fix_dofs([p], [1])
-    U, a = s.solve_static(), crack[1] - crack[0]
-    rings = fracture_rings(nodes, elems, U, np.array(tips[0]), [(0.3 * a, 0.7 * a), (0.4 * a, 0.8 * a)], E=200e3, nu=0.3)
-    return np.mean([r.K_I for r in rings])
+        fixed = np.r_[2 * np.flatnonzero(np.isclose(nodes[:, 0], 0 if symmetry == "left" else W)), 2 * p + 1]
+    free, U, r = np.setdiff1d(np.arange(n), fixed), np.zeros(n), min(a, W - a)
+    U[free] = spla.spsolve(K[free][:, free], F[free])
+    return fracture_parameters(nodes, elems, U, np.array(tips[0]), E=1.0, nu=0.3, r_inner=0.25 * r, r_outer=0.7 * r).K_I
 
 
-def test_formulas_against_fracture_parameters():
-    measured = {}
-    for a in (0.2, 0.4):                                                      # full width 2, or 1 for the edge crack
-        measured["centre", a] = _finite_element_K(0.0, (0.0, a), 1.0, "left") / fa.k_centre_crack(1.0, a, 2.0)
-        measured["double", a] = _finite_element_K(0.0, (0.0, a), 1.0, "right") / fa.k_double_edge_crack(1.0, a, 2.0)
-        measured["edge", a] = _finite_element_K(0.0, (0.0, a), 1.0, None) / fa.k_edge_crack(1.0, a, 1.0)
-    print(measured)
-    assert np.allclose(list(measured.values()), 1.0, atol=0.01)
+@pytest.mark.parametrize("symmetry, a, formula, tol", [("left", 0.4, lambda a: fa.k_centre_crack(1.0, a, 2.0), 0.005),
+                                                       ("right", 0.4, lambda a: fa.k_double_edge_crack(1.0, a, 2.0), 0.005),
+                                                       ("right", 0.6, lambda a: fa.k_double_edge_crack(1.0, a, 2.0), 0.010),
+                                                       (None, 0.4, lambda a: fa.k_edge_crack(1.0, a, 1.0), 0.010)])
+def test_formulas_against_fracture_parameters(symmetry, a, formula, tol):
+    """The error of meshes without special elements at the tip falls in proportion to the element size: two meshes give the limit."""
+    coarse, fine = (_finite_element_K(a, symmetry, nx) for nx in (20, 40))
+    assert fine == pytest.approx(formula(a), rel=0.02)
+    assert 2 * fine - coarse == pytest.approx(formula(a), rel=tol)
+
+
+def test_the_printed_double_edge_formula_is_too_high():
+    limit = 2 * _finite_element_K(0.4, "right", 40) - _finite_element_K(0.4, "right", 20)
+    assert fa.k_double_edge_crack(1.0, 0.4, 2.0, "polynomial") / limit == pytest.approx(1.015, abs=0.004)
 
 
 def test_specimens_and_practical_cases():

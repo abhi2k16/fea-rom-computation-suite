@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- **Stress intensity factors from formulas** (`fracture_assessment.py`, first part of the assessment of cracked parts): plates with centre and edge cracks, surface, embedded and corner cracks (Newman & Raju 1981), loaded hole, pipe, test specimens, and the conversion between K and G. Every formula states its range and warns outside it. Embedded and corner cracks are checked against the tables of NASA TM-83200, the plates against `fracture_parameters`; 34 tests. Found on the way: the double edge crack formula of a textbook is up to 1.5% too high, and its pipe formula has a misprint. User guide, section "Stress intensity factors from formulas".
 - **Matrix and fibres with their own damage** (`phase_field_multi.py`: `MultiPhaseFieldFE`, `Constituent`, `remaining_stiffness`, `mixture_response`), after Singh & Pal (2021): phase-field fracture in 2-D with one damage field per constituent and plies of different direction, so that unbroken fibres bridge a crack in the matrix. Uniform bar equal to the closed form; the peak stress of three notched laminates is within 3% of the paper, the 30/-30 laminate breaks at 0.85% strain instead of about 1.05% (`examples/multi_phase_field`). 9 tests. User guide, section "Matrix and fibres that crack on their own".
 - Documentation index (`docs/index.md`), `CONTRIBUTING.md`, and `SECURITY.md`.
 
