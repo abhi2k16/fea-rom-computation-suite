@@ -101,6 +101,7 @@ class FieldDamping:
         block_coefficients, **kwargs), exactly like FESystem.
         assemble_mass() does for the actual mass matrix. Called by
         FESystem.assemble_damping() -- not normally called directly."""
+        from .solver import _add_matrix
         C = fesystem._zeros_matrix()
         for name, formulation, connectivity in fesystem._blocks:
             block_coeff = fesystem._per_block_arg(self.coefficients, name)
@@ -108,5 +109,5 @@ class FieldDamping:
                 elem_coords = fesystem.mesh.nodes[elem_conn]
                 ce = formulation.mass(elem_coords, block_coeff, **kwargs)
                 g = fesystem._global_dofs(elem_conn)
-                C[np.ix_(g, g)] += ce
+                _add_matrix(C, g, ce)
         return C

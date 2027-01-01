@@ -58,6 +58,17 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 from scipy.linalg import eigh
 
 
+def _add_matrix(A, g, k):
+    """Add the element matrix ``k`` to ``A`` at the unknowns ``g``.  ``A[np.ix_(g, g)] += k`` alone keeps only the last of several contributions
+    to the same entry, which loses stiffness when an element names a node twice (collapsed quadrilaterals)."""
+    if len(set(np.asarray(g).tolist())) < len(g):
+        g, where = np.unique(g, return_inverse=True)
+        once = np.zeros((len(g), len(g)), dtype=np.asarray(k).dtype)
+        np.add.at(once, (where[:, None], where), k)
+        k = once
+    A[np.ix_(g, g)] += k
+
+
 class FESystem:
     def __init__(self, mesh, elem_formulation, thickness=1.0, sparse=False,
                  backend="scipy", device="cpu"):
@@ -950,7 +961,7 @@ class FESystem:
                 if use_coef:
                     ke = _cf.stiffness(formulation, elem_coords, block_D, kwargs, i_el, method)
                     g = self._global_dofs(elem_conn)
-                    self.K[np.ix_(g, g)] += ke
+                    _add_matrix(self.K, g, ke)
                     continue
                 if method == "full":
                     ke = formulation.stiffness(elem_coords, block_D, **kwargs)
@@ -959,7 +970,7 @@ class FESystem:
                 else:
                     ke = formulation.hourglass_stabilized_stiffness(elem_coords, block_D, **kwargs)
                 g = self._global_dofs(elem_conn)
-                self.K[np.ix_(g, g)] += ke
+                _add_matrix(self.K, g, ke)
 
     def assemble_mass(self, rho_or_matrix, accumulate=False, **kwargs):
         """Assemble the consistent mass matrix ``M``.
@@ -999,7 +1010,7 @@ class FESystem:
                         me = self._element_matrix(formulation, "mass", elem_coords, block_rho,
                                                   kwargs, "assemble_mass")
                     g = self._global_dofs(elem_conn)
-                    self.M[np.ix_(g, g)] += me
+                    _add_matrix(self.M, g, me)
         except BaseException:
             self._rollback_assembly("M", token)
             raise
@@ -1029,7 +1040,7 @@ class FESystem:
                         me = self._element_matrix(formulation, "lumped_mass", elem_coords, block_rho,
                                                   kwargs, "assemble_lumped_mass")
                     g = self._global_dofs(elem_conn)
-                    self.M_lumped[np.ix_(g, g)] += me
+                    _add_matrix(self.M_lumped, g, me)
         except BaseException:
             self._rollback_assembly("M_lumped", token)
             raise
@@ -1079,7 +1090,7 @@ class FESystem:
                 N_elem = self._per_element_arg(block_N, i)
                 kg = formulation.geometric_stiffness(elem_coords, N_elem, **kwargs)
                 g = self._global_dofs(elem_conn)
-                self.K_sigma[np.ix_(g, g)] += kg
+                _add_matrix(self.K_sigma, g, kg)
 
     # -----------------------------------------------------------------
     # Nonlinear assembly (geometric nonlinearity). These are
@@ -1140,19 +1151,19 @@ class FESystem:
                 if block_iter_states is not None:
                     call_kwargs["iter_state"] = block_iter_states[i]
                 f_elem = formulation.internal_force(elem_coords, u_elem, block_mat, **call_kwargs)
-                F_int[g] += f_elem
+                np.add.at(F_int, g, f_elem)
         for i, (celem, node_ids, cmat) in enumerate(self.contact_elements):
             elem_coords = self.mesh.nodes[node_ids]
             g = self._global_dofs(node_ids)
             u_elem = u_global[g]
             c_kwargs = dict(kwargs)
             c_kwargs["state"] = self.contact_state[i]
-            F_int[g] += celem.internal_force(elem_coords, u_elem, cmat, **c_kwargs)
+            np.add.at(F_int, g, celem.internal_force(elem_coords, u_elem, cmat, **c_kwargs))
         for cset in self.contact_sets:
             F_int += cset.internal_force(self.mesh.nodes, u_global, self.n_dof)
         self._reject_constraints("nonlinear analysis")
         for g, ke in self._extra_K:                       # linear springs / foundations
-            F_int[g] += ke @ u_global[g]
+            np.add.at(F_int, g, ke @ u_global[g])
         return F_int
 
     _constraints_eliminated = False   # True only while an EliminatedSystem calls into this system
@@ -1219,21 +1230,21 @@ class FESystem:
                 if block_iter_states is not None:
                     call_kwargs["iter_state"] = block_iter_states[i]
                 k_elem = formulation.tangent_stiffness(elem_coords, u_elem, block_mat, **call_kwargs)
-                K_T[np.ix_(g, g)] += k_elem
+                _add_matrix(K_T, g, k_elem)
         for i, (celem, node_ids, cmat) in enumerate(self.contact_elements):
             elem_coords = self.mesh.nodes[node_ids]
             g = self._global_dofs(node_ids)
             u_elem = u_global[g]
             c_kwargs = dict(kwargs)
             c_kwargs["state"] = self.contact_state[i]
-            K_T[np.ix_(g, g)] += celem.tangent_stiffness(elem_coords, u_elem, cmat, **c_kwargs)
+            _add_matrix(K_T, g, celem.tangent_stiffness(elem_coords, u_elem, cmat, **c_kwargs))
         for cset in self.contact_sets:
             if cset.n_pairs:
                 from .batched_kernels import scatter_add_matrix
                 scatter_add_matrix(K_T, cset.dofs, cset.pair_tangents(self.mesh.nodes, u_global))
         self._reject_constraints("nonlinear analysis")
         for g, ke in self._extra_K:                       # linear springs / foundations
-            K_T[np.ix_(g, g)] += ke
+            _add_matrix(K_T, g, ke)
         return K_T
 
     def add_contact_set(self, cset):
@@ -1600,7 +1611,7 @@ class FESystem:
 
     def _apply_extra_K(self, blocks):
         for g, ke in blocks:
-            self.K[np.ix_(g, g)] += ke
+            _add_matrix(self.K, g, ke)
 
     def add_spring(self, node_ids, dof_index, k, u_ref=0.0):
         """Grounded linear spring(s): ``k`` added to the stiffness at each selected node and DOF.
@@ -1623,7 +1634,7 @@ class FESystem:
         blocks = spring_blocks(self, nodes, dofs, k)
         if u_ref:
             for g, ke in blocks:
-                self.F[g] += ke[:, 0] * float(u_ref)
+                np.add.at(self.F, g, ke[:, 0] * float(u_ref))
         self._register_stiffness(blocks)
 
     def add_elastic_foundation(self, where, dof_index, k, thickness=1.0, u_ref=0.0, quad_order=2):
@@ -1655,7 +1666,7 @@ class FESystem:
         blocks = foundation_blocks(self, facets, dofs, k, thickness, quad_order)
         if u_ref:
             for g, ke in blocks:
-                self.F[g] += ke @ np.full(len(g), float(u_ref))
+                np.add.at(self.F, g, ke @ np.full(len(g), float(u_ref)))
         self._register_stiffness(blocks)
 
     def add_constraint(self, terms, value=0.0):
