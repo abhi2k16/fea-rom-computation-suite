@@ -1431,6 +1431,15 @@ Most of the life passes while the crack is short. The first crack length therefo
 - **Not included:** varying loads and overloads, very short cracks, and surface cracks that change their shape while they grow.
 - **Checks:** the closed solution for a wide plate (420,428 cycles for half lengths of 5 to 25 mm at 100 MPa), and a separate fine summation. There is no comparison with measured lives.
 
+### Two complete examples
+
+| Example | Shows | Result |
+|---|---|---|
+| [`plate_with_hole.py`](fea_engine/examples/cracked_parts/plate_with_hole.py) | from a finite element model to the life: K for all crack lengths from one mesh, diagram, critical crack, load cycles | cracks of 1 mm beside a hole last about 230,000 cycles and fail at 55 mm; K alone would allow 66 mm |
+| [`pressure_vessel.py`](fea_engine/examples/cracked_parts/pressure_vessel.py) | a case in which K alone is not valid | tolerable crack (half length) 5.9 mm instead of 8.7 mm; the package warns |
+
+![Plate with a hole: load on the crack, assessment diagram and life](fea_engine/examples/cracked_parts/plate_with_hole.png)
+
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?
 

@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- Examples `cracked_parts/plate_with_hole.py` (from a finite element model to the fatigue life) and `cracked_parts/pressure_vessel.py`. Book, Chapter 10: new section "Is a given crack tolerable?" with four exercises.
 - **Fatigue crack growth** (new module `crack_growth.py`: `GrowthLaw`, `fatigue_life`, `closure_ratio`): life from a first to a last crack length with the laws of Paris, Forman and McEvily and a general law with threshold, and the influence of the stress ratio after Elber and Schijve. The units of the constant C must be stated. Constant load range only.
 - **Failure assessment diagram** (`fracture_assessment.py`: `FailureDiagram`, `Assessment`, yield loads of five cracked sections): judges fracture and plastic collapse together, with option 1 (BS 7910:2019 or the older R6 form) and option 2 (stress-strain curve). Gives reserve in load and toughness, failure load over crack length, critical crack and a picture.
 - **Residual and thermal stress in the failure assessment diagram** (`K_secondary`, `k_secondary`), with the correction of R6 (`secondary_shift`), and `k_from_stress`: K from a stress profile, such as residual stress across a weld, for centre and edge cracks in wide plates.
