@@ -434,6 +434,9 @@ class FailureDiagram:
     Option 2 uses the stress-strain curve: ``curve`` = ``(strain, stress)``, true values and increasing stress up to the mean of yield and
     ultimate strength, or a function that gives the strain for a stress.
 
+    Option 1 is not always the cautious choice: for strongly hardening metals (austenitic steel) it lies up to about 10% above option 2, and close to
+    ``L_max`` it can also lie above.  Use option 2 there.
+
     ``plateau=True``: material with a yield plateau (many mild steels); the diagram then ends at ``L_r = 1``.  Otherwise it ends at the mean of yield
     and ultimate strength, divided by the yield strength (``L_max``)."""
     yield_strength: float

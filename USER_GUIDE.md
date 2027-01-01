@@ -1309,6 +1309,48 @@ This call gives two warnings: the crack is too short for K alone, and the plate 
 - `crack_opening`, `crack_opening_wide_plate`: opening at the tip (CTOD) in plane stress.
 - `k_with_yielding`: K for the crack made longer by half the yielded zone, a first correction for moderate yielding.
 
+**Is the cracked part safe?** A part can fail by fracture, by yielding of the section beside the crack, or by both together. `FailureDiagram` judges both at once. It places the part at a point with two coordinates:
+
+- `L_r`: load divided by the load at which the cracked section yields.
+- `K_r`: K divided by the toughness.
+
+The part is safe if the point lies below the assessment curve.
+
+```python
+# Units: N, mm and MPa
+import numpy as np
+from fea_engine.fracture_assessment import FailureDiagram, k_centre_crack, yield_centre_crack
+
+W, toughness = 200, 60 * np.sqrt(1000)                             # aluminium sheet; 60 MPa sqrt(m), assumed for its thickness
+k_unit = lambda a: k_centre_crack(1.0, a, W)                       # K for a stress of 1 MPa
+yields = lambda a: yield_centre_crack(417, a, W)                   # stress at which the section beside the crack yields
+d = FailureDiagram(yield_strength=417, ultimate_strength=496, E=71e3)
+
+p = d.assess(K=200 * k_unit(10), load=200, yield_load=yields(10), toughness=toughness)      # 200 MPa, crack 20 mm long
+print("L_r = %.2f, K_r = %.2f, safe: %s, load may grow by a factor %.2f" % (p.L_r, p.K_r, p.safe, p.load_factor))
+print("failure at %.0f MPa; K alone gives %.0f, yielding alone %.0f" % (d.failure_load(k_unit, yields, 10, toughness), toughness / k_unit(10), yields(10)))
+print("critical crack at 200 MPa: 2a = %.1f mm" % (2 * d.critical_crack(200, k_unit, yields, toughness, a_min=1, a_max=80)))
+# L_r = 0.53, K_r = 0.59, safe: True, load may grow by a factor 1.44
+# failure at 289 MPa; K alone gives 337, yielding alone 375
+# critical crack at 200 MPa: 2a = 44.7 mm
+```
+
+In this example K alone overestimates the strength by 17%.
+
+| Curve | Needs | Call |
+|---|---|---|
+| Option 1, BS 7910:2019 (default) | both strengths, `E` | `FailureDiagram(417, 496, E=71e3)` |
+| Option 1, older form of R6 | both strengths | `FailureDiagram(417, 496, version="R6")` |
+| Option 2 | stress-strain curve as well | `FailureDiagram(417, 496, E=71e3, curve=(strain, stress))` |
+
+- **Which option?** Option 1 for most metals. For strongly hardening metals, such as austenitic steel, it can lie about 10% above option 2, which is the unsafe side: use option 2. For high-strength aluminium the older form allows clearly less near `L_r = 1` (0.57 instead of 0.73).
+- **Mild steel with a yield plateau:** set `plateau=True`; the diagram then ends at `L_r = 1`.
+- **Yield load:** `yield_centre_crack`, `yield_double_edge_crack`, `yield_edge_crack`, `yield_surface_crack` and `yield_bend_specimen`. They hold for plane stress and do not count on constraint. The one for the surface crack is an estimate.
+- **K from a finite element model:** pass `K_I` of `fracture_parameters` and the load of that model to `assess`.
+- **Not included:** residual and thermal stress. In welded parts they can decide the result. Safety factors on load, crack size and toughness are also up to the user.
+- **Picture:** `d.plot([p])` draws the curve and the points.
+- **Checks:** published values of the curves, and the exact curve for a wide plate without hardening (Dugdale), which option 1 exceeds by at most 2%. There is no comparison with measured failure loads yet.
+
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?
 

@@ -446,7 +446,7 @@ The fracture framework includes linear-elastic fracture mechanics, cohesive-zone
 | Module | Use it for |
 |---|---|
 | `fracture.py` | Stress intensity factors and J-integral of a given crack (linear elastic) |
-| `fracture_assessment.py` | Stress intensity factors of common cracks from formulas, yielding at the crack tip, check whether K may be used |
+| `fracture_assessment.py` | Stress intensity factors of common cracks from formulas, yielding at the crack tip, check whether K may be used, failure assessment diagram |
 | `elements/cohesive.py`, `materials/cohesive_laws.py`, `delamination.py`, `interface_insertion.py` | Cohesive interface elements and laws, DCB models, interfaces inserted while the crack grows |
 | `phase_field.py` | Cracks that choose their own path: AT1, AT2 and cohesive (PF-CZM) models; staggered, Newton or BFGS solvers |
 | `phase_field_anisotropic.py` | Cracks inside a ply: orthotropic stiffness and toughness that depends on direction |
