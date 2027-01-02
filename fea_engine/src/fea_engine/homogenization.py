@@ -342,17 +342,37 @@ def _random_centres(n, fraction, radius, min_gap, seed):
             raise RuntimeError("could not place the fibres without overlap; use a smaller fraction or min_gap, or another seed")
         pts = walk(pts)
 
+    return np.full(2, L), _off_the_sides(pts, L, radius, rng)
+
+
+def _off_the_sides(pts, L, radius, rng):
+    """A fibre that just grazes a side gives slivers that differ on opposite sides: shift the periodic pattern as a whole, which
+    leaves the material unchanged."""
     def clearance(shift):
         """Smallest distance between a fibre outline and a side or a corner of the cell."""
         q = (pts + shift) % L
         d = np.minimum(q, L - q)
         return min(np.abs(d - radius).min(), np.abs(np.hypot(*d.T) - radius).min())
-    # a fibre that just grazes a side gives slivers that differ on opposite sides: shift the periodic pattern as a whole,
-    # which leaves the material unchanged
     if clearance(np.zeros(2)) < 0.1 * radius:
         shifts = rng.uniform(0, L, (2000, 2))
         pts = (pts + shifts[int(np.argmax([clearance(v) for v in shifts]))]) % L
-    return np.full(2, L), pts
+    return pts
+
+
+def _given_centres(centres, fraction, radius):
+    """``(box, centres)`` for fibre centres given as fractions of the side of a square cell."""
+    c = np.array(centres, float)
+    if c.ndim != 2 or c.shape[1] != 2 or len(c) < 1 or not np.isfinite(c).all():
+        raise ValueError("centres needs one (x, y) row per fibre, as fractions of the side of the cell")
+    L = np.sqrt(len(c) * np.pi * radius ** 2 / fraction)
+    pts = (c % 1.0) * L
+    if len(c) > 1:
+        diff = pts[:, None, :] - pts[None, :, :]
+        diff -= L * np.round(diff / L)
+        dist = np.linalg.norm(diff, axis=2) + np.eye(len(c)) * 2 * L
+        if dist.min() <= 2.02 * radius:
+            raise ValueError("fibres overlap or touch: the closest centres are %.3f diameters apart at this fraction" % (dist.min() / (2 * radius)))
+    return np.full(2, L), _off_the_sides(pts, L, radius, np.random.default_rng(0))
 
 
 def _cross(a, b):
@@ -421,11 +441,12 @@ def _smooth(p, fixed, triangles, found, h, sweeps=40):
 
 
 def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, quadratic=True,
-                    n_fibres=12, seed=0, min_gap=None):
+                    n_fibres=12, seed=0, min_gap=None, centres=None):
     """Cross-section of a unidirectional composite: ``(mesh, phase)`` with phase 0 = matrix, 1 = fibre (along z).
 
     ``packing``: ``"square"`` (one fibre per cell), ``"hexagonal"`` (rectangular cell with two fibres), or ``"random"``
-    (square periodic cell with ``n_fibres`` randomly placed fibres, ``seed`` and ``min_gap``).  ``h``: element size
+    (square periodic cell with ``n_fibres`` randomly placed fibres, ``seed`` and ``min_gap``).
+    ``centres``: instead of random places, one ``(x, y)`` row per fibre as fractions of the side of a square cell (``packing="random"``).  ``h``: element size
     (default ``radius / 8``, reduced to the gap between the fibres for regular packings).  ``hole=True`` leaves the fibre out.
     Straight-sided triangles whose fibre polygon has the requested area; Tri6 by default.  Random cells are smoothed: the points between
     the outlines move until the triangles are well shaped; ``mesh.check_angles()`` shows the result."""
@@ -435,6 +456,8 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
     if not 0 < fraction < 0.95 * top[packing]:
         raise ValueError("fraction must be between 0 and %.3f for %s packing" % (0.95 * top[packing], packing))
     h = radius / 8 if h is None else float(h)
+    if centres is not None and packing != "random":
+        raise ValueError('centres needs packing="random"')
     area = np.pi * radius ** 2 / fraction
     if packing == "square":
         L = np.full(2, np.sqrt(area))
@@ -447,11 +470,14 @@ def fibre_cell_mesh(fraction, packing="square", h=None, radius=1.0, hole=False, 
         h = min(h, a - 2 * radius)
     else:
         gap = 0.12 * radius if min_gap is None else float(min_gap)
-        L, base = _random_centres(int(n_fibres), fraction, radius, gap, seed)
+        if centres is None:
+            L, base = _random_centres(int(n_fibres), fraction, radius, gap, seed)
+        else:
+            L, base = _given_centres(centres, fraction, radius)
         imgs = [base + np.array([i * L[0], j * L[1]]) for i in (-1, 0, 1) for j in (-1, 0, 1)]
         all_c = np.vstack(imgs)
         keep_c = ((all_c > -1.1 * radius - 1e-6 * L) & (all_c < L + 1.1 * radius + 1e-6 * L)).all(axis=1)
-        centres = all_c[keep_c]
+        centres = all_c[keep_c]                                              # with the images near the sides
     eps = 1e-9 * L.max()
     if packing == "random":
         ring, outlines = _random_outlines(base, centres, L[0], radius, fraction, h)
