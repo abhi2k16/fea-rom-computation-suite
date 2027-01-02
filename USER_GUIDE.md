@@ -3603,7 +3603,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `dataset_diagnostics.py`, `ensemble_uq.py` | Dataset completeness diagnostics; ensemble epistemic UQ |
 | `neural_operator.py`, `reduced_basis_operator.py`, `parameterized_latent_ode.py` | The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see `fea_engine_rom_engine_coupling.html` for the full explanation |
 
-The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 167 modules.
+The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 168 modules.
 
 ---
 
