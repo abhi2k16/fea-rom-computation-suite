@@ -15,7 +15,9 @@ training run with plasticity is needed.
 The result depends on the reference material ``C0``:
 
 - ``reference="regression"``: isotropic fit of the macroscopic stress and strain increments, repeated until it settles
-  (Liu, Bessa & Liu 2016).
+  (Liu, Bessa & Liu 2016).  Where the volume hardly changes, only the shear modulus is fitted.
+- ``reference="shear"``: the shear modulus is fitted in the same way and the Poisson ratio of ``reference_phase`` is kept.
+  On the 60-fibre test cell this gave lower errors than "regression"; it is not from the literature.
 - ``reference="tangent"``: isotropic part of the macroscopic tangent of the clustered model (Yu, Kafka & Liu 2019).
 - ``reference="fixed"``: the elastic material of one phase throughout.
 
@@ -101,8 +103,8 @@ class ClusteringCell:
         phase = np.asarray(phase)
         if phase.ndim != 2 or phase.min() < 0 or phase.max() >= len(materials):
             raise ValueError("phase must be a 2-D array of numbers of the materials")
-        if reference not in ("regression", "tangent", "fixed"):
-            raise ValueError("reference must be 'regression', 'tangent' or 'fixed'")
+        if reference not in ("regression", "shear", "tangent", "fixed"):
+            raise ValueError("reference must be 'regression', 'shear', 'tangent' or 'fixed'")
         self.shape, self.reference = phase.shape, reference
         self.materials = [m if hasattr(m, "update") else np.array(m, float) for m in materials]
         C = [m.C if hasattr(m, "update") else m for m in self.materials]
@@ -274,16 +276,21 @@ class ClusteringCell:
         """A new reference material, or the old one if the data do not fix a valid one."""
         if self.reference == "tangent":
             lam, mu = _lame(self._tangent_from(T, lame))
-        else:                                                                    # least squares: ds = lam tr(de) I + 2 mu de
-            tensor = de_macro * np.array([1, 1, 1, 0.5, 0.5, 0.5])
-            X = np.column_stack([_M * (_M @ de_macro), 2 * tensor])
-            w = np.array([1.0, 1, 0, np.sqrt(2), 0, 0])                    # in-plane components, as Liu et al.
-            X, y = X * w[:, None], ds_macro * w
-            if abs(_M @ de_macro) <= 1e-3 * np.linalg.norm(tensor):               # no volume change: lam is not fixed by the data
-                mu = float(X[:, 1] @ y / (X[:, 1] @ X[:, 1]))
+        else:
+            # Least squares fit of ds = lam tr(de) I + 2 mu de.  The volume and deviatoric parts are orthogonal, so each constant
+            # follows from its own part and a tiny volume change cannot spoil the shear modulus.
+            strain = de_macro * np.array([1, 1, 1, 0.5, 0.5, 0.5])
+            weight = np.array([1.0, 1, 1, 2, 2, 2])
+            volume = _M @ de_macro
+            dev, dev_stress = strain - _M * volume / 3, ds_macro - _M * (_M @ ds_macro) / 3
+            norm = float(weight @ (dev * dev))
+            if norm == 0:
+                return lame
+            mu = float(weight @ (dev_stress * dev)) / (2 * norm)
+            if self.reference == "regression" and abs(volume) > 0.01 * np.sqrt(norm):
+                lam = float(_M @ ds_macro) / (3 * volume) - 2 * mu / 3
+            else:                                                                # keep the Poisson ratio
                 lam = lame[0] * mu / lame[1]
-            else:
-                lam, mu = np.linalg.lstsq(X, y, rcond=None)[0]
         if not (np.isfinite(lam) and np.isfinite(mu) and mu > 0 and 3 * lam + 2 * mu > 0):
             return lame
         return float(lam), float(mu)

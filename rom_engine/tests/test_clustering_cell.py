@@ -79,13 +79,14 @@ def test_elastic_stiffness_of_a_fibre_cell():
 def test_self_consistent_reference_beats_a_fixed_one():
     load = [0.05, np.nan, 0, np.nan, 0, 0]
     out = {}
-    for name in ("regression", "fixed", "tangent"):
+    for name in ("regression", "shear", "fixed", "tangent"):
         cell = ClusteringCell(disc(), [MATRIX, FIBRE], [8, 4], reference=name)
         out[name] = cell.run(np.linspace(0.1, 1, 10), strain=lambda t: [t * v for v in load])[1][-1, 0]
         assert abs(cell.stress[1]) < 1e-7
     fine = ClusteringCell(disc(), [MATRIX, FIBRE], [48, 24])
     ref = fine.run(np.linspace(0.1, 1, 10), strain=lambda t: [t * v for v in load])[1][-1, 0]
-    assert abs(out["regression"] - ref) < 0.3 * abs(out["fixed"] - ref)
+    for name in ("regression", "shear"):
+        assert abs(out[name] - ref) < 0.3 * abs(out["fixed"] - ref)
 
 
 def test_tangent_agrees_with_finite_differences():
@@ -98,6 +99,14 @@ def test_tangent_agrees_with_finite_differences():
     h = 1e-6
     fd = np.column_stack([(run(first + h * d)[1] - run(first - h * d)[1]) / (2 * h) for d in np.eye(6)])
     assert np.abs(cell.tangent() - fd).max() < 1e-4 * np.abs(fd).max()
+
+
+def test_shear_has_no_volume_change_to_fit():
+    cell = ClusteringCell(disc(), [MATRIX, FIBRE], [8, 4])
+    cell.run(np.linspace(0.1, 1, 10), strain=lambda t: [np.nan, np.nan, 0, 0.05 * t, 0, 0])
+    lam, mu = cell.reference_lame
+    assert mu < 0.3 * cell._lame0[1]                                       # followed the softening
+    assert lam / (2 * (lam + mu)) == pytest.approx(0.3, abs=0.01)           # kept the ratio
 
 
 def test_strain_back_to_exactly_zero():

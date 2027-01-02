@@ -78,9 +78,9 @@ def main():
     with ProcessPoolExecutor(min(2, os.cpu_count() or 1)) as pool:
         ref = {name: dict(np.load(path)) for name, path in zip(NAMES, pool.map(reference, NAMES))}
     phase, curves = image(), {}
-    for size in SIZES:
+    for rule, size in [(r, s) for r in ("regression", "shear") for s in SIZES]:
         start = time.time()
-        cell = ClusteringCell(phase, [matrix_material(), D_solid3d(liu.FIBRE)], list(size))
+        cell = ClusteringCell(phase, [matrix_material(), D_solid3d(liu.FIBRE)], list(size), reference=rule)
         offline = time.time() - start
         line = []
         for name in NAMES:
@@ -91,8 +91,8 @@ def main():
             full = ref[name]["stress"][:, [0, 1, 3]]
             error = np.abs(stress[:, [0, 1, 3]] - full).max() / np.abs(full).max()
             line.append("%s %.2f %% %.1f s" % (name, 100 * error, seconds))
-            curves[size, name] = stress
-        print("clusters %d + %d (offline %.0f s): " % (size + (offline,)) + "; ".join(line), flush=True)
+            curves[rule, size, name] = stress
+        print("%-10s clusters %d + %d (offline %.0f s): " % ((rule,) + size + (offline,)) + "; ".join(line), flush=True)
     print("full run, seconds: " + "; ".join("%s %.0f" % (n, float(ref[n]["seconds"])) for n in NAMES))
 
     fig, ax = plt.subplots(1, 4, figsize=(16, 3.8))
@@ -100,8 +100,8 @@ def main():
         i = 3 if name == "pure shear" else 0
         strain = np.r_[0, ref[name]["strain"][:, i]]
         a.plot(strain, np.r_[0, ref[name]["stress"][:, i]], "k", lw=2.5, label="full")
-        for size, style in zip(SIZES[:1] + SIZES[1::2], ("-.", "--", ":")):
-            a.plot(strain, np.r_[0, curves[size, name][:, i]], style, lw=1.8, label="%d + %d clusters" % size)
+        for rule, size, style in (("regression", SIZES[-1], "--"), ("shear", SIZES[1], "-."), ("shear", SIZES[-1], ":")):
+            a.plot(strain, np.r_[0, curves[rule, size, name][:, i]], style, lw=1.8, label="%s, %d + %d" % ((rule,) + size))
         a.set(title=name, xlabel=r"$\gamma_{12}$" if i == 3 else r"$\varepsilon_{11}$")
         a.legend(fontsize=8)
     ax[0].set_ylabel("stress (MPa)")
