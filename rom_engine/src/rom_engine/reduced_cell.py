@@ -110,8 +110,12 @@ class ReducedCell:
             order += list(local + start)
             start += len(i)
         self.A = A[self.points]
+        self.reset()
+
+    def reset(self):
+        """Back to the unloaded, undeformed state, keeping the modes and the rule."""
         self.state = [m.virgin(g.stop - g.start) for m, g in zip(self.materials, self.groups)]
-        self.q, self.strain, self.stress, self.time = np.zeros(r), np.zeros(6), np.zeros(6), 0.0
+        self.q, self.strain, self.stress, self.time = np.zeros(self.n_modes), np.zeros(6), np.zeros(6), 0.0
         self._K = None
 
     def _evaluate(self, x, dt):
