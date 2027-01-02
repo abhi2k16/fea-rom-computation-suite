@@ -120,6 +120,8 @@ class ClusteringCell:
         for p in present:
             i = np.flatnonzero(flat == p)
             k = min(want[p], len(i))
+            if k > 1 and np.ptp(features[i], axis=0).max() < 1e-6:              # the same everywhere: one cluster
+                k = 1
             if k == 1:
                 local = np.zeros(len(i), int)
             else:

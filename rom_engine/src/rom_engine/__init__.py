@@ -90,6 +90,9 @@ reduced_cell                   : unit cell with plasticity reduced by POD and em
                                  (Lange et al. 2024). Duck-types a ViscoplasticCell; does not import
                                  fea_engine.
 
+clustering_cell                : self-consistent clustering analysis (SCA) of a periodic cell in plane
+                                 strain (Liu, Bessa & Liu 2016). Elastic offline stage only.
+
 degraded_stiffness             : C(d) of a periodic cell with uniformly damaged phases, homogenized offline and
                                  tabulated. Duck-types a periodic unit cell; does not import fea_engine.
 
@@ -406,6 +409,7 @@ from .explicit_reduced_dynamics import ReducedExplicitIntegrator, stable_step, s
 from .roh_phase_field import ReducedOrderHomogenization, ROHPhaseFieldCell, split_matrix_partitions
 from .degraded_stiffness import DegradedStiffnessTable
 from .reduced_cell import ReducedCell, cell_snapshots
+from .clustering_cell import ClusteringCell
 from .adaptive_rom import (AdaptiveROMController, RefreshPolicy, FixedInterval, IndicatorPolicy, CallablePolicy,
                            pod_ecsw_builder)
 from .history_recovery import GappyRecovery, CatchUpRecovery, RefreshRecovery, recovery_error
@@ -480,7 +484,7 @@ __all__ = [
     "EmpiricalCubature", "cubature_weights",
     "DomainSplit", "split_elements", "ReducedExplicitIntegrator", "stable_step", "step_operations",
     "AdaptiveROMController", "RefreshPolicy", "FixedInterval", "IndicatorPolicy", "CallablePolicy", "pod_ecsw_builder",
-    "ReducedOrderHomogenization", "ROHPhaseFieldCell", "split_matrix_partitions", "DegradedStiffnessTable", "ReducedCell", "cell_snapshots",
+    "ReducedOrderHomogenization", "ROHPhaseFieldCell", "split_matrix_partitions", "DegradedStiffnessTable", "ReducedCell", "cell_snapshots", "ClusteringCell",
     "GappyRecovery", "CatchUpRecovery", "RefreshRecovery", "recovery_error",
     "ecsw_training_matrix", "ecsw_training_matrix_batched", "ECSW", "reduced_force_error", "HyperReducedNonlinearROM",
     "newmark_linear", "modal_superposition", "piecewise_linear_exact", "galerkin_transient",
