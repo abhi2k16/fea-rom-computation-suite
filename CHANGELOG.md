@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- **J with plasticity** (`fracture.j_integral_plastic`, `ViscoplasticMaterial.plastic_work`): domain integral with the total work density, for loading that only grows. Example `cracked_parts/plastic_j_integral.py`: notched bar in bending, within 1 % of J from moment and rotation.
 - **Stable tearing** (`fracture_assessment.tearing_instability`, `tearing_modulus`, `tearing_modulus_yielded`): failure load and crack growth for a resistance curve in K, also with the failure assessment diagram. Example `cracked_parts/stable_tearing.py`: fitted to two tests per sheet, 4.9 to 5.9 % error on the other measured failure loads, 15 % when extrapolated from two short cracks.
 - **Two-scale analysis** (`rom_engine.ReducedCellMaterial`): a reduced unit cell as the material of a `ViscoplasticStructure`; example `unit_cell/two_scale_plate.py`, 31 times faster than full cells with 0.4 % stress error.
 - Example `rom_engine/examples/unit_cell/compare_liu2016.py`: POD and clustering against the same full cell (errors, set-up cost, time per load path).

@@ -1438,6 +1438,7 @@ Most of the life passes while the crack is short. The first crack length therefo
 | [`plate_with_hole.py`](fea_engine/examples/cracked_parts/plate_with_hole.py) | from a finite element model to the life: K for all crack lengths from one mesh, diagram, critical crack, load cycles | cracks of 1 mm beside a hole last about 230,000 cycles and fail at 55 mm; K alone would allow 66 mm |
 | [`measured_failure_loads.py`](fea_engine/examples/cracked_parts/measured_failure_loads.py) | prediction against 46 tests of NASA | see below |
 | [`stable_tearing.py`](fea_engine/examples/cracked_parts/stable_tearing.py) | resistance curves against the 46 tests | see below |
+| [`plastic_j_integral.py`](fea_engine/examples/cracked_parts/plastic_j_integral.py) | J with plasticity, notched bar in bending | see below |
 | [`pressure_vessel.py`](fea_engine/examples/cracked_parts/pressure_vessel.py) | a case in which K alone is not valid | tolerable crack (half length) 5.9 mm instead of 8.7 mm; the package warns |
 
 ![Plate with a hole: load on the crack, assessment diagram and life](fea_engine/examples/cracked_parts/plate_with_hole.png)
@@ -1491,6 +1492,33 @@ print("growth starts at %.0f MPa; failure at %.0f MPa after %.1f mm" % (r.initia
 - **Do not extrapolate from two short cracks.** The error is then larger than with one toughness, and the predictions are on the unsafe side.
 - It is more often unsafe by more than 5% than the power law when fitted to the shortest and longest crack (9 tests against 1).
 - **The curves are not measured.** The report gives no crack growth. The fitted curves predict up to 21 mm of growth per tip; this is unchecked.
+
+### J with plasticity
+
+When the zone that yields is no longer small, `K` from linear elasticity underestimates the load on the crack. `j_integral_plastic` takes J from a plastic finite element solution:
+
+```python
+from fea_engine.fracture import j_integral_plastic
+
+# s: a solved ViscoplasticStructure (plane strain or plane stress), K = 0 in its material
+r = j_integral_plastic(s, tip=(25.0, 0.0), radii=[(5, 9), (9, 14), (14, 20)], half=True)
+print(r.J, r.spread, r.plastic_radius)
+```
+
+- **What it computes:** the domain integral with the total work density, elastic energy plus plastic work.
+- **Valid for:** load that only grows and stays nearly proportional. **Not for** unloading or a growing crack.
+- **Materials:** rate independent, isotropic hardening (`sigma_y, H, Q, b` or a curve), or elastic.
+- **Check `r.spread`**, the difference between the rings.
+
+[`plastic_j_integral.py`](fea_engine/examples/cracked_parts/plastic_j_integral.py) bends a deeply notched bar and compares J from the field with J from the moment and rotation, as a test would measure it:
+
+![J over moment: field, moment-rotation record and linear elasticity](fea_engine/examples/cracked_parts/plastic_j_integral.png)
+
+| Check | Agreement |
+|---|---|
+| elastic case against `fracture_parameters` | 0.2% |
+| change of energy with crack length | 1% |
+| bending, against moment and rotation | 1% (linear elasticity is 24% low at the largest load) |
 
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?

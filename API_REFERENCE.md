@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-131_classes_%C2%B7_413_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-132_classes_%C2%B7_414_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -1931,6 +1931,8 @@ Import: `fea_engine.fracture`.
 - 🔧 **`ring_spread(results, name='K_I')`** ★ — Relative range (max - min) / |mean| of a result field over a list of ring results.
 - 🔧 **`slit_rectangle_mesh(x0, x1, y0, y1, nx, ny, crack_x, crack_y=None)`** ★ — Quad4 mesh of the rectangle [x0, x1] x [y0, y1] with a straight horizontal crack modelled as a slit.
 - 🔧 **`crack_tip_rings(nodes, elements, tip, radius, rings=6, grading=2.0)`** ★ — Replaces the elements around a crack tip by rings that get finer towards it. Returns `(nodes, elements, kept)`.
+- 🔧 **`j_integral_plastic(structure, tip, radii, angle=0.0, thickness=1.0, half=False, max_spread=0.05)`** — J with plasticity from a solved `ViscoplasticStructure` (total work density, loading that only grows); returns a `PlasticJResult`.
+- 🧱 **`class PlasticJResult(J, rings, spread, plastic_radius)`** — Result of `j_integral_plastic`.
 
 </details>
 
@@ -2461,6 +2463,7 @@ Import: `fea_engine.viscoplasticity`.
   - 🏷️ `.G` *(property)*
   - 🏷️ `.C` *(property)*
   - `.yield_stress(p)` — Yield stress at the accumulated plastic strain `p`.
+  - `.plastic_work(p)` — Work of the plastic strain per volume up to the accumulated plastic strain `p`.
   - `.hardening_slope(p)` — Derivative of `yield_stress` with respect to `p`.
   - `ViscoplasticMaterial.norton(E, nu, A, n)` *(classmethod)* — Elastic material with creep rate `A sigma^n` in uniaxial tension.
   - `.update(eps, state, dt)` — Implicit step at many points: `eps (N, 6)` total strain, `state = (eps_p, p, X)` with shapes `(N, 6), (N,), (N, m, 6)`.
