@@ -6,7 +6,7 @@ Both are measured against the same full cell (element size 0.3 fibre radii): fiv
 last one 60 % beyond the training range.  The POD model is trained on nine straight strain paths on the same mesh; SCA needs
 elastic solutions only.
 
-Run: ``python compare_liu2016.py``.  The first run takes about an hour on 4 cores and 3 GB of memory.  Full runs and results
+Run: ``python compare_liu2016.py``.  The first run takes about 40 minutes on 4 cores and needs 4 GB of memory.  Full runs and results
 are kept in the temporary folder, so a run that is stopped continues where it was.
 """
 from __future__ import annotations
@@ -106,7 +106,8 @@ def run_pod(ref):
     S = np.concatenate([d["S"] for d in data])
     for modes, points in todo:
         start = time.time()
-        model = ReducedCell(new_cell(), W, S, n_modes=modes, n_points=points)
+        # the largest model trains its cubature on 25 stress modes instead of 40: with 40 it needs more than 3 GB
+        model = ReducedCell(new_cell(), W, S, n_modes=modes, n_points=points, stress_modes=25 if points > 200 else 40)
         save("POD %d modes %d points" % (modes, points), training + time.time() - start, *measure(model, ref))
 
 
