@@ -44,7 +44,7 @@ flowchart LR
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
 | **`fea_engine`** | 130 | 410 | 531 | 94 |
-| **`rom_engine`** | 104 | 223 | 289 | 73 |
+| **`rom_engine`** | 105 | 224 | 294 | 74 |
 
 > [!NOTE]
 > The inventory (Part 3) is grouped by job. Signatures are taken from the source. The purposes summarize the docstrings; the docstring in the source has the details. Methods include properties. Names marked *needs PyTorch* exist only when PyTorch is installed and are imported from their module. Module descriptions and the task table are written for this reference. ★ marks names importable straight from the package. The examples in Part 2 were all executed and show real output. For explanations and more worked examples see [`USER_GUIDE.md`](USER_GUIDE.md). The same reference is the page [`API_REFERENCE.html`](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), linked from [`README.md`](README.md), [`docs/index.md`](docs/index.md), [`fea_engine/README.md`](fea_engine/README.md) and [`rom_engine/README.md`](rom_engine/README.md). On that page, script names and API names open the source on GitHub.
@@ -82,7 +82,7 @@ flowchart LR
 | [Nonlinear structural models](#grp-rom-nonlinear) | [`intrusive_nonlinear_rom.py`](#mod-intrusive-nonlinear-rom-py), [`nonlinear_rom.py`](#mod-nonlinear-rom-py), [`nnm.py`](#mod-nnm-py), [`subspace_nnm.py`](#mod-subspace-nnm-py), [`modal_derivatives.py`](#mod-modal-derivatives-py), [`mode_correction.py`](#mod-mode-correction-py), [`quadratic_manifold.py`](#mod-quadratic-manifold-py), [`nonlinear_dynamics.py`](#mod-nonlinear-dynamics-py), [`membrane_condensation.py`](#mod-membrane-condensation-py), [`membrane_expansion.py`](#mod-membrane-expansion-py), [`output_mode_selection.py`](#mod-output-mode-selection-py), [`parametric_modes.py`](#mod-parametric-modes-py), [`exact_step.py`](#mod-exact-step-py) |
 | [Hyper-reduction, substructures and adaptive reduction](#grp-rom-hyper) | [`hyper_reduction.py`](#mod-hyper-reduction-py), [`cubature.py`](#mod-cubature-py), [`cms.py`](#mod-cms-py), [`domain_partition.py`](#mod-domain-partition-py), [`domain_split.py`](#mod-domain-split-py), [`interface_reduction.py`](#mod-interface-reduction-py), [`component_pod.py`](#mod-component-pod-py), [`dual_modes.py`](#mod-dual-modes-py), [`rubin_dual_basis.py`](#mod-rubin-dual-basis-py), [`adaptive_rom.py`](#mod-adaptive-rom-py), [`history_recovery.py`](#mod-history-recovery-py), [`explicit_reduced_dynamics.py`](#mod-explicit-reduced-dynamics-py) |
 | [Contact and joints](#grp-rom-contact) | [`complementarity.py`](#mod-complementarity-py), [`contact_dual_basis.py`](#mod-contact-dual-basis-py), [`contact_greedy.py`](#mod-contact-greedy-py), [`contact_hyper_reduction.py`](#mod-contact-hyper-reduction-py), [`contact_rid.py`](#mod-contact-rid-py), [`contact_validation.py`](#mod-contact-validation-py), [`contact_comparison.py`](#mod-contact-comparison-py), [`friction_contact_models.py`](#mod-friction-contact-models-py), [`forced_response_hbm.py`](#mod-forced-response-hbm-py), [`hyper_reduced_hbm.py`](#mod-hyper-reduced-hbm-py), [`operator_inference.py`](#mod-operator-inference-py) |
-| [Reduced-order homogenization](#grp-rom-homogenization) | [`roh_phase_field.py`](#mod-roh-phase-field-py), [`degraded_stiffness.py`](#mod-degraded-stiffness-py) |
+| [Reduced-order homogenization](#grp-rom-homogenization) | [`roh_phase_field.py`](#mod-roh-phase-field-py), [`degraded_stiffness.py`](#mod-degraded-stiffness-py), [`reduced_cell.py`](#mod-reduced-cell-py) |
 | [Diagnostics and research modules](#grp-rom-research) | [`dataset_diagnostics.py`](#mod-dataset-diagnostics-py), [`rom_diagnostics.py`](#mod-rom-diagnostics-py), [`cross_configuration_validation.py`](#mod-cross-configuration-validation-py), [`attractor.py`](#mod-attractor-py), [`slow_fast.py`](#mod-slow-fast-py), [`neural_operator.py`](#mod-neural-operator-py), [`parameterized_latent_ode.py`](#mod-parameterized-latent-ode-py), [`reduced_basis_operator.py`](#mod-reduced-basis-operator-py), [`ensemble_uq.py`](#mod-ensemble-uq-py), [`differentiable_correction.py`](#mod-differentiable-correction-py), [`torch_linalg.py`](#mod-torch-linalg-py), [`torch_system_bases.py`](#mod-torch-system-bases-py), [`torch_contact_bases.py`](#mod-torch-contact-bases-py) |
 
 
@@ -168,6 +168,7 @@ flowchart LR
 | Phase-field fracture with a tabulated stiffness `D(d)` | `TabulatedPhaseFieldFE` | `fea_engine.phase_field_tabulated` |
 | Homogenize a damaging fibre cell (matrix phase field) | `ReducedOrderHomogenization`, `ROHPhaseFieldCell` | `rom_engine.roh_phase_field` |
 | Homogenize a cell whose damaged phases share one damage value | `DegradedStiffnessTable` | `rom_engine.degraded_stiffness` |
+| Run a unit cell with plasticity a hundred times faster | `ReducedCell`, `cell_snapshots` | `rom_engine.reduced_cell` |
 
 ### Results and visualization
 
@@ -4066,6 +4067,26 @@ Import: `rom_engine.degraded_stiffness`.
   - `DegradedStiffnessTable.from_cell(cell, damaged_phases=(0,), k=1e-06, n_table=4001, g_nodes=None)` *(classmethod)* — Homogenize `cell` at the `g` values `g_nodes` (default: 42 values, dense near `k`).
   - `.map(func)` — New table with `func` applied to every stiffness (rotation, plane-stress condensation, units).
   - `.__call__(d, derivative=0)` — Linear interpolation of `C`, `C'` or `C''` at `d` (any shape); returns `d.shape + (m, m)`.
+
+</details>
+
+<a id="mod-reduced-cell-py"></a>
+
+#### 📦 `reduced_cell.py`
+
+Periodic unit cell with plasticity, reduced by POD of the displacement fluctuation and empirical cubature (after Lange et al. 2024). History variables exist at the selected points only. Duck-types a `fea_engine.ViscoplasticCell`; the library does not import `fea_engine`.
+
+Import: `rom_engine.reduced_cell`.
+
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+
+- 🔧 **`cell_snapshots(cell, times, strain=None, stress=None)`** ★ — Run a full cell and keep what training needs: `(fluctuations, stresses)`.
+- 🧱 **`class ReducedCell(cell, fluctuations, stresses, n_modes=None, n_points=None, stress_modes=40)`** ★ — Reduced unit cell with the `step` / `run` / `tangent` interface of the full one.
+  - `.step(dt, strain=None, stress=None, tol=1e-09, max_iter=25, cutbacks=8)` — Advance by `dt`; `nan` strain components are stress-controlled.
+  - `.run(times, strain=None, stress=None, **options)` — Step through `times`; returns the strain and stress histories.
+  - `.tangent()` — Macroscopic tangent `d stress / d strain` (6x6) of the last step.
+  - `.fluctuation()` — Displacement fluctuation of the full cell for the present state.
+  - `.reset()` — Back to the unloaded state, keeping the modes and the rule.
 
 </details>
 

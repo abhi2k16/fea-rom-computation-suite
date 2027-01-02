@@ -45,18 +45,33 @@ def cell_snapshots(cell, times, strain=None, stress=None):
     return np.array(w).T, np.array(s)
 
 
+def _stress_modes(S, points, weights, most):
+    """POD modes of the stresses at ``points``, times their singular values: ``(k, len(points), 6)`` with ``k <= most``."""
+    X = S[:, points].reshape(len(S), -1)
+    root = np.sqrt(np.repeat(weights, 6))
+    C = np.zeros((len(S), len(S)))
+    for a in range(0, X.shape[1], 20000):                                      # in blocks: no second copy of the snapshots
+        Y = X[:, a:a + 20000] * root[a:a + 20000]
+        C += Y @ Y.T
+    ev, U = np.linalg.eigh(C)
+    ev, U = ev[::-1], U[:, ::-1]
+    k = min(max(1, int((ev > 1e-10 * ev[0]).sum())), most)                     # singular values above 1e-5 of the largest
+    return (U[:, :k].T @ X).reshape(k, len(points), 6)
+
+
 class ReducedCell:
     """Reduced unit cell with the ``step`` / ``run`` / ``tangent`` interface of the full one.
 
     ``cell``: a new ``ViscoplasticCell`` (not yet loaded).  ``fluctuations (n, ns)`` and ``stresses (ns, points, 6)``: training
     states, for example from :func:`cell_snapshots` of several load paths, joined.  ``n_modes``: number of displacement modes
     (all independent ones if omitted).  ``n_points``: about how many integration points of the inelastic phases to keep (all if
-    omitted).  Thermal strains and plane stress are not supported.
+    omitted).  ``stress_modes``: the cubature is trained on at most this many POD modes of the training stresses, which keeps
+    its matrix small.  Thermal strains and plane stress are not supported.
 
     After each step: ``strain``, ``stress`` (macroscopic), ``time``, ``q``; ``points`` and ``weights`` of the rule and
     ``info`` from the training."""
 
-    def __init__(self, cell, fluctuations, stresses, n_modes=None, n_points=None):
+    def __init__(self, cell, fluctuations, stresses, n_modes=None, n_points=None, stress_modes=40):
         W, S = np.asarray(fluctuations, float), np.asarray(stresses, float)
         npts = len(cell.w)
         if W.ndim != 2 or W.shape[0] != cell.BT.shape[1] or S.shape != (W.shape[1], npts, 6):
@@ -95,10 +110,12 @@ class ReducedCell:
             if n_points < 2:
                 raise ValueError("n_points must be at least 2")
             scale = np.r_[np.ones(r), np.full(6, 1 / np.sqrt(cell.volume))]      # modes are about 1/sqrt(V)
-            G = np.empty((len(S) * (r + 6), len(candidates)))
-            for k, sig in enumerate(S):
-                G[k * (r + 6):(k + 1) * (r + 6)] = (np.einsum("pia,pi->ap", A[candidates], sig[candidates]) * scale[:, None])
+            stresses_m = _stress_modes(S, candidates, cell.w[candidates], int(stress_modes))
+            G = np.empty((len(stresses_m) * (r + 6), len(candidates)))
+            for k, sig in enumerate(stresses_m):
+                G[k * (r + 6):(k + 1) * (r + 6)] = (np.einsum("pia,pi->ap", A[candidates], sig) * scale[:, None])
             weights, self.info = cubature_weights(G, weights=full, n_modes=int(n_points) - 1, tol=1e-10)
+            self.info["stress_modes"] = len(stresses_m)
         keep = weights > 0
         self.points, self.weights = candidates[keep], weights[keep]
         self.n_points = len(self.points)

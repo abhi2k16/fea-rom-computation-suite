@@ -6,7 +6,7 @@ Training: nine straight strain paths in (eps11, eps22, gamma12), monotonic.  Tes
 free stresses, unloading and a change of direction.  The cell is the one of
 ``fea_engine/examples/unit_cell/liu2016_fibre_cell.py``; element size 0.45 fibre radii.
 
-Run: ``python reduced_cell_liu2016.py``.  The full runs (about 7 minutes on 4 cores) are kept in the temporary folder and
+Run: ``python reduced_cell_liu2016.py``.  The full runs (about 12 minutes on 4 cores, 3 GB of memory) are kept in the temporary folder and
 reused the next time.
 """
 from __future__ import annotations
@@ -97,7 +97,8 @@ def main(sizes=((10, 50), (20, 100), (30, 200), (50, 400))):
 
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-        paths = dict(zip(list(range(len(DIRECTIONS))) + list(TESTS), pool.map(full_run, list(range(len(DIRECTIONS))) + list(TESTS))))
+        paths = dict(enumerate(pool.map(full_run, range(len(DIRECTIONS)))))
+    paths.update({name: full_run(name) for name in TESTS})                     # one at a time: their time is compared
     data = [np.load(paths[k]) for k in range(len(DIRECTIONS))]
     W = np.hstack([d["W"] for d in data])
     S = np.concatenate([d["S"] for d in data])

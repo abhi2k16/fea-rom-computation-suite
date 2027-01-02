@@ -2006,6 +2006,34 @@ All data in the example are made up for illustration. **Against tests on a real 
 Limits: small strain, isotropic elastic part, yield independent of pressure (tests on two epoxies show a tension-to-shear strength ratio of 1.42 instead of the 1.73 of this model, see [`epoxy_validation`](fea_engine/examples/epoxy_validation/README.md#e-862-and-pr-520-epoxies-nasa)), no damage or failure: the ply curve keeps rising where a real ply would crack. It
 is a separate solver and does not work through `FESystem` or the phase-field models.
 
+### A fast reduced cell
+
+`rom_engine.ReducedCell` replaces the full cell by a few displacement modes and a few integration points (POD and empirical cubature, after Lange et al. 2024). It has the same `step`, `run` and `tangent`.
+
+```python
+from rom_engine import ReducedCell, cell_snapshots
+
+# make() returns a new, unloaded ViscoplasticCell; paths: list of (times, strain) used for training
+data = [cell_snapshots(make(), times, strain=load) for times, load in paths]
+W = np.hstack([w for w, s in data])
+S = np.concatenate([s for w, s in data])
+rom = ReducedCell(make(), W, S, n_modes=30, n_points=200)
+strain, stress = rom.run(times, strain=lambda t: [0.05 * t, np.nan, 0, np.nan, 0, 0])
+```
+
+Measured on the 60-fibre cell of Liu et al. (9,000 elements), trained on nine straight strain paths and tested on four others ([`reduced_cell_liu2016.py`](rom_engine/examples/unit_cell/reduced_cell_liu2016.py)); error = largest in-plane stress error over the largest stress of the path:
+
+| Modes, points | Uniaxial tension | Pure shear | Load and unload | Change of direction | Times faster than the full run |
+|---|---|---|---|---|---|
+| 10, 50 | 1.2 % | 3.0 % | 4.7 % | 6.8 % | 200 to 250 |
+| 20, 100 | 0.9 % | 0.5 % | 2.3 % | 2.7 % | 130 to 150 |
+| 30, 200 | 0.4 % | 0.4 % | 1.1 % | 1.9 % | 130 to 170 |
+| 50, 400 | 0.3 % | 0.4 % | 1.0 % | 1.0 % | 100 to 125 |
+
+![Reduced cell against the full cell on four load paths](rom_engine/examples/unit_cell/reduced_cell_liu2016.png)
+
+Limits: the training runs cost about 13 minutes of full solutions for this cell, so the model pays off only when it is used many times. Errors are known only for the paths tested; amplitudes beyond the training range were not tried. The tangent was within 2 to 6 % of the full one after uniaxial tension. No thermal strains, no plane stress, no damage.
+
 <a id="s-17h"></a>
 ## 🧪 Epoxy: relaxation that speeds up with stress
 
