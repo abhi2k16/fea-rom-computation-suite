@@ -2084,6 +2084,31 @@ Both against the same full cell (60 fibres, 16,840 elements, about 5 minutes per
 - The path beyond the range is simple tension, 1.6 times the training amplitude. It says little about other kinds of extrapolation.
 - All numbers are for one 2-D cell, one hardening law and this Python code.
 
+### Two scales: a reduced cell at every point of a structure
+
+`rom_engine.ReducedCellMaterial` makes a `ReducedCell` the material of a `ViscoplasticStructure` ("FE2"). Every integration point carries its own cell state, and all points are solved together.
+
+```python
+from rom_engine import ReducedCellMaterial
+
+structure = ViscoplasticStructure((nodes, elements), [ReducedCellMaterial(rom)], fixed, kind="plane strain", quad_order=2)
+structure.step(1.0, displacement=values)          # structure.sig, structure.p (mean plastic strain of the cell's matrix)
+```
+
+A plate with a hole, stretched and unloaded, with a one-fibre cell at every point ([`two_scale_plate.py`](rom_engine/examples/unit_cell/two_scale_plate.py)):
+
+| | 64 points, full cells | 64 points, reduced | 640 points, reduced |
+|---|---|---|---|
+| Time | 162 s | 5 s (31 times faster) | 40 s |
+| Force against full cells | | within 0.08 % | |
+| Stress and plastic strain at the points | | within 0.4 % | |
+
+Training the reduced cell took 8 s, so it pays off already in this one analysis.
+
+![Two-scale plate: force, plastic strain at the points, and the field on a fine plate](rom_engine/examples/unit_cell/two_scale_plate.png)
+
+The cells were trained to strains of 0.05. The 64-point plate stays inside that; the fine plate reaches 0.059 at the hole, where the error was not measured. Check `structure.eps` against your training range. The cell takes all six strain components as given, so it suits plane strain and 3-D, not plane stress. The comparison uses a small cell: a full two-scale run with the 60-fibre cell is not practical here.
+
 <a id="s-17h"></a>
 ## 🧪 Epoxy: relaxation that speeds up with stress
 

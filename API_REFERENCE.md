@@ -44,7 +44,7 @@ flowchart LR
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
 | **`fea_engine`** | 130 | 410 | 531 | 94 |
-| **`rom_engine`** | 106 | 224 | 299 | 75 |
+| **`rom_engine`** | 107 | 224 | 301 | 75 |
 
 > [!NOTE]
 > The inventory (Part 3) is grouped by job. Signatures are taken from the source. The purposes summarize the docstrings; the docstring in the source has the details. Methods include properties. Names marked *needs PyTorch* exist only when PyTorch is installed and are imported from their module. Module descriptions and the task table are written for this reference. ★ marks names importable straight from the package. The examples in Part 2 were all executed and show real output. For explanations and more worked examples see [`USER_GUIDE.md`](USER_GUIDE.md). The same reference is the page [`API_REFERENCE.html`](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html), linked from [`README.md`](README.md), [`docs/index.md`](docs/index.md), [`fea_engine/README.md`](fea_engine/README.md) and [`rom_engine/README.md`](rom_engine/README.md). On that page, script names and API names open the source on GitHub.
@@ -4079,8 +4079,11 @@ Periodic unit cell with plasticity, reduced by POD of the displacement fluctuati
 
 Import: `rom_engine.reduced_cell`.
 
-<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 1 class &nbsp;·&nbsp; 🔧 1 function</summary>
+<details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 2 classes &nbsp;·&nbsp; 🔧 1 function</summary>
 
+- 🧱 **`class ReducedCellMaterial(cell, tol=1e-09, max_iter=30, block=256)`** ★ — A `ReducedCell` as the material of a `ViscoplasticStructure` (two scales).
+  - `.virgin(N)` — State of `N` points.
+  - `.update(eps, state, dt)` — `(sigma, tangent, new state)` for the strains of all points.
 - 🔧 **`cell_snapshots(cell, times, strain=None, stress=None)`** ★ — Run a full cell and keep what training needs: `(fluctuations, stresses)`.
 - 🧱 **`class ReducedCell(cell, fluctuations, stresses, n_modes=None, n_points=None, stress_modes=40)`** ★ — Reduced unit cell with the `step` / `run` / `tangent` interface of the full one.
   - `.step(dt, strain=None, stress=None, tol=1e-09, max_iter=25, cutbacks=8)` — Advance by `dt`; `nan` strain components are stress-controlled.

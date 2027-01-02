@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- **Two-scale analysis** (`rom_engine.ReducedCellMaterial`): a reduced unit cell as the material of a `ViscoplasticStructure`; example `unit_cell/two_scale_plate.py`, 31 times faster than full cells with 0.4 % stress error.
 - Example `rom_engine/examples/unit_cell/compare_liu2016.py`: POD and clustering against the same full cell (errors, set-up cost, time per load path).
 - **Clustering analysis** (`rom_engine.ClusteringCell`): self-consistent clustering analysis of a periodic cell in plane strain, elastic set-up only; 1.3 to 11 % stress error on the 60-fibre cell of Liu et al. with 24 to 192 clusters.
 - **Reduced unit cell** (`rom_engine.ReducedCell`, `cell_snapshots`): POD and empirical cubature for a cell with plasticity; on the 60-fibre cell of Liu et al. about 100 to 250 times faster than the full run with 0.3 to 7 % stress error on untrained load paths.

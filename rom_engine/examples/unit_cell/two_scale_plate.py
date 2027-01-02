@@ -7,7 +7,7 @@ to 1 % and let go again.  Full FE2 solves a finite element cell at every point; 
 ``rom_engine.ReducedCellMaterial`` (POD and empirical cubature, trained on nine straight strain paths).  A finer plate mesh is
 then run with the reduced cell only.
 
-Run: ``python two_scale_plate.py`` (about 15 minutes, most of it the full FE2).
+Run: ``python two_scale_plate.py`` (about 4 minutes, most of it the full FE2).
 """
 from __future__ import annotations
 
