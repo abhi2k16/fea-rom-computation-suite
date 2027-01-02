@@ -101,6 +101,21 @@ class ViscoplasticMaterial:
         t = np.array(self.curve, float)
         return np.interp(p, t[:, 0], t[:, 1])
 
+    def plastic_work(self, p):
+        """Work of the plastic strain per volume at the accumulated plastic strain ``p``: the integral of :meth:`yield_stress` from 0 to ``p``."""
+        p = np.asarray(p, float)
+        if self.curve is None:
+            hard = p + np.expm1(-self.b * p) / self.b if self.b > 0 else 0.0
+            return self.sigma_y * p + 0.5 * self.H * p ** 2 + self.Q * hard
+        if callable(self.curve):
+            x, w = np.polynomial.legendre.leggauss(32)
+            q = 0.5 * p[..., None] * (x + 1)
+            return 0.5 * p * (self.yield_stress(q) @ w)
+        t = np.array(self.curve, float)
+        area = np.r_[0.0, np.cumsum(0.5 * (t[1:, 1] + t[:-1, 1]) * np.diff(t[:, 0]))]
+        i = np.clip(np.searchsorted(t[:, 0], p, side="right") - 1, 0, len(t) - 1)
+        return area[i] + 0.5 * (t[i, 1] + self.yield_stress(p)) * (p - t[i, 0])
+
     def hardening_slope(self, p):
         """Derivative of :meth:`yield_stress` with respect to ``p``."""
         if self.curve is None:

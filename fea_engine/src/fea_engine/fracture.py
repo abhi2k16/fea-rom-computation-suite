@@ -68,6 +68,8 @@ References (methods in this module are adopted from):
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 from dataclasses import dataclass
 
+import warnings
+
 import numpy as np
 
 _GAUSS_2 = (np.array([-1.0, 1.0]) / np.sqrt(3.0), np.array([1.0, 1.0]))
@@ -659,6 +661,77 @@ def fracture_parameters(nodes, elements, U, tip, *, E, nu, angle=0.0, plane_stra
                           J_from_K=float((K_I ** 2 + K_II ** 2) / Ep),
                           r_inner=float(r_inner), r_outer=float(r_outer), n_elements=int(n_used),
                           T=float(Ep * I_T - T_corr), curvature_ratio=float(curvature_ratio))
+
+
+@dataclass
+class PlasticJResult:
+    """Result of `j_integral_plastic`.  J per unit thickness, in the units of the model."""
+    J: float                   # mean over the rings
+    rings: tuple               # J of each (r_inner, r_outer)
+    spread: float              # (largest - smallest) / mean: the indicator of error
+    plastic_radius: float      # farthest point from the tip that has yielded; 0 if none
+
+
+def j_integral_plastic(structure, tip, radii, angle=0.0, thickness=1.0, half=False, max_spread=0.05):
+    """J integral of a crack in a plastic (``viscoplasticity.ViscoplasticStructure``) plane model, from its last load step.
+
+    The domain integral of `fracture_parameters` with the total work density: elastic energy plus the work of the plastic strain,
+    ``W = stress : elastic strain / 2 + integral of the yield stress over p``.  This treats the material as if it were nonlinear elastic
+    (deformation theory).  It holds for loading that only grows and stays nearly proportional, not for unloading or a growing crack.
+
+    ``structure``: a solved ``ViscoplasticStructure`` of Quad4, Quad8, Tri3 or Tri6 elements in plane strain or plane stress; materials
+    rate independent (``K = 0``) without back-stresses, or elastic.  ``radii``: list of ``(r_inner, r_outer)``; the rings must lie inside
+    the body apart from the crack faces, which must be straight and free of load.  ``angle``: direction of the crack, radians, pointing ahead.
+    ``thickness``: as given to the structure.  ``half=True``: the model is one half of a part that is symmetric about the crack line.
+
+    Warns if the rings differ by more than ``max_spread``.  Near the tip the loading is not proportional, so take rings that are large
+    compared with the elements there."""
+    s = structure
+    materials = s.materials
+    if any(getattr(m, "kinematic", ()) or getattr(m, "K", 0) or (hasattr(m, "update") and not hasattr(m, "plastic_work")) for m in materials):
+        raise ValueError("only rate-independent isotropic plasticity and elastic materials are covered")
+    if s.nodes.shape[1] != 2:
+        raise ValueError("only plane models are covered")
+    tip = np.asarray(tip, float)
+    B, nc, n = s.B, s.nc, len(s.nodes)
+
+    def gradient(field):                                   # (n_gp, 2): d field / dx, dy, from the strain operator
+        u = np.zeros(2 * n)
+        u[0::2] = field
+        e = (B @ u).reshape(-1, nc)
+        return e[:, [0, 2 if nc == 3 else 3]]
+
+    sig = s.sig[:, [0, 1, 3]]
+    strain = s.eps.copy()
+    work = np.zeros(len(s.w))
+    for m, i, state in zip(materials, s.at, s.state):
+        if state is not None:
+            strain[i] -= state[0]
+            work[i] = m.plastic_work(state[1])
+    work += 0.5 * np.einsum("ni,ni->n", s.sig, strain)
+    e1 = np.array([np.cos(angle), np.sin(angle)])
+    du1 = np.column_stack([gradient(s.u[0::2]) @ e1, gradient(s.u[1::2]) @ e1])            # d u_i / d x1
+    distance = np.linalg.norm(s.nodes - tip, axis=1)
+    values = []
+    for r_inner, r_outer in radii:
+        if not 0 < r_inner < r_outer:
+            raise ValueError("need 0 < r_inner < r_outer")
+        gq = gradient(np.clip((r_outer - distance) / (r_outer - r_inner), 0.0, 1.0))
+        flux = np.column_stack([sig[:, 0] * gq[:, 0] + sig[:, 2] * gq[:, 1], sig[:, 2] * gq[:, 0] + sig[:, 1] * gq[:, 1]])    # sigma . grad q
+        J = s.w @ (np.einsum("ni,ni->n", du1, flux) - work * (gq @ e1))
+        values.append(float(J) / thickness * (2.0 if half else 1.0))
+    yielded = s.p > 0
+    reach = 0.0
+    if yielded.any():
+        ne, ng = s.shape
+        shape = np.repeat(np.arange(ne), ng)[yielded]
+        reach = float(np.linalg.norm(s.nodes[s.elements[np.unique(shape)]].mean(axis=1) - tip, axis=1).max())
+    mean = float(np.mean(values))
+    spread = float((max(values) - min(values)) / max(abs(mean), 1e-300))
+    if spread > max_spread:
+        warnings.warn(f"J differs by {100 * spread:.1f}% between the rings: refine the mesh, take larger rings, or the loading is not "
+                      "proportional", RuntimeWarning, stacklevel=2)
+    return PlasticJResult(mean, tuple(values), spread, reach)
 
 
 @dataclass
