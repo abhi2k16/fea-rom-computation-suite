@@ -1885,7 +1885,7 @@ C = orthotropic_stiffness(c["E1"], c["E2"], c["E3"], c["G12"], c["nu12"], c["nu1
 The first ply was measured by Bru et al. (2016); the AS4/3501-6 values come from secondary sources that cite Soden et al. (1998), not from the paper itself. The first ply agrees well, the second does not in shear (-30%). The fibre properties across the fibre direction are hard to measure and are only typical values here, so do not expect better than
 about 10 to 30% for `E2` and `G12` without data for your own fibre and epoxy. Square packing gives 4 to 11% higher `E2` and `G12`.
 
-Limits: linear elastic, perfect bonding, rectangular cells. Random fibre packings are available (`fibre_cell_mesh(..., packing="random")`). For a ply that *breaks*, see [reduced-order homogenization with a matrix phase field](#s-roh-pfm) in `rom_engine`.
+Limits: linear elastic, perfect bonding, rectangular cells. Random fibre packings are available (`fibre_cell_mesh(..., packing="random")`); fibres at places you choose, for example read from a micrograph, with `centres=` (one `(x, y)` per fibre as fractions of the side of the square cell). For a ply that *breaks*, see [reduced-order homogenization with a matrix phase field](#s-roh-pfm) in `rom_engine`.
 
 <a id="s-17f"></a>
 ## ⏳ Viscoelasticity: creep and relaxation
@@ -1985,6 +1985,10 @@ print(stress[-1, 0].round(4), ply.p.max().round(3))           # stress at 2% str
 - **Structures:** `ViscoplasticStructure(mesh, materials, fixed, kind=...)` with `step(dt, force, displacement)` and `run(times, ...)`, as for viscoelasticity.
 - **Elements:** in plane strain and 3-D use Quad8 or Hex20 with `quad_order=2`. Plastic flow keeps the volume, and linear elements become too stiff.
 - **Time steps:** the error halves when the step is halved, so check your result with a smaller step. Steps that do not converge are halved automatically.
+- **Large local strains:** a cell refuses strains above `max_strain = 0.5`. Between close fibres they can pass that at an average strain of a few percent; raise `cell.max_strain` if a small-strain answer is still what you want.
+- **A published check:** [`liu2016_fibre_cell.py`](fea_engine/examples/unit_cell/liu2016_fibre_cell.py) repeats the 30 % fibre cell of Liu, Bessa & Liu (2016), 60 fibres in a plastic matrix. Stiffness 156.5 MPa (article 156.4), Poisson ratio 0.392 (0.39); with 16,840 Tri6 elements the stress curves are within 1.2 % of the article's for linear hardening and within 5 % (2 % above a strain of 0.01) for power-law hardening. Coarser meshes are too stiff in plasticity: 10 % at 5 % strain with 5,518 elements.
+
+![60 fibre cell of Liu et al. (2016) and its stress-strain curves against the article](fea_engine/examples/unit_cell/liu2016_fibre_cell.png)
 - **Collapse:** if the load is above the plastic limit there is no solution and `RuntimeError` is raised. Strains above 0.5 are refused too (`max_strain`), because the theory is for small strains.
 
 ![Cyclic loading, creeping cylinder and ply at three speeds](fea_engine/examples/gallery/fea_15_viscoplasticity.png)

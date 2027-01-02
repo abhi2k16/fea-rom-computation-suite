@@ -2406,7 +2406,7 @@ Import: `fea_engine.homogenization`.
 - 🔧 **`voigt_reuss(fractions, phases)`** ★ — `(C_voigt, C_reuss)`: uniform-strain and uniform-stress averages, bounds for any arrangement.
 - 🔧 **`hashin_shtrikman(f2, mat1, mat2)`** ★ — `((K_low, K_high), (G_low, G_high))` of an isotropic mixture of two isotropic materials (3-D); `f2` = fraction of 2.
 - 🔧 **`laminate_stiffness(fractions, phases, normal='x')`** ★ — Exact 6x6 stiffness of a stack of flat layers (stress on the layer plane and strain in it are uniform).
-- 🔧 **`fibre_cell_mesh(fraction, packing='square', h=None, radius=1.0, hole=False, quadratic=True, n_fibres=12, seed=0, min_gap=None)`** ★ — Cross-section of a unidirectional composite: `(mesh, phase)` with phase 0 = matrix, 1 = fibre (along z).
+- 🔧 **`fibre_cell_mesh(fraction, packing='square', h=None, radius=1.0, hole=False, quadratic=True, n_fibres=12, seed=0, min_gap=None, centres=None)`** ★ — Cross-section of a unidirectional composite: `(mesh, phase)` with phase 0 = matrix, 1 = fibre (along z).
 
 </details>
 
