@@ -250,10 +250,11 @@ class ClusteringCell:
             total_e, total_s = self.fractions @ eps, self.fractions @ sig
             rc = np.where(free, total_s - goal_stress, total_e - goal_strain)
             size_s = np.linalg.norm(self.fractions @ np.abs(sig)) + np.linalg.norm(goal_stress) + 1e-300
+            size_e = max(np.linalg.norm(eps), np.linalg.norm(goal_strain), 1e-8)   # the goal may be exactly zero
             if not (np.isfinite(r).all() and np.isfinite(rc).all()):
                 return None
-            if (np.linalg.norm(r) <= tol * max(np.linalg.norm(eps), 1e-12) and np.linalg.norm(rc[free]) <= tol * size_s
-                    and np.linalg.norm(rc[~free]) <= tol * max(np.linalg.norm(goal_strain), 1e-12)):
+            if (np.linalg.norm(r) <= tol * size_e and np.linalg.norm(rc[free]) <= tol * size_s
+                    and np.linalg.norm(rc[~free]) <= tol * size_e):
                 return de, de0, sig, T, new
             x = np.linalg.solve(self._matrix(D, C0, T, free), -np.r_[r.ravel(), rc])
             de += x[:6 * K].reshape(K, 6)

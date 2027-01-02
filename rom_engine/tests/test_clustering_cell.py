@@ -100,6 +100,14 @@ def test_tangent_agrees_with_finite_differences():
     assert np.abs(cell.tangent() - fd).max() < 1e-4 * np.abs(fd).max()
 
 
+def test_strain_back_to_exactly_zero():
+    cell = ClusteringCell(disc(31), [MATRIX, FIBRE], [4, 2])
+    cell.step(1.0, strain=LOAD)
+    e, s = cell.step(1.0, strain=[0, np.nan, 0, 0, 0, 0])
+    assert abs(e[0]) < 1e-12 and abs(e[3]) < 1e-12 and s[0] < 0           # pushed back into compression
+    assert np.isfinite(s).all()
+
+
 def test_unloading_reset_and_wrong_input():
     cell = ClusteringCell(disc(31), [MATRIX, FIBRE], [4, 2])
     cell.step(1.0, strain=LOAD)
