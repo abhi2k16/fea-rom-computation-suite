@@ -274,7 +274,7 @@ class ClusteringCell:
         else:                                                                    # least squares: ds = lam tr(de) I + 2 mu de
             tensor = de_macro * np.array([1, 1, 1, 0.5, 0.5, 0.5])
             X = np.column_stack([_M * (_M @ de_macro), 2 * tensor])
-            w = np.array([1.0, 1, 1, np.sqrt(2), np.sqrt(2), np.sqrt(2)])
+            w = np.array([1.0, 1, 0, np.sqrt(2), 0, 0])                    # in-plane components, as Liu et al.
             X, y = X * w[:, None], ds_macro * w
             if abs(_M @ de_macro) <= 1e-3 * np.linalg.norm(tensor):               # no volume change: lam is not fixed by the data
                 mu = float(X[:, 1] @ y / (X[:, 1] @ X[:, 1]))
