@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- `ViscoplasticMaterial(curve=...)`: hardening from a table of yield stresses or from a function; `ViscoplasticCell.tangent()`: consistent macroscopic tangent of a unit cell.
 - Examples `cracked_parts/plate_with_hole.py` (from a finite element model to the fatigue life) and `cracked_parts/pressure_vessel.py`.
 - Failure assessment diagram against 46 measured failure loads (NASA TN D-7173; `cracked_parts/measured_failure_loads.py`): closer than K alone, but up to 42% too high if the toughness comes from a much longer crack than the one assessed. With the toughness from the shortest crack, 39 of 40 predictions are safe or at most 5% too high.
 - Book, Chapter 10: new section "Is a given crack tolerable?" with four exercises.

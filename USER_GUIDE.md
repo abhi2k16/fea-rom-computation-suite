@@ -1976,10 +1976,12 @@ print(stress[-1, 0].round(4), ply.p.max().round(3))           # stress at 2% str
 | Setting | Behaviour |
 |---|---|
 | `sigma_y`, `H`, `Q`, `b` | yield stress `sigma_y + H p + Q (1 - exp(-b p))`, `p` = accumulated plastic strain |
+| `curve=[(p, yield stress), ...]` or a function | any other hardening, instead of `sigma_y`, `H`, `Q`, `b`: a table (constant after its last pair) or a function `p -> (yield stress, slope)` |
 | `K`, `n` | overstress `K rate^(1/n)`; `K=0` gives ordinary plasticity, independent of speed |
 | `kinematic=((C, gamma), ...)` | back-stresses for cyclic loading |
 | `ViscoplasticMaterial.norton(E, nu, A, n)` | creep without yield stress, rate `A sigma^n` |
 
+- **Tangent of a cell:** `ViscoplasticCell.tangent()` gives the macroscopic 6x6 tangent of the last step, for a finite element model that uses the cell as its material.
 - **Structures:** `ViscoplasticStructure(mesh, materials, fixed, kind=...)` with `step(dt, force, displacement)` and `run(times, ...)`, as for viscoelasticity.
 - **Elements:** in plane strain and 3-D use Quad8 or Hex20 with `quad_order=2`. Plastic flow keeps the volume, and linear elements become too stiff.
 - **Time steps:** the error halves when the step is halved, so check your result with a smaller step. Steps that do not converge are halved automatically.

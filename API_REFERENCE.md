@@ -43,7 +43,7 @@ flowchart LR
 
 | | 🧱 Classes | 🔧 Functions | ⚙️ Methods | 📦 Modules |
 |---|---:|---:|---:|---:|
-| **`fea_engine`** | 130 | 410 | 529 | 94 |
+| **`fea_engine`** | 130 | 410 | 531 | 94 |
 | **`rom_engine`** | 104 | 223 | 289 | 73 |
 
 > [!NOTE]
@@ -2451,10 +2451,11 @@ Import: `fea_engine.viscoplasticity`.
 
 <details markdown="1"><summary><b>Show API</b> &nbsp;·&nbsp; 🧱 3 classes &nbsp;·&nbsp; 🔧 0 functions</summary>
 
-- 🧱 **`class ViscoplasticMaterial()`** ★ — `E, nu`: elastic. `sigma_y, H, Q, b`: yield stress and isotropic hardening `H p + Q (1 - exp(-b p))`.
+- 🧱 **`class ViscoplasticMaterial()`** ★ — `E, nu`: elastic. `sigma_y, H, Q, b`: yield stress and isotropic hardening `H p + Q (1 - exp(-b p))`, or `curve`: a table of `(p, yield stress)` pairs or a function `p -> (yield stress, slope)`.
   - 🏷️ `.G` *(property)*
   - 🏷️ `.C` *(property)*
-  - `.yield_stress(p)`
+  - `.yield_stress(p)` — Yield stress at the accumulated plastic strain `p`.
+  - `.hardening_slope(p)` — Derivative of `yield_stress` with respect to `p`.
   - `ViscoplasticMaterial.norton(E, nu, A, n)` *(classmethod)* — Elastic material with creep rate `A sigma^n` in uniaxial tension.
   - `.update(eps, state, dt)` — Implicit step at many points: `eps (N, 6)` total strain, `state = (eps_p, p, X)` with shapes `(N, 6), (N,), (N, m, 6)`.
   - `.virgin(N)`
@@ -2463,6 +2464,7 @@ Import: `fea_engine.viscoplasticity`.
   - `.run(times, force=None, displacement=None, **options)` — Step through `times` (a first entry equal to the current time is a sudden load); constants or functions of time.
 - 🧱 **`class ViscoplasticCell(mesh, phases, phase=None, quad_order=None)`** ★ (extends `_Model`) — Periodic unit cell (`mesh, phase` as in `UnitCell`, kind `"full"`) with viscoplastic and elastic phases.
   - `.step(dt, strain=None, stress=None, thermal=None, tol=1e-09, max_iter=25, cutbacks=8)` — Advance by `dt`. Per component give the macroscopic `strain` or, where `strain` is `nan`, the `stress` (0 by default).
+  - `.tangent()` — Macroscopic tangent `d stress / d strain` (6x6) of the last step, consistent with the implicit update.
   - `.run(times, strain=None, stress=None, **options)` — Step through `times`; `strain` and `stress` as in `step`, constants or functions of time.
 
 </details>
