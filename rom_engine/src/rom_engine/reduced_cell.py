@@ -30,7 +30,7 @@ from .cubature import cubature_weights
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
-__all__ = ["ReducedCell", "cell_snapshots"]
+__all__ = ["ReducedCell", "ReducedCellMaterial", "cell_snapshots"]
 
 
 def cell_snapshots(cell, times, strain=None, stress=None):
@@ -226,3 +226,120 @@ class ReducedCell:
     def fluctuation(self):
         """Displacement fluctuation of the full cell for the present state."""
         return self.modes @ self.q
+
+
+class ReducedCellMaterial:
+    """A :class:`ReducedCell` as the material of a finite element model (two scales, "FE2").
+
+    It has the ``C`` / ``virgin`` / ``update`` of the materials of ``fea_engine.ViscoplasticStructure``: every integration point
+    of the structure carries its own mode amplitudes and history, and all points are solved together::
+
+        structure = ViscoplasticStructure(mesh, [ReducedCellMaterial(rom)], fixed, kind="plane strain", quad_order=2)
+
+    The macroscopic strain is prescribed in all six components, so the reduced cell must have been trained on the strain
+    states that occur in the structure.  ``structure.p`` is the mean accumulated plastic strain of the inelastic phases of the
+    cell.  ``tol``, ``max_iter``: Newton iterations of the cells; ``block``: cells solved together (limits memory)."""
+
+    def __init__(self, cell, tol=1e-9, max_iter=30, block=256):
+        self.cell, self.tol, self.max_iter, self.block = cell, tol, max_iter, int(block)
+        r, V = cell.n_modes, cell.volume
+        A = cell.A
+        T = np.empty((len(A), 6, 6))
+        for mat, g in zip(cell.materials, cell.groups):
+            T[g] = mat.C
+        AT = A.reshape(-1, r + 6)
+        K = AT.T @ ((T * cell.weights[:, None, None]) @ A).reshape(AT.shape) + cell.K_linear
+        self._dqdE = -np.linalg.solve(K[:r, :r], K[:r, r:])
+        C = (K[r:, r:] + K[r:, :r] @ self._dqdE) / V
+        self.C = 0.5 * (C + C.T)
+        self._p_weight = cell.weights / cell.weights.sum()
+
+    def virgin(self, N):
+        """State of ``N`` points: ``(q, mean plastic strain, histories, strain, d q / d strain)``."""
+        c = self.cell
+        histories = [m.virgin(N * (g.stop - g.start)) for m, g in zip(c.materials, c.groups)]
+        return (np.zeros((N, c.n_modes)), np.zeros(N), histories, np.zeros((N, 6)), np.tile(self._dqdE, (N, 1, 1)))
+
+    def update(self, eps, state, dt):
+        """``(sigma (N, 6), tangent (N, 6, 6), new state)`` for the strains ``eps (N, 6)``; ``state`` is not changed."""
+        eps = np.asarray(eps, float)
+        out = [self._solve(eps[a:a + self.block], self._take(state, a, len(eps[a:a + self.block])), dt)
+               for a in range(0, len(eps), self.block)]
+        sig, T = np.concatenate([o[0] for o in out]), np.concatenate([o[1] for o in out])
+        histories = [tuple(np.concatenate([o[2][2][k][j] for o in out]) for j in range(len(out[0][2][2][k])))
+                     for k in range(len(self.cell.materials))]
+        new = (np.concatenate([o[2][0] for o in out]), np.concatenate([o[2][1] for o in out]), histories, eps.copy(),
+               np.concatenate([o[2][4] for o in out]))
+        return sig, T, new
+
+    def _take(self, state, start, n):
+        """The state of the points ``start ... start + n - 1``."""
+        q, p, histories, strain, dqdE = state
+        sizes = [g.stop - g.start for g in self.cell.groups]
+        part = [tuple(h[start * m:(start + n) * m] for h in hist) for hist, m in zip(histories, sizes)]
+        return q[start:start + n], p[start:start + n], part, strain[start:start + n], dqdE[start:start + n]
+
+    def _solve(self, eps, state, dt):
+        c, r = self.cell, self.cell.n_modes
+        A, w, m = c.A, c.weights, len(c.A)
+        AT, absA = A.reshape(6 * m, r + 6).T, np.abs(A)
+        q_old, _, histories, strain_old, dqdE_old = state
+        N = len(eps)
+        q = q_old + np.einsum("nij,nj->ni", dqdE_old, eps - strain_old)         # predictor
+        sig, T = np.empty((N, 6)), np.empty((N, 6, 6))
+        dqdE, p = np.empty((N, r, 6)), np.empty(N)
+        new = [tuple(np.empty_like(h) for h in hist) for hist in histories]
+        active, last = np.arange(N), None
+        for _ in range(self.max_iter):
+            n = len(active)
+            x = np.concatenate([q[active], eps[active]], axis=1)
+            e = np.einsum("mij,nj->nmi", A, x)
+            s, D = np.empty_like(e), np.empty((n, m, 6, 6))
+            trial, plastic = [], np.zeros((n, m))
+            for mat, g, hist in zip(c.materials, c.groups, histories):
+                k = g.stop - g.start
+                rows = (active[:, None] * k + np.arange(k)).ravel()
+                s_g, D_g, h_g = mat.update(e[:, g].reshape(-1, 6), tuple(h[rows] for h in hist), dt)
+                s[:, g], D[:, g] = s_g.reshape(n, k, 6), D_g.reshape(n, k, 6, 6)
+                trial.append((rows, k, h_g))
+                plastic[:, g] = h_g[1].reshape(n, k)
+            ws = s * w[None, :, None]
+            linear = x @ c.K_linear.T
+            f = np.einsum("mia,nmi->na", A, ws, optimize=True) + linear
+            size = np.linalg.norm(np.einsum("mia,nmi->na", absA, np.abs(ws), optimize=True) + np.abs(linear), axis=1)
+            res = np.linalg.norm(f[:, :r], axis=1)
+            if not np.isfinite(res).all():
+                raise FloatingPointError("a reduced cell did not converge")
+            DA = np.matmul(D * w[None, :, None, None], A[None]).reshape(n, 6 * m, r + 6)
+            K = np.matmul(AT[None], DA) + c.K_linear
+            done = res <= self.tol * np.maximum(size, 1e-300)
+            done |= size == 0
+            i = active[done]
+            if len(i):
+                Kd = K[done]
+                dqdE[i] = -np.linalg.solve(Kd[:, :r, :r], Kd[:, :r, r:])
+                T[i] = (Kd[:, r:, r:] + Kd[:, r:, :r] @ dqdE[i]) / c.volume
+                sig[i] = f[done, r:] / c.volume
+                p[i] = plastic[done] @ self._p_weight
+                for (rows, k, h_g), target in zip(trial, new):
+                    keep = np.repeat(done, k)
+                    for t, h in zip(target, h_g):
+                        t[rows[keep]] = h[keep]
+            if done.all():
+                return sig, T, (q, p, new, eps.copy(), dqdE)
+            go = ~done
+            d = -np.linalg.solve(K[go][:, :r, :r], f[go, :r, None])[:, :, 0]
+            index = active[go]
+            if last is not None:                                               # step back where the residual grew
+                before = last[0][np.searchsorted(active_before, index)]
+                worse = res[go] > before
+                half = 0.5 * last[1][np.searchsorted(active_before, index)]
+                back = worse & (np.linalg.norm(half, axis=1) > 1e-14)
+                d[back] = -half[back]                                          # q - half the last step
+                res_keep = np.where(back, before, res[go])
+                step = np.where(back[:, None], half, d)
+            else:
+                res_keep, step = res[go], d
+            q[index] += d
+            last, active_before, active = (res_keep, step), index, index
+        raise FloatingPointError("a reduced cell did not converge")

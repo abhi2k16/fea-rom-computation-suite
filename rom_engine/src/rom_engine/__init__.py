@@ -408,7 +408,7 @@ from .domain_split import DomainSplit, split_elements
 from .explicit_reduced_dynamics import ReducedExplicitIntegrator, stable_step, step_operations
 from .roh_phase_field import ReducedOrderHomogenization, ROHPhaseFieldCell, split_matrix_partitions
 from .degraded_stiffness import DegradedStiffnessTable
-from .reduced_cell import ReducedCell, cell_snapshots
+from .reduced_cell import ReducedCell, ReducedCellMaterial, cell_snapshots
 from .clustering_cell import ClusteringCell
 from .adaptive_rom import (AdaptiveROMController, RefreshPolicy, FixedInterval, IndicatorPolicy, CallablePolicy,
                            pod_ecsw_builder)
@@ -484,7 +484,7 @@ __all__ = [
     "EmpiricalCubature", "cubature_weights",
     "DomainSplit", "split_elements", "ReducedExplicitIntegrator", "stable_step", "step_operations",
     "AdaptiveROMController", "RefreshPolicy", "FixedInterval", "IndicatorPolicy", "CallablePolicy", "pod_ecsw_builder",
-    "ReducedOrderHomogenization", "ROHPhaseFieldCell", "split_matrix_partitions", "DegradedStiffnessTable", "ReducedCell", "cell_snapshots", "ClusteringCell",
+    "ReducedOrderHomogenization", "ROHPhaseFieldCell", "split_matrix_partitions", "DegradedStiffnessTable", "ReducedCell", "ReducedCellMaterial", "cell_snapshots", "ClusteringCell",
     "GappyRecovery", "CatchUpRecovery", "RefreshRecovery", "recovery_error",
     "ecsw_training_matrix", "ecsw_training_matrix_batched", "ECSW", "reduced_force_error", "HyperReducedNonlinearROM",
     "newmark_linear", "modal_superposition", "piecewise_linear_exact", "galerkin_transient",
