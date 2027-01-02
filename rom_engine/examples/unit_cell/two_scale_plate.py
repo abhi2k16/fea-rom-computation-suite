@@ -99,11 +99,13 @@ def solve(material, n_radial, n_angle):
     fixed = np.unique(np.r_[2 * left, 2 * bottom + 1, 2 * top + 1])
     on_top = np.isin(fixed, 2 * top + 1)
     structure = fea.ViscoplasticStructure((nodes, elements), [material], fixed, kind="plane strain", quad_order=2)
-    force, start = [], time.time()
+    force, start, largest = [], time.time(), 0.0
     for u in HISTORY:
         structure.step(1.0, displacement=np.where(on_top, u, 0.0), tol=1e-7)
         force.append(structure.reaction[2 * top + 1].sum())
+        largest = max(largest, np.abs(structure.eps).max())
         print("  top edge at %.4f: force %.4f, %d iterations, %.0f s" % (u, force[-1], structure.iterations, time.time() - start), flush=True)
+    print("  largest strain component at any point and step: %.4f (cells trained to %.2f)" % (largest, AMPLITUDE))
     return np.array(force), structure.p.copy(), structure.sig.copy(), time.time() - start, len(structure.p)
 
 

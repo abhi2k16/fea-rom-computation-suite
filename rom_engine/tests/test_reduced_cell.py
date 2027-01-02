@@ -6,7 +6,7 @@ import pytest
 
 fea = pytest.importorskip("fea_engine")
 
-from rom_engine import ReducedCell, cell_snapshots                           # noqa: E402
+from rom_engine import ReducedCell, ReducedCellMaterial, cell_snapshots      # noqa: E402
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
@@ -87,3 +87,51 @@ def test_wrong_input_is_refused(training):
         ReducedCell(make(), W, S, n_points=1)
     with pytest.raises(ValueError):
         ReducedCell(make(), 0 * W, S)
+
+
+# ---------------------------------------------------------------- the reduced cell as a material (roadmap item 281)
+def _rich_rom():
+    W, S = [], []
+    for d in [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, -1, 0), (1, 1, 0)]:
+        v = 0.03 * np.array(d, float) / np.linalg.norm(d)
+        w, s = cell_snapshots(make(), TIMES, strain=lambda t: [v[0] * t, v[1] * t, 0, v[2] * t, 0, 0])
+        W.append(w)
+        S.append(s)
+    return ReducedCell(make(), np.hstack(W), np.concatenate(S), n_modes=12, n_points=60)
+
+
+@pytest.fixture(scope="module")
+def rom():
+    return _rich_rom()
+
+
+def test_material_equals_the_single_cell_at_every_point(rom):
+    material = ReducedCellMaterial(rom, block=3)                              # smaller than the number of points
+    first = np.zeros((7, 6))
+    first[:, [0, 1, 3]] = np.random.default_rng(1).normal(0, 0.01, (7, 3))
+    state = material.virgin(7)
+    _, _, middle = material.update(first, state, 1.0)
+    sig, T, _ = material.update(-0.5 * first, middle, 1.0)
+    assert not state[0].any() and not state[1].any()                          # the old state is kept
+    for i in range(7):
+        rom.reset()
+        rom.step(1.0, strain=first[i])
+        assert np.allclose(sig[i], rom.step(1.0, strain=-0.5 * first[i])[1], rtol=0, atol=1e-8)
+        assert np.allclose(T[i], rom.tangent(), rtol=0, atol=1e-6)
+
+
+def test_patch_test_with_plasticity(rom):
+    """A distorted mesh with a linear displacement on its boundary: every point has the same strain and the cell's stress."""
+    nodes = np.array([[0, 0], [0.9, 0], [2, 0], [0, 1.2], [1.25, 0.8], [2, 0.9], [0, 2], [1.1, 2], [2, 2]], float)
+    elements = np.array([[0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 7, 6], [4, 5, 8, 7]])
+    boundary = np.array([0, 1, 2, 3, 5, 6, 7, 8])
+    fixed = np.sort(np.r_[2 * boundary, 2 * boundary + 1])
+    e11, e22, g12 = 0.012, -0.004, 0.008
+    u = np.column_stack([e11 * nodes[:, 0] + g12 * nodes[:, 1], e22 * nodes[:, 1]])
+    structure = fea.ViscoplasticStructure((nodes, elements), [ReducedCellMaterial(rom)], fixed, kind="plane strain")
+    x = structure.step(1.0, displacement=u.ravel()[fixed], tol=1e-10)
+    assert np.allclose(x, u.ravel(), rtol=0, atol=1e-9)                       # the free node follows
+    rom.reset()
+    expected = rom.step(1.0, strain=[e11, e22, 0, g12, 0, 0])[1]
+    assert structure.p.min() > 0
+    assert np.allclose(structure.sig, expected, rtol=0, atol=1e-7)
