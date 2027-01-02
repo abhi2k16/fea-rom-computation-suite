@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize_scalar
 
 __author__ = "Abhijeet <abhijeetshandilya19@gmail.com>"
 
@@ -46,7 +46,7 @@ __all__ = ["k_centre_crack", "k_edge_crack", "k_double_edge_crack", "k_embedded_
            "k_loaded_hole_cracks", "k_pipe_axial_crack", "k_compact_tension", "k_bend_specimen", "k_dcb", "g_from_k", "k_from_g",
            "plastic_zone", "plastic_zone_shape", "crack_opening", "crack_opening_wide_plate", "k_with_yielding", "check_validity", "Validity",
            "yield_centre_crack", "yield_double_edge_crack", "yield_edge_crack", "yield_surface_crack", "yield_bend_specimen",
-           "FailureDiagram", "Assessment", "k_from_stress", "secondary_shift"]
+           "FailureDiagram", "Assessment", "k_from_stress", "secondary_shift", "Instability", "tearing_instability", "tearing_modulus", "tearing_modulus_yielded"]
 
 
 def _array(*x):
@@ -631,3 +631,75 @@ class FailureDiagram:
             ax.plot(p.L_r, p.K_r, "o" if p.safe else "X", color=c)
         ax.set(xlabel=r"$L_r$ = load / yield load", ylabel=r"$K_r$ = K / toughness", xlim=(0, None), ylim=(0, None))
         return ax
+
+
+@dataclass
+class Instability:
+    """Result of `tearing_instability`."""
+    load: float                # largest load that the cracked part can carry
+    crack_extension: float     # stable growth of the crack at that load (per tip, as ``a``)
+    K_resistance: float        # value of the resistance curve there
+    initiation_load: float     # load at which the crack starts to grow
+    reached: bool              # False: the load still rises at ``da_max``, so instability lies beyond the curve given
+
+
+def tearing_instability(k_unit, a, resistance, da_max, diagram=None, yield_load=None, n=200):
+    """Load and crack length at which stable tearing under load control ends.
+
+    The crack grows as long as the resistance curve ``K_R = resistance(da)`` needs a higher load; the part fails at the largest value of
+
+        load(da) = resistance(da) / k_unit(a + da),
+
+    the point where the curve of the applied K touches the resistance curve (crack driving force diagram).  ``k_unit(a)``: K for a load of 1.
+    ``resistance(da)``: toughness after the growth ``da``, not falling, in the unit of K, measured for the same material and thickness.  ``da_max``: largest
+    growth for which the curve holds.
+
+    With ``diagram`` (a `FailureDiagram`) and ``yield_load(a)`` the load for each ``da`` is taken from the diagram instead, which adds the effect of
+    yielding of the cracked section (ductile tearing analysis of R6 and BS 7910).  ``initiation_load`` belongs to the same rule, at ``da = 0``.
+
+    Not covered: displacement control (the crack can then stay stable longer), and growth described by J."""
+    if a <= 0 or da_max <= 0:
+        raise ValueError("crack length and da_max must be positive")
+    if (diagram is None) != (yield_load is None):
+        raise ValueError("give both diagram and yield_load, or neither")
+
+    def load(da):
+        K = float(resistance(da))
+        if K <= 0:
+            return 0.0
+        if diagram is None:
+            return K / float(k_unit(a + da))
+        return float(diagram.failure_load(k_unit, yield_load, a + da, K))
+
+    da = da_max * np.linspace(0.0, 1.0, n + 1) ** 2                                      # fine at the start, where resistance curves are steep
+    q = np.array([load(v) for v in da])
+    i = int(q.argmax())
+    best, value = float(da[i]), float(q[i])
+    if 0 < i < n:
+        r = minimize_scalar(lambda v: -load(v), bounds=(da[i - 1], da[i + 1]), method="bounded", options={"xatol": 1e-10 * da_max})
+        if -r.fun > value:
+            best, value = float(r.x), float(-r.fun)
+    if i == n:
+        warnings.warn("the load still rises at da_max: instability is not reached, the load returned is a lower bound", RuntimeWarning, stacklevel=2)
+    return Instability(value, best, float(resistance(best)), float(q[0]), i < n)
+
+
+def tearing_modulus(resistance, da, flow_stress, nu=None, step=None):
+    """Tearing modulus ``T = E / flow_stress**2 * dJ/da`` of a resistance curve given as K, with ``J = K**2 / E'``.
+
+    ``nu=None``: plane stress; otherwise plane strain.  ``flow_stress``: usually the mean of yield and ultimate strength.  E drops out.  ``da`` > 0."""
+    if da <= 0 or flow_stress <= 0:
+        raise ValueError("da and flow stress must be positive")
+    h = 1e-5 * da if step is None else step
+    slope = (float(resistance(da + h)) ** 2 - float(resistance(da - h)) ** 2) / (2 * h)
+    return slope / flow_stress ** 2 * (1.0 if nu is None else 1 - nu ** 2)
+
+
+def tearing_modulus_yielded(length, width):
+    """Applied tearing modulus ``2 length / width`` of a centre-cracked plate that has yielded across the whole cracked section, with its ends held.
+
+    Ideal plasticity, plane stress.  Tearing is stable while the tearing modulus of the material is larger.  The elastic spring back of a long plate drives
+    the crack, so a long plate is less stable than a short one."""
+    if length <= 0 or width <= 0:
+        raise ValueError("length and width must be positive")
+    return 2.0 * length / width
