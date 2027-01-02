@@ -51,7 +51,11 @@ class ViscoplasticMaterial:
     """``E, nu``: elastic.  ``sigma_y, H, Q, b``: yield stress and isotropic hardening ``H p + Q (1 - exp(-b p))``.
 
     ``K, n``: overstress ``K (dp/dt)^(1/n)``; ``K = 0`` gives rate-independent plasticity.  ``kinematic``: list of ``(C, gamma)``,
-    one per back-stress; ``gamma = 0`` is linear kinematic hardening."""
+    one per back-stress; ``gamma = 0`` is linear kinematic hardening.
+
+    ``curve``: any other isotropic hardening, instead of ``sigma_y, H, Q, b``.  Either a table of ``(p, yield stress)`` pairs that
+    starts at ``p = 0``, linear in between and constant after the last pair, or a function ``p -> (yield stress, slope)`` for an
+    array ``p``.  The yield stress must be positive and must not fall."""
     E: float
     nu: float
     sigma_y: float = 0.0
@@ -61,12 +65,24 @@ class ViscoplasticMaterial:
     K: float = 0.0
     n: float = 1.0
     kinematic: tuple = ()
+    curve: object = None
 
     def __post_init__(self):
         if min(self.sigma_y, self.H, self.Q, self.b, self.K) < 0 or self.n <= 0 or any(min(k) < 0 for k in self.kinematic):
             raise ValueError("the parameters must not be negative and n must be positive")
-        if self.sigma_y == 0 and self.K == 0:
-            raise ValueError("a material without yield stress needs a viscosity K > 0")
+        if self.curve is None:
+            if self.sigma_y == 0 and self.K == 0:
+                raise ValueError("a material without yield stress needs a viscosity K > 0")
+            return
+        if self.sigma_y or self.H or self.Q or self.b:
+            raise ValueError("give either a hardening curve or sigma_y, H, Q and b")
+        if not callable(self.curve):
+            t = np.array(self.curve, float)
+            if (t.ndim != 2 or t.shape[1] != 2 or t[0, 0] != 0 or (np.diff(t[:, 0]) <= 0).any() or (np.diff(t[:, 1]) < 0).any()
+                    or t[0, 1] <= 0):
+                raise ValueError("a hardening table needs (p, yield stress) pairs: p increasing from 0, stresses positive and not falling")
+        elif not self.yield_stress(0.0) > 0:
+            raise ValueError("the yield stress of the curve must be positive at p = 0")
 
     @property
     def G(self):
@@ -77,7 +93,23 @@ class ViscoplasticMaterial:
         return MaxwellMaterial._iso(self.E / (3 * (1 - 2 * self.nu)), self.G)
 
     def yield_stress(self, p):
-        return self.sigma_y + self.H * p + self.Q * -np.expm1(-self.b * p)
+        """Yield stress at the accumulated plastic strain ``p``."""
+        if self.curve is None:
+            return self.sigma_y + self.H * p + self.Q * -np.expm1(-self.b * p)
+        if callable(self.curve):
+            return self.curve(p)[0]
+        t = np.array(self.curve, float)
+        return np.interp(p, t[:, 0], t[:, 1])
+
+    def hardening_slope(self, p):
+        """Derivative of :meth:`yield_stress` with respect to ``p``."""
+        if self.curve is None:
+            return self.H + self.Q * self.b * np.exp(-self.b * p)
+        if callable(self.curve):
+            return self.curve(p)[1]
+        t = np.array(self.curve, float)
+        slopes = np.r_[np.diff(t[:, 1]) / np.diff(t[:, 0]), 0.0]
+        return slopes[np.clip(np.searchsorted(t[:, 0], p, side="right") - 1, 0, len(slopes) - 1)]
 
     @classmethod
     def norton(cls, E, nu, A, n):
@@ -112,7 +144,7 @@ class ViscoplasticMaterial:
             dZ = np.einsum("nk,nkj->nj", g * a * a, X[i])                       # dZ / d(dp)
             h = 3 * G + a @ c
             r = Zeq - h * d - self.yield_stress(p0[i] + d)
-            dr = 1.5 * (Z * dZ) @ _W / np.maximum(Zeq, 1e-300) - 3 * G - (a * a) @ c - self.H - self.Q * self.b * np.exp(-self.b * (p0[i] + d))
+            dr = 1.5 * (Z * dZ) @ _W / np.maximum(Zeq, 1e-300) - 3 * G - (a * a) @ c - self.hardening_slope(p0[i] + d)
             if self.K > 0:
                 v = self.K * (np.maximum(d, 0) / dt) ** (1 / self.n)
                 r = r - v
@@ -404,6 +436,21 @@ class ViscoplasticCell(_Model):
             self.stress = self.w @ self.sig / self.volume
             self.time, done = self.time + (a - done) * dt, a
         return self.strain, self.stress
+
+    def tangent(self):
+        """Macroscopic tangent ``d stress / d strain`` (6x6) of the last step, consistent with the implicit update: what a finite
+        element model needs that uses this cell as its material.  The elastic stiffness before the first step.  If the last step
+        was halved because it did not converge, it belongs to the last part of the step only."""
+        T = self._tangent
+        wT = T * self.w[:, None, None]
+        A = wT.sum(axis=0)
+        if self.BT.shape[1]:                                                   # minus the part taken up by the fluctuation
+            D = wT.reshape(-1, 6)
+            right = np.asarray(self.BT.T @ D)                                  # d(internal force) / d(macroscopic strain)
+            left = np.asarray(self.BT.T @ np.swapaxes(wT, 1, 2).reshape(-1, 6)).T
+            lu = _factor(self._matrix(self.BT, T))
+            A = A - left @ np.column_stack([lu.solve(right[:, i]) for i in range(6)])
+        return A / self.volume
 
     def run(self, times, strain=None, stress=None, **options):
         """Step through ``times``; ``strain`` and ``stress`` as in :meth:`step`, constants or functions of time.  Returns the
