@@ -554,7 +554,7 @@ class FailureDiagram:
         s = np.linspace(0.0, top, 401)
         if rho1 > 0:
             s = np.unique(np.r_[s, [v / L for v in (0.8, 1.05) if v / L < top]])                  # the corners of rho
-        bad = np.flatnonzero([gap(v) < 0 for v in s])
+        bad = np.flatnonzero(self.limit(np.minimum(s * L, self.L_max)) - s * K - Ks < 0 if rho1 == 0 else [gap(v) < 0 for v in s])
         if len(bad) == 0:
             return float(top)
         return 0.0 if bad[0] == 0 else float(brentq(gap, s[bad[0] - 1], s[bad[0]], xtol=1e-14 * top, rtol=1e-12))
@@ -643,7 +643,7 @@ class Instability:
     reached: bool              # False: the load still rises at ``da_max``, so instability lies beyond the curve given
 
 
-def tearing_instability(k_unit, a, resistance, da_max, diagram=None, yield_load=None, n=200):
+def tearing_instability(k_unit, a, resistance, da_max, diagram=None, yield_load=None, n=60):
     """Load and crack length at which stable tearing under load control ends.
 
     The crack grows as long as the resistance curve ``K_R = resistance(da)`` needs a higher load; the part fails at the largest value of
