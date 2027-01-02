@@ -4,7 +4,7 @@
 
 ### `fea_engine` &nbsp;·&nbsp; `rom_engine`
 
-![fea_engine](https://img.shields.io/badge/fea__engine-130_classes_%C2%B7_410_functions-2563eb?style=for-the-badge)
+![fea_engine](https://img.shields.io/badge/fea__engine-131_classes_%C2%B7_413_functions-2563eb?style=for-the-badge)
 ![rom_engine](https://img.shields.io/badge/rom__engine-104_classes_%C2%B7_223_functions-7c3aed?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9+-3776ab?style=for-the-badge)
 ![torch](https://img.shields.io/badge/torch-optional-ee4c2c?style=for-the-badge)
@@ -1980,6 +1980,10 @@ Import: `fea_engine.fracture_assessment`.
   - `.failure_load(k_unit, yield_load, a, toughness, k_secondary=None)` — Load at failure for one or more crack lengths.
   - `.critical_crack(load, k_unit, yield_load, toughness, a_min, a_max, n=100, k_secondary=None)` — Shortest crack that fails at the given load; `inf` if none does.
   - `.plot(points=(), ax=None, label=None)` — Curve and points as a picture.
+- 🔧 **`tearing_instability(k_unit, a, resistance, da_max, diagram=None, yield_load=None, n=60)`** — Load and crack growth at which stable tearing under load control ends, for a resistance curve `K_R(da)`; returns an `Instability`.
+- 🧱 **`class Instability(load, crack_extension, K_resistance, initiation_load, reached)`** — Result of `tearing_instability`.
+- 🔧 **`tearing_modulus(resistance, da, flow_stress, nu=None, step=None)`** — Tearing modulus of a resistance curve given as K.
+- 🔧 **`tearing_modulus_yielded(length, width)`** — Applied tearing modulus `2 L / W` of a yielded centre-cracked plate with held ends.
 - 🧱 **`class Assessment(L_r, K_r, limit, load_factor, toughness_factor, mode, secondary=0.0, rho=0.0, chi=0.0)`** — Result of `assess`: the point, its limit, the reserve in load and toughness, and the kind of failure.
   - 🏷️ `.safe` *(property)* — True if the load may still grow.
 

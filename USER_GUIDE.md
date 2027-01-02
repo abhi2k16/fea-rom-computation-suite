@@ -1437,6 +1437,7 @@ Most of the life passes while the crack is short. The first crack length therefo
 |---|---|---|
 | [`plate_with_hole.py`](fea_engine/examples/cracked_parts/plate_with_hole.py) | from a finite element model to the life: K for all crack lengths from one mesh, diagram, critical crack, load cycles | cracks of 1 mm beside a hole last about 230,000 cycles and fail at 55 mm; K alone would allow 66 mm |
 | [`measured_failure_loads.py`](fea_engine/examples/cracked_parts/measured_failure_loads.py) | prediction against 46 tests of NASA | see below |
+| [`stable_tearing.py`](fea_engine/examples/cracked_parts/stable_tearing.py) | resistance curves against the 46 tests | see below |
 | [`pressure_vessel.py`](fea_engine/examples/cracked_parts/pressure_vessel.py) | a case in which K alone is not valid | tolerable crack (half length) 5.9 mm instead of 8.7 mm; the package warns |
 
 ![Plate with a hole: load on the crack, assessment diagram and life](fea_engine/examples/cracked_parts/plate_with_hole.png)
@@ -1457,6 +1458,39 @@ NASA TN D-7173 (Hudson & Newman 1973) lists 46 tests on cracked plates of the al
 - **Take the toughness from a crack that is not longer than the one you assess.** The toughness of these sheets rises with the crack length, by up to 56%. A value from a long crack is unsafe for a short one, with K alone and with the diagram.
 - **The diagram is better than K alone, but it does not remove this effect.** It accounts for yielding, not for the rise of the toughness. The usual reason for the rise is stable tearing before failure, which was not measured in these tests.
 - **Not tested:** failure close to plastic collapse. These plates fail at 18 to 61% of their yield load.
+
+### Stable tearing
+
+A crack in a thin sheet of a tough metal grows for a while under rising load before the part breaks. The resistance curve `K_R(da)` gives the toughness after the growth `da`. The part fails where the curve of the applied K touches it. `tearing_instability` finds this point:
+
+```python
+from fea_engine.fracture_assessment import k_centre_crack, tearing_instability
+
+k_unit = lambda a: k_centre_crack(1.0, a, 300)          # half crack length in mm, plate 300 mm wide
+resistance = lambda da: 900 + 400 * da ** 0.3           # MPa sqrt(mm), growth per tip in mm
+r = tearing_instability(k_unit, 20, resistance, da_max=40)
+print("growth starts at %.0f MPa; failure at %.0f MPa after %.1f mm" % (r.initiation_load, r.load, r.crack_extension))
+```
+
+- **With yielding:** give `diagram=` (a `FailureDiagram`) and `yield_load=`.
+- **Check `r.reached`.** If it is False, the curve given is too short and the load is only a lower bound.
+- **Tearing modulus:** `tearing_modulus(resistance, da, flow_stress)` for the material, `tearing_modulus_yielded(length, width)` = 2 L / W for a yielded centre-cracked plate with held ends.
+- **Not included:** displacement control, and resistance curves in J.
+
+**The 46 tests again** ([`stable_tearing.py`](fea_engine/examples/cracked_parts/stable_tearing.py)). A curve `C da^n` is fitted to two tests of each sheet, and the other tests are predicted:
+
+| Fitted to the cracks | Sheets fitted | Resistance curve, rms error | Power law for the toughness, same two tests | One toughness (shortest / longest) |
+|---|---|---|---|---|
+| shortest and longest | 5 of 6 | 4.9% | 5.8% | 16.6% / 12.7% |
+| shortest and middle | 5 of 6 | 5.9% | 10.9% | 17.7% / 12.1% |
+| two shortest | 3 of 6 | 15.2% | 25.2% | 13.4% / 10.0% |
+
+![Resistance curve and applied K, measured and predicted failure stresses, errors](fea_engine/examples/cracked_parts/stable_tearing.png)
+
+- A resistance curve explains the rise of the toughness with the crack length, and predicts better than a plain power law through the same data.
+- **Do not extrapolate from two short cracks.** The error is then larger than with one toughness, and the predictions are on the unsafe side.
+- It is more often unsafe by more than 5% than the power law when fitted to the shortest and longest crack (9 tests against 1).
+- **The curves are not measured.** The report gives no crack growth. The fitted curves predict up to 21 mm of growth per tip; this is unchecked.
 
 <a id="s-17o"></a>
 ## 🕸️ Which mesh for which crack?
