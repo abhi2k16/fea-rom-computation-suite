@@ -7,6 +7,7 @@ All notable changes to `fea_engine` and `rom_engine`. Format follows
 ## Unreleased
 
 ### Added
+- **Clustering analysis** (`rom_engine.ClusteringCell`): self-consistent clustering analysis of a periodic cell in plane strain, elastic set-up only; 1.3 to 11 % stress error on the 60-fibre cell of Liu et al. with 24 to 192 clusters.
 - **Reduced unit cell** (`rom_engine.ReducedCell`, `cell_snapshots`): POD and empirical cubature for a cell with plasticity; on the 60-fibre cell of Liu et al. about 100 to 250 times faster than the full run with 0.3 to 7 % stress error on untrained load paths.
 - `fibre_cell_mesh(..., centres=...)`: fibres at given places. Example `unit_cell/liu2016_fibre_cell.py`: the 30 % fibre cell of Liu, Bessa & Liu (2016) with a plastic matrix, compared with the article's full solution.
 - `ViscoplasticMaterial(curve=...)`: hardening from a table of yield stresses or from a function; `ViscoplasticCell.tangent()`: consistent macroscopic tangent of a unit cell.

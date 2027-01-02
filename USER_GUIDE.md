@@ -2034,6 +2034,34 @@ Measured on the 60-fibre cell of Liu et al. (9,000 elements), trained on nine st
 
 Limits: the training runs cost about 13 minutes of full solutions for this cell, so the model pays off only when it is used many times. Errors are known only for the paths tested; amplitudes beyond the training range were not tried. The tangent was within 2 to 6 % of the full one after uniaxial tension. No thermal strains, no plane stress, no damage.
 
+### A reduced cell without training runs: clustering
+
+`rom_engine.ClusteringCell` is self-consistent clustering analysis (SCA, Liu et al. 2016). It needs an image of the cell and only elastic solutions to set up, so no plastic training runs.
+
+```python
+from fea_engine.material import D_solid3d
+from rom_engine import ClusteringCell
+
+# phase: (n, n) array of 0 (matrix) and 1 (fibre), n odd; 16 clusters in the matrix, 8 in the fibres
+cell = ClusteringCell(phase, [matrix, D_solid3d(fibre)], [16, 8])
+strain, stress = cell.run(times, strain=lambda t: [0.05 * t, np.nan, 0, np.nan, 0, 0])
+```
+
+Largest in-plane stress error on the 60-fibre cell of Liu et al., against the full cell with the fine mesh ([`clustering_cell_liu2016.py`](rom_engine/examples/unit_cell/clustering_cell_liu2016.py)):
+
+| `reference`, clusters (matrix + fibres) | Uniaxial tension | Pure shear | Load and unload | Change of direction |
+|---|---|---|---|---|
+| `"regression"`, 16 + 8 | 7.0 % | 5.7 % | 6.7 % | 10.6 % |
+| `"regression"`, 128 + 64 | 2.9 % | 2.1 % | 2.9 % | 5.9 % |
+| `"shear"`, 16 + 8 | 3.7 % | 5.7 % | 3.7 % | 8.0 % |
+| `"shear"`, 128 + 64 | 1.3 % | 2.1 % | 3.0 % | 4.6 % |
+
+Set-up took 3 s for 16 + 8 and about a minute for 128 + 64; one load path then took 1 to 2 s and 8 to 50 s. The full cell needs 4 to 8 minutes per path.
+
+![Clustered cell against the full cell on four load paths](rom_engine/examples/unit_cell/clustering_cell_liu2016.png)
+
+The answer depends on the reference material. `"regression"` (default) is the fit of the article; `"shear"` keeps the Poisson ratio and fits the shear modulus only. It did better here, but it was chosen on these paths and is not from the literature. `"tangent"` and `"fixed"` were far too stiff. Limits: plane strain, small strain, no softening or damage.
+
 <a id="s-17h"></a>
 ## 🧪 Epoxy: relaxation that speeds up with stress
 
@@ -3603,7 +3631,7 @@ The full per-function reference is the page [API_REFERENCE.html](https://abhi2k1
 | `dataset_diagnostics.py`, `ensemble_uq.py` | Dataset completeness diagnostics; ensemble epistemic UQ |
 | `neural_operator.py`, `reduced_basis_operator.py`, `parameterized_latent_ode.py` | The neural-operator-informed reduced-dynamics routes mentioned at the end of "ROM: nonlinear structural ROMs" — see `fea_engine_rom_engine_coupling.html` for the full explanation |
 
-The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 168 modules.
+The tables above are a short pointer list. The page [API_REFERENCE.html](https://abhi2k16.github.io/fea-rom-computation-suite/API_REFERENCE.html) lists all 169 modules.
 
 ---
 
