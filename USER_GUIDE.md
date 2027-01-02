@@ -2062,6 +2062,28 @@ Set-up took 3 s for 16 + 8 and about a minute for 128 + 64; one load path then t
 
 The answer depends on the reference material. `"regression"` (default) is the fit of the article; `"shear"` keeps the Poisson ratio and fits the shear modulus only. It did better here, but it was chosen on these paths and is not from the literature. `"tangent"` and `"fixed"` were far too stiff. Limits: plane strain, small strain, no softening or damage.
 
+### Which reduced cell?
+
+Both against the same full cell (60 fibres, 16,840 elements, about 5 minutes per load path), on four paths inside the training range and one 60 % beyond it ([`compare_liu2016.py`](rom_engine/examples/unit_cell/compare_liu2016.py)):
+
+| Model | Set-up | One path | Worst error in range | Beyond the range |
+|---|---|---|---|---|
+| POD, 20 modes, 100 points | 32 min | 0.4 s | 1.7 % | 0.9 % |
+| POD, 30 modes, 200 points | 33 min | 0.5 s | 1.8 % | 0.5 % |
+| POD, 50 modes, 400 points | 33 min | 0.7 s | 0.6 % | 0.2 % |
+| SCA, Liu's fit, 16 + 8 | 3 s | 1.1 s | 10.6 % | 6.6 % |
+| SCA, Liu's fit, 128 + 64 | 51 s | 11 s | 5.9 % | 2.6 % |
+| SCA, shear fit, 16 + 8 | 3 s | 1.0 s | 8.0 % | 3.3 % |
+| SCA, shear fit, 64 + 32 | 14 s | 3 s | 5.6 % | 1.7 % |
+| SCA, shear fit, 128 + 64 | 51 s | 18 s | 4.6 % | 1.2 % |
+
+![POD and clustering: accuracy, total cost and a path beyond the training range](rom_engine/examples/unit_cell/compare_liu2016.png)
+
+- **Use POD** when accuracy matters and the model is run very often, for example at every integration point of a structure. It is cheaper than the full cell after about 6 load paths.
+- **Use SCA** to explore: other materials or hardening laws on the same geometry need no new training, and its total cost stays below POD's for several hundred paths.
+- The path beyond the range is simple tension, 1.6 times the training amplitude. It says little about other kinds of extrapolation.
+- All numbers are for one 2-D cell, one hardening law and this Python code.
+
 <a id="s-17h"></a>
 ## 🧪 Epoxy: relaxation that speeds up with stress
 
